@@ -38,8 +38,8 @@ def get_user(user_id: int) -> User:
     return User(id=user_id)  # your query to the database
 
 
-get_user(1)  # shop:app.users.get_user:1
-get_user(user_id=1)  # shop:app.users.get_user:1
+get_user(1)  # shop:app.users.get_user:user_id=1
+get_user(user_id=1)  # shop:app.users.get_user:user_id=1
 
 
 @cache(ttl=60)
@@ -47,8 +47,8 @@ def get_page(team_id: int, lang: str = "ru") -> Page:
     return Page(id=team_id)
 
 
-get_page(1)  # shop:app.users.get_page:1:'ru'
-get_page(1, "en")  # shop:app.users.get_page:1:'en'
+get_page(1)  # shop:app.users.get_page:team_id=1:lang='ru'
+get_page(1, "en")  # shop:app.users.get_page:team_id=1:lang='en'
 
 
 class Users:
@@ -57,7 +57,7 @@ class Users:
         return User(id=user_id)
 
 
-Users().get(1)  # shop:app.users.Users.get:1
+Users().get(1)  # shop:app.users.Users.get:user_id=1
 
 
 @cache(ttl=60)
@@ -65,5 +65,5 @@ def report(day: date, plan: Plan) -> Report:
     return Report(id=day.toordinal())
 
 
-report(date(2026, 1, 2), Plan.FREE)  # shop:app.users.report:datetime.date(2026, 1, 2):Plan.FREE
+report(date(2026, 1, 2), Plan.FREE)  # shop:app.users.report:day=datetime.date(2026, 1, 2):plan=Plan.FREE
 # --8<-- [end:show]

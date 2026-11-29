@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Protocol, final, override
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable
 
-    from pashe._internal.keys import ItemKeys
+    from pashe._internal.keys import Keys
     from pashe._internal.sync.cache.batch_cache import BatchCache, BatchFunction
 
 
@@ -34,7 +34,7 @@ class CachedBatchFunction[K: Hashable, R]:
     def __init__(
         self,
         function: BatchFunction[K, R],
-        keys: ItemKeys,
+        keys: Keys,
         batch_cache: BatchCache[K, R],
     ) -> None:
         """Made by the batch decorator of a cache, not by hand.
@@ -73,7 +73,7 @@ class CachedBatchFunction[K: Hashable, R]:
             >>> get_users([0, 1])
             {1: {'id': 1}}
         """
-        calls = {item: self._keys.key_and_tags(item) for item in items}
+        calls = {item: self._keys.key_and_tags((item,), {}) for item in items}
         return self._batch_cache.get_or_load_many(calls, self._function)
 
     def invalidate(self, item: K, /) -> bool:
@@ -97,7 +97,7 @@ class CachedBatchFunction[K: Hashable, R]:
             >>> get_users.invalidate(1)
             True
         """
-        return self._batch_cache.delete(self._keys.key(item))
+        return self._batch_cache.delete(self._keys.key((item,), {}))
 
     @override
     def __repr__(self) -> str:

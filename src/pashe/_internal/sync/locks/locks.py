@@ -6,9 +6,9 @@ import functools
 import warnings
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.checks import parse_secret, validate_type
+from pashe._internal.checks import validate_type
 from pashe._internal.hooks import Hooks
-from pashe._internal.keys import KeyPrefix, function_keys, parse_key
+from pashe._internal.keys import KeyFormat, KeyPrefix
 from pashe._internal.locks.lock import lock_slots, parse_lock_holders, parse_lock_timeout, parse_lock_ttl
 from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.prefixed import PrefixedBackend
@@ -40,7 +40,7 @@ class Locks:
         ...     pass
     """
 
-    __slots__ = ("_backend", "_hooks", "_key_secret", "_prefix")
+    __slots__ = ("_backend", "_hooks", "_key_format", "_prefix")
 
     def __init__(
         self,
@@ -75,7 +75,7 @@ class Locks:
         self._backend = PrefixedBackend(backend, prefix + KeyPrefix.LOCK)
         self._prefix = prefix
         self._hooks = Hooks(hooks)
-        self._key_secret = None if key_secret is None else parse_secret("key_secret", key_secret)
+        self._key_format = KeyFormat(key_secret, owner=type(self).__name__)
 
     def lock(
         self,
@@ -205,14 +205,15 @@ class Locks:
             >>> build(1)
             1
         """
-        key_template = parse_key(key, key_secret=self._key_secret)
         ttl_seconds = parse_lock_ttl(ttl)
         timeout_seconds = parse_lock_timeout(timeout)
         holders = parse_lock_holders(holders)
 
+        key_template = self._key_format.parse_key(key)
+
         def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
             validate_sync(function, "decorate", self)
-            keys = function_keys(function, key_template, key_secret=self._key_secret)
+            keys = self._key_format.function_keys(function, key_template)
 
             @functools.wraps(function)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:

@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable
 
     from pashe._internal.async_.cache.batch_cache import AsyncBatchCache, AsyncBatchFunction
-    from pashe._internal.keys import ItemKeys
+    from pashe._internal.keys import Keys
 
 
 @final
@@ -32,7 +32,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
     def __init__(
         self,
         function: AsyncBatchFunction[K, R],
-        keys: ItemKeys,
+        keys: Keys,
         batch_cache: AsyncBatchCache[K, R],
     ) -> None:
         """Made by the batch decorator of a cache, not by hand.
@@ -71,7 +71,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             >>> await get_users([0, 1])
             {1: {'id': 1}}
         """
-        calls = {item: self._keys.key_and_tags(item) for item in items}
+        calls = {item: self._keys.key_and_tags((item,), {}) for item in items}
         return await self._batch_cache.get_or_load_many(calls, self._function)
 
     async def invalidate(self, item: K, /) -> bool:
@@ -95,7 +95,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             >>> await get_users.invalidate(1)
             True
         """
-        return await self._batch_cache.delete(self._keys.key(item))
+        return await self._batch_cache.delete(self._keys.key((item,), {}))
 
     @override
     def __repr__(self) -> str:

@@ -194,7 +194,9 @@ def test_the_default_key_takes_dates_and_ids() -> None:
         return f"{owner.int}:{day.day}"
 
     assert report(dt.date(2026, 11, 22), uuid.UUID(int=1)) == "1:22"
-    assert outcomes[0].key.endswith(":datetime.date(2026, 11, 22):UUID('00000000-0000-0000-0000-000000000001')")
+    assert outcomes[0].key.endswith(
+        ":day=datetime.date(2026, 11, 22):owner=UUID('00000000-0000-0000-0000-000000000001')"
+    )
 
 
 @pytest.mark.parametrize(
@@ -204,7 +206,6 @@ def test_the_default_key_takes_dates_and_ids() -> None:
         ("pair:{1}:{0}", (1, 2), {}),
         ("user:{user_id!r}", (), {"user_id": "ada"}),
         ("padded:{n:>4}", (), {"n": 7}),
-        ("nested:{0:{1}}", (7, ">3"), {}),
         ("{{literal}}:{team.name}", (), {"team": _Team("core")}),
     ],
 )
@@ -218,6 +219,13 @@ def test_a_template_fills_as_str_format_does(
     filled = cache.key_for(template, *args, **kwargs)
 
     assert filled == template.format(*args, **kwargs)
+
+
+def test_a_field_inside_a_spec_is_refused() -> None:
+    cache = Cache(MemoryBackend())
+
+    with pytest.raises(InvalidOptionsError, match="puts a field into the spec"):
+        cache.key_for("nested:{0:{1}}", 7, ">3")
 
 
 def test_a_template_that_mixes_numbered_and_bare_fields_is_refused_as_str_format_does() -> None:

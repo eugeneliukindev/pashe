@@ -9,8 +9,9 @@ the module `app.users`.
 
 ## The default key
 
-Without `key=`, the key is the module and the function's qualified name, then the `repr` of each
-argument, joined by `:`. Each call below shows its key:
+Without `key=`, the key is the module and the function's qualified name, then each argument as
+its name and its `repr`, `name=repr`, joined by `:`. The names tell which part is which when you
+look at the keys in Redis. Each call below shows its key:
 
 === "Sync"
 

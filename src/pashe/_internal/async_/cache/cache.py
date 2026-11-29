@@ -19,15 +19,12 @@ from pashe._internal.cache.call import CallReporter
 from pashe._internal.cache.entry import EntryFormat
 from pashe._internal.cache.policy import Policy
 from pashe._internal.cache.value_types import batch_value_type, return_type
-from pashe._internal.checks import FUNCTION, parse_secret, validate_item_types, validate_type
+from pashe._internal.checks import FUNCTION, validate_item_types, validate_type
 from pashe._internal.hooks import Hooks
 from pashe._internal.keys import (
-    CallKeys,
-    ItemKeys,
+    KeyFormat,
+    Keys,
     KeyTemplate,
-    key_name,
-    parse_key,
-    parse_tags,
     qualified_name,
 )
 from pashe.codecs import Codec, JsonCodec
@@ -77,7 +74,7 @@ class AsyncCache:
         "_compressor",
         "_fallback",
         "_hooks",
-        "_key_secret",
+        "_key_format",
         "_load_locks",
         "_storage",
     )
@@ -154,7 +151,7 @@ class AsyncCache:
             None if fallback is None else Fallback(AsyncPrefixedBackend(fallback.backend, prefix), ttl=fallback.ttl)
         )
         self._compressor = compressor
-        self._key_secret = None if key_secret is None else parse_secret("key_secret", key_secret)
+        self._key_format = KeyFormat(key_secret, owner=type(self).__name__)
         self._clock = clock
 
         self._background = AsyncBackgroundTasks()
@@ -223,14 +220,15 @@ class AsyncCache:
             store=store,
             clock=self._clock,
         )
-        key_template = parse_key(key, key_secret=self._key_secret)
-        tag_templates = parse_tags(tags, key_secret=self._key_secret)
         if stampede.lock_for and not self._backend.shared_by_processes:
             msg = (
                 "Stampede.lock_for locks a load across processes, but the backend lives in this process "
                 "alone, where share_loads already shares it: drop lock_for, or use a shared backend"
             )
             warnings.warn(msg, OneProcessWarning, stacklevel=2)
+
+        key_template = self._key_format.parse_key(key)
+        tag_templates = self._key_format.parse_tags(tags)
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> AsyncCachedFunction[P, R]:
             return AsyncCachedFunction(
@@ -279,8 +277,9 @@ class AsyncCache:
         policy = Policy.of(
             ttl=ttl, stale=Stale(), stampede=Stampede(), negative=Negative(), store=Store(), clock=self._clock
         )
-        key_template = parse_key(key, key_secret=self._key_secret)
-        tag_templates = parse_tags(tags, key_secret=self._key_secret)
+
+        key_template = self._key_format.parse_key(key)
+        tag_templates = self._key_format.parse_tags(tags)
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> AsyncCachedValue[P, R]:
             return AsyncCachedValue(
@@ -344,13 +343,14 @@ class AsyncCache:
             store=store,
             clock=self._clock,
         )
-        key_template = parse_key(key, key_secret=self._key_secret)
-        tag_templates = parse_tags(tags, key_secret=self._key_secret)
+
+        key_template = self._key_format.parse_key(key)
+        tag_templates = self._key_format.parse_tags(tags)
 
         def decorator[K: Hashable, R](function: AsyncBatchFunction[K, R], /) -> AsyncCachedBatchFunction[K, R]:
             validate_async(function, "cache", self)
             entry_format, reporter = self._format_and_reporter(function, policy, batch_value_type(function))
-            keys = ItemKeys(function, key_template, tag_templates)
+            keys = self._key_format.item_keys(function, key_template, tag_templates)
             batch_cache = AsyncBatchCache[K, R](
                 policy,
                 storage=self._storage,
@@ -398,7 +398,7 @@ class AsyncCache:
             True
         """
         validate_type("template", template, str)
-        return KeyTemplate(template, key_secret=self._key_secret).render(args, kwargs)
+        return self._key_format.parse_template(template).render(args, kwargs)
 
     async def invalidate_tags(self, *tags: str) -> None:
         """Make every result stored with one of tags a miss: two calls to the backend per tag, no scan.
@@ -452,11 +452,11 @@ class AsyncCache:
             >>> await rename_user(1, "Ada")
             'Ada'
         """
-        tag_templates = parse_tags(tags, key_secret=self._key_secret)
+        tag_templates = self._key_format.parse_tags(tags)
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> Callable[P, Awaitable[R]]:
             validate_async(function, "decorate", self)
-            keys = CallKeys(function, None, tag_templates)
+            keys = self._key_format.tag_keys(function, tag_templates)
 
             @functools.wraps(function)
             async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
@@ -528,12 +528,10 @@ class AsyncCache:
         *,
         key_template: KeyTemplate | None,
         tag_templates: tuple[KeyTemplate, ...],
-    ) -> tuple[CallKeys, AsyncFunctionCache[R]]:
+    ) -> tuple[Keys, AsyncFunctionCache[R]]:
         """What a cached function or a value of function finds and keeps its results with."""
         validate_async(function, "cache", self)
-        if key_template is None:
-            key_name(function)  # refuses a lambda, whose name is no key of its own
-        keys = CallKeys(function, key_template, tag_templates)
+        keys = self._key_format.call_keys(function, key_template, tag_templates)
         entry_format, reporter = self._format_and_reporter(function, policy, return_type(function))
         function_cache = AsyncFunctionCache[R](
             policy,

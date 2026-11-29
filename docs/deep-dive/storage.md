@@ -50,8 +50,8 @@ The cache keeps keys of its own under `prefix + "__"`, so your keys must not sta
 | `shop:__stampede:user:1` | its owner's token | the `Stampede.lock_for` lock while one caller loads `user:1` |
 | `shop:__revalidation:user:1` | its owner's token | the lock for the single background revalidation of `user:1` |
 | `shop:__lock:report` | its owner's token | a lock taken by `locks.lock("report", ...)`, `try_lock` or `locked`, under the prefix `shop:` |
-| `shop:__rate:sliding:100/60.0:ip:1.2.3.4:29400000` | a count, as text | a counter of a `SlidingWindow` of 100 calls per 60 seconds, one per fixed window |
-| `shop:__rate:fixed:5/60.0/300.0:login:ada` | a count, as text | the counter of a `FixedWindow` of 5 calls per 60 seconds, with a 300-second ban |
+| `shop:__rate:sliding:100/60s:ip:1.2.3.4:w29400000` | a count, as text | a counter of a `SlidingWindow` of 100 calls per 60 seconds, one per fixed window: `w` and the number of the window, the Unix time divided by `per` |
+| `shop:__rate:fixed:5/60s/300s:login:ada` | a count, as text | the counter of a `FixedWindow` of 5 calls per 60 seconds, with a 300-second ban |
 
 Each of them has a TTL. A lock lives for its `ttl` unless it's extended, and a counter lives for
 its window.

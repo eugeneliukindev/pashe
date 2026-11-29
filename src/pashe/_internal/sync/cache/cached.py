@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Concatenate, Protocol, Self, final, overload, 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from pashe._internal.keys import CallKeys
+    from pashe._internal.keys import Keys
     from pashe._internal.sync.cache.function_cache import FunctionCache, Load
 
 
@@ -36,7 +36,7 @@ class CachedValue[**P, R]:
     def __init__(
         self,
         function: Callable[P, R],
-        keys: CallKeys,
+        keys: Keys,
         function_cache: FunctionCache[R],
         *,
         instance: object | None = None,

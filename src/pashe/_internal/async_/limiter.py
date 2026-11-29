@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING, Final, assert_never, final, override
 from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
 from pashe._internal.async_.tasks import validate_async
-from pashe._internal.checks import FUNCTION, parse_secret, validate_type
+from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.hooks import Hooks
-from pashe._internal.keys import KeyPrefix, function_keys, parse_key
+from pashe._internal.keys import KeyFormat, KeyPrefix
 from pashe._internal.limits import LIMIT, parse_cost
 from pashe.errors import BackendError, OneProcessWarning, RateLimitedError, WrongTypeError
 from pashe.hooks import Failure, Operation, RateLimitDecision
@@ -45,7 +45,7 @@ class AsyncRateLimiter:
         99
     """
 
-    __slots__ = ("_backend", "_clock", "_hooks", "_key_secret")
+    __slots__ = ("_backend", "_clock", "_hooks", "_key_format")
 
     def __init__(
         self,
@@ -83,7 +83,7 @@ class AsyncRateLimiter:
 
         self._backend = AsyncPrefixedBackend(backend, prefix)
         self._hooks = Hooks(hooks)
-        self._key_secret = None if key_secret is None else parse_secret("key_secret", key_secret)
+        self._key_format = KeyFormat(key_secret, owner=type(self).__name__)
         self._clock = clock
 
     async def count(
@@ -178,11 +178,12 @@ class AsyncRateLimiter:
             1
         """
         validate_type("limit", limit, LIMIT)
-        key_template = parse_key(key, key_secret=self._key_secret)
+
+        key_template = self._key_format.parse_key(key)
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> Callable[P, Awaitable[R]]:
             validate_async(function, "decorate", self)
-            keys = function_keys(function, key_template, key_secret=self._key_secret)
+            keys = self._key_format.function_keys(function, key_template)
 
             @functools.wraps(function)
             async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
@@ -215,11 +216,11 @@ class AsyncRateLimiter:
         previous_window = window - 1
         elapsed = now % limit.per
 
-        counters = f"{KeyPrefix.SLIDING_WINDOW}{limit.calls}/{float(limit.per)!r}:{key}"  # 60 and 60.0: one counter
-        current_key = f"{counters}:{window}"
+        counters = f"{KeyPrefix.SLIDING_WINDOW}{limit.calls}/{_seconds(limit.per)}:{key}"
+        current_key = f"{counters}:w{window}"
 
         current = await self._backend.incr(current_key, cost, ttl=_WINDOWS_KEPT * limit.per)
-        previous = _parse_count(await self._backend.get(f"{counters}:{previous_window}"))
+        previous = _parse_count(await self._backend.get(f"{counters}:w{previous_window}"))
         used = previous * (1 - elapsed / limit.per) + current
 
         if used > limit.calls + _ROUNDING:  # at the edge retry_after gave, rounding must not refuse
@@ -237,9 +238,7 @@ class AsyncRateLimiter:
         limit: FixedWindow,
         cost: int,
     ) -> RateLimitState:
-        counter = (
-            f"{KeyPrefix.FIXED_WINDOW}{limit.calls}/{float(limit.per)!r}/{float(limit.ban_seconds)!r}:{key}"  # as above
-        )
+        counter = f"{KeyPrefix.FIXED_WINDOW}{limit.calls}/{_seconds(limit.per)}/{_seconds(limit.ban_seconds)}:{key}"
         calls = await self._backend.incr(counter, cost, ttl=limit.per)
 
         if calls - cost <= limit.calls < calls:  # the first call over the limit starts the ban
@@ -287,3 +286,9 @@ def _retry_after(
         return limit.per - elapsed + max(0, limit.per * (1 - room / before)) + past_the_edge
     share = (room - before) / previous  # how much of the previous window may still overlap
     return max(0, limit.per * (1 - share) - elapsed) + past_the_edge
+
+
+def _seconds(seconds: float) -> str:
+    """Seconds as a key names them, 60 and 60.0 alike: 60s, 0.5s; the repr of a float, so no two collide."""
+    number = f"{float(seconds)!r}".removesuffix(".0")
+    return f"{number}s"
