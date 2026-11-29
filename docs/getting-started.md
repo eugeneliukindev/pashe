@@ -143,13 +143,15 @@ and [Caching a function](guides/caching/decorator.md#reading-and-writing-a-resul
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="17-19"
+    --8<-- "getting_started/function_sync.py:function"
     --8<-- "getting_started/function_sync.py:methods"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="17-19"
+    --8<-- "getting_started/function_async.py:function"
     --8<-- "getting_started/function_async.py:methods"
     ```
 

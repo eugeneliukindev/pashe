@@ -1,9 +1,15 @@
 # ruff: noqa: S106 - as the page shows it: a secret inline
 # --8<-- [start:show]
-from pashe import AsyncCache
-from pashe.backends import AsyncMemoryBackend
+import os
 
-cache = AsyncCache(AsyncMemoryBackend(), key_secret="a secret of sixteen bytes or more")
+from redis.asyncio import Redis
+
+from pashe import AsyncCache
+from pashe.contrib.redis import AsyncRedisBackend
+
+cache = AsyncCache(
+    AsyncRedisBackend(Redis.from_url(os.environ["REDIS_URL"])), key_secret="a secret of sixteen bytes or more"
+)
 
 
 @cache(ttl=300, key="user:{email:hmac}", tags=["user:{email:hmac}"])  # stored filled in and hashed

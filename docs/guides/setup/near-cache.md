@@ -177,8 +177,12 @@ reads Redis past its copies. A shorter wait gets it back sooner; a longer one sp
 down from every process at once.
 
 ```python
-from pashe.buses import Backoff
+from redis import Redis
 
+from pashe.buses import Backoff
+from pashe.contrib.redis import RedisPubSubBus
+
+client = Redis.from_url("redis://localhost:6379/0")
 bus = RedisPubSubBus(client, reconnect=Backoff(first=0.5, longest=10))
 ```
 

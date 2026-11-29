@@ -1,13 +1,14 @@
 # --8<-- [start:show]
-import tempfile
-from pathlib import Path
+import os
 from typing import TypedDict
 
+from redis.asyncio import Redis
+
 from pashe import AsyncCache
-from pashe.backends import AsyncSQLiteBackend
+from pashe.contrib.redis import AsyncRedisBackend
 from pashe.options import Stampede
 
-cache = AsyncCache(AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db"))  # every process of the machine
+cache = AsyncCache(AsyncRedisBackend(Redis.from_url(os.environ["REDIS_URL"])))  # every process of every machine
 
 
 class Report(TypedDict):

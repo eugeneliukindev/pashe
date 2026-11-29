@@ -1,10 +1,11 @@
 # --8<-- [start:imports]
 from dataclasses import replace
 
-# --8<-- [end:imports]
-from examples.shop.data_async import db, start
+from examples.shop.data_async import db
 from examples.shop.shop_async import Product, cache
 from examples.shop.slow_query_async import get_product
+
+# --8<-- [end:imports]
 
 
 # --8<-- [start:show]
@@ -23,6 +24,8 @@ async def change_price(product: Product, price_cents: int) -> None:
 
 # --8<-- [end:show]
 async def main() -> None:
+    from examples.shop.data_async import start  # noqa: PLC0415 - the setup of the run: the imports the page shows leave it out
+
     await start()  # opens the database of the shop
     # --8<-- [start:calls]
     await change_price(await get_product(1), 990)

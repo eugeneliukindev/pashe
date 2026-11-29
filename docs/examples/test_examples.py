@@ -6,6 +6,7 @@ import ast
 import importlib
 import importlib.util
 import inspect
+import socket
 from pathlib import Path
 from typing import Final
 
@@ -40,7 +41,12 @@ def _name(path: Path) -> str:
     return f"{path.parent.name}/{path.stem}"
 
 
-@pytest.mark.parametrize("path", _EXAMPLES, ids=_name)
+def _served(path: Path) -> bool:
+    """Whether the backend of the example is a server, whose address the environment gives, as in production."""
+    return 'os.environ["REDIS_URL"]' in (text := path.read_text()) or 'os.environ["MEMCACHED_HOST"]' in text
+
+
+@pytest.mark.parametrize("path", [path for path in _EXAMPLES if not _served(path)], ids=_name)
 def test_an_example_imports(path: Path) -> None:
     if _NO_DEFAULT_TIMEOUT and ".from_url(" in (text := path.read_text()) and "socket_timeout" not in text:
         pytest.skip("before redis-py 8 a client has no timeout: the page tells to pass socket_timeout")
@@ -51,13 +57,40 @@ def test_an_example_imports(path: Path) -> None:
 
 @pytest.mark.parametrize(
     "path",
-    [path for path in _EXAMPLES if "def main(" in path.read_text() and _name(path) not in _REACH_REDIS],
+    [
+        path
+        for path in _EXAMPLES
+        if "def main(" in path.read_text() and _name(path) not in _REACH_REDIS and not _served(path)
+    ],
     ids=_name,
 )
 async def test_the_calls_of_an_example_run(path: Path) -> None:
     example = importlib.import_module(f"examples.{path.parent.name}.{path.stem}")
 
     await call(example.main)
+
+
+@pytest.mark.parametrize("path", [path for path in _EXAMPLES if _served(path)], ids=_name)
+async def test_an_example_over_a_server_runs(
+    path: Path,
+    *,
+    redis_url: str,
+    memcached_address: tuple[str, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host, port = memcached_address
+    monkeypatch.setenv("REDIS_URL", redis_url)
+    monkeypatch.setenv("MEMCACHED_HOST", host)
+    monkeypatch.setenv("MEMCACHED_PORT", str(port))
+    with redis.Redis.from_url(redis_url) as admin:  # the entries an example before left
+        admin.flushdb()
+    with socket.create_connection(memcached_address) as admin:
+        admin.sendall(b"flush_all\r\n")
+        assert admin.recv(16) == b"OK\r\n"
+
+    example = importlib.import_module(f"examples.{path.parent.name}.{path.stem}")
+    if hasattr(example, "main"):
+        await call(example.main)
 
 
 @pytest.mark.parametrize("path", _OPTIONS, ids=_name)

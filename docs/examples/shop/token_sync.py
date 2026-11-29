@@ -1,9 +1,10 @@
 # --8<-- [start:imports]
 from dataclasses import dataclass
 
-# --8<-- [end:imports]
 from examples.shop.data_sync import payments
 from examples.shop.shop_sync import cache
+
+# --8<-- [end:imports]
 
 
 # --8<-- [start:show]

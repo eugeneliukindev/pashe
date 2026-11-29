@@ -17,13 +17,13 @@ away, and one caller reloads it in the background.
 
 === "Sync"
 
-    ```python hl_lines="14"
+    ```python hl_lines="16"
     --8<-- "staleness/while_revalidate_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="14"
+    ```python hl_lines="16"
     --8<-- "staleness/while_revalidate_async.py:show"
     ```
 
@@ -51,13 +51,13 @@ error goes to `on_error`.
 
 === "Sync"
 
-    ```python hl_lines="15"
+    ```python hl_lines="17"
     --8<-- "staleness/if_error_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="15"
+    ```python hl_lines="17"
     --8<-- "staleness/if_error_async.py:show"
     ```
 

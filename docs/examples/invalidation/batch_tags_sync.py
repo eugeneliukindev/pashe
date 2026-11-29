@@ -1,8 +1,12 @@
 # --8<-- [start:show]
-from pashe import Cache
-from pashe.backends import MemoryBackend
+import os
 
-cache = Cache(MemoryBackend())
+from redis import Redis
+
+from pashe import Cache
+from pashe.contrib.redis import RedisBackend
+
+cache = Cache(RedisBackend(Redis.from_url(os.environ["REDIS_URL"])))
 
 
 @cache(ttl=600, tags=["user:{user_id}"])

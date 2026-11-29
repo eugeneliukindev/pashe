@@ -1,5 +1,8 @@
+# --8<-- [start:imports]
 from examples.shop.data_sync import db
 from examples.shop.shop_sync import Product, cache
+
+# --8<-- [end:imports]
 
 
 # --8<-- [start:show]

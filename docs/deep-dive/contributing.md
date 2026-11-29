@@ -142,25 +142,49 @@ A guide is a page in `docs/guides/`, in the navigation order of `zensical.toml`.
 the pages before it, and it links the API reference where it first names an object.
 
 A docs example is a file in `docs/examples/<topic>/`, one of a pair for the Sync and Async tabs.
-A page shows it, or a section of it, with `--8<-- "topic/name_sync.py:section"`:
+A page shows it, or a section of it, with `--8<-- "topic/name_sync.py:section"`. The reader
+sees where every name comes from: the page shows the imports, the cache and the types an example
+uses, in its section or in an `imports` or `setup` section before it. Only what runs the example
+stays out, such as `main()`:
 
 ```python
-from pashe.options import Stale  # what the example needs but does not show: imports, a cache, types
+# --8<-- [start:imports]
+from dataclasses import dataclass
 
+from pashe import Cache
+from pashe.backends import MemoryBackend
+from pashe.options import Stale
+
+# --8<-- [end:imports]
+# --8<-- [start:show]
 cache = Cache(MemoryBackend())
 
 
-# --8<-- [start:show]
+@dataclass
+class Prices:
+    eur: float
+
+
 @cache(ttl=60, stale=Stale(while_revalidate=30))
-def get_prices() -> Prices: ...
+def get_prices() -> Prices:
+    return Prices(eur=0.92)  # your call to the source
 
 
 # --8<-- [end:show]
+def main() -> None:
+    get_prices()  # the test runs it; the page leaves it out
 ```
 
+A page that includes both shows them in one block, the imports first, and highlights the lines it
+talks about with `hl_lines`.
+
 The examples are code. ruff, mypy and pyright check them, and `just docs-check` runs each file,
-so every cache gets created and every decorator checks its options. A call that needs Redis goes
-inside `main()`, which is type-checked but never run. A missing file or section fails the build.
+so every cache gets created and every decorator checks its options. The examples vary their
+backends, so a reader sees each: an example reads the address of its server from the environment,
+`REDIS_URL`, or `MEMCACHED_HOST` and `MEMCACHED_PORT`, and the test gives it the Redis and the
+memcached of the tests in Docker, emptied. An example that names its address, such as
+`redis://localhost:6379/0`, keeps its calls inside `main()`, which is type-checked but never run.
+A missing file or section fails the build.
 
 ## CI
 

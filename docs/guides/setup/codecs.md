@@ -24,13 +24,13 @@ what JSON can hold, and a cache uses it when you don't pass `codec=`.
 
 === "Sync"
 
-    ```python hl_lines="6"
+    ```python hl_lines="8"
     --8<-- "codecs/json_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="6"
+    ```python hl_lines="8"
     --8<-- "codecs/json_async.py:show"
     ```
 

@@ -10,13 +10,13 @@ that loads it again and stores the new result.
 
 === "Sync"
 
-    ```python hl_lines="13"
+    ```python hl_lines="15"
     --8<-- "caching_functions/ttl_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="13"
+    ```python hl_lines="15"
     --8<-- "caching_functions/ttl_async.py:show"
     ```
 

@@ -1,12 +1,14 @@
 # --8<-- [start:show]
+import os
 from datetime import timedelta
 from typing import TypedDict
 
 from pashe import Cache
-from pashe.backends import MemoryBackend
+from pashe.backends import MemcachedBackend
 from pashe.options import Stale
 
-cache = Cache(MemoryBackend())
+backend = MemcachedBackend(os.environ["MEMCACHED_HOST"], port=int(os.environ["MEMCACHED_PORT"]))
+cache = Cache(backend)
 
 
 class Rates(TypedDict):

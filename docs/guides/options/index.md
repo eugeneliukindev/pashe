@@ -4,7 +4,19 @@ You can cache a function now. Let's tune how it behaves. `@cache(...)` takes its
 groups, from `pashe.options`, in this order:
 
 ```python
+from typing import TypedDict
+
+from pashe import Cache
+from pashe.backends import MemoryBackend
 from pashe.options import Load, Negative, Stale, Stampede, Store
+
+cache = Cache(MemoryBackend())
+
+
+class User(TypedDict):
+    id: int
+    name: str
+
 
 @cache(
     ttl=60,

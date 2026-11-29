@@ -9,9 +9,10 @@ from pashe.asgi import CacheHeadersMiddleware
 from pashe.errors import RateLimitedError
 from pashe.ratelimit import SlidingWindow
 
-# --8<-- [end:imports]
 from examples.shop.shop_async import Product, headers, limiter
 from examples.shop.slow_query_async import get_product
+
+# --8<-- [end:imports]
 
 # --8<-- [start:show]
 app = FastAPI()

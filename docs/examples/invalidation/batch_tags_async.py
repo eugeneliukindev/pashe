@@ -1,8 +1,12 @@
 # --8<-- [start:show]
-from pashe import AsyncCache
-from pashe.backends import AsyncMemoryBackend
+import os
 
-cache = AsyncCache(AsyncMemoryBackend())
+from redis.asyncio import Redis
+
+from pashe import AsyncCache
+from pashe.contrib.redis import AsyncRedisBackend
+
+cache = AsyncCache(AsyncRedisBackend(Redis.from_url(os.environ["REDIS_URL"])))
 
 
 @cache(ttl=600, tags=["user:{user_id}"])

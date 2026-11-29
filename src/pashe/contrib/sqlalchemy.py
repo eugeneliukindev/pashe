@@ -1,6 +1,11 @@
 """SQLAlchemy: a callback after the commit of a session, such as an invalidation; the sqlalchemy extra.
 
-Name the tags where the function writes, and invalidate them once its transaction commits::
+Name the tags where the function writes, and invalidate them once its caller commits::
+
+    def get_session() -> Iterator[Session]:  # a dependency of FastAPI: commits after the route
+        with SessionLocal.begin() as session:
+            yield session
+
 
     def rename(session: Session, user_id: int, name: str) -> None:
         session.get_one(User, user_id).name = name
@@ -58,6 +63,9 @@ def after_commit[*Ts](
         RuntimeError: the session runs in no transaction, so there is no commit to wait for.
 
     Examples:
+        The function that writes names the tags, and its caller commits, such as a dependency
+        of FastAPI that opens the session for every route:
+
         >>> from pashe import Cache
         >>> from pashe.backends import MemoryBackend
         >>> from pashe.contrib.sqlalchemy import after_commit
@@ -65,10 +73,13 @@ def after_commit[*Ts](
         >>> from sqlalchemy.orm import Session
         >>> cache = Cache(MemoryBackend())
         >>> engine = create_engine("sqlite://")
-        >>> with Session(engine) as session:
-        ...     _ = session.execute(text("SELECT 1"))
-        ...     after_commit(session, cache.invalidate_tags, "user:1")
-        ...     session.commit()
+        >>> with engine.begin() as connection:
+        ...     _ = connection.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)"))
+        >>> def rename(session: Session, user_id: int, name: str) -> None:
+        ...     session.execute(text("UPDATE users SET name = :name WHERE id = :id"), {"name": name, "id": user_id})
+        ...     after_commit(session, cache.invalidate_tags, f"user:{user_id}")
+        >>> with Session(engine) as session, session.begin():  # commits at the end of the block
+        ...     rename(session, 1, "Grace")
         >>> engine.dispose()
     """
     sync_session = session.sync_session if isinstance(session, AsyncSession) else session

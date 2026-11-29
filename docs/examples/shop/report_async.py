@@ -3,9 +3,10 @@ from datetime import timedelta
 
 from pashe.options import Load, Stale, Stampede
 
-# --8<-- [end:imports]
-from examples.shop.data_async import db, start
+from examples.shop.data_async import db
 from examples.shop.shop_async import cache
+
+# --8<-- [end:imports]
 
 # --8<-- [start:show]
 SALES = "SELECT count(*), coalesce(sum(total_cents), 0) FROM orders WHERE day = ?"
@@ -26,6 +27,8 @@ async def sales_report(day: str) -> dict[str, int]:
 
 # --8<-- [end:show]
 async def main() -> None:
+    from examples.shop.data_async import start  # noqa: PLC0415 - the setup of the run: the imports the page shows leave it out
+
     await start()  # opens the database of the shop
     # --8<-- [start:calls]
     await sales_report("2026-11-21")

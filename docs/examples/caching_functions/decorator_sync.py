@@ -1,10 +1,13 @@
 # --8<-- [start:show]
+import os
 from typing import TypedDict
 
-from pashe import Cache
-from pashe.backends import MemoryBackend
+from redis import Redis
 
-cache = Cache(MemoryBackend())
+from pashe import Cache
+from pashe.contrib.redis import RedisBackend
+
+cache = Cache(RedisBackend(Redis.from_url(os.environ["REDIS_URL"])))
 
 
 class User(TypedDict):

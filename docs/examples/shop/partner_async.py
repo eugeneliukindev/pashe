@@ -5,9 +5,10 @@ import httpx
 
 from pashe.options import Negative, Stale
 
-# --8<-- [end:imports]
 from examples.shop.data_async import partner, start
 from examples.shop.shop_async import cache
+
+# --8<-- [end:imports]
 
 
 # --8<-- [start:show]

@@ -22,8 +22,6 @@ if TYPE_CHECKING:
         Side,
     )
 
-pytest_plugins = ["tests.harness.servers"]
-
 # A memory backend stands for the shared server in most tests, as testing.md shows users, so
 # OneProcessWarning is let by; the tests of it catch it with pytest.warns. A mark, not an entry of
 # filterwarnings in pyproject.toml: that one imports pashe before coverage starts.

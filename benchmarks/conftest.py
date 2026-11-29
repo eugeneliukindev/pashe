@@ -6,8 +6,6 @@ from typing import Protocol
 
 import pytest
 
-pytest_plugins = ["tests.harness.servers"]  # Redis in Docker, as the tests start it
-
 _BYTES = pytest.StashKey[dict[str, tuple[int, int | None]]]()  # a benchmark: the bytes it made, of how many
 
 

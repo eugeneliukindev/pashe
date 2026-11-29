@@ -1,10 +1,12 @@
 # --8<-- [start:show]
+import os
 from typing import TypedDict
 
 from pashe import AsyncCache
-from pashe.backends import AsyncMemoryBackend
+from pashe.backends import AsyncMemcachedBackend
 
-cache = AsyncCache(AsyncMemoryBackend())  # JsonCodec is the default
+backend = AsyncMemcachedBackend(os.environ["MEMCACHED_HOST"], port=int(os.environ["MEMCACHED_PORT"]))
+cache = AsyncCache(backend)  # JsonCodec is the default
 
 
 class User(TypedDict):

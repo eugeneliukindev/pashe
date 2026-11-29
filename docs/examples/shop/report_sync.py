@@ -3,9 +3,10 @@ from datetime import timedelta
 
 from pashe.options import Load, Stale, Stampede
 
-# --8<-- [end:imports]
 from examples.shop.data_sync import db
 from examples.shop.shop_sync import cache
+
+# --8<-- [end:imports]
 
 # --8<-- [start:show]
 SALES = "SELECT count(*), coalesce(sum(total_cents), 0) FROM orders WHERE day = ?"

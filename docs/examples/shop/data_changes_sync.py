@@ -1,10 +1,11 @@
 # --8<-- [start:imports]
 from dataclasses import replace
 
-# --8<-- [end:imports]
 from examples.shop.data_sync import db
 from examples.shop.shop_sync import Product, cache
 from examples.shop.slow_query_sync import get_product
+
+# --8<-- [end:imports]
 
 
 # --8<-- [start:show]

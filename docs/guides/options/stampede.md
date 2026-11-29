@@ -26,13 +26,13 @@ first call loads, and the others wait for it and get its result. This is on by d
 
 === "Sync"
 
-    ```python hl_lines="14 19"
+    ```python hl_lines="17 22"
     --8<-- "stampedes/share_loads_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="14 19"
+    ```python hl_lines="17 22"
     --8<-- "stampedes/share_loads_async.py:show"
     ```
 
@@ -63,13 +63,13 @@ load for all of them.
 
 === "Sync"
 
-    ```python hl_lines="16"
+    ```python hl_lines="17"
     --8<-- "stampedes/lock_for_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="16"
+    ```python hl_lines="17"
     --8<-- "stampedes/lock_for_async.py:show"
     ```
 

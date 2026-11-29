@@ -18,13 +18,13 @@ filled in.
 
 === "Sync"
 
-    ```python hl_lines="7 16-18"
+    ```python hl_lines="11 20 21 22"
     --8<-- "invalidation/tags_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="7 16-18"
+    ```python hl_lines="11 20 21 22"
     --8<-- "invalidation/tags_async.py:show"
     ```
 
@@ -39,13 +39,13 @@ A batch takes [`tags`][pashe.Cache.batch(tags)] too: templates over its item, su
 
 === "Sync"
 
-    ```python hl_lines="12"
+    ```python hl_lines="16"
     --8<-- "invalidation/batch_tags_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="12"
+    ```python hl_lines="16"
     --8<-- "invalidation/batch_tags_async.py:show"
     ```
 
@@ -60,13 +60,13 @@ the cache's `key_secret`.
 
 === "Sync"
 
-    ```python hl_lines="13"
+    ```python hl_lines="17"
     --8<-- "invalidation/digest_tags_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="13"
+    ```python hl_lines="19"
     --8<-- "invalidation/digest_tags_async.py:show"
     ```
 

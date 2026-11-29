@@ -38,6 +38,7 @@ minutes:
 === "Sync"
 
     ```python
+    --8<-- "shop/slow_query_sync.py:imports"
     --8<-- "shop/slow_query_sync.py:show"
     --8<-- "shop/slow_query_sync.py:calls"
     ```
@@ -45,6 +46,7 @@ minutes:
 === "Async"
 
     ```python
+    --8<-- "shop/slow_query_async.py:imports"
     --8<-- "shop/slow_query_async.py:show"
     --8<-- "shop/slow_query_async.py:calls"
     ```
@@ -165,6 +167,7 @@ batch function reads them all in one and queries only the missing ones:
 === "Sync"
 
     ```python
+    --8<-- "shop/feed_sync.py:imports"
     --8<-- "shop/feed_sync.py:show"
     --8<-- "shop/feed_sync.py:calls"
     ```
@@ -172,6 +175,7 @@ batch function reads them all in one and queries only the missing ones:
 === "Async"
 
     ```python
+    --8<-- "shop/feed_async.py:imports"
     --8<-- "shop/feed_async.py:show"
     --8<-- "shop/feed_async.py:calls"
     ```
@@ -251,14 +255,14 @@ sequenceDiagram
 
 === "Sync"
 
-    ```python hl_lines="6 11 24"
+    ```python hl_lines="6 14 27"
     --8<-- "shop/web_sync.py:imports"
     --8<-- "shop/web_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="6 11 24"
+    ```python hl_lines="6 14 27"
     --8<-- "shop/web_async.py:imports"
     --8<-- "shop/web_async.py:show"
     ```

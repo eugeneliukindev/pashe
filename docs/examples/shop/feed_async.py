@@ -1,6 +1,9 @@
 # ruff: noqa: S608 - only placeholders go into the SQL; the ids go as parameters
-from examples.shop.data_async import db, start
+# --8<-- [start:imports]
+from examples.shop.data_async import db
 from examples.shop.shop_async import cache
+
+# --8<-- [end:imports]
 
 
 # --8<-- [start:show]
@@ -14,6 +17,8 @@ async def get_prices(product_ids: list[int]) -> dict[int, int]:
 
 # --8<-- [end:show]
 async def main() -> None:
+    from examples.shop.data_async import start  # noqa: PLC0415 - the setup of the run: the imports the page shows leave it out
+
     await start()  # opens the database of the shop
     # --8<-- [start:calls]
     await get_prices([1, 2])  # one query for both

@@ -4,9 +4,10 @@ from datetime import timedelta
 
 from pashe.ratelimit import FixedWindow, SlidingWindow
 
-# --8<-- [end:imports]
 from examples.shop.data_sync import db
 from examples.shop.shop_sync import Product, limiter, locks
+
+# --8<-- [end:imports]
 
 # --8<-- [start:show]
 LOGINS = FixedWindow(calls=5, per=900, ban_for=3_600)  # 5 failures in 15 minutes: an hour of ban

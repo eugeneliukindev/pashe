@@ -1,6 +1,9 @@
 # ruff: noqa: S608 - only placeholders go into the SQL; the ids go as parameters
+# --8<-- [start:imports]
 from examples.shop.data_sync import db
 from examples.shop.shop_sync import cache
+
+# --8<-- [end:imports]
 
 
 # --8<-- [start:show]

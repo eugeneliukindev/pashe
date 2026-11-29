@@ -1,10 +1,10 @@
+# --8<-- [start:function]
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 
-cache = AsyncCache(AsyncMemoryBackend(), prefix="app:")  # Redis on the page; memory here, so the test runs it
+cache = AsyncCache(AsyncMemoryBackend(), prefix="app:")  # or over Redis, as in A cache above
 
 
-# --8<-- [start:function]
 async def load_user(user_id: int) -> dict[str, str]:
     return {"id": str(user_id), "name": "Ann"}  # your query to the database
 
