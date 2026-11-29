@@ -67,7 +67,7 @@ only takes values whose text is the same in every process: `str`, `int`, `float`
 Any other value raises `TypeError` when you call the function. Why? An object's text may be its
 memory address, and a set's order differs between processes. Each call or each process would then
 store its own entry. Name a plain part of the value, such as `{user.id}`, or
-[hash it](#digests-and-cachekey_for).
+[hash it](#digests-and-cachefill).
 
 !!! warning "A template names everything the result depends on"
 
@@ -82,7 +82,7 @@ pashe checks a template when you decorate the function. Each of these raises
 `InvalidOptionsError` right away: a field that isn't a parameter, such as `{usr_id}` for
 `user_id`; an unknown digest, such as `{query:hsah}`; and `hmac` on a cache without `key_secret`.
 
-## Digests and `cache.key_for`
+## Digests and `cache.fill`
 
 Some arguments shouldn't go in a key as they are: they're too long, they have no plain form, or
 they must not be readable in the backend. Put a digest of them in the key instead:
@@ -94,7 +94,7 @@ they must not be readable in the backend. Put a digest of them in the key instea
 | `{email:hmac}` | 128 bits of HMAC-SHA256 under `key_secret` | data that must not be readable in the backend |
 
 `hmac` needs the cache's [`key_secret`][pashe.Cache(key_secret)], 16 bytes or more.
-[`cache.key_for`][pashe.Cache.key_for] fills in a template the way the cache does, digests too.
+[`cache.fill`][pashe.Cache.fill] fills in a template the way the cache does, digests too.
 Use it to find an entry yourself, such as with `redis-cli`.
 
 === "Sync"
@@ -135,7 +135,7 @@ Canonical JSON holds:
 - an enum as its value, `date`, `time` and `datetime` as ISO 8601, `UUID` and `Decimal` as text.
 
 Any other value raises `TypeError`, and so does a dataclass whose fields point back to it:
-`cannot hash a User into a key`. The template's other parts stay readable, and `invalidate` and
+`cannot hash a User into a key`. The template's other parts stay readable, and `delete` and
 `set` find the entry the way calls do.
 
 !!! warning "An ORM object doesn't go in a key"

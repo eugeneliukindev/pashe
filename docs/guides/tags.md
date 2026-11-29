@@ -28,7 +28,7 @@ filled in.
     --8<-- "invalidation/tags_async.py:show"
     ```
 
-Want to drop a single result? `get_user.invalidate(1)` drops it by its arguments: see
+Want to drop a single result? `get_user.delete(1)` drops it by its arguments: see
 [`@cache`](caching/decorator.md#reading-and-writing-a-result).
 
 ## Tags of a batch
@@ -55,7 +55,7 @@ See [Batches](caching/batches.md).
 
 A tag with a digest, such as `user:{email:hmac}`, is stored filled in and hashed. To invalidate
 it, build the same tag with
-[`cache.key_for`][pashe.Cache.key_for]`("user:{email:hmac}", email=...)`. The `hmac` digest needs
+[`cache.fill`][pashe.Cache.fill]`("user:{email:hmac}", email=...)`. The `hmac` digest needs
 the cache's `key_secret`.
 
 === "Sync"
@@ -70,7 +70,7 @@ the cache's `key_secret`.
     --8<-- "invalidation/digest_tags_async.py:show"
     ```
 
-See [`key_for`](caching/keys.md#digests-and-cachekey_for).
+See [`fill`](caching/keys.md#digests-and-cachefill).
 
 ## Invalidating on writes
 

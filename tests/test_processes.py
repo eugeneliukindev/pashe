@@ -60,7 +60,7 @@ async def test_invalidate_drops_the_result_for_every_process(new_process_cache: 
     drop_user = cached_function(new_process_cache(), Source(), ttl=60, key="user:{user_id}")
     await call(get_user, 1)
 
-    removed = await call(drop_user.invalidate, 1)
+    removed = await call(drop_user.delete, 1)
     await call(get_user, 1)
 
     assert removed

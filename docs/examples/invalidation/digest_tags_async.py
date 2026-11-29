@@ -12,7 +12,7 @@ async def get_user(email: str) -> dict[str, str]:
 
 
 async def on_user_changed(email: str) -> None:
-    await cache.invalidate_tags(cache.key_for("user:{email:hmac}", email=email))  # the tag as it is stored
+    await cache.invalidate_tags(cache.fill("user:{email:hmac}", email=email))  # the tag as it is stored
 
 
 # --8<-- [end:show]

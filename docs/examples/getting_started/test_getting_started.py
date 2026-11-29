@@ -14,11 +14,11 @@ async def test_a_cached_function_loads_once_and_its_methods_do_what_they_say(
     loads: list[tuple[object, ...]] = []
     monkeypatch.setattr(example, "load_user", recording_calls(example.load_user, loads))
 
-    await call(example.main)  # two calls, then refresh, set and invalidate
-    after_invalidate = await call(example.get_user, 1)
+    await call(example.main)  # two calls, then refresh, set and delete
+    after_delete = await call(example.get_user, 1)
 
-    assert loads == [(1,), (1,), (1,)]  # the first call, refresh, and the call after invalidate
-    assert after_invalidate == {"id": "1", "name": "Ann"}
+    assert loads == [(1,), (1,), (1,)]  # the first call, refresh, and the call after delete
+    assert after_delete == {"id": "1", "name": "Ann"}
 
 
 class _RecordsClose:

@@ -25,7 +25,7 @@ def main() -> None:
     # --8<-- [start:calls]
     get_users([1, 2, 3])  # loads the three
     get_users([2, 3, 4])  # loads only 4
-    get_users.invalidate(2)
-    get_users.invalidate(3)
+    get_users.delete(2)
+    get_users.delete(3)
     get_users([2, 3])  # loads both again
     # --8<-- [end:calls]

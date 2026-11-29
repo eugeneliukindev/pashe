@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Self, final, override
 from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
 from pashe._internal.async_.cache.batch_cache import AsyncBatchCache
-from pashe._internal.async_.cache.cached import AsyncCachedFunction, AsyncCachedValue
+from pashe._internal.async_.cache.cached import AsyncCachedFunction, AsyncCachedSlot
 from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunction
 from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
 from pashe._internal.async_.cache.storage import AsyncStorage
@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from types import TracebackType
 
     from pashe._internal.async_.cache.batch_cache import AsyncBatchFunction
-    from pashe._internal.async_.cache.cached import AsyncCachedFunctionDecorator, AsyncCachedValueDecorator
+    from pashe._internal.async_.cache.cached import AsyncCachedFunctionDecorator, AsyncCachedSlotDecorator
     from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunctionDecorator
     from pashe._internal.async_.tasks import AsyncDecorator
     from pashe.hooks import Hook
@@ -238,14 +238,14 @@ class AsyncCache:
 
         return decorator
 
-    def value(
+    def slot(
         self,
         *,
         ttl: TTL,
         key: str | None = None,
         tags: list[str] | tuple[str, ...] = (),
-    ) -> AsyncCachedValueDecorator:
-        """Keep values of yours that no function loads, as ``@cache.value(ttl=600)``.
+    ) -> AsyncCachedSlotDecorator:
+        """Keep values of yours that no function loads, as ``@cache.slot(ttl=600)``.
 
         For what one place writes and another reads later, such as a session, a one-time code or
         the result of a job: a miss is None, not a load. The function never runs: its parameters
@@ -257,7 +257,7 @@ class AsyncCache:
             tags: templates like key, as in ``@cache(...)``.
 
         Returns:
-            A decorator for a function of the side of the cache; it returns the AsyncCachedValue of the function.
+            A decorator for a function of the side of the cache; it returns the AsyncCachedSlot of the function.
 
         Raises:
             InvalidOptionsError: the options cannot work together.
@@ -266,9 +266,9 @@ class AsyncCache:
             >>> from pashe import AsyncCache
             >>> from pashe.backends import AsyncMemoryBackend
             >>> cache = AsyncCache(AsyncMemoryBackend())
-            >>> @cache.value(ttl=3600, key="session:{sid}", tags=["user:{user_id}"])
+            >>> @cache.slot(ttl=3600, key="session:{sid}", tags=["user:{user_id}"])
             ... async def session(sid: str, user_id: int) -> dict[str, str]:
-            ...     raise NotImplementedError  # the function of a value never runs
+            ...     raise NotImplementedError  # the function of a slot never runs
             >>> await session.set({"theme": "dark"}, "abc", 1)
             >>> await session.get("abc", 1)
             {'theme': 'dark'}
@@ -281,8 +281,8 @@ class AsyncCache:
         key_template = self._key_format.parse_key(key)
         tag_templates = self._key_format.parse_tags(tags)
 
-        def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> AsyncCachedValue[P, R]:
-            return AsyncCachedValue(
+        def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> AsyncCachedSlot[P, R]:
+            return AsyncCachedSlot(
                 function,
                 *self._keys_and_cache(function, policy, key_template=key_template, tag_templates=tag_templates),
             )
@@ -362,7 +362,7 @@ class AsyncCache:
 
         return decorator
 
-    def key_for(
+    def fill(
         self,
         template: str,
         /,
@@ -371,8 +371,8 @@ class AsyncCache:
     ) -> str:
         """Return template filled as the cache fills its keys and tags, with the same digests.
 
-        invalidate_tags takes tags as they are stored, so a tag with a digest, such as
-        ``"user:{email:hmac}"``, is made here.
+        The result has no prefix of the cache: a tag, such as ``"user:{email:hmac}"``, goes to
+        invalidate_tags as it is, and a key is found in the backend under the prefix.
 
         Args:
             template: a template, such as ``"user:{email:hmac}"``.
@@ -390,9 +390,9 @@ class AsyncCache:
             >>> from pashe import AsyncCache
             >>> from pashe.backends import AsyncMemoryBackend
             >>> cache = AsyncCache(AsyncMemoryBackend(), key_secret="a secret of sixteen bytes or more")
-            >>> cache.key_for("user:{email:hmac}", email="ada@example.com")
+            >>> cache.fill("user:{email:hmac}", email="ada@example.com")
             'user:...'
-            >>> cache.key_for("user:{email:hmac}", email="ada@example.com") == cache.key_for(
+            >>> cache.fill("user:{email:hmac}", email="ada@example.com") == cache.fill(
             ...     "user:{email:hmac}", email="ada@example.com"
             ... )
             True

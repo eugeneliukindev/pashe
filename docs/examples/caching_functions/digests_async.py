@@ -29,5 +29,5 @@ async def main() -> None:
     # --8<-- [start:calls]
     await search(Filters("coffee", {"red", "blue"}))
     await get_user("ada@example.com")
-    cache.key_for("user:{email:hmac}", email="ada@example.com")  # the key of that call, to find it
+    cache.fill("user:{email:hmac}", email="ada@example.com")  # the key of that call, to find it
     # --8<-- [end:calls]

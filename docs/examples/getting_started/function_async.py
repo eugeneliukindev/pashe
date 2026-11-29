@@ -25,5 +25,5 @@ async def main() -> None:
     user = {"id": "1", "name": "Ada"}
     await get_user.refresh(1)  # reload and store, whatever is stored
     await get_user.set(user, 1)  # store a value as the result of get_user(1), as right after saving it
-    await get_user.invalidate(1)  # drop the stored result
+    await get_user.delete(1)  # drop the stored result
     # --8<-- [end:methods]

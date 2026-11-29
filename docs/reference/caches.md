@@ -23,11 +23,11 @@ The async classes have the same methods as the sync ones, awaited.
     options:
       merge_init_into_class: false  # made by the cache, not by hand
 
-::: pashe.CachedValue
+::: pashe.CachedSlot
     options:
       merge_init_into_class: false  # made by the cache, not by hand
 
-::: pashe.AsyncCachedValue
+::: pashe.AsyncCachedSlot
     options:
       merge_init_into_class: false  # made by the cache, not by hand
 

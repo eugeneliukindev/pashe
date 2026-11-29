@@ -23,7 +23,7 @@ from pashe._internal.keys import (
 from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.prefixed import PrefixedBackend
 from pashe._internal.sync.cache.batch_cache import BatchCache
-from pashe._internal.sync.cache.cached import CachedFunction, CachedValue
+from pashe._internal.sync.cache.cached import CachedFunction, CachedSlot
 from pashe._internal.sync.cache.cached_batch import CachedBatchFunction
 from pashe._internal.sync.cache.function_cache import FunctionCache
 from pashe._internal.sync.cache.storage import Storage
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from types import TracebackType
 
     from pashe._internal.sync.cache.batch_cache import BatchFunction
-    from pashe._internal.sync.cache.cached import CachedFunctionDecorator, CachedValueDecorator
+    from pashe._internal.sync.cache.cached import CachedFunctionDecorator, CachedSlotDecorator
     from pashe._internal.sync.cache.cached_batch import CachedBatchFunctionDecorator
     from pashe._internal.sync.threads import Decorator
     from pashe.hooks import Hook
@@ -240,14 +240,14 @@ class Cache:
 
         return decorator
 
-    def value(
+    def slot(
         self,
         *,
         ttl: TTL,
         key: str | None = None,
         tags: list[str] | tuple[str, ...] = (),
-    ) -> CachedValueDecorator:
-        """Keep values of yours that no function loads, as ``@cache.value(ttl=600)``.
+    ) -> CachedSlotDecorator:
+        """Keep values of yours that no function loads, as ``@cache.slot(ttl=600)``.
 
         For what one place writes and another reads later, such as a session, a one-time code or
         the result of a job: a miss is None, not a load. The function never runs: its parameters
@@ -259,7 +259,7 @@ class Cache:
             tags: templates like key, as in ``@cache(...)``.
 
         Returns:
-            A decorator for a function of the side of the cache; it returns the CachedValue of the function.
+            A decorator for a function of the side of the cache; it returns the CachedSlot of the function.
 
         Raises:
             InvalidOptionsError: the options cannot work together.
@@ -268,9 +268,9 @@ class Cache:
             >>> from pashe import Cache
             >>> from pashe.backends import MemoryBackend
             >>> cache = Cache(MemoryBackend())
-            >>> @cache.value(ttl=3600, key="session:{sid}", tags=["user:{user_id}"])
+            >>> @cache.slot(ttl=3600, key="session:{sid}", tags=["user:{user_id}"])
             ... def session(sid: str, user_id: int) -> dict[str, str]:
-            ...     raise NotImplementedError  # the function of a value never runs
+            ...     raise NotImplementedError  # the function of a slot never runs
             >>> session.set({"theme": "dark"}, "abc", 1)
             >>> session.get("abc", 1)
             {'theme': 'dark'}
@@ -283,8 +283,8 @@ class Cache:
         key_template = self._key_format.parse_key(key)
         tag_templates = self._key_format.parse_tags(tags)
 
-        def decorator[**P, R](function: Callable[P, R], /) -> CachedValue[P, R]:
-            return CachedValue(
+        def decorator[**P, R](function: Callable[P, R], /) -> CachedSlot[P, R]:
+            return CachedSlot(
                 function,
                 *self._keys_and_cache(function, policy, key_template=key_template, tag_templates=tag_templates),
             )
@@ -364,7 +364,7 @@ class Cache:
 
         return decorator
 
-    def key_for(
+    def fill(
         self,
         template: str,
         /,
@@ -373,8 +373,8 @@ class Cache:
     ) -> str:
         """Return template filled as the cache fills its keys and tags, with the same digests.
 
-        invalidate_tags takes tags as they are stored, so a tag with a digest, such as
-        ``"user:{email:hmac}"``, is made here.
+        The result has no prefix of the cache: a tag, such as ``"user:{email:hmac}"``, goes to
+        invalidate_tags as it is, and a key is found in the backend under the prefix.
 
         Args:
             template: a template, such as ``"user:{email:hmac}"``.
@@ -392,9 +392,9 @@ class Cache:
             >>> from pashe import Cache
             >>> from pashe.backends import MemoryBackend
             >>> cache = Cache(MemoryBackend(), key_secret="a secret of sixteen bytes or more")
-            >>> cache.key_for("user:{email:hmac}", email="ada@example.com")
+            >>> cache.fill("user:{email:hmac}", email="ada@example.com")
             'user:...'
-            >>> cache.key_for("user:{email:hmac}", email="ada@example.com") == cache.key_for(
+            >>> cache.fill("user:{email:hmac}", email="ada@example.com") == cache.fill(
             ...     "user:{email:hmac}", email="ada@example.com"
             ... )
             True

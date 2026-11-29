@@ -12,10 +12,10 @@ if TYPE_CHECKING:
     from pashe._internal.sync.cache.function_cache import FunctionCache, Load
 
 
-class CachedValue[**P, R]:
+class CachedSlot[**P, R]:
     """A place in the cache for values of yours, found by the arguments of a function that never runs.
 
-    ``@cache.value(...)`` makes it of a function with no body to run: its parameters fill the
+    ``@cache.slot(...)`` makes it of a function with no body to run: its parameters fill the
     templates of the key and the tags, and its return annotation says what a value decodes as.
     A method can be one too; ``self`` and ``cls`` are left out of the default key.
 
@@ -23,9 +23,9 @@ class CachedValue[**P, R]:
         >>> from pashe import Cache
         >>> from pashe.backends import MemoryBackend
         >>> cache = Cache(MemoryBackend())
-        >>> @cache.value(ttl=600, key="otp:{email}")
+        >>> @cache.slot(ttl=600, key="otp:{email}")
         ... def login_code(email: str) -> str:
-        ...     raise NotImplementedError  # the function of a value never runs
+        ...     raise NotImplementedError  # the function of a slot never runs
         >>> login_code.set("482913", "ada@example.com")
         >>> login_code.get("ada@example.com")
         '482913'
@@ -73,9 +73,9 @@ class CachedValue[**P, R]:
             >>> from pashe import Cache
             >>> from pashe.backends import MemoryBackend
             >>> cache = Cache(MemoryBackend())
-            >>> @cache.value(ttl=600, key="otp:{email}")
+            >>> @cache.slot(ttl=600, key="otp:{email}")
             ... def login_code(email: str) -> str:
-            ...     raise NotImplementedError  # the function of a value never runs
+            ...     raise NotImplementedError  # the function of a slot never runs
             >>> login_code.get("ada@example.com") is None
             True
         """
@@ -105,16 +105,16 @@ class CachedValue[**P, R]:
             >>> from pashe import Cache
             >>> from pashe.backends import MemoryBackend
             >>> cache = Cache(MemoryBackend())
-            >>> @cache.value(ttl=600, key="otp:{email}")
+            >>> @cache.slot(ttl=600, key="otp:{email}")
             ... def login_code(email: str) -> str:
-            ...     raise NotImplementedError  # the function of a value never runs
+            ...     raise NotImplementedError  # the function of a slot never runs
             >>> login_code.set("482913", "ada@example.com")
         """
         key, tags, _ = self._bind(args, kwargs)
         self._function_cache.set(key, tags, value)
 
-    def invalidate(self, *args: P.args, **kwargs: P.kwargs) -> bool:
-        """Drop the stored value of the call.
+    def delete(self, *args: P.args, **kwargs: P.kwargs) -> bool:
+        """Delete the stored value of the call from the backend.
 
         Args:
             *args: the arguments of the function.
@@ -130,11 +130,11 @@ class CachedValue[**P, R]:
             >>> from pashe import Cache
             >>> from pashe.backends import MemoryBackend
             >>> cache = Cache(MemoryBackend())
-            >>> @cache.value(ttl=600, key="otp:{email}")
+            >>> @cache.slot(ttl=600, key="otp:{email}")
             ... def login_code(email: str) -> str:
-            ...     raise NotImplementedError  # the function of a value never runs
+            ...     raise NotImplementedError  # the function of a slot never runs
             >>> login_code.set("482913", "ada@example.com")
-            >>> login_code.invalidate("ada@example.com"), login_code.invalidate("ada@example.com")
+            >>> login_code.delete("ada@example.com"), login_code.delete("ada@example.com")
             (True, False)
         """
         return self._function_cache.delete(self._bind(args, kwargs)[0])
@@ -149,10 +149,10 @@ class CachedValue[**P, R]:
 
     @overload
     def __get__[S, **Q](
-        self: CachedValue[Concatenate[S, Q], R],
+        self: CachedSlot[Concatenate[S, Q], R],
         instance: S,
         owner: type[object],
-    ) -> CachedValue[Q, R]: ...
+    ) -> CachedSlot[Q, R]: ...
 
     def __get__(self, instance: object, owner: type[object]) -> object:
         """Bind a method to its instance, as a function would be."""
@@ -173,10 +173,10 @@ class CachedValue[**P, R]:
 
 
 @final
-class CachedFunction[**P, R](CachedValue[P, R]):
+class CachedFunction[**P, R](CachedSlot[P, R]):
     """A function whose results are cached: call it as the function.
 
-    It is the CachedValue of a function that loads: ``get``, ``set`` and ``invalidate`` find the entry by the
+    It is the CachedSlot of a function that loads: ``get``, ``set`` and ``delete`` find the entry by the
     same arguments, and ``refresh`` loads it again. A method can be cached too; ``self`` and
     ``cls`` are left out of the default key, so name the instance in the template when the
     result depends on it, such as ``"user:{self.id}"``.
@@ -190,7 +190,7 @@ class CachedFunction[**P, R](CachedValue[P, R]):
         ...     return {"id": user_id}
         >>> get_user(1)
         {'id': 1}
-        >>> get_user.invalidate(1)
+        >>> get_user.delete(1)
         True
     """
 
@@ -274,9 +274,9 @@ class CachedFunctionDecorator(Protocol):
         ...
 
 
-class CachedValueDecorator(Protocol):
-    """What ``@cache.value(...)`` returns: a decorator that makes a value set by hand of a function."""
+class CachedSlotDecorator(Protocol):
+    """What ``@cache.slot(...)`` returns: a decorator that makes a value set by hand of a function."""
 
-    def __call__[**P, R](self, function: Callable[P, R], /) -> CachedValue[P, R]:
+    def __call__[**P, R](self, function: Callable[P, R], /) -> CachedSlot[P, R]:
         """Make function a value: its signature gives the key, its body never runs."""
         ...

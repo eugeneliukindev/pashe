@@ -74,8 +74,8 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
         keys_and_tags = {item: self._keys.key_and_tags((item,), {}) for item in items}
         return await self._batch_cache.get_or_load_many(keys_and_tags, self._function)
 
-    async def invalidate(self, item: K, /) -> bool:
-        """Drop the cached result of item.
+    async def delete(self, item: K, /) -> bool:
+        """Delete the cached result of item from the backend.
 
         Args:
             item: the item.
@@ -92,7 +92,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             ...     return {user_id: {"id": user_id} for user_id in user_ids if user_id > 0}
             >>> await get_users([1])
             {1: {'id': 1}}
-            >>> await get_users.invalidate(1)
+            >>> await get_users.delete(1)
             True
         """
         return await self._batch_cache.delete(self._keys.key((item,), {}))

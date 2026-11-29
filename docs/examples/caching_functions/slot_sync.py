@@ -5,7 +5,7 @@ from pashe.backends import MemoryBackend
 cache = Cache(MemoryBackend())
 
 
-@cache.value(ttl=600, key="otp:{email}")
+@cache.slot(ttl=600, key="otp:{email}")
 def login_code(email: str) -> str:
     raise NotImplementedError  # never runs: the signature finds the value, the annotation types it
 
@@ -21,7 +21,7 @@ def check_code(
     code = login_code.get(email)  # another process checks: None once it expired
     if code != entered:
         return False
-    login_code.invalidate(email)  # a one-time code
+    login_code.delete(email)  # a one-time code
     return True
 
 

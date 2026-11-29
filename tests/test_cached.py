@@ -42,7 +42,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
     from pathlib import Path
 
-    from pashe import AsyncCachedFunction, AsyncCachedValue, CachedFunction, CachedValue
+    from pashe import AsyncCachedFunction, AsyncCachedSlot, CachedFunction, CachedSlot
     from pashe.codecs import Codec
     from pashe.hooks import Failure, Outcome
     from tests.harness.helpers import Clock, EitherCache, NewCache, Side
@@ -146,7 +146,7 @@ async def test_a_result_too_large_for_the_backend_answers_and_is_reported(side: 
     assert [(failure.operation, type(failure.error)) for failure in failures] == [(Operation.SET, ValueTooLargeError)]
 
 
-# set, refresh and invalidate
+# set, refresh and delete
 
 
 async def test_set_stores_a_result_without_loading(new_process_cache: NewCache) -> None:
@@ -179,7 +179,7 @@ async def test_a_refresh_after_a_change_by_hand_stores_what_it_loaded(new_proces
     source = Source()
     get_user = cached_function(cache, source, ttl=60)
     await call(get_user, 1)
-    await call(get_user.invalidate, 2)
+    await call(get_user.delete, 2)
     source.version = 3
 
     await call(get_user.refresh, 1)
@@ -207,7 +207,7 @@ async def test_invalidate_drops_the_result(new_process_cache: NewCache) -> None:
     get_user = cached_function(cache, source, ttl=60)
     await call(get_user, 1)
 
-    removed = await call(get_user.invalidate, 1)
+    removed = await call(get_user.delete, 1)
 
     assert removed
     await call(get_user, 1)
@@ -218,7 +218,7 @@ async def test_invalidate_of_a_missing_result_answers_false(new_process_cache: N
     cache = new_process_cache()
     get_user = cached_function(cache, Source(), ttl=60)
 
-    removed = await call(get_user.invalidate, 1)
+    removed = await call(get_user.delete, 1)
 
     assert not removed
 
@@ -370,9 +370,9 @@ def _login_code(
     cache: EitherCache,
     side: Side,
     **options: object,
-) -> CachedValue[[str, int], str] | AsyncCachedValue[[str, int], str]:
+) -> CachedSlot[[str, int], str] | AsyncCachedSlot[[str, int], str]:
     """Return a value of the side: the one-time code of an email, tagged with its user."""
-    declare = cache.value(ttl=600, key="otp:{email}", tags=["user:{user_id}"], **options)
+    declare = cache.slot(ttl=600, key="otp:{email}", tags=["user:{user_id}"], **options)
 
     def login_code(email: str, user_id: int) -> str:
         raise NotImplementedError
@@ -409,7 +409,7 @@ async def test_a_value_is_dropped_by_invalidate_and_by_its_tags(side: Side, new_
     await call(code.set, "1", "ada@example.com", 1)
     await call(code.set, "2", "bob@example.com", 2)
 
-    removed = await call(code.invalidate, "ada@example.com", 1)
+    removed = await call(code.delete, "ada@example.com", 1)
     await call(cache.invalidate_tags, "user:2")
 
     assert removed
@@ -855,7 +855,7 @@ async def test_a_load_that_started_before_invalidate_is_neither_shared_nor_store
     before = asyncio.create_task(get_version(1))
     await loading.wait()  # it read version 1
     version = 2
-    await get_version.invalidate(1)
+    await get_version.delete(1)
     after = await get_version(1)
 
     assert (await before, after, await get_version(1)) == (1, 2, 2)
@@ -1064,7 +1064,7 @@ def test_the_fallback_answers_a_tagged_result_whose_write_failed() -> None:
     source = Source()
     get_user = cached_function(cache, source, ttl=60, tags=["users"])
     get_user(1)  # the tag is known to the backend from now on
-    get_user.invalidate(1)
+    get_user.delete(1)
     backend.writes_broken = True
 
     get_user(1)  # loads, and keeps the result in the fallback
@@ -1231,7 +1231,7 @@ async def test_methods_are_cached_without_self_in_the_key() -> None:
     await Users().get(1)
 
     assert loads == 1
-    assert await Users().get.invalidate(1)
+    assert await Users().get.delete(1)
 
 
 async def test_a_parameter_named_cls_is_a_part_of_the_key() -> None:

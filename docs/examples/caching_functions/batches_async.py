@@ -25,7 +25,7 @@ async def main() -> None:
     # --8<-- [start:calls]
     await get_users([1, 2, 3])  # loads the three
     await get_users([2, 3, 4])  # loads only 4
-    await get_users.invalidate(2)
-    await get_users.invalidate(3)
+    await get_users.delete(2)
+    await get_users.delete(3)
     await get_users([2, 3])  # loads both again
     # --8<-- [end:calls]

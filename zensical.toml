@@ -22,7 +22,7 @@ nav = [
         { "TTL" = "guides/caching/ttl.md" },
         { "Types" = "guides/caching/types.md" },
         { "Batches" = "guides/caching/batches.md" },
-        { "Values no function loads" = "guides/caching/value.md" },
+        { "Slots: values no function loads" = "guides/caching/slot.md" },
     ] },
     { "Tags and invalidation" = "guides/tags.md" },
     { "Stale results" = "guides/stale.md" },
@@ -205,7 +205,7 @@ show_symbol_type_heading = true
 show_symbol_type_toc = true
 signature_crossrefs = true
 summary = true  # a class opens with a table of its methods
-parameter_headings = true  # a guide links a parameter, [`ttl`][pashe.Cache.value(ttl)], instead of retelling it
+parameter_headings = true  # a guide links a parameter, [`ttl`][pashe.Cache.slot(ttl)], instead of retelling it
 backlinks = "tree"  # each object lists the guides that link it
 scoped_crossrefs = true
 

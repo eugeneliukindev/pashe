@@ -8,7 +8,7 @@ from pashe import (
     Cache,
     CachedBatchFunction,
     CachedFunction,
-    CachedValue,
+    CachedSlot,
     Locks,
     RateLimiter,
 )
@@ -26,7 +26,7 @@ def get_name(user_id: int) -> str:
     return str(user_id)
 
 
-@cache.value(ttl=60)
+@cache.slot(ttl=60)
 def get_rate(currency: str) -> float:
     return len(currency)
 
@@ -56,7 +56,7 @@ def login(user_id: int) -> bool:
 cached: CachedFunction[[int], str] = get_name
 unbound: CachedFunction[[Users, int], str] = Users.name
 bound: CachedFunction[[int], str] = Users().name
-value: CachedValue[[str], float] = get_rate
+value: CachedSlot[[str], float] = get_rate
 batch: CachedBatchFunction[int, str] = get_names
 
 
@@ -66,7 +66,7 @@ def check() -> None:
     assert_type(get_name.get(1), str | None)
     assert_type(get_name.refresh(1), str)
     assert_type(get_name.set("Ann", 1), None)
-    assert_type(get_name.invalidate(1), bool)
+    assert_type(get_name.delete(1), bool)
     get_name("1")  # type: ignore[arg-type]  # the arguments of the function, checked
 
     # a bound method takes the arguments after self
@@ -78,7 +78,7 @@ def check() -> None:
 
     # a batch takes the items and answers a dict of each
     assert_type(get_names([1, 2]), dict[int, str])
-    assert_type(get_names.invalidate(1), bool)
+    assert_type(get_names.delete(1), bool)
 
     # the locks and the limits keep the signature of what they decorate
     assert_type(charge(1), str)

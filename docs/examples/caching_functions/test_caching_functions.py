@@ -76,7 +76,7 @@ async def test_a_write_that_invalidates_makes_the_next_read_load(side: str) -> N
 
 @pytest.mark.parametrize("side", ["sync", "async"])
 async def test_a_one_time_code_checks_once(side: str) -> None:
-    example = importlib.import_module(f"examples.caching_functions.value_{side}")
+    example = importlib.import_module(f"examples.caching_functions.slot_{side}")
     await call(example.send_code, "ada@example.com")
 
     first = await call(example.check_code, "ada@example.com", "482913")

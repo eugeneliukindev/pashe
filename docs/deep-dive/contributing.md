@@ -101,7 +101,7 @@ letters stand for. Pick the letter for what the type means, not for where it app
 | `S`, `**Q` | only in `__get__`: the instance a method binds to, and the parameters left after it, as `P` is the class's | `__get__[S, **Q]` |
 | `T` | any type the code passes along and knows nothing of | `Codec.decode[T]` |
 
-There's no `V`: "value" is what `@cache.value` keeps, as the [glossary](../glossary.md) says. A new
+There's no `V`: "value" is what a `@cache.slot` keeps, as the [glossary](../glossary.md) says. A new
 type parameter takes a letter from this table, or adds a row to it first.
 
 ## Tests
