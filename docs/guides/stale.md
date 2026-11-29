@@ -123,6 +123,22 @@ background for the calls after it. You need to set both: pashe refuses one witho
 <div class="pashe-timeline__fresh" data-start="the load ends"><b>stored</b><br>for the next calls</div>
 </div>
 
+## A load that hangs
+
+`if_slow` answers a slow call, but the load still runs to its end. A source that hangs holds a
+task, and a slot of `max_loads`, for as long as it hangs. Give the load a hard limit with
+[`load_timeout`][pashe.AsyncCache.__call__(load_timeout)]:
+
+```python
+@cache(ttl=60, load_timeout=2, stale=Stale(if_error=600))
+async def get_quote(symbol: str) -> Quote: ...
+```
+
+A load past it is cancelled and raises [`LoadTimeoutError`][pashe.errors.LoadTimeoutError], with
+the `key` and the `load_timeout` as its fields. `Stale(if_error=...)` answers it as any other error
+of the load. Only `AsyncCache` takes it: a `def` load can't be stopped from outside its thread, so
+`Cache` refuses a `load_timeout`.
+
 ## How long the backend keeps a result
 
 A result is fresh for `ttl`. The backend keeps it longer, by the longest window of `Stale`, so

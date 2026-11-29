@@ -8,6 +8,7 @@ import pytest
 
 from pashe.errors import (
     CircuitOpenError,
+    LoadTimeoutError,
     LockLoss,
     LockLostError,
     LockTimeoutError,
@@ -25,6 +26,7 @@ from pashe.errors import (
         NotFoundError("user:1"),
         LockLostError("report", LockLoss.EXPIRED),
         LockTimeoutError("report", 5.0),
+        LoadTimeoutError("user:1", 2.0),
         CircuitOpenError(3),
         OverloadedError(),
         ValueTooLargeError(2048, 1024),

@@ -15,7 +15,7 @@ from pashe._internal.async_.cache.entries import AsyncEntries
 from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
 from pashe._internal.async_.cache.storage import AsyncStorage
 from pashe._internal.async_.locks.locking import AsyncLoadLocks
-from pashe._internal.async_.tasks import AsyncBackgroundTasks, validate_async
+from pashe._internal.async_.tasks import AsyncBackgroundTasks, acheck_load_timeout, validate_async
 from pashe._internal.cache.call import CallReporter
 from pashe._internal.cache.entry import EntryFormat
 from pashe._internal.cache.policy import Policy
@@ -45,7 +45,7 @@ if TYPE_CHECKING:
     from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunctionDecorator
     from pashe._internal.async_.tasks import AsyncDecorator
     from pashe.hooks import Hook
-    from pashe.options import TTL
+    from pashe.options import TTL, Duration
 
 
 @final
@@ -171,6 +171,7 @@ class AsyncCache:
         stampede: Stampede = Stampede(),
         negative: Negative = Negative(),
         store: Store = Store(),
+        load_timeout: Duration = 0,
     ) -> AsyncCachedFunctionDecorator:
         """Cache the results of a function, as ``@cache(ttl=60)``.
 
@@ -197,6 +198,9 @@ class AsyncCache:
             negative: errors of the function that mean "there is no such data", kept as the answer for a
                 while; by default Negative() keeps none.
             store: which loaded results are stored; by default every one.
+            load_timeout: the longest a load may run, seconds or a timedelta; past it the load is
+                cancelled and raises LoadTimeoutError, which Stale.if_error may answer. 0 sets no
+                limit. Cache refuses one: a def load cannot be stopped in its thread.
 
         Returns:
             A decorator for a function of the side of the cache; it returns the cached function.
@@ -222,7 +226,9 @@ class AsyncCache:
             negative=negative,
             store=store,
             clock=self._clock,
+            load_timeout=load_timeout,
         )
+        acheck_load_timeout(policy.load_timeout)
         if stampede.lock_for and not self._backend.shared_by_processes:
             msg = (
                 "Stampede.lock_for locks a load across processes, but the backend lives in this process "
@@ -301,6 +307,7 @@ class AsyncCache:
         stale: Stale = Stale(),
         stampede: Stampede = Stampede(),
         store: Store = Store(),
+        load_timeout: Duration = 0,
     ) -> AsyncCachedBatchFunctionDecorator:
         """Cache the results of a batch function ``f(items: list[K]) -> dict[K, R]`` per item.
 
@@ -320,6 +327,7 @@ class AsyncCache:
                 this cache. A batch shares no loads and reloads nothing in the background: lock_for and
                 revalidate_before are refused, share_loads unused.
             store: as in ``@cache(...)``; slower_than is of the load of the whole batch.
+            load_timeout: as in ``@cache(...)``, for the load of the whole batch.
 
         Returns:
             A decorator for a batch function of the side of the cache; it returns the cached batch
@@ -345,7 +353,9 @@ class AsyncCache:
             stampede=stampede,
             store=store,
             clock=self._clock,
+            load_timeout=load_timeout,
         )
+        acheck_load_timeout(policy.load_timeout)
 
         key_template = self._key_format.parse_key(key)
         tag_templates = self._key_format.parse_tags(tags)
@@ -378,6 +388,7 @@ class AsyncCache:
         stampede: Stampede = Stampede(),
         negative: Negative = Negative(),
         store: Store = Store(),
+        load_timeout: Duration = 0,
     ) -> AsyncEntries[R]:
         """Keep values found by keys of yours, as ``users = cache.entries("users", User, ttl=60)``.
 
@@ -394,6 +405,7 @@ class AsyncCache:
             stampede: as in ``@cache(...)``.
             negative: as in ``@cache(...)``.
             store: as in ``@cache(...)``.
+            load_timeout: as in ``@cache(...)``.
 
         Returns:
             The entries.
@@ -419,7 +431,9 @@ class AsyncCache:
             negative=negative,
             store=store,
             clock=self._clock,
+            load_timeout=load_timeout,
         )
+        acheck_load_timeout(policy.load_timeout)
         entry_format, reporter = self._format_and_reporter(name, policy, value_type)
         function_cache = AsyncFunctionCache[R](
             policy,

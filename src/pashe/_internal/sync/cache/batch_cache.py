@@ -2,11 +2,12 @@
 # src/pashe/_internal/async_/cache/batch_cache.py
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.call import Stopwatch, in_no_cache
-from pashe._internal.sync.threads import LoadLimit
+from pashe._internal.sync.threads import LoadLimit, load_within
 from pashe.hooks import CacheStatus, Failure, Operation
 
 if TYPE_CHECKING:
@@ -84,7 +85,8 @@ class BatchCache[K: Hashable, R]:
         stopwatch = Stopwatch()
         try:
             with self._load_limit.slot(wait=True), stopwatch:
-                loaded = load([pending.item for pending in missing])
+                items = [pending.item for pending in missing]
+                loaded = load_within(self._policy.load_timeout, functools.partial(load, items), "")
         except Exception as error:
             if not self._answer_stale(missing, error, load_seconds=stopwatch.seconds):
                 raise

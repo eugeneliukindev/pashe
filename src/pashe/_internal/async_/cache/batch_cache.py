@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.async_.tasks import AsyncLoadLimit
+from pashe._internal.async_.tasks import AsyncLoadLimit, aload_within
 from pashe._internal.cache.call import Stopwatch, in_no_cache
 from pashe.hooks import CacheStatus, Failure, Operation
 
@@ -83,7 +84,8 @@ class AsyncBatchCache[K: Hashable, R]:
         try:
             async with self._load_limit.slot(wait=True):
                 with stopwatch:
-                    loaded = await load([pending.item for pending in missing])
+                    items = [pending.item for pending in missing]
+                    loaded = await aload_within(self._policy.load_timeout, functools.partial(load, items), "")
         except Exception as error:
             if not self._answer_stale(missing, error, load_seconds=stopwatch.seconds):
                 raise

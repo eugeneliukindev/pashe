@@ -20,7 +20,14 @@ from pashe import AsyncCache, AsyncRateLimiter, Cache, Locks, RateLimiter
 from pashe.backends import AsyncMemoryBackend, MemoryBackend, SQLiteBackend
 from pashe.compressors import Compressor, GzipCompressor
 from pashe.contrib.msgspec import MsgspecJsonCodec
-from pashe.errors import BackendError, InvalidOptionsError, NotFoundError, OneProcessWarning, ValueTooLargeError
+from pashe.errors import (
+    BackendError,
+    InvalidOptionsError,
+    LoadTimeoutError,
+    NotFoundError,
+    OneProcessWarning,
+    ValueTooLargeError,
+)
 from pashe.hooks import CacheStatus, LoggingHook, Operation
 from pashe.invalidation import Backoff
 from pashe.options import Fallback, Negative, Stale, Stampede, Store
@@ -769,6 +776,67 @@ async def test_revalidate_early_reloads_a_fresh_result_as_xfetch_says(side: Side
 
     assert user["version"] == 1
     assert source.calls == 1 + reloads
+
+
+# A hard limit of a load
+
+
+async def test_a_load_past_its_load_timeout_is_cancelled() -> None:
+    cache = AsyncCache(AsyncMemoryBackend())
+    cancelled = asyncio.Event()
+
+    @cache(ttl=60, load_timeout=0.01)
+    async def get_user(user_id: int) -> int:
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return user_id
+
+    with pytest.raises(LoadTimeoutError) as raised:
+        await get_user(1)
+
+    assert cancelled.is_set()
+    assert raised.value.load_timeout == 0.01
+    await cache.aclose()
+
+
+async def test_a_load_past_its_load_timeout_answers_stale_if_error(clock: Clock) -> None:
+    cache = AsyncCache(AsyncMemoryBackend(), clock=clock)
+    slow = False
+
+    @cache(ttl=60, load_timeout=0.01, stale=Stale(if_error=600))
+    async def get_user(user_id: int) -> int:
+        if slow:
+            await asyncio.sleep(10)
+        return user_id
+
+    await get_user(1)
+    clock.now += 61
+    slow = True
+
+    assert await get_user(1) == 1
+    await cache.aclose()
+
+
+async def test_a_timeout_error_of_the_load_itself_passes_as_it_is() -> None:
+    cache = AsyncCache(AsyncMemoryBackend())
+
+    @cache(ttl=60, load_timeout=10)
+    async def get_user(user_id: int) -> int:
+        raise TimeoutError(user_id)
+
+    with pytest.raises(TimeoutError) as raised:
+        await get_user(1)
+
+    assert not isinstance(raised.value, LoadTimeoutError)
+    await cache.aclose()
+
+
+def test_a_sync_cache_refuses_a_load_timeout() -> None:
+    with pytest.raises(InvalidOptionsError, match="cannot be stopped in its thread"):
+        Cache(MemoryBackend())(ttl=60, load_timeout=1)
 
 
 @pytest.mark.no_leaks(threads=False, blocking_threshold=LOOP_BLOCK_SECONDS)

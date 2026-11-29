@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, Protocol, final
 
 from pashe._internal.backoff import Backoff, Retries
 from pashe._internal.checks import is_async
-from pashe.errors import OverloadedError
+from pashe.errors import InvalidOptionsError, OverloadedError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Hashable
@@ -204,6 +204,18 @@ def validate_sync(
 
 def shield[T](value: T) -> T:
     return value
+
+
+def check_load_timeout(load_timeout: float) -> None:
+    """A thread cannot be stopped from outside it: a def load runs to its end, so load_timeout is refused."""
+    if load_timeout:
+        msg = f"load_timeout is {load_timeout:g}: a def load cannot be stopped in its thread; AsyncCache cancels its loads"
+        raise InvalidOptionsError(msg)
+
+
+def load_within[T](load_timeout: float, load: Callable[[], T], key: str) -> T:  # noqa: ARG001 - the call of the async side
+    """Load called: check_load_timeout refused any load_timeout of this side, and key names no error."""
+    return load()
 
 
 @final

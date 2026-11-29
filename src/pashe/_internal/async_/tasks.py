@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, Protocol, final
 
 from pashe._internal.backoff import Backoff, Retries
 from pashe._internal.checks import is_async
-from pashe.errors import OverloadedError
+from pashe.errors import LoadTimeoutError, OverloadedError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Hashable
@@ -189,6 +189,24 @@ def validate_async(
         twin = type(owner).__name__.removeprefix("Async")
         msg = f"{getattr(function, '__qualname__', function)} is not async: {action} it with {twin}"
         raise TypeError(msg)
+
+
+def acheck_load_timeout(load_timeout: float) -> None:
+    """Every load_timeout works on this side: a task past it is cancelled."""
+
+
+async def aload_within[T](load_timeout: float, load: Callable[[], Awaitable[T]], key: str) -> T:
+    """The result of load, cancelled past load_timeout seconds, 0 for none, as LoadTimeoutError of key."""
+    if not load_timeout:
+        return await load()
+    deadline = asyncio.timeout(load_timeout)
+    try:
+        async with deadline:
+            return await load()
+    except TimeoutError as error:
+        if not deadline.expired():  # a TimeoutError of load itself
+            raise
+        raise LoadTimeoutError(key, load_timeout) from error
 
 
 class _LeaderLeft(Exception):  # noqa: N818 - not an error: tells a waiter to load itself

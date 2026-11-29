@@ -178,6 +178,39 @@ class LockTimeoutError(PasheError, TimeoutError):
         return f"the lock {self.key!r} stayed busy for {self.timeout}s"
 
 
+class LoadTimeoutError(PasheError, TimeoutError):
+    """A load of a cached function ran past its load_timeout, and was cancelled.
+
+    Attributes:
+        key: the key of the call, without the prefix of the cache; "" for a batch.
+        load_timeout: the seconds the load could run.
+
+    Examples:
+        >>> from pashe.errors import LoadTimeoutError
+        >>> print(LoadTimeoutError("user:1", 2.0))
+        the load of 'user:1' ran past its load_timeout of 2.0s
+    """
+
+    key: str
+    load_timeout: float
+
+    def __init__(self, key: str, load_timeout: float) -> None:
+        """Create the error.
+
+        Args:
+            key: the key of the call.
+            load_timeout: the seconds the load could run.
+        """
+        super().__init__(key, load_timeout)  # the arguments, as in LockTimeoutError
+
+        self.key = key
+        self.load_timeout = load_timeout
+
+    @override
+    def __str__(self) -> str:
+        return f"the load of {self.key!r} ran past its load_timeout of {self.load_timeout}s"
+
+
 class LockLoss(enum.StrEnum):
     """Why a held lock was lost."""
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, NamedTuple, Self, final
 
 from pashe._internal.cache.call import Answer
-from pashe._internal.checks import duration_seconds, parse_ttl, validate_type
+from pashe._internal.checks import duration_seconds, parse_seconds, parse_ttl, validate_type
 from pashe.errors import InvalidOptionsError, NotFoundError, OverloadedError
 from pashe.hooks import CacheStatus
 from pashe.options import Negative, Stale, Stampede, Store
@@ -30,6 +30,7 @@ class Policy:
     stampede: Stampede
     negative: Negative
     store: Store
+    load_timeout: float  # seconds a load may run; 0 for no limit
 
     clock: Callable[[], float]
 
@@ -43,6 +44,7 @@ class Policy:
         negative: Negative,
         store: Store,
         clock: Callable[[], float],
+        load_timeout: Duration = 0,
     ) -> Self:
         """The options a user gave a cached function, with the names of its arguments."""
         ttl = parse_ttl("ttl", ttl, _TTL_MEANING)
@@ -57,6 +59,7 @@ class Policy:
             stampede=stampede,
             negative=negative,
             store=store,
+            load_timeout=parse_seconds("load_timeout", load_timeout, "0 is no limit, more cancels a load past it"),
             clock=clock,
         )
         if ttl == 0 and policy.stale_seconds == 0:  # a function as ttl is never 0
@@ -81,12 +84,21 @@ class Policy:
         stampede: Stampede,
         store: Store,
         clock: Callable[[], float],
+        load_timeout: Duration = 0,
     ) -> Self:
         """The options of a batch function.
 
         It keeps no "not found", shares no loads and reloads nothing in the background.
         """
-        policy = cls.of(ttl=ttl, stale=stale, stampede=stampede, negative=Negative(), store=store, clock=clock)
+        policy = cls.of(
+            ttl=ttl,
+            stale=stale,
+            stampede=stampede,
+            negative=Negative(),
+            store=store,
+            clock=clock,
+            load_timeout=load_timeout,
+        )
         refused = [
             name
             for name, given in (

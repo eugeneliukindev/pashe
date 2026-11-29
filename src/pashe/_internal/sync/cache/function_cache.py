@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.call import Answer, Call, Stopwatch, in_no_cache
 from pashe._internal.sync.cache.revalidation import Revalidation
-from pashe._internal.sync.threads import LoadLimit, SharedLoads
+from pashe._internal.sync.threads import LoadLimit, SharedLoads, load_within
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Operation
 
@@ -182,7 +182,7 @@ class FunctionCache[R]:
     ) -> R:
         """A stale result that can answer skips a full limit of loads."""
         with self._load_limit.slot(wait=not has_stale_answer), call.stopwatch:
-            return load()
+            return load_within(self._policy.load_timeout, load, call.key)
 
     def _load_and_store(
         self,

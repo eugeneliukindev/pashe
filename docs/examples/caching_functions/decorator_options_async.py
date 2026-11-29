@@ -60,6 +60,7 @@ store = Store(
     stampede=stampede,  # how the loads of a key are shared
     negative=negative,  # which errors are kept as answers
     store=store,  # which results are stored
+    load_timeout=5,  # cancel a load past it
 )
 async def get_user(user_id: int) -> User:
     return User(id=user_id, active=True)  # your query to the database

@@ -4,7 +4,7 @@ import functools
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.async_.cache.revalidation import AsyncRevalidation
-from pashe._internal.async_.tasks import AsyncLoadLimit, AsyncSharedLoads
+from pashe._internal.async_.tasks import AsyncLoadLimit, AsyncSharedLoads, aload_within
 from pashe._internal.cache.call import Answer, Call, Stopwatch, in_no_cache
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Operation
@@ -181,7 +181,7 @@ class AsyncFunctionCache[R]:
         """A stale result that can answer skips a full limit of loads."""
         async with self._load_limit.slot(wait=not has_stale_answer):
             with call.stopwatch:
-                return await load()
+                return await aload_within(self._policy.load_timeout, load, call.key)
 
     async def _load_and_store(
         self,
