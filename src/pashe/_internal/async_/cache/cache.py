@@ -34,7 +34,7 @@ from pashe.codecs import Codec, JsonCodec
 from pashe.compressors import Compressor, NoOpCompressor
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
 from pashe.hooks import Failure, Operation
-from pashe.options import Fallback, Negative, Stale, Stampede, Store
+from pashe.options import Fallback, Invalidation, Negative, Stale, Stampede, Store
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Hashable
@@ -484,11 +484,13 @@ class AsyncCache:
         validate_type("template", template, str)
         return self._key_format.parse_template(template).render(args, kwargs)
 
-    async def invalidate_tags(self, *tags: str) -> None:
+    async def invalidate_tags(self, *tags: str, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make every result stored with one of tags a miss: two calls to the backend per tag, no scan.
 
         Args:
             *tags: the tags, as the templates of ``tags=`` filled in.
+            invalidation: HARD makes the results misses; SOFT makes them stale, so
+                Stale.while_revalidate answers them while each reloads in the background.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
@@ -503,7 +505,8 @@ class AsyncCache:
             >>> await cache.invalidate_tags("user:1")
         """
         validate_item_types("tags", tags, str)
-        await self._storage.invalidate_tags(tags)
+        validate_type("invalidation", invalidation, Invalidation)
+        await self._storage.invalidate_tags(tags, invalidation=invalidation)
 
     async def invalidate_all(self) -> None:
         """Make every result and value of the cache a miss at once: one generation in the backend, no scan.

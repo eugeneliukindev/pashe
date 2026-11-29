@@ -6,6 +6,7 @@ options when it is made and raises InvalidOptionsError for options that cannot w
 
 from __future__ import annotations
 
+import enum
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final, final
@@ -29,6 +30,7 @@ __all__ = [
     "TTL",
     "Duration",
     "Fallback",
+    "Invalidation",
     "Negative",
     "Stale",
     "Stampede",
@@ -129,6 +131,19 @@ class Stale:
             "revalidate_for",
             parse_positive_seconds("Stale.revalidate_for", revalidate_for, "the longest a reload runs"),
         )
+
+
+@final
+@enum.unique
+class Invalidation(enum.Enum):
+    """How invalidate_tags makes the results of a tag old."""
+
+    HARD = "hard"
+    """A miss at once: the next call loads, and waits for it."""
+    SOFT = "soft"
+    """Stale at once: within Stale.while_revalidate a call answers at once while one reload runs
+    in the background, so a hot tag invalidated sends no stampede to the source; a function with
+    no while_revalidate takes it as HARD."""
 
 
 @final

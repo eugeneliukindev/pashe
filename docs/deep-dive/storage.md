@@ -47,7 +47,7 @@ The cache keeps keys of its own under `prefix + "__"`, so your keys must not sta
 
 | Key | Value | What it's for |
 | --- | --- | --- |
-| `shop:__tag:users` | `856716400446053776`, as text | the generation of the tag `users`; `invalidate_tags("users")` changes it, and every entry stored with the old one turns into a miss, without scanning keys |
+| `shop:__tag:users` | `856716400446053776`, as text | the generation of the tag `users`; `invalidate_tags("users")` adds 2^32 to it, and every entry stored with the old one turns into a miss, without scanning keys; a soft invalidation adds 1, and such an entry turns stale |
 | `shop:__tag:__function:shop.get_user` | a generation, as text | the generation every entry of `get_user` carries; `get_user.invalidate_all()` changes it |
 | `shop:__tag:__all` | a generation, as text | the generation every entry of the cache carries; `cache.invalidate_all()` changes it |
 | `shop:__stampede:user:1` | its owner's token | the `Stampede.lock_for` lock while one caller loads `user:1` |

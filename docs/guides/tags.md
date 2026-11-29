@@ -31,6 +31,23 @@ filled in.
 Want to drop a single result? `get_user.delete(1)` deletes it by its arguments: see
 [`@cache`](caching/decorator.md#reading-and-writing-a-result).
 
+## A soft invalidation
+
+A tag that a thousand results carry, such as `catalog`, turns them all into misses at once: the
+next calls all load. With `invalidation=Invalidation.SOFT`, they turn stale instead.
+[`Stale(while_revalidate=...)`](stale.md#stale-while-revalidate) answers them at once while one
+call reloads each in the background:
+
+```python
+from pashe.options import Invalidation
+
+cache.invalidate_tags("catalog", invalidation=Invalidation.SOFT)
+```
+
+The calls get the old result for a little longer: fine for a catalog, wrong for a permission. A
+function with no `while_revalidate` takes a soft invalidation as a hard one, and a hard one after a
+soft one wins.
+
 ## Every result at once
 
 Each entry also carries two tags of pashe's own: one of its function and one of the whole cache.

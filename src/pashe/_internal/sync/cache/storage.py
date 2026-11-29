@@ -9,6 +9,7 @@ from pashe._internal.cache.entry import Lookup, pack, unpack
 from pashe._internal.keys import KeyPrefix
 from pashe.errors import BackendError, CodecError, ValueTooLargeError
 from pashe.hooks import Failure, Operation
+from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -21,6 +22,9 @@ if TYPE_CHECKING:
     from pashe.options import Fallback
 
 _GENERATION_BITS: Final = 62  # leaves room for a counter to count up within 64 bits
+# A generation counts soft invalidations in its low bits and hard ones above them: an entry whose
+# generations differ in the low bits alone was invalidated softly.
+_SOFT_BITS: Final = 32
 
 
 @final
@@ -129,12 +133,13 @@ class Storage:
     def delete(self, key: str) -> bool:
         return self._backend.delete(key)
 
-    def invalidate_tags(self, tags: Sequence[str]) -> None:
+    def invalidate_tags(self, tags: Sequence[str], *, invalidation: Invalidation = Invalidation.HARD) -> None:
         # an invalidation is rare: one write after another is fine
+        step = 1 if invalidation is Invalidation.SOFT else 1 << _SOFT_BITS
         try:
             for counter in _counter_keys(tags):
                 self._backend.set_if_absent(counter, _random_start())  # noqa: WPS476 - INCRBY alone would start at 1
-                self._backend.incr(counter, 1)  # noqa: WPS476 - as above
+                self._backend.incr(counter, step)  # noqa: WPS476 - as above
         finally:  # counted after the writes: a load that started meanwhile may have read the old data
             self._invalidations += 1
 
@@ -154,7 +159,12 @@ class Storage:
         except CodecError as error:
             self._hooks.on_error(Failure(Operation.DECODE, key, error))
             return Lookup(key, None, tag_generations, from_fallback)
-        return Lookup(key, entry if entry.tag_generations == tag_generations else None, tag_generations, from_fallback)
+        if entry.tag_generations == tag_generations:
+            return Lookup(key, entry, tag_generations, from_fallback)
+        hard = [generation >> _SOFT_BITS for generation in entry.tag_generations]
+        if hard == [generation >> _SOFT_BITS for generation in tag_generations]:  # soft invalidations alone
+            return Lookup(key, entry, tag_generations, from_fallback, invalidated_softly=True)
+        return Lookup(key, None, tag_generations, from_fallback)
 
     def _fallback_get(self, key: str) -> bytes | None:
         """None with no fallback, or one that fails too."""

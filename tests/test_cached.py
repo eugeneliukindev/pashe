@@ -30,7 +30,7 @@ from pashe.errors import (
 )
 from pashe.hooks import CacheStatus, LoggingHook, Operation
 from pashe.invalidation import Backoff
-from pashe.options import Fallback, Negative, Stale, Stampede, Store
+from pashe.options import Fallback, Invalidation, Negative, Stale, Stampede, Store
 from pashe.ratelimit import SlidingWindow
 from tests.harness.helpers import (
     LOOP_BLOCK_SECONDS,
@@ -339,6 +339,50 @@ async def test_invalidating_a_tag_leaves_the_results_of_other_tags(new_process_c
     await call(get_order, 1)
 
     assert (users.calls, orders.calls) == (2, 1)
+
+
+async def test_a_soft_invalidation_answers_stale_while_one_reload_runs(new_process_cache: NewCache) -> None:
+    outcomes: list[Outcome] = []
+    cache = new_process_cache(hooks=[RecordingHook(outcomes=outcomes)])
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
+    await call(get_user, 1)
+    source.version = 2
+
+    await call(cache.invalidate_tags, "users", invalidation=Invalidation.SOFT)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
+    stale = await call(get_user, 1)
+    await close(cache)  # waits for the reload in the background
+
+    assert stale["version"] == 1
+    assert source.calls == 2
+    assert results(outcomes)[-1] is CacheStatus.STALE_WHILE_REVALIDATE
+
+
+async def test_a_soft_invalidation_of_a_function_with_no_stale_window_is_a_miss(new_process_cache: NewCache) -> None:
+    cache = new_process_cache()
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"])
+    await call(get_user, 1)
+    source.version = 2
+
+    await call(cache.invalidate_tags, "users", invalidation=Invalidation.SOFT)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
+    user = await call(get_user, 1)
+
+    assert user["version"] == 2
+
+
+async def test_a_hard_invalidation_after_a_soft_one_is_a_miss(new_process_cache: NewCache) -> None:
+    cache = new_process_cache()
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
+    await call(get_user, 1)
+    source.version = 2
+
+    await call(cache.invalidate_tags, "users", invalidation=Invalidation.SOFT)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
+    await call(cache.invalidate_tags, "users")
+    user = await call(get_user, 1)
+
+    assert user["version"] == 2
 
 
 async def test_a_tag_template_names_a_tag_per_call(new_process_cache: NewCache) -> None:

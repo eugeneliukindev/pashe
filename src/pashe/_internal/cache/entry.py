@@ -88,6 +88,8 @@ class EntryFormat:
         entry = lookup.entry
         if entry is None or entry.type_fingerprint != self._type_fingerprint:
             return None
+        if lookup.invalidated_softly:  # stale from now on: Stale.while_revalidate answers it while it reloads
+            entry = entry._replace(stale_at=min(entry.stale_at, self._policy.clock()))
         if entry.negative:
             return Stored(entry, None)
         try:
@@ -155,6 +157,7 @@ class Lookup(NamedTuple):
     entry: Entry | None
     tag_generations: Generations = ()
     from_fallback: bool = False  # the backend failed: the entry is of the fallback, and a store goes there
+    invalidated_softly: bool = False  # a tag of the entry was invalidated softly since: it is stale now
 
     @property
     def fresh_status(self) -> CacheStatus:

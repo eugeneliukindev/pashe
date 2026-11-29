@@ -36,7 +36,7 @@ from pashe.codecs import Codec, JsonCodec
 from pashe.compressors import Compressor, NoOpCompressor
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
 from pashe.hooks import Failure, Operation
-from pashe.options import Fallback, Negative, Stale, Stampede, Store
+from pashe.options import Fallback, Invalidation, Negative, Stale, Stampede, Store
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Hashable
@@ -486,11 +486,13 @@ class Cache:
         validate_type("template", template, str)
         return self._key_format.parse_template(template).render(args, kwargs)
 
-    def invalidate_tags(self, *tags: str) -> None:
+    def invalidate_tags(self, *tags: str, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make every result stored with one of tags a miss: two calls to the backend per tag, no scan.
 
         Args:
             *tags: the tags, as the templates of ``tags=`` filled in.
+            invalidation: HARD makes the results misses; SOFT makes them stale, so
+                Stale.while_revalidate answers them while each reloads in the background.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
@@ -505,7 +507,8 @@ class Cache:
             >>> cache.invalidate_tags("user:1")
         """
         validate_item_types("tags", tags, str)
-        self._storage.invalidate_tags(tags)
+        validate_type("invalidation", invalidation, Invalidation)
+        self._storage.invalidate_tags(tags, invalidation=invalidation)
 
     def invalidate_all(self) -> None:
         """Make every result and value of the cache a miss at once: one generation in the backend, no scan.
