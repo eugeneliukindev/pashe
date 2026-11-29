@@ -1,4 +1,4 @@
-"""Django: its cache over a pashe Cache, and tags invalidated after a commit; the django extra.
+"""Django: its cache over a pashe Cache; the django extra.
 
 The pashe cache is built in code, and the settings of Django name it::
 
@@ -10,25 +10,17 @@ The pashe cache is built in code, and the settings of Django name it::
     CACHES = {
         "default": {"BACKEND": "pashe.contrib.django.PasheCache", "OPTIONS": {"CACHE": "shop.caching.django_cache"}}
     }
-
-    # shop/apps.py, in ready()
-    invalidate_on_commit(cache, Product, tags=["product:{instance.pk}", "products"])
 """
 
 from __future__ import annotations
 
-import functools
 from typing import TYPE_CHECKING, Any, Final, final, override
 
 from pashe import Cache
-from pashe._internal.checks import validate_type
-from pashe._internal.keys import parse_entry_tags
 from pashe.errors import InvalidOptionsError, MissingExtraError
 
 try:  # noqa: WPS229 - the imports of one extra fail together
     from django.core.cache.backends.base import DEFAULT_TIMEOUT, BaseCache
-    from django.db import transaction
-    from django.db.models.signals import post_delete, post_save
     from django.utils.module_loading import import_string
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "django", name=error.name) from error
@@ -36,12 +28,9 @@ except ModuleNotFoundError as error:
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
-    from django.db.models import Model
-
     from pashe import Entries
-    from pashe.options import Tags
 
-__all__ = ["PasheCache", "invalidate_on_commit"]
+__all__ = ["PasheCache"]
 
 _FOREVER_SECONDS: Final = 31_536_000  # 365 days for a timeout of None, "never expires": an entry of pashe has a TTL
 _DEFAULT_NAME: Final = "django"
@@ -186,52 +175,3 @@ class PasheCache(BaseCache):
             return _FOREVER_SECONDS
         seconds = float(timeout)  # type: ignore[arg-type]  # Django passes a number or None
         return seconds if seconds > 0 else None
-
-
-def invalidate_on_commit(cache: Cache, model: type[Model], *, tags: Tags) -> None:
-    """Invalidate tags of a row after the commit that saves or deletes it, as Django commits it.
-
-    The templates take the instance by name, such as ``"product:{instance.pk}"``, and are filled
-    by cache.fill. The invalidation runs after the commit of the outermost atomic block, and not
-    at all after a rollback, a rollback of a savepoint included; with no transaction, at once.
-    An error of the backend then is logged by Django, as of every on_commit callback with
-    robust=True: the commit is done, and the results stay until their TTL ends.
-    ``QuerySet.update()``, the ``bulk_`` methods and raw SQL send no signal: call
-    ``transaction.on_commit(functools.partial(cache.invalidate_tags, ...))`` for those.
-
-    Args:
-        cache: the pashe cache of the results.
-        model: the model whose writes invalidate.
-        tags: templates over the instance, such as ``["product:{instance.pk}", "products"]``.
-
-    Raises:
-        TypeError: cache is no Cache, as an AsyncCache, or tags is not a list or a tuple of str.
-        InvalidOptionsError: a tag starts with ``"__"``.
-
-    Examples:
-        In the ready() of an AppConfig:
-
-        >>> from pashe.contrib.django import invalidate_on_commit
-        >>> def ready() -> None:
-        ...     invalidate_on_commit(cache, Product, tags=["product:{instance.pk}", "products"])
-    """
-    validate_type("cache", cache, Cache)  # an AsyncCache too: Django commits in sync code
-    templates = parse_entry_tags(tags)
-
-    receiver = functools.partial(_invalidate_after_commit, cache, templates)
-    uid = ":".join(("pashe", str(id(cache)), model.__module__, model.__qualname__, *templates))  # one receiver per call
-    post_save.connect(receiver, sender=model, weak=False, dispatch_uid=f"{uid}:save")
-    post_delete.connect(receiver, sender=model, weak=False, dispatch_uid=f"{uid}:delete")
-
-
-def _invalidate_after_commit(
-    cache: Cache,
-    templates: tuple[str, ...],
-    *,
-    instance: Model,
-    using: str,
-    **signal: object,  # noqa: ARG001 - sender, created and the rest: every write invalidates
-) -> None:
-    """A receiver of post_save and post_delete: the tags of instance, invalidated when its transaction commits."""
-    filled = tuple(cache.fill(template, instance=instance) for template in templates)
-    transaction.on_commit(functools.partial(cache.invalidate_tags, *filled), using=using, robust=True)

@@ -576,7 +576,12 @@ class Cache:
             raise InvalidOptionsError(msg)
         return backend.delete_starting_with(prefix + starting_with, sparing=prefix + OWN)
 
-    def invalidates(self, *, tags: Tags) -> Decorator:
+    def invalidates(
+        self,
+        *,
+        tags: Tags,
+        after: Callable[[Callable[[], None]], object] | None = None,
+    ) -> Decorator:
         """Invalidate tags after every call of a function that writes, as invalidate_tags would.
 
         The tags are filled from the arguments of each call, as those of ``@cache(...)``, and
@@ -586,13 +591,16 @@ class Cache:
 
         Args:
             tags: templates like those of ``tags=``, such as ``["user:{user_id}"]``; a list or a tuple.
+            after: when to invalidate: the call gives it the invalidation, which raises nothing, to
+                run later or never, such as ``transaction.on_commit`` of Django; None runs it as
+                the call ends.
 
         Returns:
             A decorator for a function of the side of the cache; it raises InvalidOptionsError
             for a template that names no parameter of the function.
 
         Raises:
-            TypeError: tags is not a list or a tuple of str.
+            TypeError: tags is not a list or a tuple of str, or after is not callable.
 
         Examples:
             >>> from pashe import Cache
@@ -608,6 +616,7 @@ class Cache:
             'Ada'
         """
         tag_templates = self._key_format.parse_tags(tags)
+        validate_type("after", after, FUNCTION | None)
 
         def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
             validate_sync(function, "decorate", self)
@@ -619,7 +628,10 @@ class Cache:
                 try:
                     return function(*args, **kwargs)
                 finally:  # a write that raised may have changed data all the same
-                    self._invalidate_after_write(filled)
+                    if after is None:
+                        self._invalidate_after_write(filled)
+                    else:
+                        after(functools.partial(self._invalidate_after_write, filled))
 
             return wrapper
 

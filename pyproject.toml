@@ -49,7 +49,7 @@ Issues = "https://github.com/eugeneliukindev/pashe/issues"
 Repository = "https://github.com/eugeneliukindev/pashe"
 
 [project.optional-dependencies]
-all = ["pashe[django,fastapi,msgspec,opentelemetry,orjson,prometheus,pydantic,redis,sentry,zstd]"]
+all = ["pashe[django,fastapi,msgspec,opentelemetry,orjson,prometheus,pydantic,redis,sentry,sqlalchemy,zstd]"]
 django = ["django>=5.2.0,<7"]  # 5.2 LTS, April 2025: the oldest of the last two years
 fastapi = ["fastapi>=0.124.0,<1"]
 msgspec = [  # a floor for each Python: the first release with wheels for it
@@ -70,10 +70,14 @@ pydantic = [  # as msgspec: of pydantic-core, which each pins
 ]
 redis = ["redis>=5.3.0,<9"]
 sentry = ["sentry-sdk>=2.20.0,<4"]
+sqlalchemy = [
+    "sqlalchemy[asyncio]>=2.0.37,<3"
+]  # January 2025: the oldest of the last two years; asyncio brings greenlet
 zstd = ["backports.zstd>=1.0.0,<2; python_version < '3.14'"]
 
 [dependency-groups]
 dev = [
+    "aiosqlite>=0.21.0,<1",
     "django-stubs>=5.2.0,<7",  # the types of the django extra, for mypy and the IDEs
     "pashe[all]",  # every extra, so tests and mypy see every module
     "prek>=0.5.11,<0.6",
@@ -275,6 +279,7 @@ modules = [
     "pashe.contrib.pydantic",
     "pashe.contrib.redis",
     "pashe.contrib.sentry",
+    "pashe.contrib.sqlalchemy",
     "pashe.contrib.zstd",
 ]
 
@@ -306,6 +311,7 @@ forbidden_modules = [
     "pydantic_core",
     "redis",
     "sentry_sdk",
+    "sqlalchemy",
     "starlette",
     "litestar",
 ]

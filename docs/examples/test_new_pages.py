@@ -75,3 +75,17 @@ async def test_a_cdn_keeps_the_freshness_and_the_client_asks_again() -> None:
     assert response.headers["cache-control"] == "no-cache"
     assert response.headers["cdn-cache-control"].endswith(", stale-while-revalidate=30")
     assert response.headers["cache-tag"] == "product:1,products"
+
+
+@pytest.mark.parametrize("side", ["sync", "async"])
+async def test_a_commit_of_a_dependency_invalidates_the_cached_name(side: str) -> None:
+    example = importlib.import_module(f"examples.integrations.sqlalchemy_{side}")
+    await call(example.add_user)
+    transport = httpx.ASGITransport(app=example.app)
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://shop.test") as client:
+        before = (await client.get("/users/1")).json()
+        await client.put("/users/1", params={"name": "Grace"})
+        after = (await client.get("/users/1")).json()
+
+    assert (before, after) == ("Ada", "Grace")

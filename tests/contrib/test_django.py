@@ -1,4 +1,4 @@
-"""The cache of Django over a pashe Cache, and tags invalidated after a commit."""
+"""The cache of Django over a pashe Cache, and tags invalidated after a commit of Django."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from django.db import connection, transaction
 from pashe import AsyncCache, Cache
 from pashe.backends import AsyncMemoryBackend, MemoryBackend
 from pashe.codecs import PickleCodec
-from pashe.contrib.django import PasheCache, invalidate_on_commit
+from pashe.contrib.django import PasheCache
 from pashe.errors import InvalidOptionsError
 from pashe.hooks import CacheStatus, StatsHook
 from pashe.options import Fallback
@@ -31,7 +31,7 @@ from tests.contrib.django_app.models import Product
 from tests.harness.helpers import FailingMemoryBackend
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from pashe import CachedFunction
     from tests.harness.helpers import Clock
@@ -198,16 +198,23 @@ def _cached_names(cache: Cache) -> tuple[CachedFunction[[int], str], list[int]]:
     return get_name, loads
 
 
-def test_a_save_invalidates_its_tags_once_its_transaction_commits() -> None:
+def _rename(cache: Cache) -> Callable[[int, str], None]:
+    @cache.invalidates(tags=["product:{product_id}"], after=transaction.on_commit)
+    def rename(product_id: int, name: str) -> None:
+        Product.objects.filter(pk=product_id).update(name=name)
+
+    return rename
+
+
+def test_a_write_invalidates_its_tags_once_its_transaction_commits() -> None:
     cache = Cache(MemoryBackend())
-    invalidate_on_commit(cache, Product, tags=["product:{instance.pk}"])
     get_name, loads = _cached_names(cache)
+    rename = _rename(cache)
     product = Product.objects.create(name="Kettle")
     get_name(product.pk)
 
     with transaction.atomic():
-        product.name = "Teapot"
-        product.save()
+        rename(product.pk, "Teapot")
         inside = get_name(product.pk)  # the old result: the write is not committed yet
     after = get_name(product.pk)
 
@@ -217,24 +224,14 @@ def test_a_save_invalidates_its_tags_once_its_transaction_commits() -> None:
 
 def test_a_rolled_back_savepoint_invalidates_nothing() -> None:
     cache = Cache(MemoryBackend())
-    invalidate_on_commit(cache, Product, tags=["product:{instance.pk}"])
     get_name, loads = _cached_names(cache)
+    rename = _rename(cache)
     product = Product.objects.create(name="Kettle")
-    product_id = product.pk  # delete() clears pk
-    get_name(product_id)
+    get_name(product.pk)
 
     with transaction.atomic(), contextlib.suppress(RuntimeError), transaction.atomic():  # a savepoint, rolled back
-        _delete_and_fail(product)
-    get_name(product_id)
+        rename(product.pk, "Teapot")
+        raise RuntimeError
+    get_name(product.pk)
 
     assert len(loads) == 1
-
-
-def _delete_and_fail(product: Product) -> None:
-    product.delete()
-    raise RuntimeError
-
-
-def test_an_async_cache_cannot_invalidate_on_commit() -> None:
-    with pytest.raises(TypeError, match="cache must be"):
-        invalidate_on_commit(AsyncCache(AsyncMemoryBackend()), Product, tags=["products"])  # type: ignore[arg-type]  # refused, as the test shows

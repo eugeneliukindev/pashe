@@ -68,6 +68,7 @@ nav = [
     ] },
     { "Integrations" = [
         { "Django" = "guides/integrations/django.md" },
+        { "SQLAlchemy" = "guides/integrations/sqlalchemy.md" },
     ] },
     { "Observability" = [
         { "How hooks work" = "guides/observability/hooks.md" },
@@ -107,6 +108,7 @@ nav = [
             { "opentelemetry" = "reference/contrib/opentelemetry.md" },
             { "prometheus" = "reference/contrib/prometheus.md" },
             { "sentry" = "reference/contrib/sentry.md" },
+            { "sqlalchemy" = "reference/contrib/sqlalchemy.md" },
         ] },
     ] },
     { "Deep dive" = [

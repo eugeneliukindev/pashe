@@ -42,6 +42,7 @@ Extras for web frameworks:
 | Extra | What it brings |
 | --- | --- |
 | `"pashe[django]"` | the cache of Django over a pashe cache, and tags invalidated after a commit |
+| `"pashe[sqlalchemy]"` | `after_commit`: a callback, such as an invalidation, after a commit of a SQLAlchemy session, `AsyncSession` too |
 | `"pashe[fastapi]"` | :simple-fastapi:{ .brand-fastapi } rate limits of routes and their HTTP errors |
 
 Extras for metrics and errors:

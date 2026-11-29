@@ -72,46 +72,77 @@ of Django is sync, and its `aget` and the other async methods run the sync ones 
 
 ## Dropping results when a row changes
 
-Your cached functions carry tags, as in [Tags](../invalidation/tags.md). Tell pashe which tags a
-row's write invalidates, once, in the `ready()` of an app:
+Your cached functions carry tags, as in [Tags](../invalidation/tags.md). Say the shop has a model,
+a cached function that reads it, and a function that writes it:
 
 ```python
-# shop/apps.py
-from django.apps import AppConfig
-
-from pashe.contrib.django import invalidate_on_commit
+# shop/models.py
+from django.db import models
 
 
-class ShopConfig(AppConfig):
-    name = "shop"
-
-    def ready(self) -> None:
-        from shop.caching import cache
-        from shop.models import Product
-
-        invalidate_on_commit(cache, Product, tags=["product:{instance.pk}", "products"])
+class Product(models.Model):
+    name = models.CharField(max_length=100)
+    reviewed = models.BooleanField(default=False)
 ```
 
-Every `save()` and `delete()` of a `Product` fills the templates from the instance and
-invalidates the tags after the transaction commits:
+```python hl_lines="13"
+# shop/products.py
+from django.db import transaction
+
+from shop.caching import cache
+from shop.models import Product
+
+
+@cache(ttl=60, key="product:{product_id}", tags=["product:{product_id}"])
+def get_product_name(product_id: int) -> str:
+    return Product.objects.get(pk=product_id).name
+
+
+@cache.invalidates(tags=["product:{product_id}", "products"], after=transaction.on_commit)
+def rename(product_id: int, name: str) -> None:
+    Product.objects.filter(pk=product_id).update(name=name)
+```
+
+The commit isn't in `rename`: a view calls it inside its transaction, with other writes, and
+commits at its end, as every view does with `ATOMIC_REQUESTS`:
+
+```python hl_lines="9"
+# shop/views.py
+from django.db import transaction
+from django.http import HttpRequest, HttpResponse
+
+from shop.models import Product
+from shop.products import rename
+
+
+@transaction.atomic  # commits at the end of the view, not in rename
+def rename_product(request: HttpRequest, product_id: int) -> HttpResponse:
+    rename(product_id, request.POST["name"])
+    Product.objects.filter(pk=product_id).update(reviewed=False)
+    return HttpResponse(status=204)
+```
+
+So `rename` can't invalidate when it returns: a read between the invalidation and the commit
+would load the old name and store it again, for its whole TTL.
+[`@cache.invalidates`][pashe.Cache.invalidates] fills the tags from the arguments of each call, and
+`after=transaction.on_commit` hands the invalidation to Django. Once the view commits,
+`get_product_name(1)` reloads. Django runs it:
 
 - inside `transaction.atomic()`, after the outermost block commits, so no call loads the old row
   between the invalidation and the commit;
 - after a rollback, never, and after a rollback of a savepoint, never for the writes inside it;
 - with no transaction, at once.
 
-An error of the backend then is logged by Django, as of every `on_commit` callback with
-`robust=True`: the commit is done, and the results stay until their TTL ends.
+The tags come from the function, not from the rows, so `update()`, `bulk_create()` and raw SQL
+invalidate too. An error of the backend goes to `on_error` of the hooks, as for every
+`@cache.invalidates`: the commit is done, and the results stay until their TTL ends.
 
-!!! warning "Writes that send no signal"
-
-    `QuerySet.update()`, `bulk_create()`, `bulk_update()` and raw SQL send no `post_save`. After
-    them, invalidate yourself:
-    `transaction.on_commit(functools.partial(cache.invalidate_tags, "products"))`.
+An async view runs the write in a thread, as Django runs transactions in sync code:
+`await sync_to_async(rename)(1, "Kettle")`.
 
 ## Recap
 
 - `"BACKEND": "pashe.contrib.django.PasheCache"` with `"OPTIONS": {"CACHE": "..."}`: Django's
   cache works as a pashe cache, hooks and fallback included.
-- `invalidate_on_commit(cache, Model, tags=[...])` in `ready()`: a row's write drops its results
-  after the commit.
+- `@cache.invalidates(tags=[...], after=transaction.on_commit)` on a function that writes: its tags
+  go after the commit.

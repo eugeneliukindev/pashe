@@ -15,13 +15,15 @@ look at the keys in Redis. Each call below shows its key:
 
 === "Sync"
 
-    ```python title="app/users.py" hl_lines="4 13 23 31"
+    ```python title="app/users.py" hl_lines="32 41 51 59"
+    --8<-- "caching_functions/default_key_sync.py:setup"
     --8<-- "caching_functions/default_key_sync.py:show"
     ```
 
 === "Async"
 
-    ```python title="app/users.py" hl_lines="4 9 15 20"
+    ```python title="app/users.py" hl_lines="32 37 43 48"
+    --8<-- "caching_functions/default_key_async.py:setup"
     --8<-- "caching_functions/default_key_async.py:show"
     ```
 
@@ -50,13 +52,15 @@ format spec:
 
 === "Sync"
 
-    ```python title="app/users.py" hl_lines="4 12 23 31"
+    ```python title="app/users.py" hl_lines="31 39 50 58"
+    --8<-- "caching_functions/template_key_sync.py:setup"
     --8<-- "caching_functions/template_key_sync.py:show"
     ```
 
 === "Async"
 
-    ```python title="app/users.py" hl_lines="4 9 17 22"
+    ```python title="app/users.py" hl_lines="31 36 44 49"
+    --8<-- "caching_functions/template_key_async.py:setup"
     --8<-- "caching_functions/template_key_async.py:show"
     ```
 
@@ -113,13 +117,15 @@ Use it to find an entry yourself, such as with `redis-cli`.
 
 === "Sync"
 
-    ```python title="app/users.py" hl_lines="4 13"
+    ```python title="app/users.py" hl_lines="16 25"
+    --8<-- "caching_functions/digest_keys_sync.py:setup"
     --8<-- "caching_functions/digest_keys_sync.py:show"
     ```
 
 === "Async"
 
-    ```python title="app/users.py" hl_lines="4 9"
+    ```python title="app/users.py" hl_lines="16 21"
+    --8<-- "caching_functions/digest_keys_async.py:setup"
     --8<-- "caching_functions/digest_keys_async.py:show"
     ```
 

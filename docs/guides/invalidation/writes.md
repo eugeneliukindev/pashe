@@ -43,10 +43,15 @@ get the old data until its TTL ends.
 
 `@cache.invalidates` invalidates when the function returns. That fits a function whose
 transaction ends inside it: put it above Django's `@transaction.atomic`, or on a function that
-calls SQLAlchemy's `session.commit()`. If a caller commits the transaction instead, invalidate
-after that commit yourself:
+calls SQLAlchemy's `session.commit()`. Often, though, a caller commits: a view with
+`ATOMIC_REQUESTS`, a FastAPI dependency that opens the session for every route, a service that
+calls several writes in one transaction. Then wait for that commit:
 
-- Django: `transaction.on_commit(functools.partial(cache.invalidate_tags, f"user:{user_id}"))`
-  runs after the commit of the outermost `atomic`, and not at all after a rollback;
-- SQLAlchemy: `cache.invalidate_tags(...)` after `session.commit()`, or after the
-  `with session.begin():` block.
+| Where the transaction commits | What to use |
+| --- | --- |
+| in the function that writes | `@cache.invalidates(tags=[...])` |
+| in a caller, with Django | `@cache.invalidates(tags=[...], after=transaction.on_commit)`, see [Django](../integrations/django.md#dropping-results-when-a-row-changes) |
+| in a caller, with SQLAlchemy | `after_commit(session, cache.invalidate_tags, ...)` in the function that writes, see [SQLAlchemy](../integrations/sqlalchemy.md) |
+
+`after` takes the invalidation and runs it when it decides: Django's `transaction.on_commit` runs
+it after the commit of the outermost `atomic`, and not at all after a rollback.

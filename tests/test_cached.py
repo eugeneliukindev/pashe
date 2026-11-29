@@ -442,6 +442,7 @@ def _rename(
     cache: EitherCache,
     side: Side,
     error: Exception | None = None,
+    after: Callable[[Callable[[], Any]], object] | None = None,
 ) -> Callable[[int], object]:
     """Return a write of user_id of the side that invalidates its tag, and raises error if one is given."""
 
@@ -449,7 +450,7 @@ def _rename(
         if error is not None:
             raise error
 
-    return cache.invalidates(tags=["user:{user_id}"])(side.function(write))
+    return cache.invalidates(tags=["user:{user_id}"], after=after)(side.function(write))
 
 
 async def test_invalidates_drops_the_results_of_its_tags_after_a_write(side: Side, new_process_cache: NewCache) -> None:
@@ -472,6 +473,20 @@ async def test_invalidates_drops_them_after_a_write_that_raised_too(side: Side, 
 
     with pytest.raises(ValueError, match="half written"):
         await call(_rename(cache, side, ValueError("half written")), 1)
+    await call(get_user, 1)
+
+    assert source.calls == 2
+
+
+async def test_invalidates_waits_for_after_to_run_the_invalidation(side: Side, new_process_cache: NewCache) -> None:
+    cache, source = new_process_cache(), Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["user:{user_id}"])
+    await call(get_user, 1)
+    later: list[Callable[[], Any]] = []
+
+    await call(_rename(cache, side, after=later.append), 1)
+    await call(get_user, 1)  # still the result before the write
+    await call(later.pop())
     await call(get_user, 1)
 
     assert source.calls == 2

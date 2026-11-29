@@ -1,12 +1,11 @@
 # ruff: noqa: ARG001 - a parameter there makes the key, as the page shows
+# --8<-- [start:setup]
 import enum
 from datetime import date
 from typing import TypedDict
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-
-__name__ = "app.users"  # the module of the page, so the keys read as it says
 
 
 class User(TypedDict):
@@ -29,6 +28,8 @@ class Plan(enum.Enum):
     FREE = "free"
 
 
+# --8<-- [end:setup]
+__name__ = "app.users"  # the module of the page, so the keys read as it says
 # --8<-- [start:show]
 cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:")  # every key starts with the prefix
 
