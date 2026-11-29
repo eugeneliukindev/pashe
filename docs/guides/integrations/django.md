@@ -11,19 +11,27 @@ Build it in code, as everywhere in pashe, and let the settings name it:
 
 ```python
 # shop/caching.py
+import os
+
+import redis
+
 from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.codecs import PickleCodec
+from pashe.contrib.prometheus import PrometheusMetricsHook
 from pashe.contrib.redis import RedisBackend
 from pashe.hooks import LoggingHook
 from pashe.options import Fallback
+from pashe.wsgi import CacheHeadersHook
 
-backend = RedisBackend(redis.Redis.from_url(env("REDIS_URL")))
+headers = CacheHeadersHook()  # the HTTP headers of the responses, as HTTP caching headers shows
+metrics = PrometheusMetricsHook()
+backend = RedisBackend(redis.Redis.from_url(os.environ["REDIS_URL"]))
 cache = Cache(backend, prefix="shop:", hooks=[headers, metrics])  # your cached functions
 django_cache = Cache(
     backend,
     prefix="django:",
-    codec=PickleCodec(secret=env("CACHE_SECRET")),  # Django keeps any object: sessions, pages
+    codec=PickleCodec(secret=os.environ["CACHE_SECRET"]),  # Django keeps any object: sessions, pages
     hooks=[LoggingHook(), metrics],
     fallback=Fallback(MemoryBackend()),  # sessions go on while Redis is down
 )
@@ -85,8 +93,10 @@ class Product(models.Model):
     reviewed = models.BooleanField(default=False)
 ```
 
-```python hl_lines="13"
+```python hl_lines="17-20"
 # shop/products.py
+import functools
+
 from django.db import transaction
 
 from shop.caching import cache
@@ -98,9 +108,12 @@ def get_product_name(product_id: int) -> str:
     return Product.objects.get(pk=product_id).name
 
 
-@cache.invalidates(tags=["product:{product_id}", "products"], after=transaction.on_commit)
 def rename(product_id: int, name: str) -> None:
     Product.objects.filter(pk=product_id).update(name=name)
+    transaction.on_commit(
+        functools.partial(cache.invalidate_tags, f"product:{product_id}", "products"),
+        robust=True,  # an error of the backend is logged: the commit is done
+    )
 ```
 
 The commit isn't in `rename`: a view calls it inside its transaction, with other writes, and
@@ -123,10 +136,8 @@ def rename_product(request: HttpRequest, product_id: int) -> HttpResponse:
 ```
 
 So `rename` can't invalidate when it returns: a read between the invalidation and the commit
-would load the old name and store it again, for its whole TTL.
-[`@cache.invalidates`][pashe.Cache.invalidates] fills the tags from the arguments of each call, and
-`after=transaction.on_commit` hands the invalidation to Django. Once the view commits,
-`get_product_name(1)` reloads. Django runs it:
+would load the old name and store it again, for its whole TTL. `transaction.on_commit` of Django
+runs the invalidation once the view commits, and `get_product_name(1)` reloads then. Django runs it:
 
 - inside `transaction.atomic()`, after the outermost block commits, so no call loads the old row
   between the invalidation and the commit;
@@ -134,8 +145,8 @@ would load the old name and store it again, for its whole TTL.
 - with no transaction, at once.
 
 The tags come from the function, not from the rows, so `update()`, `bulk_create()` and raw SQL
-invalidate too. An error of the backend goes to `on_error` of the hooks, as for every
-`@cache.invalidates`: the commit is done, and the results stay until their TTL ends.
+invalidate too. With `robust=True`, an error of the backend is logged by Django: the commit is
+done, and the results stay until their TTL ends.
 
 An async view runs the write in a thread, as Django runs transactions in sync code:
 `await sync_to_async(rename)(1, "Kettle")`.
@@ -144,5 +155,5 @@ An async view runs the write in a thread, as Django runs transactions in sync co
 
 - `"BACKEND": "pashe.contrib.django.PasheCache"` with `"OPTIONS": {"CACHE": "..."}`: Django's
   cache works as a pashe cache, hooks and fallback included.
-- `@cache.invalidates(tags=[...], after=transaction.on_commit)` on a function that writes: its tags
-  go after the commit.
+- `transaction.on_commit(functools.partial(cache.invalidate_tags, ...), robust=True)` in a function
+  that writes: its tags go after the commit.

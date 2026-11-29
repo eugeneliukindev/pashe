@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -199,9 +200,9 @@ def _cached_names(cache: Cache) -> tuple[CachedFunction[[int], str], list[int]]:
 
 
 def _rename(cache: Cache) -> Callable[[int, str], None]:
-    @cache.invalidates(tags=["product:{product_id}"], after=transaction.on_commit)
     def rename(product_id: int, name: str) -> None:
         Product.objects.filter(pk=product_id).update(name=name)
+        transaction.on_commit(functools.partial(cache.invalidate_tags, f"product:{product_id}"), robust=True)
 
     return rename
 

@@ -574,12 +574,7 @@ class AsyncCache:
             raise InvalidOptionsError(msg)
         return await backend.delete_starting_with(prefix + starting_with, sparing=prefix + OWN)
 
-    def invalidates(
-        self,
-        *,
-        tags: Tags,
-        after: Callable[[Callable[[], Awaitable[None]]], object] | None = None,
-    ) -> AsyncDecorator:
+    def invalidates(self, *, tags: Tags) -> AsyncDecorator:
         """Invalidate tags after every call of a function that writes, as invalidate_tags would.
 
         The tags are filled from the arguments of each call, as those of ``@cache(...)``, and
@@ -589,16 +584,13 @@ class AsyncCache:
 
         Args:
             tags: templates like those of ``tags=``, such as ``["user:{user_id}"]``; a list or a tuple.
-            after: when to invalidate: the call gives it the invalidation, which raises nothing, to
-                run later or never, such as ``transaction.on_commit`` of Django; None runs it as
-                the call ends.
 
         Returns:
             A decorator for a function of the side of the cache; it raises InvalidOptionsError
             for a template that names no parameter of the function.
 
         Raises:
-            TypeError: tags is not a list or a tuple of str, or after is not callable.
+            TypeError: tags is not a list or a tuple of str.
 
         Examples:
             >>> from pashe import AsyncCache
@@ -614,7 +606,6 @@ class AsyncCache:
             'Ada'
         """
         tag_templates = self._key_format.parse_tags(tags)
-        validate_type("after", after, FUNCTION | None)
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> Callable[P, Awaitable[R]]:
             validate_async(function, "decorate", self)
@@ -626,10 +617,7 @@ class AsyncCache:
                 try:
                     return await function(*args, **kwargs)
                 finally:  # a write that raised may have changed data all the same
-                    if after is None:
-                        await self._invalidate_after_write(filled)  # noqa: WPS220 - a finally of a wrapper of a decorator
-                    else:
-                        after(functools.partial(self._invalidate_after_write, filled))  # noqa: WPS220 - as above
+                    await self._invalidate_after_write(filled)
 
             return wrapper
 

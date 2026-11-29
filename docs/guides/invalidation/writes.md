@@ -31,13 +31,15 @@ get the old data until its TTL ends.
 
 === "Sync"
 
-    ```python hl_lines="9 11"
+    ```python hl_lines="15 17"
+    --8<-- "shop/data_changes_sync.py:imports"
     --8<-- "shop/data_changes_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="9 11"
+    ```python hl_lines="15 17"
+    --8<-- "shop/data_changes_async.py:imports"
     --8<-- "shop/data_changes_async.py:show"
     ```
 
@@ -50,8 +52,8 @@ calls several writes in one transaction. Then wait for that commit:
 | Where the transaction commits | What to use |
 | --- | --- |
 | in the function that writes | `@cache.invalidates(tags=[...])` |
-| in a caller, with Django | `@cache.invalidates(tags=[...], after=transaction.on_commit)`, see [Django](../integrations/django.md#dropping-results-when-a-row-changes) |
+| in a caller, with Django | `transaction.on_commit(functools.partial(cache.invalidate_tags, ...), robust=True)` in the function that writes, see [Django](../integrations/django.md#dropping-results-when-a-row-changes) |
 | in a caller, with SQLAlchemy | `after_commit(session, cache.invalidate_tags, ...)` in the function that writes, see [SQLAlchemy](../integrations/sqlalchemy.md) |
 
-`after` takes the invalidation and runs it when it decides: Django's `transaction.on_commit` runs
-it after the commit of the outermost `atomic`, and not at all after a rollback.
+Both run the invalidation after the commit of the outermost transaction, and not at all after a
+rollback.
