@@ -62,6 +62,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
 
         Raises:
             TypeError: items is not iterable, or an item cannot be a part of a key without a template.
+            LoadTimeoutError: the load of the batch ran past Load.timeout.
 
         Examples:
             >>> from pashe import AsyncCache
@@ -84,6 +85,9 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
 
         Returns:
             Whether there was a cached result.
+
+        Raises:
+            BackendError: the backend failed.
 
         Examples:
             >>> from pashe import AsyncCache

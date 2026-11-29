@@ -66,6 +66,9 @@ nav = [
         { "Rate limits" = "guides/rate-limits.md" },
         { "Rate limits in FastAPI" = "guides/web/fastapi.md" },
     ] },
+    { "Integrations" = [
+        { "Django" = "guides/integrations/django.md" },
+    ] },
     { "Observability" = [
         { "How hooks work" = "guides/observability/hooks.md" },
         { "Stats in development" = "guides/observability/stats.md" },
@@ -99,6 +102,7 @@ nav = [
             { "pydantic" = "reference/contrib/pydantic.md" },
             { "orjson" = "reference/contrib/orjson.md" },
             { "zstd" = "reference/contrib/zstd.md" },
+            { "django" = "reference/contrib/django.md" },
             { "fastapi" = "reference/contrib/fastapi.md" },
             { "opentelemetry" = "reference/contrib/opentelemetry.md" },
             { "prometheus" = "reference/contrib/prometheus.md" },

@@ -8,14 +8,14 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from pashe import AsyncCache
-from pashe.errors import InvalidOptionsError
-from pashe.options import Stampede
+from pashe.errors import BackendError, InvalidOptionsError
+from pashe.options import Fallback, Stampede
 from tests.harness.helpers import LOOP_BLOCK_SECONDS, Source, call
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from tests.harness.helpers import NewCache, Side
+    from tests.harness.helpers import Clock, NewCache, Side
 
 type User = dict[str, int]
 
@@ -115,3 +115,103 @@ async def test_the_calls_of_one_entries_share_a_load(new_process_cache: NewCache
 
     assert loaded == [1] * 5
     assert started == 1
+
+
+# The API of a store of values
+
+
+async def test_a_ttl_given_with_set_takes_the_place_of_the_ttl_of_the_entries(side: Side, clock: Clock) -> None:
+    flags = side.new_cache(side.memory(clock=clock), clock=clock).entries("flags", str, ttl=60)
+    await call(flags.set, "short", "on", ttl=5)
+    await call(flags.set, "long", "on")
+
+    clock.now += 10
+
+    assert (await call(flags.get, "short"), await call(flags.get, "long")) == (None, "on")
+
+
+async def test_many_values_go_and_come_in_one_call_each(new_process_cache: NewCache) -> None:
+    rates = new_process_cache().entries("rates", float, ttl=60)
+
+    await call(rates.set_many, {"EUR": 1.08, "GBP": 1.27}, tags=["rates"])
+    found = await call(rates.get_many, ["EUR", "GBP", "JPY"], tags=["rates"])
+
+    assert found == {"EUR": 1.08, "GBP": 1.27}
+
+
+async def test_add_stores_only_when_no_value_answers(side: Side, clock: Clock) -> None:
+    jobs = side.new_cache(side.memory(clock=clock), clock=clock).entries("jobs", str, ttl=60)
+
+    first = await call(jobs.add, "export", "worker 1")
+    taken = await call(jobs.add, "export", "worker 2")
+    clock.now += 61
+    after_expiry = await call(jobs.add, "export", "worker 3")
+
+    assert (first, taken, after_expiry) == (True, False, True)
+    assert await call(jobs.get, "export") == "worker 3"
+
+
+async def test_add_takes_the_key_of_an_invalidated_value(new_process_cache: NewCache) -> None:
+    jobs = new_process_cache().entries("jobs", str, ttl=60)
+    await call(jobs.add, "export", "worker 1")
+
+    await call(jobs.invalidate_all)
+    added = await call(jobs.add, "export", "worker 2")
+
+    assert added
+    assert await call(jobs.get, "export") == "worker 2"
+
+
+async def test_of_two_processes_that_add_one_key_one_stores(new_process_cache: NewCache) -> None:
+    first = new_process_cache().entries("jobs", str, ttl=60)
+    second = new_process_cache().entries("jobs", str, ttl=60)
+
+    added = [await call(first.add, "export", "first"), await call(second.add, "export", "second")]
+
+    assert added == [True, False]
+
+
+async def test_touch_makes_a_value_fresh_for_its_new_ttl(side: Side, clock: Clock) -> None:
+    sessions = side.new_cache(side.memory(clock=clock), clock=clock).entries("sessions", str, ttl=60)
+    await call(sessions.set, "abc", "ada")
+
+    touched = [await call(sessions.touch, "abc", ttl=600), await call(sessions.touch, "gone")]
+    clock.now += 300
+
+    assert touched == [True, False]
+    assert await call(sessions.get, "abc") == "ada"
+
+
+# A backend that fails
+
+
+async def test_with_a_fallback_get_and_set_go_on_while_the_backend_fails(side: Side) -> None:
+    backend = side.failing_memory()
+    flags = side.new_cache(backend, fallback=Fallback(side.memory())).entries("flags", str, ttl=60)
+    backend.down = True
+
+    await call(flags.set, "banner", "on")
+    await call(flags.set_many, {"promo": "off"})
+
+    assert await call(flags.get, "banner") == "on"
+    assert await call(flags.get_many, ["banner", "promo"]) == {"banner": "on", "promo": "off"}
+
+
+async def test_without_a_fallback_get_and_set_raise_while_the_backend_fails(side: Side) -> None:
+    backend = side.failing_memory()
+    flags = side.new_cache(backend).entries("flags", str, ttl=60)
+    backend.down = True
+
+    with pytest.raises(BackendError):
+        await call(flags.set, "banner", "on")
+    with pytest.raises(BackendError):
+        await call(flags.get, "banner")
+
+
+async def test_add_raises_while_the_backend_fails_even_with_a_fallback(side: Side) -> None:
+    backend = side.failing_memory()
+    jobs = side.new_cache(backend, fallback=Fallback(side.memory())).entries("jobs", str, ttl=60)
+    backend.down = True
+
+    with pytest.raises(BackendError):
+        await call(jobs.add, "export", "worker 1")

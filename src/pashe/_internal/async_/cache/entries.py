@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final, override
 
+from pashe._internal.checks import parse_seconds
 from pashe._internal.keys import OwnTag, parse_entry_key, parse_entry_tags
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Iterable, Mapping
 
     from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
-    from pashe.options import Tags
+    from pashe.options import Duration, Tags
 
 
 @final
@@ -63,6 +64,7 @@ class AsyncEntries[R]:
         Raises:
             NotFoundError: load raised one of Negative.on, now or when it was cached.
             InvalidOptionsError: key or a tag starts with ``"__"``, as those of the cache's own do.
+            LoadTimeoutError: the load ran past Load.timeout.
 
         Examples:
             The second call answers from the cache, and load does not run again.
@@ -92,7 +94,7 @@ class AsyncEntries[R]:
             The value, decoded as the type of the entries; None if none is fresh.
 
         Raises:
-            BackendError: the backend failed: there is no load to answer with.
+            BackendError: the backend failed, and the cache has no fallback to answer.
 
         Examples:
             A value is found only with the tags it was stored with.
@@ -108,23 +110,48 @@ class AsyncEntries[R]:
         """
         return await self._function_cache.get(parse_entry_key(key), self._tags(tags))
 
+    async def get_many(self, keys: Iterable[str], /, *, tags: Tags = ()) -> dict[str, R]:
+        """Return the fresh values of keys, loading nothing, in one read of the backend.
+
+        Args:
+            keys: the keys.
+            tags: the tags the values were stored with, the same for each.
+
+        Returns:
+            The value of every key that has a fresh one; a key with none is left out.
+
+        Raises:
+            BackendError: the backend failed, and the cache has no fallback to answer.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> rates = AsyncCache(AsyncMemoryBackend()).entries("rates", float, ttl=60)
+            >>> await rates.set_many({"EUR": 1.08, "GBP": 1.27})
+            >>> await rates.get_many(["EUR", "GBP", "JPY"])
+            {'EUR': 1.08, 'GBP': 1.27}
+        """
+        return await self._function_cache.get_many([parse_entry_key(key) for key in keys], self._tags(tags))
+
     async def set(
         self,
         key: str,
         value: R,
         /,
         *,
+        ttl: Duration | None = None,
         tags: Tags = (),
     ) -> None:
-        """Store value under key, with the TTL of the entries.
+        """Store value under key.
 
         Args:
             key: the key.
             value: the value.
+            ttl: how long it is fresh, seconds or a timedelta; None takes the ttl of the entries.
             tags: the tags of the value.
 
         Raises:
-            BackendError: the backend failed, and nothing is stored.
+            BackendError: the backend failed, and the cache has no fallback to keep it.
 
         Examples:
             A value set by hand answers get_or_load, so its load does not run.
@@ -132,13 +159,113 @@ class AsyncEntries[R]:
             >>> from pashe import AsyncCache
             >>> from pashe.backends import AsyncMemoryBackend
             >>> users = AsyncCache(AsyncMemoryBackend()).entries("users", dict[str, str], ttl=60)
-            >>> await users.set("user:1", {"email": "ada@example.com"})
+            >>> await users.set("user:1", {"email": "ada@example.com"}, ttl=30)
             >>> async def load_ada() -> dict[str, str]:
             ...     raise AssertionError("not called")
             >>> await users.get_or_load("user:1", load_ada)
             {'email': 'ada@example.com'}
         """
-        await self._function_cache.set(parse_entry_key(key), self._tags(tags), value)
+        await self._function_cache.set(parse_entry_key(key), self._tags(tags), value, ttl=_seconds(ttl))
+
+    async def set_many(
+        self,
+        values: Mapping[str, R],
+        /,
+        *,
+        ttl: Duration | None = None,
+        tags: Tags = (),
+    ) -> None:
+        """Store each value under its key, in one write of the backend.
+
+        Args:
+            values: the values by their keys.
+            ttl: as in set, the same for each.
+            tags: the tags of every value.
+
+        Raises:
+            BackendError: the backend failed, and the cache has no fallback to keep them.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> rates = AsyncCache(AsyncMemoryBackend()).entries("rates", float, ttl=60)
+            >>> await rates.set_many({"EUR": 1.08, "GBP": 1.27}, ttl=30)
+            >>> await rates.get("EUR")
+            1.08
+        """
+        stored = {parse_entry_key(key): value for key, value in values.items()}
+        await self._function_cache.set_many(stored, self._tags(tags), ttl=_seconds(ttl))
+
+    async def add(
+        self,
+        key: str,
+        value: R,
+        /,
+        *,
+        ttl: Duration | None = None,
+        tags: Tags = (),
+    ) -> bool:
+        """Store value under key unless a value is there already; whether it stored, at once in every process.
+
+        One write of the backend decides, as SET NX of Redis does, so of two processes that add
+        one key, one stores. A value no call would answer with, expired or invalidated, counts
+        as none. For a value read later, such as the first of several results; to run a job once,
+        take a lock of Locks.
+
+        Args:
+            key: the key.
+            value: the value.
+            ttl: as in set.
+            tags: the tags of the value.
+
+        Returns:
+            Whether value was stored.
+
+        Raises:
+            BackendError: the backend failed: a fallback in memory cannot promise one write across
+                processes, so there is none.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> rates = AsyncCache(AsyncMemoryBackend()).entries("rates", float, ttl=60)
+            >>> await rates.add("EUR", 1.08), await rates.add("EUR", 1.09)
+            (True, False)
+            >>> await rates.get("EUR")
+            1.08
+        """
+        return await self._function_cache.add(parse_entry_key(key), self._tags(tags), value, ttl=_seconds(ttl))
+
+    async def touch(
+        self,
+        key: str,
+        /,
+        *,
+        ttl: Duration | None = None,
+        tags: Tags = (),
+    ) -> bool:
+        """Make the fresh value of key fresh for ttl from now.
+
+        Args:
+            key: the key.
+            ttl: as in set.
+            tags: the tags the value was stored with.
+
+        Returns:
+            Whether there was a fresh value.
+
+        Raises:
+            BackendError: the backend failed, and the cache has no fallback to answer.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> sessions = AsyncCache(AsyncMemoryBackend()).entries("sessions", str, ttl=600)
+            >>> await sessions.set("abc", "ada")
+            >>> await sessions.touch("abc", ttl=3600), await sessions.touch("gone")
+            (True, False)
+        """
+        return await self._function_cache.touch(parse_entry_key(key), self._tags(tags), ttl=_seconds(ttl))
 
     async def delete(self, key: str, /) -> bool:
         """Delete the value of key from the backend.
@@ -195,3 +322,8 @@ class AsyncEntries[R]:
 
     def _tags(self, tags: Tags) -> tuple[str, ...]:
         return (*parse_entry_tags(tags), *self._own_tags)
+
+
+def _seconds(ttl: Duration | None) -> float | None:
+    """The ttl of a call in seconds; None for the ttl of the entries."""
+    return None if ttl is None else parse_seconds("ttl", ttl, "how long the value is fresh")

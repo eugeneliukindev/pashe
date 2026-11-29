@@ -49,7 +49,8 @@ Issues = "https://github.com/eugeneliukindev/pashe/issues"
 Repository = "https://github.com/eugeneliukindev/pashe"
 
 [project.optional-dependencies]
-all = ["pashe[fastapi,msgspec,opentelemetry,orjson,prometheus,pydantic,redis,sentry,zstd]"]
+all = ["pashe[django,fastapi,msgspec,opentelemetry,orjson,prometheus,pydantic,redis,sentry,zstd]"]
+django = ["django>=5.2.0,<7"]  # 5.2 LTS, April 2025: the oldest of the last two years
 fastapi = ["fastapi>=0.124.0,<1"]
 msgspec = [  # a floor for each Python: the first release with wheels for it
     "msgspec>=0.19.0,<1; python_version < '3.14'",
@@ -73,6 +74,7 @@ zstd = ["backports.zstd>=1.0.0,<2; python_version < '3.14'"]
 
 [dependency-groups]
 dev = [
+    "django-stubs>=5.2.0,<7",  # the types of the django extra, for mypy and the IDEs
     "pashe[all]",  # every extra, so tests and mypy see every module
     "prek>=0.5.11,<0.6",
     "unasyncd[ruff]>=0.10.1,<0.11",
@@ -214,6 +216,7 @@ per-file-ignores = [
     "src/pashe/errors.py: WPS202",  # every error of pashe in the one module users import them from
     "src/pashe/_internal/checks.py: WPS202",  # every check of what users give in one module: one rule, one place
     "src/pashe/_internal/keys.py: WPS201, WPS202, WPS204",  # every rule of what a key is made of in one module, with an error of its own each
+    "src/pashe/_internal/async_/cache/entries.py: WPS204",  # every method takes a key of the user, parsed alike
     "src/pashe/options.py: WPS204",  # every option refuses its own wrong values with an error of its own
     "src/pashe/_internal/sqlite.py: WPS201",  # both sides of one backend, and the SQLite under them
     "src/pashe/_internal/web/headers.py: WPS202",  # every header of HTTP pashe reads or writes in one module
@@ -263,6 +266,7 @@ layers = ["cache", "locks | limiter", "backends", "(tasks)", "(threads)"]  # tas
 name = "Each extra stands alone"
 type = "independence"
 modules = [
+    "pashe.contrib.django",
     "pashe.contrib.fastapi",
     "pashe.contrib.msgspec",
     "pashe.contrib.opentelemetry",
@@ -292,6 +296,7 @@ source_modules = [
 ]
 forbidden_modules = [
     "backports",
+    "django",
     "fastapi",
     "msgspec",
     "opentelemetry",

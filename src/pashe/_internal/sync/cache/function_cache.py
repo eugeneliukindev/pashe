@@ -6,13 +6,14 @@ import functools
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.call import Answer, Call, Stopwatch, active_memo, in_no_cache
+from pashe._internal.keys import KeyAndTags
 from pashe._internal.sync.cache.revalidation import Revalidation
 from pashe._internal.sync.threads import LoadLimit, SharedLoads, load_within
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Operation
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping, Sequence
 
     from pashe._internal.cache.call import CallReporter
     from pashe._internal.cache.entry import EntryFormat, Lookup, Stored
@@ -127,28 +128,84 @@ class FunctionCache[R]:
         return result
 
     def get(self, key: str, tags: tuple[str, ...]) -> R | None:
-        """The fresh result alone, loading nothing: a failing backend raises, as there is no load to answer with."""
+        """The fresh result alone, loading nothing; a failing backend raises unless the fallback answers."""
         if in_no_cache():
             self._reporter.report(key, tags, CacheStatus.MISS)
             return None
-        answer = self._policy.answer_for(self._entry_format.decode(self._storage.get(key, tags)))
-        if answer is None or answer.status is CacheStatus.STALE_WHILE_REVALIDATE:
-            self._reporter.report(key, tags, CacheStatus.MISS)
-            return None
-        return self._answer_with(key, tags, answer)
+        return self._fresh_result(key, tags, self._storage.get(key, tags))
+
+    def get_many(self, keys: Sequence[str], tags: tuple[str, ...]) -> dict[str, R]:
+        """The fresh results of keys, with tags each, in one read; a key with none is left out."""
+        if in_no_cache():
+            for missed in keys:
+                self._reporter.report(missed, tags, CacheStatus.MISS)
+            return {}
+        lookups = self._storage.get_many([KeyAndTags(key, tags) for key in keys])
+        found = {lookup.key: self._fresh_result(lookup.key, tags, lookup) for lookup in lookups}
+        return {key: result for key, result in found.items() if result is not None}
 
     def set(
         self,
         key: str,
         tags: tuple[str, ...],
         result: R,
+        *,
+        ttl: float | None = None,
     ) -> None:
+        """``ttl``: seconds in place of the ttl of the policy."""
         self._changes += 1  # before the write: a load that ends after it must not overwrite it
-        stored = self._entry_format.encode(result, key=key)
+        stored = self._entry_format.encode(result, key=key, ttl=ttl)
         if stored is None:  # what the policy does not store: the result stored before goes too
             self._storage.delete(key)
             return
         self._storage.set(key, tags, stored)
+
+    def set_many(
+        self,
+        result_by_key: Mapping[str, R],
+        tags: tuple[str, ...],
+        *,
+        ttl: float | None = None,
+    ) -> None:
+        """As set for each key, in one write of the backend."""
+        self._changes += 1  # as in set
+        stored_by_key = {
+            key: self._entry_format.encode(result, key=key, ttl=ttl) for key, result in result_by_key.items()
+        }
+        kept = {key: stored for key, stored in stored_by_key.items() if stored is not None}
+        for unstored in stored_by_key.keys() - kept.keys():  # as in set
+            self._storage.delete(unstored)  # noqa: WPS476 - rare: a result the policy does not store
+        if kept:
+            self._storage.set_many(kept, tags)
+
+    def add(
+        self,
+        key: str,
+        tags: tuple[str, ...],
+        result: R,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        """Store result unless a call would answer from key now; whether it stored. ``ttl`` as in set."""
+        stored = self._entry_format.encode(result, key=key, ttl=ttl)
+        if stored is None:  # the policy stores nothing of it
+            return False
+        self._changes += 1  # as in set
+        return self._storage.add(key, tags, stored, is_live=self._answers)
+
+    def touch(
+        self,
+        key: str,
+        tags: tuple[str, ...],
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        """Store the fresh result of key again, fresh for ttl from now; whether there was one."""
+        answer = self._policy.answer_for(self._entry_format.decode(self._storage.get(key, tags)))
+        if answer is None or answer.status is CacheStatus.NOT_FOUND:
+            return False
+        self.set(key, tags, answer.result, ttl=ttl)  # type: ignore[arg-type]  # decoded as the return type
+        return True
 
     def delete(self, key: str) -> bool:
         self._changes += 1  # before the delete, as in set
@@ -156,6 +213,23 @@ class FunctionCache[R]:
 
     def invalidate_tags(self, tags: tuple[str, ...]) -> None:
         self._storage.invalidate_tags(tags)
+
+    def _fresh_result(
+        self,
+        key: str,
+        tags: tuple[str, ...],
+        lookup: Lookup,
+    ) -> R | None:
+        """The result a get answers with: a fresh one, not one stale while it reloads."""
+        answer = self._policy.answer_for(self._entry_format.decode(lookup), fresh_status=lookup.fresh_status)
+        if answer is None or answer.status is CacheStatus.STALE_WHILE_REVALIDATE:
+            self._reporter.report(key, tags, CacheStatus.MISS)
+            return None
+        return self._answer_with(key, tags, answer)
+
+    def _answers(self, lookup: Lookup) -> bool:
+        """Whether a call would answer from what lookup found, fresh or stale."""
+        return self._policy.answer_for(self._entry_format.decode(lookup)) is not None
 
     def _answer_with(
         self,

@@ -28,6 +28,22 @@ each time, up to half a second or a tenth of the lock's TTL.
 On a Redis Cluster, the keys of one call can live on different nodes. `MGET` then goes out as one
 call per node, all at once, and a batch's `set_many` as one pipeline per node.
 
+## Entries
+
+Each value of [`cache.entries(...)`](../guides/caching/entries.md) carries the tags of its entries,
+so a read is one `MGET` with their counters, as a call of a cached function is.
+
+| Call | Calls to the backend | Round trips |
+| --- | --- | --- |
+| `get_or_load` | as a call of a cached function: a hit, or a miss and its `SET` | 1 or 2 |
+| `get`, `get_many` | one `MGET` of the entries and their tags' counters | 1 |
+| `set` | `MGET` of the tags' counters, then `SET` | 2 |
+| `touch` | `MGET` of the entry, then a `set` | 3 |
+| `set_many` | `MGET` of the tags' counters, then one pipeline of `SET`s | 2 |
+| `add` | `MGET` of the tags' counters, then `SET NX`; if a dead entry holds the key, `GET`, `DEL` if equal, and `SET NX` again, three tries at most | 2, up to 10 |
+| `delete` | `DEL` | 1 |
+| `invalidate_all` | `SET NX` and `INCRBY` of the counter of its name | 2 |
+
 ## Tags and batches
 
 | Call | Round trips |

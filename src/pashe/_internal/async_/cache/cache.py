@@ -498,6 +498,7 @@ class AsyncCache:
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
+            BackendError: the backend failed: the tags are not invalidated.
 
         Examples:
             >>> from pashe import AsyncCache

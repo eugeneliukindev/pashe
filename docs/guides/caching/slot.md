@@ -27,9 +27,10 @@ as `@cache(...)`. The options about loads aren't there, since a value never load
 ## When the backend fails
 
 A [`CachedSlot`][pashe.CachedSlot] raises [`BackendError`][pashe.errors.BackendError] when the
-backend fails. A cached function would load from its source instead, but a value has no source to
-fall back on. Think of a one-time code: "there's no code" and "we couldn't read the code" have to
-look different to your code.
+backend fails, unless the cache has a [fallback](../setup/fallback.md): then `get` and `set` go to
+the fallback, and the error to `on_error`. A cached function would load from its source instead,
+but a value has no source to fall back on. Think of a one-time code: "there's no code" and "we
+couldn't read the code" have to look different to your code, so give such a cache no fallback.
 
 !!! tip "Got a source? Cache the function instead"
 

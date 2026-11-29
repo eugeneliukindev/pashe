@@ -139,9 +139,12 @@ class Policy:
         """A result set by hand: how long a load takes does not count."""
         return self.store.when is None or self.store.when(result)
 
-    def fresh_seconds(self, result: object) -> float | None:
-        """None when no window would ever answer with the result; a negative ttl of the user raises."""
-        fresh = duration_seconds(self.ttl(result))
+    def fresh_seconds(self, result: object, *, ttl: float | None = None) -> float | None:
+        """None when no window would ever answer with the result; a negative ttl of the user raises.
+
+        ``ttl``: seconds given with the call, in place of the ttl of the policy.
+        """
+        fresh = duration_seconds(self.ttl(result)) if ttl is None else ttl
         if fresh < 0:
             msg = f"ttl returned {fresh}; leave a result out with Store(when=...)"
             raise InvalidOptionsError(msg)

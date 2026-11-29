@@ -58,13 +58,19 @@ class EntryFormat:
         """``key`` names a failure for the hooks."""
         if not self._policy.should_store_loaded(result, load_seconds):
             return None
-        return self._encode(result, key=key, load_seconds=load_seconds)
+        return self._encode(result, key=key, load_seconds=load_seconds, ttl=None)
 
-    def encode(self, result: object, *, key: str) -> Stored | None:
-        """A result set by hand: how long a load takes does not count."""
+    def encode(
+        self,
+        result: object,
+        *,
+        key: str,
+        ttl: float | None = None,
+    ) -> Stored | None:
+        """A result set by hand: how long a load takes does not count; ``ttl`` in place of the policy's."""
         if not self._policy.should_store(result):
             return None
-        return self._encode(result, key=key, load_seconds=0)
+        return self._encode(result, key=key, load_seconds=0, ttl=ttl)
 
     def encode_not_found(self) -> Stored | None:
         fresh_seconds = self._policy.negative_fresh_seconds()
@@ -105,9 +111,10 @@ class EntryFormat:
         *,
         key: str,
         load_seconds: float,
+        ttl: float | None,
     ) -> Stored | None:
         try:
-            fresh_seconds = self._policy.fresh_seconds(result)
+            fresh_seconds = self._policy.fresh_seconds(result, ttl=ttl)
         except InvalidOptionsError as error:  # a ttl of the result that is negative
             self._hooks.on_error(Failure(Operation.TTL, key, error))
             return None

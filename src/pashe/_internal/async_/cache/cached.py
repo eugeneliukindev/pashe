@@ -66,7 +66,7 @@ class AsyncCachedSlot[**P, R]:
             The value, decoded as the return annotation of the function; None if none is fresh.
 
         Raises:
-            BackendError: the backend failed: there is no load to answer with.
+            BackendError: the backend failed, and the cache has no fallback to answer.
             NotFoundError: a cached function keeps a "not found" for the call, as Negative says.
 
         Examples:
@@ -99,7 +99,7 @@ class AsyncCachedSlot[**P, R]:
             **kwargs: the keyword arguments of the function.
 
         Raises:
-            BackendError: the backend failed, and nothing is stored.
+            BackendError: the backend failed, and the cache has no fallback to keep it.
 
         Examples:
             >>> from pashe import AsyncCache
@@ -233,6 +233,7 @@ class AsyncCachedFunction[**P, R](AsyncCachedSlot[P, R]):
             NotFoundError: the function raised one of Negative.on, now or when it was cached.
             TypeError: the arguments do not fit the function, or one cannot be a part of a key
                 without a template.
+            LoadTimeoutError: the load ran past Load.timeout.
 
         Examples:
             >>> from pashe import AsyncCache
@@ -258,6 +259,9 @@ class AsyncCachedFunction[**P, R](AsyncCachedSlot[P, R]):
 
         Returns:
             The new result.
+
+        Raises:
+            LoadTimeoutError: the load ran past Load.timeout.
 
         Examples:
             >>> from pashe import AsyncCache

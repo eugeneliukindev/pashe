@@ -13,7 +13,7 @@ from pashe.hooks import Failure, Operation
 from pashe.options import Invalidation
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from pashe._internal.cache.entry import Generations, Stored
     from pashe._internal.keys import KeyAndTags
@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from pashe.hooks import Hook
     from pashe.options import Fallback
 
+_ADD_TRIES: Final = 3  # a write after a dead entry goes; a third try finds a live one or gives up
 _GENERATION_BITS: Final = 62  # leaves room for a counter to count up within 64 bits
 # A generation counts soft invalidations in its low bits and hard ones above them: an entry whose
 # generations differ in the low bits alone was invalidated softly.
@@ -66,22 +67,14 @@ class Storage:
 
     def lookup_many(self, keys_and_tags: Sequence[KeyAndTags]) -> list[Lookup]:
         """The entries of a batch and the generations of their tags, in one call to the backend."""
-        counters = list(dict.fromkeys(counter for _, tags in keys_and_tags for counter in _counter_keys(tags)))
         try:
-            raws = self._backend.get_many([*(key for key, _ in keys_and_tags), *counters])
-            by_counter = dict(
-                zip(counters, self._read_or_start_generations(counters, raws[len(keys_and_tags) :]), strict=True)
-            )
+            return self._read_many(keys_and_tags)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.GET_MANY, "", error))
             return [
                 self._lookup(key, self._fallback_get(key), (), from_fallback=True)  # noqa: WPS476 - memory, nothing to win at once
                 for key, _ in keys_and_tags
             ]
-        return [
-            self._lookup(key, raw, tuple(by_counter[counter] for counter in _counter_keys(tags)))
-            for (key, tags), raw in zip(keys_and_tags, raws, strict=False)  # raws: the entries, then the counters
-        ]
 
     def store(self, lookup: Lookup, stored: Stored) -> bool:
         """Whether stored is kept, in the backend or in the fallback."""
@@ -113,11 +106,19 @@ class Storage:
         for key, stored in in_fallback.items():
             self._store_in_fallback(key, stored)  # noqa: WPS476 - memory, nothing to win at once
 
-    # By hand, as the backend does: a failing backend raises
+    # By hand: a failing backend raises, as there is no load to answer with, unless the cache has
+    # a fallback, which answers and keeps then. add alone needs the backend: one write of one process.
 
     def get(self, key: str, tags: tuple[str, ...]) -> Lookup:
+        if self._fallback is not None:
+            return self.lookup(key, tags)
         raw, tag_generations = self._read(key, tags)
         return self._lookup(key, raw, tag_generations)
+
+    def get_many(self, keys_and_tags: Sequence[KeyAndTags]) -> list[Lookup]:
+        if self._fallback is not None:
+            return self.lookup_many(keys_and_tags)
+        return self._read_many(keys_and_tags)
 
     def set(
         self,
@@ -125,12 +126,60 @@ class Storage:
         tags: tuple[str, ...],
         stored: Stored,
     ) -> None:
-        tag_generations: Generations = ()
-        if tags:
-            counters = _counter_keys(tags)
-            tag_generations = self._read_or_start_generations(counters, self._backend.get_many(counters))
         self.forget(key)
-        self._backend.set(key, _packed(stored, tag_generations), ttl=stored.storage_seconds)
+        try:
+            tag_generations = self._generations(tags)
+            self._backend.set(key, _packed(stored, tag_generations), ttl=stored.storage_seconds)
+        except BackendError as error:
+            if self._fallback is None:
+                raise
+            self._hooks.on_error(Failure(Operation.SET, key, error))
+            self._store_in_fallback(key, stored)
+
+    def set_many(self, stored_by_key: Mapping[str, Stored], tags: tuple[str, ...]) -> None:
+        """One write of the backend for every key, each with the same tags."""
+        for written in stored_by_key:
+            self.forget(written)
+        ttl = max(stored.storage_seconds for stored in stored_by_key.values())
+        try:
+            tag_generations = self._generations(tags)
+            self._backend.set_many(
+                {key: _packed(stored, tag_generations) for key, stored in stored_by_key.items()}, ttl=ttl
+            )
+        except BackendError as error:
+            if self._fallback is None:
+                raise
+            self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
+            for key, stored in stored_by_key.items():
+                self._store_in_fallback(key, stored)  # noqa: WPS476 - memory, nothing to win at once
+
+    def add(
+        self,
+        key: str,
+        tags: tuple[str, ...],
+        stored: Stored,
+        *,
+        is_live: Callable[[Lookup], bool],
+    ) -> bool:
+        """Store stored unless key holds an entry is_live accepts; whether it stored, atomic as SET NX.
+
+        An entry no call would answer with, such as an expired one or one of an old generation of
+        a tag, still holds the key in the backend: it is deleted, if it is still the same, and the
+        write is tried again.
+        """
+        tag_generations = self._generations(tags)
+        raw = _packed(stored, tag_generations)
+        self.forget(key)
+
+        for _ in range(_ADD_TRIES):
+            if self._backend.set_if_absent(key, raw, ttl=stored.storage_seconds):  # noqa: WPS476 - a write, then one after a dead entry goes
+                return True
+            held = self._backend.get(key)  # noqa: WPS476 - as above
+            if held is not None and is_live(self._lookup(key, held, tag_generations)):
+                return False
+            if held is not None:
+                self._backend.delete_if_equals(key, held)  # noqa: WPS476 - as above; another writer may have replaced it
+        return False
 
     def delete(self, key: str) -> bool:
         self.forget(key)
@@ -204,6 +253,24 @@ class Storage:
             self._hooks.on_error(Failure(Operation.FALLBACK_SET, key, error))
             return False
         return True
+
+    def _read_many(self, keys_and_tags: Sequence[KeyAndTags]) -> list[Lookup]:
+        """The entries and the generations of their tags in one call to the backend, which may raise."""
+        counters = list(dict.fromkeys(counter for _, tags in keys_and_tags for counter in _counter_keys(tags)))
+        raws = self._backend.get_many([*(key for key, _ in keys_and_tags), *counters])
+        generations = self._read_or_start_generations(counters, raws[len(keys_and_tags) :])
+        by_counter = dict(zip(counters, generations, strict=True))
+        return [
+            self._lookup(key, raw, tuple(by_counter[counter] for counter in _counter_keys(tags)))
+            for (key, tags), raw in zip(keys_and_tags, raws, strict=False)  # raws: the entries, then the counters
+        ]
+
+    def _generations(self, tags: Sequence[str]) -> Generations:
+        """The generations of tags, for an entry stored now: a counter that is missing starts."""
+        if not tags:
+            return ()
+        counters = _counter_keys(tags)
+        return self._read_or_start_generations(counters, self._backend.get_many(counters))
 
     def _read(self, key: str, tags: Sequence[str]) -> _Read:
         if not tags:

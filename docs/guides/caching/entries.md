@@ -25,13 +25,18 @@ The value decodes as the type you give, since a load of no arguments says nothin
 Why make it once, and not per call? The calls of one `Entries` share their loads, as the calls of
 one cached function do. Two `Entries` share nothing.
 
-| Method | What it does |
-| --- | --- |
-| [`get_or_load(key, load, tags=...)`][pashe.Entries.get_or_load] | the cached value, or the load's result, stored |
-| [`get(key, tags=...)`][pashe.Entries.get] | the fresh value, or `None`; it loads nothing |
-| [`set(key, value, tags=...)`][pashe.Entries.set] | store a value |
-| [`delete(key)`][pashe.Entries.delete] | delete the value from the backend |
-| [`invalidate_all()`][pashe.Entries.invalidate_all] | make every value of these entries a miss |
+The methods of `Entries` are listed in the [API reference](../../reference/caches.md#entries): `get_or_load`,
+`get`, `get_many`, `set`, `set_many`, `add`, `touch`, `delete` and `invalidate_all`. What each
+costs over Redis is in [What a call costs](../../deep-dive/cost.md#entries).
+
+!!! tip "`add` or a lock?"
+
+    `add` stores a value that calls read later, such as the first of several results: of two
+    processes that add one key, one stores. To run a job in one process at a time, take a
+    [lock](../locks.md): it's extended while the job runs and freed when it ends.
+
+While the backend fails, a cache with a [fallback](../setup/fallback.md) answers `get` and keeps
+`set` there; without one, they raise `BackendError`. `add` raises either way.
 
 A key is the text you give, under the cache's `prefix`. [`cache.fill`][pashe.Cache.fill] makes one
 with a digest, such as `cache.fill("user:{email:hmac}", email=email)`. Pass `get` and `set` the
