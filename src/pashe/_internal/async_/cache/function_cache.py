@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, final
 
 from pashe._internal.async_.cache.revalidation import AsyncRevalidation
 from pashe._internal.async_.tasks import AsyncLoadLimit, AsyncSharedLoads, aload_within
-from pashe._internal.cache.call import Answer, Call, Stopwatch, in_no_cache
+from pashe._internal.cache.call import Answer, Call, Stopwatch, active_memo, in_no_cache
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Operation
 
@@ -75,6 +75,11 @@ class AsyncFunctionCache[R]:
         tags: tuple[str, ...],
         load: AsyncLoad[R],
     ) -> R:
+        memo = None if in_no_cache() else active_memo()
+        remembered = None if memo is None else memo.get((self._storage, key))
+        if remembered is not None:
+            return self._answer_with(key, tags, remembered)
+
         call = Call(key, tags, self._changes, Stopwatch())
         try:
             if in_no_cache():  # it shares no answer: another call may answer from the backend
@@ -91,6 +96,9 @@ class AsyncFunctionCache[R]:
         except Exception:
             self._reporter.report(key, tags, CacheStatus.MISS, load_seconds=call.stopwatch.seconds)
             raise
+        if memo is not None:  # the calls after it in the block answer from memory, as from a hit
+            kept = answer if answer.status is CacheStatus.NOT_FOUND else answer._replace(status=CacheStatus.HIT)
+            memo[self._storage, key] = kept._replace(load_seconds=0)
         return self._answer_with(key, tags, answer)
 
     async def refresh(
@@ -102,6 +110,7 @@ class AsyncFunctionCache[R]:
         call = Call(key, tags, self._changes, Stopwatch())
         lookup = await self._storage.lookup(key, tags)
         result = await self._load_in_slot(call, load, has_stale_answer=False)
+        self._storage.forget(key)
         stored = self._entry_format.encode_loaded(result, load_seconds=call.stopwatch.seconds, key=key)
         if self._changed_since(call):
             return result

@@ -41,6 +41,8 @@ The async classes have the same methods as the sync ones, awaited.
 
 ::: pashe.no_cache
 
+::: pashe.memo
+
 ::: pashe.Locks
 
 ::: pashe.AsyncLocks

@@ -56,6 +56,43 @@ def in_no_cache() -> bool:
     return _NO_CACHE.get()
 
 
+type Memo = dict[tuple[object, str], Answer]  # the answers of a memo block, by the storage and the key of each
+_MEMO: Final = contextvars.ContextVar[Memo | None]("pashe_memo", default=None)
+
+
+@contextlib.contextmanager
+def memo() -> Generator[None]:
+    """Answer the calls of one key in the block from the first one, with no second read of the backend.
+
+    For one request that asks for the same data in several places: the result lives in memory
+    until the block ends. It holds for every cache and cached function, in the thread or the task
+    of the block and the tasks it starts. A set, a delete or a refresh of a key, and an invalidation,
+    in the block, forget what it kept. A batch reads the backend as it does outside.
+
+    Examples:
+        >>> import pashe
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
+        >>> cache = Cache(MemoryBackend())
+        >>> @cache(ttl=60)
+        ... def get_user(user_id: int) -> int:
+        ...     return user_id
+        >>> with pashe.memo():
+        ...     get_user(1), get_user(1)
+        (1, 1)
+    """
+    token = _MEMO.set({})
+    try:
+        yield
+    finally:
+        _MEMO.reset(token)
+
+
+def active_memo() -> Memo | None:
+    """The answers of the memo block the context runs in; None outside one."""
+    return _MEMO.get()
+
+
 @final
 class Call(NamedTuple):
     # one call of a cached function, as it goes from the read to the store

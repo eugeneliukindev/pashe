@@ -3,6 +3,7 @@ from __future__ import annotations
 import random
 from typing import TYPE_CHECKING, Final, final
 
+from pashe._internal.cache.call import active_memo
 from pashe._internal.cache.entry import Lookup, pack, unpack
 from pashe._internal.keys import KeyPrefix
 from pashe.errors import BackendError, CodecError, ValueTooLargeError
@@ -126,14 +127,25 @@ class AsyncStorage:
         if tags:
             counters = _counter_keys(tags)
             tag_generations = await self._read_or_start_generations(counters, await self._backend.get_many(counters))
+        self.forget(key)
         await self._backend.set(key, _packed(stored, tag_generations), ttl=stored.storage_seconds)
 
     async def delete(self, key: str) -> bool:
+        self.forget(key)
         return await self._backend.delete(key)
+
+    def forget(self, key: str) -> None:
+        """Drop the answer of key a memo block keeps, as it changed."""
+        memo = active_memo()
+        if memo is not None:
+            memo.pop((self, key), None)
 
     async def invalidate_tags(self, tags: Sequence[str], *, invalidation: Invalidation = Invalidation.HARD) -> None:
         # an invalidation is rare: one write after another is fine
         step = 1 if invalidation is Invalidation.SOFT else 1 << _SOFT_BITS
+        memo = active_memo()
+        if memo is not None:  # which of its answers carry the tags it does not keep: every one goes
+            memo.clear()
         try:
             for counter in _counter_keys(tags):
                 await self._backend.set_if_absent(counter, _random_start())  # noqa: WPS476 - INCRBY alone would start at 1
