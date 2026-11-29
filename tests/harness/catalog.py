@@ -32,7 +32,7 @@ class MemcachedServer:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Family[S]:
-    """The servers of one family, and which of them a run and nox -s lowest take."""
+    """The servers of one family, and which of them a run and nox -s "dependencies(lowest)" take."""
 
     default: str
     lowest: str

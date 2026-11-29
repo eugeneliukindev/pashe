@@ -1,10 +1,16 @@
-"""The tests that vary one axis of the matrix, beside the run of every Python with uv.lock and Redis 8 in CI.
+"""The tests over each axis of the matrix, one session per axis, from the run every change needs to the rarest.
 
-Each axis varies on one Python, the others at their base: the lowest versions the dependencies allow
-with the oldest server, the highest versions, every other server, and Python without the GIL. None
-touches .venv or uv.lock: nox makes each environment under .nox and installs into it. Run ``nox -s lowest``,
-``nox -s highest``, ``nox -s "servers(valkey-9)"`` or ``nox -s free_threaded-3.14t``, or a session alone
-for all of its runs; arguments after ``--`` go to pytest. CI runs every session, each as a job.
+1. ``tests``: each Python pashe supports, with uv.lock and the default servers, and the coverage.
+2. ``dependencies``: the lowest versions the floors allow over the oldest servers, on the lowest
+   Python, and the newest versions past the lock, on the highest one.
+3. ``servers``: each other Redis, Valkey or Dragonfly and its cluster, with uv.lock.
+4. ``free_threaded``: each Python without the GIL, with uv.lock.
+
+Each axis varies alone, the others at their base. None touches .venv or uv.lock: nox makes each
+environment under .nox and installs into it. Run a session for all of its runs, such as
+``nox -s dependencies``, or one run, such as ``nox -s tests-3.12``, ``nox -s "dependencies(lowest)"``,
+``nox -s "servers(valkey-9)"`` or ``nox -s free_threaded-3.14t``; arguments after ``--`` go to pytest
+in place of the paths of the tests. CI runs each run as a job, and each blocks.
 """
 
 import sys
@@ -31,29 +37,37 @@ _TESTS: Final = ("tests", "docs/examples")
 _PROCESSES: Final = "4"  # as processes in the justfile
 
 
-def _test(
-    session: nox.Session,
-    resolution: Resolution,
-    *options: str,
-) -> None:
-    # the extras and the tests, resolved afresh from pyproject.toml; the lock is not read
-    session.log(f"Python {session.python}, the versions of --resolution={resolution}")
-    session.install(f"--resolution={resolution}", "-e", ".[all]", "--group", "test")
-    session.run("uv", "pip", "list", external=True)  # what the run took, for the log
-    session.run("pytest", "-n", _PROCESSES, *options, *(session.posargs or _TESTS))
+@nox.session(python=_PYTHONS)
+def tests(session: nox.Session) -> None:
+    """Run the tests on a Python pashe supports, with the locked versions and the default servers, and their coverage."""
+    _sync(session)
+    _pytest(session, REDIS.default, MEMCACHED.default, "--cov", "--cov-report=term")
+    # strict-no-cover reads the data with a config of its own, which does not know data_file
+    session.run("strict-no-cover", env={"COVERAGE_FILE": "coverage/.coverage"})
 
 
 # an old redis-py meets an old server at a user who upgrades neither: the floors run on the oldest of both
-@nox.session(python=_PYTHONS[0])
-def lowest(session: nox.Session) -> None:
-    """Run the tests with the lowest versions the floors of the dependencies allow, over the oldest servers."""
-    _test(session, "lowest-direct", "--redis-server", REDIS.lowest, "--memcached-server", MEMCACHED.lowest)
-
-
-@nox.session(python=_PYTHONS[-1])
-def highest(session: nox.Session) -> None:
-    """Run the tests with the newest versions the upper bounds allow, past the lock."""
-    _test(session, "highest")
+@nox.session
+@nox.parametrize(
+    ("python", "resolution", "redis", "memcached"),
+    [
+        (_PYTHONS[0], "lowest-direct", REDIS.lowest, MEMCACHED.lowest),
+        (_PYTHONS[-1], "highest", REDIS.default, MEMCACHED.default),  # the servers of every other run: one axis
+    ],
+    ids=["lowest", "highest"],
+)
+def dependencies(
+    session: nox.Session,
+    *,
+    resolution: Resolution,
+    redis: str,
+    memcached: str,
+) -> None:
+    """Run the tests with the lowest versions the floors allow, or the newest the upper bounds allow, past the lock."""
+    # the extras and the tests, resolved afresh from pyproject.toml; the lock is not read
+    session.install(f"--resolution={resolution}", "-e", ".[all]", "--group", "test")
+    session.run("uv", "pip", "list", external=True)  # what the run took, for the log
+    _pytest(session, redis, memcached)
 
 
 @nox.session(python=_PYTHONS[-1])
@@ -61,15 +75,14 @@ def highest(session: nox.Session) -> None:
 def servers(session: nox.Session, server: str) -> None:
     """Run the tests over a Redis, Valkey or Dragonfly server and its cluster, with the locked versions."""
     _sync(session)
-    session.run("pytest", "-n", _PROCESSES, "--redis-server", server, *(session.posargs or _TESTS))
+    _pytest(session, server, MEMCACHED.default)
 
 
-# experimental: the builds without the GIL are new, and CI reports their failures without blocking
-@nox.session(python=["3.14t", "3.15t"], tags=["experimental"])
+@nox.session(python=["3.14t", "3.15t"])
 def free_threaded(session: nox.Session) -> None:
     """Run the tests on a Python without the GIL, with the locked versions."""
     _sync(session, "--no-install-package", "orjson")  # orjson has no build for a Python without the GIL
-    session.run("pytest", "-n", _PROCESSES, *(session.posargs or _TESTS), env={"PYTHON_GIL": "0"})
+    _pytest(session, REDIS.default, MEMCACHED.default, env={"PYTHON_GIL": "0"})
 
 
 def _sync(session: nox.Session, *args: str) -> None:
@@ -84,4 +97,27 @@ def _sync(session: nox.Session, *args: str) -> None:
         *args,
         env={"UV_PROJECT_ENVIRONMENT": session.virtualenv.location},
         external=True,
+    )
+
+
+def _pytest(
+    session: nox.Session,
+    redis: str,
+    memcached: str,
+    *options: str,
+    env: dict[str, str] | None = None,
+) -> None:
+    # every run names its servers, so the log tells what it ran over; then the paths of the tests,
+    # or the arguments after --, which name their own
+    session.run(
+        "pytest",
+        "-n",
+        _PROCESSES,
+        "--redis-server",
+        redis,
+        "--memcached-server",
+        memcached,
+        *options,
+        *(session.posargs or _TESTS),
+        env=env,
     )

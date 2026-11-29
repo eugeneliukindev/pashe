@@ -2,8 +2,8 @@
 # picks one by its name, and noxfile.py runs each in CI. A new server is one table here.
 #
 # Each family has the same keys:
-# default: what a run takes without the option, and every job of CI but nox -s servers and lowest
-# lowest: the oldest one pashe works with, which nox -s lowest takes
+# default: what a run takes without the option, and every job of CI but nox -s servers and "dependencies(lowest)"
+# lowest: the oldest one pashe works with, which nox -s "dependencies(lowest)" takes
 # servers: one table per server, by name
 #
 # A server of Redis has:

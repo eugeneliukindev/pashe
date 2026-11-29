@@ -188,20 +188,20 @@ bench *args='':
     uv run pytest -n 0 --no-cov -p no:randomly --benchmark-enable --benchmark-columns=median,iqr,rounds \
         --benchmark-sort=name benchmarks {{ args }}
 
-[doc('Run the tests with the lowest versions the dependencies allow, on Python 3.12 over the oldest servers of tests/harness/servers.toml, in .nox: .venv and uv.lock stay')]
+[doc('Run the tests on every Python, or one, such as 3.12, with the locked versions and coverage, in .nox: .venv and uv.lock stay')]
 [group('testing')]
-test-lowest *args='':
-    uv run nox -s lowest -- {{ args }}
+test-pythons python='' *args='':
+    uv run nox -s tests{{ if python == '' { '' } else { '-' + python } }} -- {{ args }}
 
-[doc('Run the tests with the newest versions the bounds allow, past the lock, on Python 3.15, in .nox')]
+[doc('Run the tests with the lowest versions the floors allow over the oldest servers, and the newest past the lock, or one of them, in .nox')]
 [group('testing')]
-test-highest *args='':
-    uv run nox -s highest -- {{ args }}
+test-dependencies versions='' *args='':
+    # quoted: bash reads the parentheses of dependencies(lowest) as a subshell
+    uv run nox -s 'dependencies{{ if versions == '' { '' } else { '(' + versions + ')' } }}' -- {{ args }}
 
-[doc('Run the tests over every server and its cluster, or one, such as valkey-9, with the locked versions, in .nox')]
+[doc('Run the tests over every other server and its cluster, or one, such as valkey-9, with the locked versions, in .nox')]
 [group('testing')]
 test-servers server='' *args='':
-    # quoted: bash reads the parentheses of servers(valkey-9) as a subshell
     uv run nox -s 'servers{{ if server == '' { '' } else { '(' + server + ')' } }}' -- {{ args }}
 
 [doc('Run the tests on Python without the GIL, 3.14t or 3.15t or both, with the locked versions, in .nox')]
@@ -209,7 +209,7 @@ test-servers server='' *args='':
 test-free-threaded python='' *args='':
     uv run nox -s free_threaded{{ if python == '' { '' } else { '-' + python } }} -- {{ args }}
 
-[doc('Run one session of noxfile.py, such as lowest or "servers(valkey-9)", as a job of CI does')]
+[doc('Run one session of noxfile.py, such as tests-3.12 or "servers(valkey-9)", as a job of CI does')]
 [group('testing')]
 nox session *args='':
     uv run nox -s '{{ session }}' -- {{ args }}
@@ -217,7 +217,7 @@ nox session *args='':
 [doc('List the sessions of noxfile.py that CI runs, as JSON for the matrix of its jobs')]
 [group('testing')]
 nox-sessions:
-    @uv run nox -l --json -s lowest highest servers free_threaded | jq -c 'map({session, python, tags})'
+    @uv run nox -l --json -s tests dependencies servers free_threaded | jq -c 'map({session, python})'
 
 [doc('Validate the lock file and the installed dependencies, and look for known vulnerabilities in them')]
 [group('testing')]

@@ -1,5 +1,7 @@
 """A model of the tests of pashe.contrib.django."""
 
+from __future__ import annotations
+
 from typing import override
 
 from django.db import models
