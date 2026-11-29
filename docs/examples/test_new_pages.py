@@ -87,5 +87,6 @@ async def test_a_commit_of_a_dependency_invalidates_the_cached_name(side: str) -
         before = (await client.get("/users/1")).json()
         await client.put("/users/1", params={"name": "Grace"})
         after = (await client.get("/users/1")).json()
+    await call(example.engine.dispose)
 
     assert (before, after) == ("Ada", "Grace")

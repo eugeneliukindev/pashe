@@ -64,10 +64,12 @@ def after_commit[*Ts](
         >>> from sqlalchemy import create_engine, text
         >>> from sqlalchemy.orm import Session
         >>> cache = Cache(MemoryBackend())
-        >>> with Session(create_engine("sqlite://")) as session:
+        >>> engine = create_engine("sqlite://")
+        >>> with Session(engine) as session:
         ...     _ = session.execute(text("SELECT 1"))
         ...     after_commit(session, cache.invalidate_tags, "user:1")
         ...     session.commit()
+        >>> engine.dispose()
     """
     sync_session = session.sync_session if isinstance(session, AsyncSession) else session
     transaction = sync_session.get_nested_transaction() or sync_session.get_transaction()
