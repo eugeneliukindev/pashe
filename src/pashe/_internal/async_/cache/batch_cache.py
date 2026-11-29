@@ -58,7 +58,7 @@ class AsyncBatchCache[K: Hashable, R]:
             batch.append(pending)
 
         missing = [pending for pending in batch if not pending.answered]
-        await self._storage.keep_many(await self._load(missing, load))
+        await self._storage.store_many(await self._load(missing, load))
         return {pending.item: pending.result for pending in batch if pending.answered}  # type: ignore[misc]  # decoded as the type of the results
 
     async def delete(self, key: str) -> bool:
@@ -86,7 +86,7 @@ class AsyncBatchCache[K: Hashable, R]:
                 raise
             return []
 
-        to_keep: list[tuple[Lookup, Stored]] = []
+        to_store: list[tuple[Lookup, Stored]] = []
         for pending in missing:
             key = pending.lookup.key
             if pending.item not in loaded:  # the function left it out: absent from the result, not kept
@@ -102,8 +102,8 @@ class AsyncBatchCache[K: Hashable, R]:
                 stale_at=None if stored is None else stored.entry.stale_at,
             )
             if stored is not None:
-                to_keep.append((pending.lookup, stored))
-        return to_keep
+                to_store.append((pending.lookup, stored))
+        return to_store
 
     def _answer_stale(
         self,

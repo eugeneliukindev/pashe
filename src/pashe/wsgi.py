@@ -18,12 +18,12 @@ from typing import TYPE_CHECKING, Final, final
 from pashe._internal.cache.call import no_cache
 from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.web.headers import (
-    Directive,
+    Cacheability,
     Header,
     Headers,
     add_cache_headers,
     is_cacheable,
-    parse_cache_control,
+    parse_cacheability,
     parse_if_none_match,
     reloads,
 )
@@ -59,7 +59,7 @@ class CacheHeadersMiddleware:
         >>> application = CacheHeadersMiddleware(application, hook=CacheHeadersHook())
     """
 
-    __slots__ = ("_app", "_cache_control", "_honor_no_cache", "_hook")
+    __slots__ = ("_app", "_cacheability", "_honor_no_cache", "_hook")
 
     def __init__(
         self,
@@ -67,7 +67,7 @@ class CacheHeadersMiddleware:
         /,
         *,
         hook: CacheHeadersHook,
-        cache_control: Directive = "private",
+        cacheability: Cacheability = "private",
         honor_no_cache: Callable[[WSGIEnvironment], bool] | None = None,
     ) -> None:
         """Wrap app.
@@ -75,7 +75,7 @@ class CacheHeadersMiddleware:
         Args:
             app: the WSGI application.
             hook: the hook of the caches the application calls, which records their calls.
-            cache_control: who may keep a response: "private", the client only, as cached data may
+            cacheability: who may keep a response: "private", the client only, as cached data may
                 belong to one user; "public" lets shared caches keep it too.
             honor_no_cache: given the environment of a request with ``Cache-Control: no-cache``,
                 whether it may load past the stored results, which then store what it loaded, as
@@ -84,14 +84,14 @@ class CacheHeadersMiddleware:
 
         Raises:
             TypeError: app is not an application, or hook not a CacheHeadersHook.
-            InvalidOptionsError: cache_control is neither "private" nor "public".
+            InvalidOptionsError: cacheability is neither "private" nor "public".
         """
         validate_type("app", app, FUNCTION)
         validate_type("hook", hook, CacheHeadersHook)
         validate_type("honor_no_cache", honor_no_cache, FUNCTION | None)
 
         self._app = app
-        self._cache_control: Directive = parse_cache_control(cache_control)
+        self._cacheability: Cacheability = parse_cacheability(cacheability)
         self._hook = hook
         self._honor_no_cache = honor_no_cache
 
@@ -111,7 +111,7 @@ class CacheHeadersMiddleware:
         reload = reloads(
             self._honor_no_cache, environ, cache_control=environ.get(_CACHE_CONTROL), pragma=environ.get(_PRAGMA)
         )
-        with self._hook.recording() as calls, no_cache() if reload else contextlib.nullcontext():
+        with self._hook.recording() as outcomes, no_cache() if reload else contextlib.nullcontext():
             app_iter = self._app(environ, started.start_response)
             with _closed_if_it_fails(app_iter):
                 chunks = iter(app_iter)
@@ -135,8 +135,8 @@ class CacheHeadersMiddleware:
                 started.headers,
                 body,
                 client_etags=parse_if_none_match(environ.get(_IF_NONE_MATCH)),
-                calls=calls,
-                cache_control=self._cache_control,
+                outcomes=outcomes,
+                cacheability=self._cacheability,
                 reload=reload,
             )
         start_response(f"{code} {HTTPStatus(code).phrase}", headers, started.exc_info)

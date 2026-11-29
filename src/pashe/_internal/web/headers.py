@@ -49,9 +49,9 @@ _HIT: Final = "hit"
 _MISS: Final = "fwd=miss"
 _BY_REQUEST: Final = "fwd=request"  # the request asked past the stored results, with no-cache
 _BODY_HEADERS: Final = frozenset((Header.CONTENT_LENGTH, Header.CONTENT_TYPE))  # a 304 has no body they describe
-type Directive = Literal["private", "public"]
+type Cacheability = Literal["private", "public"]
 """Who may keep a response: "private", the client only, or "public", shared caches too."""
-_DIRECTIVES: Final = frozenset(get_args(Directive.__value__))
+_CACHEABILITIES: Final = frozenset(get_args(Cacheability.__value__))
 
 
 def add_cache_headers(
@@ -60,8 +60,8 @@ def add_cache_headers(
     body: bytes,
     *,
     client_etags: frozenset[str],
-    calls: Sequence[Outcome],
-    cache_control: Directive,
+    outcomes: Sequence[Outcome],
+    cacheability: Cacheability,
     reload: bool,
 ) -> Response:
     """``status`` is one cacheable took: the transports check it before they hold the body back."""
@@ -70,8 +70,8 @@ def add_cache_headers(
     # .value: a WSGI server, such as wsgiref, takes a name of type str only, not a StrEnum
     full = [*headers, *([] if Header.ETAG in present else [(Header.ETAG.value, etag)])]
 
-    if calls:
-        full += _freshness(calls, cache_control, has_cache_control=Header.CACHE_CONTROL in present, reload=reload)
+    if outcomes:
+        full += _freshness(outcomes, cacheability, has_cache_control=Header.CACHE_CONTROL in present, reload=reload)
 
     if has_matching_etag(client_etags, etag):
         return Response(
@@ -103,11 +103,11 @@ def is_cacheable(status: int) -> bool:
     return status == HTTPStatus.OK
 
 
-def parse_cache_control(cache_control: object) -> Directive:
-    if cache_control not in _DIRECTIVES:
-        msg = f'cache_control is {cache_control!r}: "private", the client only, or "public"'
+def parse_cacheability(cacheability: object) -> Cacheability:
+    if cacheability not in _CACHEABILITIES:
+        msg = f'cacheability is {cacheability!r}: "private", the client only, or "public"'
         raise InvalidOptionsError(msg)
-    return cache_control  # type: ignore[return-value]  # one of _DIRECTIVES: just checked
+    return cacheability  # type: ignore[return-value]  # one of _CACHEABILITIES: just checked
 
 
 def parse_if_none_match(if_none_match: str | None) -> frozenset[str]:
@@ -117,9 +117,9 @@ def parse_if_none_match(if_none_match: str | None) -> frozenset[str]:
     return frozenset(name.strip().removeprefix(_WEAK) for name in if_none_match.split(","))
 
 
-def has_matching_etag(client_etags: frozenset[str], tag: str) -> bool:
+def has_matching_etag(client_etags: frozenset[str], etag: str) -> bool:
     """``client_etags`` as parse_if_none_match gave them."""
-    return _ANY in client_etags or tag.removeprefix(_WEAK) in client_etags
+    return _ANY in client_etags or etag.removeprefix(_WEAK) in client_etags
 
 
 def rate_limit_headers(state: RateLimitState) -> dict[str, str]:
@@ -142,23 +142,23 @@ class Response(NamedTuple):
 
 
 def _freshness(
-    calls: Sequence[Outcome],
-    cache_control: Directive,
+    outcomes: Sequence[Outcome],
+    cacheability: Cacheability,
     *,
     has_cache_control: bool,
     reload: bool,
 ) -> Headers:
     """A response is as fresh as its shortest-lived result; one that was not stored is not fresh."""
-    shortest = min(call.fresh_seconds or 0 for call in calls)
+    shortest = min(outcome.fresh_seconds_left or 0 for outcome in outcomes)
     added: Headers = []
     if not has_cache_control:  # the endpoint decided itself
         fresh = f"{CacheControl.MAX_AGE}={int(shortest)}" if shortest >= _FRESH_ENOUGH else CacheControl.NO_CACHE
-        added.append((Header.CACHE_CONTROL.value, f"{cache_control}, {fresh}"))
+        added.append((Header.CACHE_CONTROL.value, f"{cacheability}, {fresh}"))
 
-    hit = all(call.status is not CacheStatus.MISS for call in calls)
+    hit = all(outcome.status is not CacheStatus.MISS for outcome in outcomes)
     forwarded = _HIT if hit else _MISS
     status = [_CACHE_NAME, _BY_REQUEST if reload else forwarded]
-    if all(call.fresh_seconds is not None for call in calls):
+    if all(outcome.fresh_seconds_left is not None for outcome in outcomes):
         status.append(f"ttl={int(shortest)}")
     added.append((Header.CACHE_STATUS.value, "; ".join(status)))
 

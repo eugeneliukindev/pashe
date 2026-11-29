@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from pashe._internal.async_.cache.function_cache import AsyncFunctionCache, AsyncLoad
-    from pashe._internal.keys import Keys
+    from pashe._internal.keys import CallKeys
 
 
 class AsyncCachedValue[**P, R]:
@@ -34,7 +34,7 @@ class AsyncCachedValue[**P, R]:
     def __init__(
         self,
         function: Callable[P, Awaitable[R]],
-        keys: Keys,
+        keys: CallKeys,
         function_cache: AsyncFunctionCache[R],
         *,
         instance: object | None = None,

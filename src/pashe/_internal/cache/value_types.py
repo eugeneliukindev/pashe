@@ -12,7 +12,7 @@ from pashe.errors import InvalidOptionsError
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-_SHAPE_BYTES: Final = 8
+_FINGERPRINT_BYTES: Final = 8
 _MAPPING_ARGUMENTS: Final = 2  # dict[K, R]
 
 
@@ -47,7 +47,7 @@ def batch_value_type(function: Callable[..., object]) -> object:
 
 @functools.cache
 def fingerprint(form: object) -> int:
-    digest = hashlib.blake2b(_describe(form, frozenset()).encode(), digest_size=_SHAPE_BYTES).digest()
+    digest = hashlib.blake2b(_describe(form, frozenset()).encode(), digest_size=_FINGERPRINT_BYTES).digest()
     return int.from_bytes(digest)
 
 

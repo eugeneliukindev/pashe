@@ -110,7 +110,7 @@ class EntryFormat:
             self._hooks.on_error(Failure(Operation.ENCODE, key, error))
             return None
         payload = data
-        if len(data) >= self._compressor.min_size:
+        if len(data) >= self._compressor.min_bytes:
             packed = self._compressor.compress(data)
             if len(packed) < len(data):  # kept only if that makes it smaller
                 payload = packed

@@ -26,12 +26,12 @@ from pashe._internal.redis.clients import (  # noqa: WPS235 - what both sides sh
     EXPIRE_IF_EQUALS,
     INCR_WITH_TTL,
     SET_IF_ABSENT,
-    check_client,
     disconnect_cluster_pools,
     milliseconds,
     px,
     seconds_left,
     translated_errors,
+    validate_client,
 )
 from pashe._internal.sync.backends.backend import Backend
 
@@ -77,7 +77,7 @@ class RedisBackend(Backend):
             InvalidOptionsError: client has decode_responses on, or no socket_timeout.
         """
         validate_type("client", client, redis.Redis | redis.cluster.RedisCluster)
-        check_client(client)
+        validate_client(client)
         validate_type("breaker", breaker, Breaker)
 
         self._client = client

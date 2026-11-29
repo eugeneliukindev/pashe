@@ -22,11 +22,11 @@ from pashe._internal.cache.call import no_cache
 from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.limits import LIMIT, parse_cost
 from pashe._internal.web.headers import (
-    Directive,
+    Cacheability,
     Header,
     add_cache_headers,
     is_cacheable,
-    parse_cache_control,
+    parse_cacheability,
     parse_if_none_match,
     rate_limit_headers,
     reloads,
@@ -62,17 +62,17 @@ class CacheHeadersMiddleware:
         >>> from fastapi import FastAPI
         >>> from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
         >>> app = FastAPI()
-        >>> app.add_middleware(CacheHeadersMiddleware, hook=CacheHeadersHook(), cache_control="public")
+        >>> app.add_middleware(CacheHeadersMiddleware, hook=CacheHeadersHook(), cacheability="public")
     """
 
-    __slots__ = ("_app", "_cache_control", "_honor_no_cache", "_hook")
+    __slots__ = ("_app", "_cacheability", "_honor_no_cache", "_hook")
 
     def __init__(
         self,
         app: ASGIApp,  # by name too: frameworks make a middleware as cls(app=app, ...)
         *,
         hook: CacheHeadersHook,
-        cache_control: Directive = "private",
+        cacheability: Cacheability = "private",
         honor_no_cache: Callable[[Scope], bool] | None = None,
     ) -> None:
         """Wrap app.
@@ -80,7 +80,7 @@ class CacheHeadersMiddleware:
         Args:
             app: the ASGI application.
             hook: the hook of the caches the application calls, which records their calls.
-            cache_control: who may keep a response: "private", the client only, as cached data may
+            cacheability: who may keep a response: "private", the client only, as cached data may
                 belong to one user; "public" lets shared caches keep it too.
             honor_no_cache: given the scope of a request with ``Cache-Control: no-cache``, whether
                 it may load past the stored results, which then store what it loaded, as in
@@ -89,14 +89,14 @@ class CacheHeadersMiddleware:
 
         Raises:
             TypeError: app is not an application, or hook not a CacheHeadersHook.
-            InvalidOptionsError: cache_control is neither "private" nor "public".
+            InvalidOptionsError: cacheability is neither "private" nor "public".
         """
         validate_type("app", app, FUNCTION)
         validate_type("hook", hook, CacheHeadersHook)
         validate_type("honor_no_cache", honor_no_cache, FUNCTION | None)
 
         self._app = app
-        self._cache_control: Directive = parse_cache_control(cache_control)
+        self._cacheability: Cacheability = parse_cacheability(cacheability)
         self._hook = hook
         self._honor_no_cache = honor_no_cache
 
@@ -123,12 +123,12 @@ class CacheHeadersMiddleware:
             cache_control=headers.get(Header.CACHE_CONTROL),
             pragma=headers.get(Header.PRAGMA),
         )
-        with self._hook.recording() as calls, no_cache() if reload else contextlib.nullcontext():
+        with self._hook.recording() as outcomes, no_cache() if reload else contextlib.nullcontext():
             held = _HeldResponse(
                 send,
                 client_etags=parse_if_none_match(headers.get(Header.IF_NONE_MATCH)),
-                calls=calls,
-                cache_control=self._cache_control,
+                outcomes=outcomes,
+                cacheability=self._cacheability,
                 reload=reload,
             )
             await self._app(scope, receive, held.send)
@@ -247,21 +247,21 @@ type Send = Callable[[Message], Awaitable[None]]
 
 @final
 class _HeldResponse:
-    __slots__ = ("_cache_control", "_calls", "_client_etags", "_reload", "_send", "_start")
+    __slots__ = ("_cacheability", "_client_etags", "_outcomes", "_reload", "_send", "_start")
 
     def __init__(
         self,
         send: Send,
         *,
         client_etags: frozenset[str],
-        calls: Sequence[Outcome],
-        cache_control: Directive,
+        outcomes: Sequence[Outcome],
+        cacheability: Cacheability,
         reload: bool,
     ) -> None:
         self._send = send
         self._client_etags = client_etags
-        self._calls = calls  # filled while the endpoint runs, read when the body is whole
-        self._cache_control: Directive = cache_control
+        self._outcomes = outcomes  # filled while the endpoint runs, read when the body is whole
+        self._cacheability: Cacheability = cacheability
         self._reload = reload
 
         self._start: Message | None = None
@@ -285,8 +285,8 @@ class _HeldResponse:
             _decoded(start.get("headers", [])),
             whole,
             client_etags=self._client_etags,
-            calls=self._calls,
-            cache_control=self._cache_control,
+            outcomes=self._outcomes,
+            cacheability=self._cacheability,
             reload=self._reload,
         )
 

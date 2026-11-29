@@ -59,11 +59,11 @@ class AsyncStorage:
 
     async def lookup_many(self, keys_and_tags: Sequence[KeyAndTags]) -> list[Lookup]:
         """The entries of a batch and the generations of their tags, in one call to the backend."""
-        counters = list(dict.fromkeys(counter for _, tags in keys_and_tags for counter in _counters(tags)))
+        counters = list(dict.fromkeys(counter for _, tags in keys_and_tags for counter in _counter_keys(tags)))
         try:
             raws = await self._backend.get_many([*(key for key, _ in keys_and_tags), *counters])
             by_counter = dict(
-                zip(counters, await self._tag_generations(counters, raws[len(keys_and_tags) :]), strict=True)
+                zip(counters, await self._read_or_start_generations(counters, raws[len(keys_and_tags) :]), strict=True)
             )
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.GET_MANY, "", error))
@@ -72,14 +72,14 @@ class AsyncStorage:
                 for key, _ in keys_and_tags
             ]
         return [
-            self._lookup(key, raw, tuple(by_counter[counter] for counter in _counters(tags)))
+            self._lookup(key, raw, tuple(by_counter[counter] for counter in _counter_keys(tags)))
             for (key, tags), raw in zip(keys_and_tags, raws, strict=False)  # raws: the entries, then the counters
         ]
 
-    async def keep(self, lookup: Lookup, stored: Stored) -> bool:
+    async def store(self, lookup: Lookup, stored: Stored) -> bool:
         """Whether stored is kept, in the backend or in the fallback."""
         if lookup.from_fallback:
-            return await self._keep_in_fallback(lookup.key, stored)
+            return await self._store_in_fallback(lookup.key, stored)
         try:
             await self._backend.set(lookup.key, _packed(stored, lookup.tag_generations), ttl=stored.storage_seconds)
         except ValueTooLargeError as error:  # the backend is up: the fallback would never answer it
@@ -87,10 +87,10 @@ class AsyncStorage:
             return False
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.SET, lookup.key, error))
-            return await self._keep_in_fallback(lookup.key, stored)
+            return await self._store_in_fallback(lookup.key, stored)
         return True
 
-    async def keep_many(self, loaded: Sequence[tuple[Lookup, Stored]]) -> None:
+    async def store_many(self, loaded: Sequence[tuple[Lookup, Stored]]) -> None:
         in_fallback = {lookup.key: stored for lookup, stored in loaded if lookup.from_fallback}
         in_backend = {lookup.key: stored for lookup, stored in loaded if not lookup.from_fallback}
         if in_backend:
@@ -104,7 +104,7 @@ class AsyncStorage:
                 self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
                 in_fallback.update(in_backend)
         for key, stored in in_fallback.items():
-            await self._keep_in_fallback(key, stored)  # noqa: WPS476 - memory, nothing to win at once
+            await self._store_in_fallback(key, stored)  # noqa: WPS476 - memory, nothing to win at once
 
     # By hand, as the backend does: a failing backend raises
 
@@ -120,8 +120,8 @@ class AsyncStorage:
     ) -> None:
         tag_generations: Generations = ()
         if tags:
-            counters = _counters(tags)
-            tag_generations = await self._tag_generations(counters, await self._backend.get_many(counters))
+            counters = _counter_keys(tags)
+            tag_generations = await self._read_or_start_generations(counters, await self._backend.get_many(counters))
         await self._backend.set(key, _packed(stored, tag_generations), ttl=stored.storage_seconds)
 
     async def delete(self, key: str) -> bool:
@@ -130,7 +130,7 @@ class AsyncStorage:
     async def invalidate_tags(self, tags: Sequence[str]) -> None:
         # an invalidation is rare: one write after another is fine
         try:
-            for counter in _counters(tags):
+            for counter in _counter_keys(tags):
                 await self._backend.set_if_absent(counter, _random_start())  # noqa: WPS476 - INCRBY alone would start at 1
                 await self._backend.incr(counter, 1)  # noqa: WPS476 - as above
         finally:  # counted after the writes: a load that started meanwhile may have read the old data
@@ -164,7 +164,7 @@ class AsyncStorage:
             self._hooks.on_error(Failure(Operation.FALLBACK_GET, key, error))
             return None
 
-    async def _keep_in_fallback(self, key: str, stored: Stored) -> bool:
+    async def _store_in_fallback(self, key: str, stored: Stored) -> bool:
         """Keep stored in the fallback, untagged, as no invalidation reaches it while the backend is down.
 
         Kept while fresh, or for the ttl of the fallback if that is shorter.
@@ -184,12 +184,12 @@ class AsyncStorage:
     async def _read(self, key: str, tags: Sequence[str]) -> _Read:
         if not tags:
             return await self._backend.get(key), ()
-        counters = _counters(tags)
+        counters = _counter_keys(tags)
         raws = await self._backend.get_many([key, *counters])
-        return raws[0], await self._tag_generations(counters, raws[1:])
+        return raws[0], await self._read_or_start_generations(counters, raws[1:])
 
-    async def _tag_generations(self, counters: Sequence[str], raws: Sequence[bytes | None]) -> Generations:
-        parsed = [_parse(raw) for raw in raws if raw is not None]
+    async def _read_or_start_generations(self, counters: Sequence[str], raws: Sequence[bytes | None]) -> Generations:
+        parsed = [_parse_generation(raw) for raw in raws if raw is not None]
         if len(parsed) == len(raws):  # every counter exists, as on almost every call: no task per tag
             return tuple(parsed)
         pairs = zip(counters, raws, strict=True)
@@ -197,18 +197,18 @@ class AsyncStorage:
 
     async def _counter_or_create(self, counter: str, raw: bytes | None) -> int:
         if raw is not None:
-            return _parse(raw)
+            return _parse_generation(raw)
         start = _random_start()
         if await self._backend.set_if_absent(counter, start):
-            return _parse(start)
+            return _parse_generation(start)
         created = await self._backend.get(counter)  # another caller created it first
-        return _parse(created or start)
+        return _parse_generation(created or start)
 
 
 type _Read = tuple[bytes | None, Generations]  # an entry as the backend keeps it, and the generations of its tags
 
 
-def _counters(tags: Sequence[str]) -> list[str]:
+def _counter_keys(tags: Sequence[str]) -> list[str]:
     return [KeyPrefix.TAG + tag for tag in tags]
 
 
@@ -216,7 +216,7 @@ def _random_start() -> bytes:
     return str(random.getrandbits(_GENERATION_BITS)).encode()
 
 
-def _parse(raw: bytes) -> int:
+def _parse_generation(raw: bytes) -> int:
     try:
         return int(raw)
     except ValueError as error:

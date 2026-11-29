@@ -44,7 +44,7 @@ rate limit's key, so rate limit calls count by result only.
 
 `OtelSpanEventsHook` adds every cached call to the current span as a `pashe.call` event. The
 event holds the function, the key, the status, and how long the result stays fresh, as
-`pashe.fresh_seconds`. Every error the cache worked around becomes an exception event. So a trace
+`pashe.fresh_seconds_left`. Every error the cache worked around becomes an exception event. So a trace
 shows which calls in a request the cache answered. The span keeps its status, since the cache did
 answer.
 

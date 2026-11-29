@@ -15,8 +15,8 @@ from pashe._internal.cache.value_types import batch_value_type, return_type
 from pashe._internal.checks import FUNCTION, validate_item_types, validate_type
 from pashe._internal.hooks import Hooks
 from pashe._internal.keys import (
+    CallKeys,
     KeyFormat,
-    Keys,
     KeyTemplate,
     qualified_name,
 )
@@ -106,7 +106,7 @@ class Cache:
                 every call was answered, and the errors the cache works around.
             fallback: where cached functions keep their results while the backend fails, and for
                 how long: a Fallback over a backend of the side of the cache; none by default.
-            compressor: shrinks stored values from its min_size; NoOpCompressor, which stores them as
+            compressor: shrinks stored values from its min_bytes; NoOpCompressor, which stores them as
                 they are, by default.
             key_secret: the secret of ``{name:hmac}`` in the templates of keys and tags: the same
                 for every cache over the backend, kept out of it, at least 16 bytes. Changing it makes
@@ -530,7 +530,7 @@ class Cache:
         *,
         key_template: KeyTemplate | None,
         tag_templates: tuple[KeyTemplate, ...],
-    ) -> tuple[Keys, FunctionCache[R]]:
+    ) -> tuple[CallKeys, FunctionCache[R]]:
         """What a cached function or a value of function finds and keeps its results with."""
         validate_sync(function, "cache", self)
         keys = self._key_format.call_keys(function, key_template, tag_templates)

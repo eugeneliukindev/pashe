@@ -4,7 +4,7 @@ from pashe.backends import MemoryBackend
 from pashe.compressors import GzipCompressor
 
 cache = Cache(
-    MemoryBackend(), compressor=GzipCompressor(level=6, min_size=1024)
+    MemoryBackend(), compressor=GzipCompressor(level=6, min_bytes=1024)
 )  # the defaults: values of 1 KiB or more
 
 

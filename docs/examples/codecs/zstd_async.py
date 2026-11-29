@@ -4,7 +4,7 @@ from pashe.backends import AsyncMemoryBackend
 from pashe.contrib.zstd import ZstdCompressor
 
 cache = AsyncCache(
-    AsyncMemoryBackend(), compressor=ZstdCompressor(level=3, min_size=1024)
+    AsyncMemoryBackend(), compressor=ZstdCompressor(level=3, min_bytes=1024)
 )  # the defaults: faster than gzip for the same size
 
 

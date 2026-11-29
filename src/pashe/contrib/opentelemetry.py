@@ -70,32 +70,32 @@ class OtelMetricsHook(Hook):
             TypeError: meter is not a Meter.
         """
         validate_type("meter", meter, metrics.Meter | None)
-        made = meter or metrics.get_meter("pashe", __version__)
+        meter = meter or metrics.get_meter("pashe", __version__)
 
-        self._calls = made.create_counter(
+        self._calls = meter.create_counter(
             "pashe.calls", unit="{call}", description="Cached calls and items of batches, by how they were answered."
         )
-        self._loads = made.create_histogram(
+        self._loads = meter.create_histogram(
             "pashe.load.duration",
             unit="s",
             description="Runs of functions for cached calls.",
             explicit_bucket_boundaries_advisory=_LOAD_BUCKETS,
         )
-        self._errors = made.create_counter(
+        self._errors = meter.create_counter(
             "pashe.errors", unit="{error}", description="Errors caches worked around instead of raising them."
         )
-        self._rate_limit_calls = made.create_counter(
+        self._rate_limit_calls = meter.create_counter(
             "pashe.rate_limit.calls",
             unit="{call}",
             description="Calls rate limits counted, by whether they went through.",
         )
-        self._near_reads = made.create_counter(
+        self._near_reads = meter.create_counter(
             "pashe.near.reads", unit="{read}", description="Keys near caches read, by where they found them."
         )
-        self._flushes = made.create_counter(
+        self._flushes = meter.create_counter(
             "pashe.near.flushes", unit="{flush}", description="Times near caches dropped every copy."
         )
-        self._circuit_changes = made.create_counter(
+        self._circuit_changes = meter.create_counter(
             "pashe.circuit.changes", unit="{change}", description="Times breakers of backends opened or closed."
         )
 
@@ -132,7 +132,7 @@ class OtelSpanEventsHook(Hook):
     """A hook that adds every cached call, and every error worked around, to the current span.
 
     A call becomes the event ``pashe.call``, with ``pashe.function``, ``pashe.key``,
-    ``pashe.status`` and, for a stored result, ``pashe.fresh_seconds``. An error becomes an exception event
+    ``pashe.status`` and, for a stored result, ``pashe.fresh_seconds_left``. An error becomes an exception event
     with ``pashe.operation`` and ``pashe.key``; the span keeps its status, as the cache answered.
     The key goes into the trace: give the templates of keys that hold personal data a digest,
     such as ``{email:hmac}``. Without a span that records, the hook does nothing.
@@ -156,8 +156,8 @@ class OtelSpanEventsHook(Hook):
             "pashe.key": outcome.key,
             "pashe.status": outcome.status.value,
         }
-        if outcome.fresh_seconds is not None:
-            attributes["pashe.fresh_seconds"] = outcome.fresh_seconds
+        if outcome.fresh_seconds_left is not None:
+            attributes["pashe.fresh_seconds_left"] = outcome.fresh_seconds_left
         span.add_event("pashe.call", attributes)
 
     @override

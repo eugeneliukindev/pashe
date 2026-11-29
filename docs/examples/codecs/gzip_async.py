@@ -4,7 +4,7 @@ from pashe.backends import AsyncMemoryBackend
 from pashe.compressors import GzipCompressor
 
 cache = AsyncCache(
-    AsyncMemoryBackend(), compressor=GzipCompressor(level=6, min_size=1024)
+    AsyncMemoryBackend(), compressor=GzipCompressor(level=6, min_bytes=1024)
 )  # the defaults: values of 1 KiB or more
 
 

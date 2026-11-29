@@ -551,18 +551,18 @@ async def test_a_reload_in_the_background_longer_than_reload_for_is_cancelled_an
 
     async def load_version() -> int:
         if version > 1:
-            await asyncio.sleep(1)  # past reload_for
+            await asyncio.sleep(1)  # past revalidate_for
         return version
 
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(failures=failures)])
     assert isinstance(cache, AsyncCache)
-    get_version = cache(ttl=60, stale=Stale(while_revalidate=30, reload_for=0.05))(load_version)
+    get_version = cache(ttl=60, stale=Stale(while_revalidate=30, revalidate_for=0.05))(load_version)
     await get_version()
     clock.now += 60.01
     version = 2
 
     assert await get_version() == 1  # stale, while the reload starts in the background
-    await cache.aclose()  # waits for the reload, which reload_for cut short
+    await cache.aclose()  # waits for the reload, which revalidate_for cut short
 
     assert [(failure.operation, type(failure.error)) for failure in failures] == [
         (Operation.REVALIDATION, TimeoutError)
@@ -1527,7 +1527,7 @@ class _Growing(Compressor):
 
     @property
     @override
-    def min_size(self) -> int:
+    def min_bytes(self) -> int:
         return 0
 
     @override
@@ -1542,13 +1542,13 @@ class _Growing(Compressor):
 @pytest.mark.parametrize(
     ("compressor", "value", "compressed"),
     [
-        (GzipCompressor(min_size=100), "a", False),
-        (GzipCompressor(min_size=100), "a" * 1000, True),
+        (GzipCompressor(min_bytes=100), "a", False),
+        (GzipCompressor(min_bytes=100), "a" * 1000, True),
         (_Growing(), "a" * 1000, False),
     ],
-    ids=["shorter than min_size", "from min_size", "one compression would grow"],
+    ids=["shorter than min_bytes", "from min_bytes", "one compression would grow"],
 )
-def test_a_value_is_compressed_from_min_size_and_only_if_it_shrinks(
+def test_a_value_is_compressed_from_min_bytes_and_only_if_it_shrinks(
     compressor: Compressor,
     value: str,
     *,
@@ -1600,10 +1600,10 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: Negative(on=(ValueError,)), r"Negative\.ttl is 0"),
         (lambda: Store(slower_than=-1), r"Store\.slower_than is -1"),
         (lambda: Fallback(MemoryBackend(), ttl=0), r"Fallback\.ttl is 0"),
-        (lambda: Stale(reload_for=0), r"Stale\.reload_for is 0"),
+        (lambda: Stale(revalidate_for=0), r"Stale\.revalidate_for is 0"),
         (lambda: Backoff(first=0), r"Backoff\.first is 0"),
         (lambda: Backoff(first=10, longest=5), r"Backoff\.longest is 5 and Backoff\.first is 10"),
-        (lambda: SQLiteBackend(":memory:", timeout=-1), "timeout is -1"),
+        (lambda: SQLiteBackend(":memory:", busy_timeout=-1), "busy_timeout is -1"),
         (lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(lock_for=5)), "lock_for"),
         (
             lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(revalidate_before=5)),

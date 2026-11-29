@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     from pashe.hooks import Hook
 
 _OWNER_BYTES: Final = 16
-_FIRST_PAUSE: Final = 0.01  # seconds before the first new check of a busy lock
-_LONGEST_PAUSE: Final = 0.5
+_FIRST_PAUSE_SECONDS: Final = 0.01  # seconds before the first new check of a busy lock
+_LONGEST_PAUSE_SECONDS: Final = 0.5
 _PAUSES_PER_TTL: Final = 10  # a waiter checks at least this often within the ttl of the lock
 _JITTER: Final = 0.5  # a pause is cut by up to this share, so waiters do not check together
 
@@ -122,7 +122,7 @@ class AsyncLoadLocks:
         lock_key = KeyPrefix.STAMPEDE_LOCK + key
         return await atake(self._backend, (lock_key,), ttl, key=key, hooks=self._hooks)
 
-    async def try_take_reload(self, key: str, ttl: float) -> AsyncLease | None:
+    async def try_take_revalidation(self, key: str, ttl: float) -> AsyncLease | None:
         """None while another reload of key holds it."""
         lock_key = KeyPrefix.REVALIDATION_LOCK + key
         return await atry_take(self._backend, (lock_key,), ttl, key=key, hooks=self._hooks)
@@ -133,8 +133,8 @@ class _Backoff:
     __slots__ = ("_deadline", "_longest", "_pause")
 
     def __init__(self, ttl: float, timeout: float | None) -> None:
-        self._pause = _FIRST_PAUSE
-        self._longest = max(_FIRST_PAUSE, min(_LONGEST_PAUSE, ttl / _PAUSES_PER_TTL))
+        self._pause = _FIRST_PAUSE_SECONDS
+        self._longest = max(_FIRST_PAUSE_SECONDS, min(_LONGEST_PAUSE_SECONDS, ttl / _PAUSES_PER_TTL))
         self._deadline = None if timeout is None else time.monotonic() + timeout
 
     def next_pause(self) -> float | None:

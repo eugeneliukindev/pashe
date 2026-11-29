@@ -103,7 +103,7 @@ answers costs no round trip, but a copy may be up to `local_ttl` old.
 | a block that only one process at a time may run | `with locks.lock(...)` | every process | [Taking a lock](locks.md#taking-a-lock) |
 | a job that should skip when another process is already running it | `locks.try_lock(...)` | every process | [Taking a lock if it is free](locks.md#taking-a-lock-if-it-is-free) |
 | a function that one process at a time may run, where each call does its own work | `@locks.locked(...)` | every process | [Locking a function](locks.md#locking-a-function) |
-| a function that a few may run at once, such as three exports | `@locks.locked(..., holders=3)` | every process | [Several holders](locks.md#several-holders) |
+| a function that a few may run at once, such as three exports | `@locks.locked(..., max_holders=3)` | every process | [Several holders](locks.md#several-holders) |
 | a cached function whose load only one process should run, while the others take its result | `Stampede(lock_for=...)`, not `@locks.locked` | every process | [Locking a load across processes](stampedes.md#locking-a-load-across-processes) |
 | a limit such as "100 a minute", even across window edges | `SlidingWindow`, such as `SlidingWindow.per_minute(100)` | every process | [A sliding window](rate-limits.md#a-sliding-window) |
 | a limit that bans for a while once someone goes over it, such as logins | `FixedWindow(..., ban_for=...)` | every process | [A fixed window and a ban](rate-limits.md#a-fixed-window-and-a-ban) |

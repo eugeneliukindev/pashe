@@ -169,8 +169,8 @@ def test_compressors_restore_and_reject(compressor: Compressor) -> None:
     [
         (lambda: GzipCompressor(level=10), "GzipCompressor.level is 10"),
         (lambda: ZstdCompressor(level=23), "ZstdCompressor.level is 23"),
-        (lambda: GzipCompressor(min_size=-1), "GzipCompressor.min_size is -1"),
-        (lambda: ZstdCompressor(min_size=-1), "ZstdCompressor.min_size is -1"),
+        (lambda: GzipCompressor(min_bytes=-1), "GzipCompressor.min_bytes is -1"),
+        (lambda: ZstdCompressor(min_bytes=-1), "ZstdCompressor.min_bytes is -1"),
     ],
 )
 def test_options_out_of_range_are_refused(make: Callable[[], object], message: str) -> None:

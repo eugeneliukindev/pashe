@@ -18,11 +18,11 @@ _MAX_KEY_BYTES: Final = 186  # base64 of 187 bytes is 252, past the 250 memcache
 # A digest starts with a byte no key of text starts with, so it can't be taken for a short key
 _DIGEST_MARK: Final = b"\x00"
 _DIGEST_BYTES: Final = 32
-_RELATIVE_TTL_LIMIT: Final = 2_592_000  # 30 days: memcached reads a longer TTL as a Unix time
+_MAX_RELATIVE_TTL_SECONDS: Final = 2_592_000  # 30 days: memcached reads a longer TTL as a Unix time
 _NO_EXPIRY: Final = b"-1"  # what the t flag returns for an item with no TTL
 # The clock of memcached ticks once a second, so an item of T1 may expire the moment after it is
 # stored: a TTL goes one second longer, and the t flag reads one second shorter
-_TICK: Final = 1
+_TICK_SECONDS: Final = 1
 
 NO_OP: Final = b"mn\r\n"
 
@@ -31,10 +31,10 @@ DONE: Final = b"HD"  # stored, deleted, or found by an mg without v
 VALUE: Final = b"VA"
 MISS: Final = b"EN"
 NOT_STORED: Final = b"NS"  # an add over a key that holds a value
-CHANGED: Final = b"EX"  # a CAS token that no longer matches
-GONE: Final = b"NF"  # a CAS or a delete over a key that holds nothing
+EXISTS: Final = b"EX"  # a CAS token that no longer matches
+NOT_FOUND: Final = b"NF"  # a CAS or a delete over a key that holds nothing
 NO_OP_DONE: Final = b"MN"
-KNOWN: Final = frozenset((DONE, VALUE, MISS, NOT_STORED, CHANGED, GONE, NO_OP_DONE))
+KNOWN: Final = frozenset((DONE, VALUE, MISS, NOT_STORED, EXISTS, NOT_FOUND, NO_OP_DONE))
 
 
 def get(key: str, flags: bytes) -> bytes:
@@ -63,9 +63,9 @@ def ttl_flag(ttl: float | None, now: float) -> bytes:
     """
     if ttl is None:
         return b"T0"
-    seconds = math.ceil(ttl) + _TICK
-    if seconds > _RELATIVE_TTL_LIMIT:
-        return b"T%d" % (math.ceil(now + ttl) + _TICK)
+    seconds = math.ceil(ttl) + _TICK_SECONDS
+    if seconds > _MAX_RELATIVE_TTL_SECONDS:
+        return b"T%d" % (math.ceil(now + ttl) + _TICK_SECONDS)
     return b"T%d" % seconds
 
 
@@ -113,7 +113,7 @@ class Answer:
     def seconds_left(self) -> float:
         """The seconds left of the TTL pashe asked for, which the t flag reads; math.inf for none."""
         left = self.flags[b"t"]
-        return math.inf if left == _NO_EXPIRY else float(max(0, int(left) - _TICK))
+        return math.inf if left == _NO_EXPIRY else float(max(0, int(left) - _TICK_SECONDS))
 
 
 def _flags(tokens: list[bytes]) -> dict[bytes, bytes]:

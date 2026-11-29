@@ -107,7 +107,7 @@ class Policy:
         """How long past fresh a result may still answer: the longest window of Stale."""
         return max(self.stale.while_revalidate, self.stale.if_error, self.stale.if_slow)
 
-    def add_jitter(self, seconds: float) -> float:
+    def jittered(self, seconds: float) -> float:
         jitter = self.stampede.jitter
         if jitter == 0 or seconds <= 0:
             return seconds
@@ -132,11 +132,11 @@ class Policy:
             raise InvalidOptionsError(msg)
         if fresh + self.stale_seconds <= 0:
             return None
-        return self.add_jitter(fresh)
+        return self.jittered(fresh)
 
     def negative_fresh_seconds(self) -> float | None:
         """None when Negative keeps no "not found"."""
-        return self.add_jitter(self.negative.ttl) if self.negative.on else None
+        return self.jittered(self.negative.ttl) if self.negative.on else None
 
     def storage_seconds(self, fresh_seconds: float) -> float:
         """How long the backend keeps a result: fresh, then its stale windows."""

@@ -31,7 +31,7 @@ class MemoryBackend(Backend):
         >>> cache = Cache(MemoryBackend(max_entries=10_000, max_bytes=64 * 1024 * 1024))
     """
 
-    __slots__ = ("_clock", "_entries", "_lock", "_max_bytes", "_max_entries", "_used")
+    __slots__ = ("_clock", "_entries", "_lock", "_max_bytes", "_max_entries", "_used_bytes")
 
     def __init__(
         self,
@@ -70,7 +70,7 @@ class MemoryBackend(Backend):
 
         self._lock = threading.Lock()
         self._entries: OrderedDict[str, _Entry] = OrderedDict()  # the last is the most recently used
-        self._used = 0  # bytes of all keys and values
+        self._used_bytes = 0  # bytes of all keys and values
 
     @property
     @override
@@ -80,12 +80,12 @@ class MemoryBackend(Backend):
     @override
     def get(self, key: str, /) -> bytes | None:
         with self._lock:
-            return self._data(key)
+            return self._value(key)
 
     @override
     def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         with self._lock:
-            return [self._data(key) for key in keys]
+            return [self._value(key) for key in keys]
 
     @override
     def set(
@@ -152,7 +152,7 @@ class MemoryBackend(Backend):
     ) -> bool:
         with self._lock:
             live = self._live(key)
-            if live is not None and live.data != value:
+            if live is not None and live.value != value:
                 return False
             expires_at = self._expires_at(ttl)
             self._put(key, value, expires_at, pinned=expires_at is not None)
@@ -222,7 +222,7 @@ class MemoryBackend(Backend):
             if entry is None:
                 entry = _Entry(b"0", self._expires_at(ttl))
             validate_int64("memory.by", by)
-            new = parse_counter("memory", entry.data) + by
+            new = parse_counter("memory", entry.value) + by
             validate_int64("memory.result", new)
             self._put(key, str(new).encode(), entry.expires_at, pinned=entry.expires_at is not None)
             return new
@@ -250,7 +250,7 @@ class MemoryBackend(Backend):
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
         with self._lock:
             entry = self._live(key)
-            if entry is None or entry.data != value:
+            if entry is None or entry.value != value:
                 return False
             self._remove(key)
             return True
@@ -265,7 +265,7 @@ class MemoryBackend(Backend):
     ) -> bool:
         with self._lock:
             entry = self._live(key)
-            if entry is None or entry.data != value:
+            if entry is None or entry.value != value:
                 return False
             entry.expires_at = self._clock() + ttl
             return True
@@ -283,7 +283,7 @@ class MemoryBackend(Backend):
         """
         with self._lock:
             self._entries.clear()
-            self._used = 0
+            self._used_bytes = 0
 
     @override
     def ping(self) -> None:
@@ -310,7 +310,7 @@ class MemoryBackend(Backend):
     def _put(
         self,
         key: str,
-        data: bytes,
+        value: bytes,
         expires_at: float | None,
         *,
         pinned: bool = False,
@@ -318,12 +318,12 @@ class MemoryBackend(Backend):
         if key in self._entries:
             self._remove(key)
 
-        size = _size(key, data)
+        size = _size(key, value)
         if self._max_bytes is not None and size > self._max_bytes:
             raise ValueTooLargeError(size, self._max_bytes)
 
-        self._entries[key] = _Entry(data, expires_at, pinned)
-        self._used += size
+        self._entries[key] = _Entry(value, expires_at, pinned)
+        self._used_bytes += size
         self._evict()
 
     def _evict(self) -> None:
@@ -333,18 +333,20 @@ class MemoryBackend(Backend):
         """
         # shortcut: scans past the live locks and counters at the old end, fine while they are few; keep them apart if not
         now = self._clock()
-        while len(self._entries) > self._max_entries or (self._max_bytes is not None and self._used > self._max_bytes):
+        while len(self._entries) > self._max_entries or (
+            self._max_bytes is not None and self._used_bytes > self._max_bytes
+        ):
             older = itertools.islice(self._entries.items(), len(self._entries) - 1)  # the newest one always fits
             evictable = (key for key, entry in older if not entry.pinned or _is_expired(entry, now))
             self._remove(next(evictable, next(iter(self._entries))))
 
     def _remove(self, key: str) -> None:
         entry = self._entries.pop(key)
-        self._used -= _size(key, entry.data)
+        self._used_bytes -= _size(key, entry.value)
 
-    def _data(self, key: str) -> bytes | None:
+    def _value(self, key: str) -> bytes | None:
         entry = self._live(key)
-        return entry and entry.data
+        return entry and entry.value
 
     def _expires_at(self, ttl: float | None) -> float | None:
         return None if ttl is None else self._clock() + ttl
@@ -353,7 +355,7 @@ class MemoryBackend(Backend):
 @final
 @dataclass(slots=True)
 class _Entry:
-    data: bytes
+    value: bytes
     expires_at: float | None  # a reading of the clock; None means no expiry
     pinned: bool = False  # set_if_absent or incr with a TTL: state, not a copy, so it is evicted last
 
@@ -362,5 +364,5 @@ def _is_expired(entry: _Entry, now: float) -> bool:
     return entry.expires_at is not None and now >= entry.expires_at
 
 
-def _size(key: str, data: bytes) -> int:
-    return len(key.encode()) + len(data)
+def _size(key: str, value: bytes) -> int:
+    return len(key.encode()) + len(value)

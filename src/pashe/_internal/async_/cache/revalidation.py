@@ -17,10 +17,10 @@ if TYPE_CHECKING:
 
 
 @final
-class AsyncReload:
+class AsyncRevalidation:
     # The loads of an entry that run apart from the call it answers: one per key across processes,
     # under a lock in the backend, in the background tasks of the cache.
-    __slots__ = ("_background", "_hooks", "_load_locks", "_reload_for", "_slow_after")
+    __slots__ = ("_background", "_hooks", "_load_locks", "_revalidate_for", "_slow_after")
 
     def __init__(
         self,
@@ -28,19 +28,19 @@ class AsyncReload:
         load_locks: AsyncLoadLocks,
         background: AsyncBackgroundTasks,
         slow_after: float,
-        reload_for: float,
+        revalidate_for: float,
         hooks: Hook,
     ) -> None:
         self._load_locks = load_locks
         self._background = background
         self._slow_after = slow_after  # Stale.slow_after, in seconds
-        self._reload_for = reload_for  # Stale.reload_for: bounds the reload lock and the load that holds it
+        self._revalidate_for = revalidate_for  # Stale.revalidate_for: bounds the reload lock and the load that holds it
         self._hooks = hooks
 
     async def start(self, call: Call, load_and_store: AsyncLoadAndStore) -> None:
         """Revalidate in the background, unless another call does already; the call answers at once."""
         try:  # held as long as a load in the background may take, not the window: a slow load still stores
-            lease = await self._load_locks.try_take_reload(call.key, self._reload_for)
+            lease = await self._load_locks.try_take_revalidation(call.key, self._revalidate_for)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, call.key, error))
             return
@@ -48,7 +48,7 @@ class AsyncReload:
             return
 
         task = self._background.add_task(
-            self._load, call.restarted(), load_and_store, lease=lease, within=self._reload_for
+            self._load, call.restarted(), load_and_store, lease=lease, within=self._revalidate_for
         )
         if task is None:
             await lease.release()  # the cache is closing
@@ -61,7 +61,7 @@ class AsyncReload:
         """
         lease: AsyncLease | None
         try:
-            lease = await self._load_locks.try_take_reload(call.key, self._reload_for)
+            lease = await self._load_locks.try_take_revalidation(call.key, self._revalidate_for)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, call.key, error))
             lease = None  # load all the same, with no lock to release
@@ -75,7 +75,7 @@ class AsyncReload:
             call.restarted(),
             load_and_store,
             lease=lease,
-            within=self._reload_for,
+            within=self._revalidate_for,
             answered=answered,
         )
 

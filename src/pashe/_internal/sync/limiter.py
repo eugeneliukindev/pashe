@@ -185,7 +185,7 @@ class RateLimiter:
 
         def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
             validate_sync(function, "decorate", self)
-            keys = self._key_format.function_keys(function, key_template)
+            keys = self._key_format.shared_keys(function, key_template)
 
             @functools.wraps(function)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
@@ -241,21 +241,23 @@ class RateLimiter:
         cost: int,
     ) -> RateLimitState:
         counter = f"{KeyPrefix.FIXED_WINDOW}{limit.calls}/{_seconds(limit.per)}/{_seconds(limit.ban_seconds)}:{key}"
-        calls = self._backend.incr(counter, cost, ttl=limit.per)
+        used = self._backend.incr(counter, cost, ttl=limit.per)
 
-        if calls - cost <= limit.calls < calls:  # the first call over the limit starts the ban
+        if used - cost <= limit.calls < used:  # the first call over the limit starts the ban
             try:
                 self._backend.expire(counter, limit.ban_seconds)
             except BackendError as error:  # refused all the same: the counter is over the limit until per ends
                 self._hooks.on_error(Failure(Operation.RATE_LIMIT_REFUSAL, key, error))
             raise RateLimitedError(limit.ban_seconds)
 
-        left = self._backend.ttl(counter)
-        if left is not None and math.isinf(left):
-            left = None  # no expiry: the full span is left
-        if calls > limit.calls:
-            raise RateLimitedError(limit.ban_seconds if left is None else left)
-        return RateLimitState(limit.calls, max(0, limit.calls - calls), limit.per if left is None else left)
+        reset_after = self._backend.ttl(counter)
+        if reset_after is not None and math.isinf(reset_after):
+            reset_after = None  # no expiry: the full span is left
+        if used > limit.calls:
+            raise RateLimitedError(limit.ban_seconds if reset_after is None else reset_after)
+        return RateLimitState(
+            limit.calls, max(0, limit.calls - used), limit.per if reset_after is None else reset_after
+        )
 
 
 def _parse_count(raw: bytes | None) -> int:

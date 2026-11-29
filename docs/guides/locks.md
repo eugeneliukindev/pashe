@@ -133,8 +133,8 @@ By default, entering a lock waits as long as someone else holds it, with no limi
 
 ## Several holders
 
-Sometimes a few at once is fine, but not more. [`holders`][pashe.Locks.lock(holders)] lets that
-many hold a lock at the same time, like a semaphore across processes. With `holders=3`, a fourth
+Sometimes a few at once is fine, but not more. [`max_holders`][pashe.Locks.lock(max_holders)] lets that
+many hold a lock at the same time, like a semaphore across processes. With `max_holders=3`, a fourth
 waits while three hold it.
 
 === "Sync"
@@ -153,7 +153,7 @@ Each holder is extended and released on its own.
 
 !!! warning "One number of holders for a key"
 
-    Use the same `holders` everywhere you lock a key. Each holder takes one of that many keys in
+    Use the same `max_holders` everywhere you lock a key. Each holder takes one of that many keys in
     the backend, and the first one is the key itself. A lock on the key with fewer holders checks
     fewer of them, and lets in more than either number says.
 

@@ -12,13 +12,13 @@ from typing import TYPE_CHECKING, assert_never, final, override
 import redis.asyncio.cluster  # noqa: WPS301 - it names redis.asyncio and its cluster too
 
 from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus
-from pashe._internal.async_.backends.redis.listeners import apubsub_changes, asharded_changes
+from pashe._internal.async_.backends.redis.listeners import aclassic_changes, asharded_changes
 from pashe._internal.backoff import Backoff
 from pashe._internal.breakers import Breaker, NoOpBreaker
 from pashe._internal.checks import validate_type
 from pashe._internal.redis.clients import translated_errors
-from pashe._internal.redis.listening import PubSubDelivery
 from pashe._internal.redis.messages import encode_message
+from pashe._internal.redis.pubsub import PubSubDelivery
 from pashe.errors import InvalidOptionsError
 
 if TYPE_CHECKING:
@@ -40,7 +40,7 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
     that slot drops every copy too.
     """
 
-    __slots__ = ("_breaker", "_channel", "_client", "_listen", "_reconnect", "_send")
+    __slots__ = ("_breaker", "_channel", "_client", "_reconnect", "_send", "_subscribe")
 
     def __init__(
         self,
@@ -87,14 +87,14 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
 
         # the one place a delivery is told apart: a new one fails the type checkers here, until it is handled
         self._send: Callable[[str, str], Awaitable[object]]
-        self._listen: Callable[[AsyncClient, str, Backoff], AsyncGenerator[list[str] | None]]
+        self._subscribe: Callable[[AsyncClient, str, Backoff], AsyncGenerator[list[str] | None]]
         match delivery:
             case PubSubDelivery.CLASSIC:
                 self._send = client.publish
-                self._listen = apubsub_changes
+                self._subscribe = aclassic_changes
             case PubSubDelivery.SHARDED:
                 self._send = client.spublish
-                self._listen = asharded_changes
+                self._subscribe = asharded_changes
             case _:
                 assert_never(delivery)
 
@@ -106,4 +106,4 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
 
     @override
     def subscribe(self) -> AsyncGenerator[list[str] | None]:
-        return self._listen(self._client, self._channel, self._reconnect)
+        return self._subscribe(self._client, self._channel, self._reconnect)

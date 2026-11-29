@@ -138,11 +138,11 @@ def test_a_cached_batch_function_shows_its_function(side: Side) -> None:
 
 
 def test_a_lock_shows_its_key_and_options(side: Side) -> None:
-    lock = side.new_locks().lock("report", ttl=30, holders=2)
+    lock = side.new_locks().lock("report", ttl=30, max_holders=2)
 
     shown = repr(lock)
 
-    assert shown == f"{type(lock).__name__}('report', ttl=30.0, timeout=None, holders=2)"
+    assert shown == f"{type(lock).__name__}('report', ttl=30.0, timeout=None, max_holders=2)"
 
 
 # Locks
@@ -401,10 +401,10 @@ async def test_an_async_lock_lost_cancels_the_block() -> None:
 
 async def test_a_lock_of_two_holders_takes_two_and_refuses_a_third(new_process_locks: NewLocks) -> None:
     locks = new_process_locks()
-    first = await call(locks.try_lock, "export", ttl=10, holders=2)
-    second = await call(locks.try_lock, "export", ttl=10, holders=2)
+    first = await call(locks.try_lock, "export", ttl=10, max_holders=2)
+    second = await call(locks.try_lock, "export", ttl=10, max_holders=2)
 
-    third = await call(locks.try_lock, "export", ttl=10, holders=2)
+    third = await call(locks.try_lock, "export", ttl=10, max_holders=2)
 
     assert first is not None
     assert second is not None
@@ -413,13 +413,13 @@ async def test_a_lock_of_two_holders_takes_two_and_refuses_a_third(new_process_l
 
 async def test_a_holder_that_leaves_frees_its_place(new_process_locks: NewLocks) -> None:
     locks = new_process_locks()
-    leaving = await call(locks.try_lock, "export", ttl=10, holders=2)
-    await call(locks.try_lock, "export", ttl=10, holders=2)
+    leaving = await call(locks.try_lock, "export", ttl=10, max_holders=2)
+    await call(locks.try_lock, "export", ttl=10, max_holders=2)
     assert leaving is not None
 
     await run_block(leaving)
 
-    assert await call(locks.try_lock, "export", ttl=10, holders=2) is not None
+    assert await call(locks.try_lock, "export", ttl=10, max_holders=2) is not None
 
 
 @pytest.mark.no_leaks(threads=False, blocking_threshold=LOOP_BLOCK_SECONDS)
@@ -430,7 +430,7 @@ async def test_locked_runs_as_many_calls_at_once_as_it_has_holders(new_process_l
     running = peak = 0
     both_in = asyncio.Event()
 
-    @locks.locked(ttl=10, holders=2)
+    @locks.locked(ttl=10, max_holders=2)
     async def export(report_id: int) -> int:
         nonlocal running, peak
         running += 1
@@ -451,9 +451,9 @@ async def test_locked_runs_as_many_calls_at_once_as_it_has_holders(new_process_l
 def test_every_holder_of_a_lock_is_extended() -> None:
     locks = Locks(MemoryBackend())
 
-    with locks.lock("export", ttl=0.15, holders=2), locks.lock("export", ttl=0.15, holders=2):
+    with locks.lock("export", ttl=0.15, max_holders=2), locks.lock("export", ttl=0.15, max_holders=2):
         time.sleep(0.3)  # twice the ttl: only extensions keep both places
-        held = locks.try_lock("export", ttl=1, holders=2)
+        held = locks.try_lock("export", ttl=1, max_holders=2)
 
     assert held is None
 
@@ -461,8 +461,8 @@ def test_every_holder_of_a_lock_is_extended() -> None:
 def test_a_lock_of_no_holders_is_refused() -> None:
     locks = Locks(MemoryBackend())
 
-    with pytest.raises(InvalidOptionsError, match="holders is 0"):
-        locks.lock("export", ttl=10, holders=0)
+    with pytest.raises(InvalidOptionsError, match="max_holders is 0"):
+        locks.lock("export", ttl=10, max_holders=0)
 
 
 def test_a_lock_entered_again_is_extended_again() -> None:

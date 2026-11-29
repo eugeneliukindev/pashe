@@ -3,7 +3,7 @@ from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.compressors import GzipCompressor
 
-cache = Cache(MemoryBackend(), compressor=GzipCompressor(min_size=4096))  # from 4 KiB
+cache = Cache(MemoryBackend(), compressor=GzipCompressor(min_bytes=4096))  # from 4 KiB
 
 
 @cache(ttl=60)

@@ -22,14 +22,14 @@ class BaseLock:
         key: str,
         ttl: float,
         timeout: float | None,
-        holders: int,
+        max_holders: int,
         hooks: Hook,
     ) -> None:
         """``ttl`` and timeout in seconds, as parse_lock_ttl and parse_lock_timeout gave them."""
         self._key = key
         self._ttl = ttl
         self._timeout = timeout
-        self._slots = lock_slots(key, holders)
+        self._slots = lock_slots(key, max_holders)
         self._hooks = hooks
 
         self._lost: LockLostError | None = None  # what the block raises when it raised nothing of its own
@@ -42,7 +42,7 @@ class BaseLock:
     @override
     def __repr__(self) -> str:
         """Show the key and the options of the lock."""
-        options = f"ttl={self._ttl}, timeout={self._timeout}, holders={len(self._slots)}"
+        options = f"ttl={self._ttl}, timeout={self._timeout}, max_holders={len(self._slots)}"
         return f"{type(self).__name__}({self._key!r}, {options})"
 
     @property
@@ -50,13 +50,13 @@ class BaseLock:
         return self._ttl / _EXTENDS_PER_TTL
 
 
-def lock_slots(key: str, holders: int) -> tuple[str, ...]:
+def lock_slots(key: str, max_holders: int) -> tuple[str, ...]:
     """A key in the backend for each holder: the first is the key itself, as a lock of one holder keeps it."""
-    return (key, *(f"{key}#{slot}" for slot in range(1, holders)))
+    return (key, *(f"{key}#{slot}" for slot in range(1, max_holders)))
 
 
-def parse_lock_holders(holders: object) -> int:
-    return parse_int("holders", holders, low=1, meaning="how many may hold the lock at once, 1 or more")
+def parse_lock_max_holders(max_holders: object) -> int:
+    return parse_int("max_holders", max_holders, low=1, meaning="how many may hold the lock at once, 1 or more")
 
 
 def parse_lock_ttl(ttl: object) -> float:

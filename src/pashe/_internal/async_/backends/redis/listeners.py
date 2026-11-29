@@ -14,8 +14,8 @@ import redis.asyncio.cluster  # noqa: WPS301 - it names redis, its asyncio packa
 
 from pashe._internal.backoff import Retries
 from pashe._internal.redis.clients import is_outage
-from pashe._internal.redis.listening import POLL, SHARD_MESSAGE, SHARD_UNSUBSCRIBED
 from pashe._internal.redis.messages import decode_message
+from pashe._internal.redis.pubsub import POLL_SECONDS, SHARD_MESSAGE, SHARD_UNSUBSCRIBED
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable
@@ -25,9 +25,9 @@ if TYPE_CHECKING:
     from pashe._internal.redis.messages import PubSubMessage
 
 
-def apubsub_changes(client: AsyncClient, channel: str, reconnect: Backoff) -> AsyncGenerator[list[str] | None]:
+def aclassic_changes(client: AsyncClient, channel: str, reconnect: Backoff) -> AsyncGenerator[list[str] | None]:
     """The keys published on channel; None once subscribed and after every lost connection."""
-    return _reconnecting(functools.partial(_pubsub_session, client, channel), reconnect)
+    return _reconnecting(functools.partial(_classic_session, client, channel), reconnect)
 
 
 def asharded_changes(client: AsyncClient, channel: str, reconnect: Backoff) -> AsyncGenerator[list[str] | None]:
@@ -53,7 +53,7 @@ async def _reconnecting(
             await asyncio.sleep(retries.next_delay())
 
 
-async def _pubsub_session(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
+async def _classic_session(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
     if isinstance(client, redis.asyncio.RedisCluster):
         # the same client back: a cluster not used yet knows no slots, so subscribe would fail
         client = await client.initialize()
@@ -61,22 +61,22 @@ async def _pubsub_session(client: AsyncClient, channel: str) -> AsyncGenerator[l
         await pubsub.subscribe(channel)
         yield None  # a copy made before the subscription may be old
         while True:  # noqa: WPS457 - not listen: before redis-py 8.1 its reads fail after socket_timeout of quiet
-            received = cast("PubSubMessage | None", await pubsub.get_message(timeout=POLL))
+            received = cast("PubSubMessage | None", await pubsub.get_message(timeout=POLL_SECONDS))
             if received is not None:
                 yield decode_message(received["data"])  # its own too: a copy goes, read again
 
 
 async def _sharded_session(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
     if isinstance(client, redis.asyncio.RedisCluster):
-        client = await client.initialize()  # as in _pubsub_session
+        client = await client.initialize()  # as in _classic_session
     # with the messages of subscribing: the sunsubscribe of a moved slot is one of them
     async with client.pubsub() as pubsub:
         await pubsub.ssubscribe(channel)
         cluster = isinstance(pubsub, redis.asyncio.cluster.ClusterPubSub)
         read = pubsub.get_sharded_message if cluster else pubsub.get_message
         yield None  # a copy made before the subscription may be old
-        while True:  # noqa: WPS457 - as in _pubsub_session; a moved slot ends the session
-            received = cast("PubSubMessage | None", await read(timeout=POLL))
+        while True:  # noqa: WPS457 - as in _classic_session; a moved slot ends the session
+            received = cast("PubSubMessage | None", await read(timeout=POLL_SECONDS))
             if received is None:
                 continue
             if received["type"] == SHARD_UNSUBSCRIBED:

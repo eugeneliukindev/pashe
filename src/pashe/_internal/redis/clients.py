@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 type Client = redis.Redis | redis.RedisCluster
 type AsyncClient = redis.asyncio.Redis | redis.asyncio.RedisCluster
 
-_MILLISECONDS: Final = 1000
+_MS_PER_SECOND: Final = 1000
 _NO_KEY: Final = -2  # what PTTL answers for a missing key
 _NO_EXPIRY: Final = -1  # what PTTL answers for a key without a TTL
 # ConnectionError covers a lost connection, a full pool and a Redis that loads its data, TryAgainError and
@@ -66,7 +66,7 @@ return redis.call("INCRBY", KEYS[1], ARGV[1])
 """
 
 
-def check_client(client: Client | AsyncClient) -> None:
+def validate_client(client: Client | AsyncClient) -> None:
     settings = client.get_connection_kwargs()
     if settings.get("decode_responses"):
         msg = "redis: a backend needs a client without decode_responses: it stores bytes"
@@ -103,7 +103,7 @@ def px(ttl: float | None) -> int | None:
 
 
 def milliseconds(ttl: float) -> int:
-    return max(1, math.ceil(ttl * _MILLISECONDS))
+    return max(1, math.ceil(ttl * _MS_PER_SECOND))
 
 
 def seconds_left(pttl: int) -> float | None:
@@ -111,7 +111,7 @@ def seconds_left(pttl: int) -> float | None:
         return None
     if pttl == _NO_EXPIRY:
         return math.inf
-    return pttl / _MILLISECONDS
+    return pttl / _MS_PER_SECOND
 
 
 def disconnect_cluster_pools(

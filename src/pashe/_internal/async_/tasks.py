@@ -124,7 +124,7 @@ class AsyncFollower[T]:
     the stream again. A stream that ends has nothing more to tell, and the task ends with it.
     """
 
-    __slots__ = ("_on_failure", "_on_item", "_open", "_task")
+    __slots__ = ("_on_failure", "_on_item", "_open_stream", "_task")
 
     def __init__(
         self,
@@ -132,7 +132,7 @@ class AsyncFollower[T]:
         on_item: Callable[[T], Awaitable[None]],
         on_failure: Callable[[Exception], Awaitable[None]],
     ) -> None:
-        self._open = open_stream
+        self._open_stream = open_stream
         self._on_item = on_item
         self._on_failure = on_failure
         self._task: asyncio.Task[None] | None = None
@@ -143,7 +143,7 @@ class AsyncFollower[T]:
         Opening is cheap, as for a generator, and it comes before start returns, so what the
         stream registers on opening, such as a subscription of a bus in memory, is there at once.
         """
-        self._task = asyncio.create_task(self._follow(self._open()))
+        self._task = asyncio.create_task(self._follow(self._open_stream()))
 
     async def stop(self) -> None:
         """Stop following and close the stream; a follower not started has nothing to stop.
@@ -165,7 +165,7 @@ class AsyncFollower[T]:
         while True:
             try:  # noqa: WPS229 - opening a stream fails as reading it does: both open it again
                 if stream is None:
-                    stream = self._open()
+                    stream = self._open_stream()
                 async with contextlib.aclosing(stream) as opened:  # closed however reading ends
                     async for item in opened:
                         try:  # noqa: WPS505 - a failure of on_item goes to on_failure, and the stream goes on

@@ -73,7 +73,7 @@ that rebuilds your types returns `list[Product]`; a plain JSON codec returns a l
 
 Each compressor shrinks the products, encoded as MessagePack, and restores them. One product
 actually grows: the format's header outweighs what it saves. That's why a compressor leaves a
-value under its `min_size` as it is.
+value under its `min_bytes` as it is.
 
 ### Bytes
 

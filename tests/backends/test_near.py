@@ -14,7 +14,7 @@ from redis import Redis, ResponseError
 from redis.cluster import RedisCluster
 
 from pashe import Cache
-from pashe._internal.sync.backends.redis.listeners import pubsub_changes, sharded_changes
+from pashe._internal.sync.backends.redis.listeners import classic_changes, sharded_changes
 from pashe.backends import (
     AsyncMemoryBackend,
     AsyncNearCacheBackend,
@@ -489,14 +489,14 @@ def test_a_sharded_listener_drops_every_copy_and_subscribes_again_once_its_slot_
 
 
 def test_a_pub_sub_listener_reconnects_after_a_lost_connection() -> None:
-    changes = pubsub_changes(_Refuses(redis.ConnectionError("lost")), "c", Backoff())  # type: ignore[arg-type]  # a stand-in
+    changes = classic_changes(_Refuses(redis.ConnectionError("lost")), "c", Backoff())  # type: ignore[arg-type]  # a stand-in
 
     assert next(changes) is None  # every copy goes, then it reconnects
     changes.close()
 
 
 def test_a_pub_sub_listener_raises_what_no_reconnect_fixes() -> None:
-    changes = pubsub_changes(_Refuses(ResponseError("NOPERM this user has no permissions")), "c", Backoff())  # type: ignore[arg-type]  # a stand-in
+    changes = classic_changes(_Refuses(ResponseError("NOPERM this user has no permissions")), "c", Backoff())  # type: ignore[arg-type]  # a stand-in
 
     with pytest.raises(ResponseError):  # the follower reports it to on_error
         next(changes)

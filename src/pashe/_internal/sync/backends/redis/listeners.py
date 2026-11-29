@@ -3,7 +3,7 @@
 # redis-py is typed in part: what its untyped methods return is unknown to pyright, as to mypy.
 """The changes the Redis buses hear, as streams: written by hand for each side, as asyncio and threads differ.
 
-Each yields an empty list at least every POLL seconds, as the contract of InvalidationBus asks.
+Each yields an empty list at least every POLL_SECONDS seconds, as the contract of InvalidationBus asks.
 """
 
 from __future__ import annotations
@@ -18,8 +18,8 @@ from redis.cluster import ClusterPubSub
 
 from pashe._internal.backoff import Retries
 from pashe._internal.redis.clients import is_outage
-from pashe._internal.redis.listening import POLL, SHARD_MESSAGE, SHARD_UNSUBSCRIBED
 from pashe._internal.redis.messages import decode_message
+from pashe._internal.redis.pubsub import POLL_SECONDS, SHARD_MESSAGE, SHARD_UNSUBSCRIBED
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -29,9 +29,9 @@ if TYPE_CHECKING:
     from pashe._internal.redis.messages import PubSubMessage
 
 
-def pubsub_changes(client: Client, channel: str, reconnect: Backoff) -> Generator[list[str] | None]:
+def classic_changes(client: Client, channel: str, reconnect: Backoff) -> Generator[list[str] | None]:
     """The keys published on channel; None once subscribed and after every lost connection."""
-    return _reconnecting(functools.partial(_pubsub_session, client, channel), reconnect)
+    return _reconnecting(functools.partial(_classic_session, client, channel), reconnect)
 
 
 def sharded_changes(client: Client, channel: str, reconnect: Backoff) -> Generator[list[str] | None]:
@@ -56,12 +56,12 @@ def _reconnecting(  # noqa: WPS325 - None drops every copy: a message of its own
             yield from _wait(retries.next_delay())
 
 
-def _pubsub_session(client: Client, channel: str) -> Generator[list[str] | None]:
+def _classic_session(client: Client, channel: str) -> Generator[list[str] | None]:
     with client.pubsub(ignore_subscribe_messages=True) as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
         pubsub.subscribe(channel)
         yield None  # a copy made before the subscription may be old
         while True:  # noqa: WPS457 - a stream of changes never ends; closing it ends the session
-            received = cast("PubSubMessage | None", pubsub.get_message(timeout=POLL))
+            received = cast("PubSubMessage | None", pubsub.get_message(timeout=POLL_SECONDS))
             yield [] if received is None else decode_message(received["data"])  # its own too: a copy goes
 
 
@@ -71,8 +71,8 @@ def _sharded_session(client: Client, channel: str) -> Generator[list[str] | None
         pubsub.ssubscribe(channel)
         read = pubsub.get_sharded_message if isinstance(pubsub, ClusterPubSub) else pubsub.get_message
         yield None  # a copy made before the subscription may be old
-        while True:  # noqa: WPS457 - as in _pubsub_session; a moved slot ends the session
-            received = cast("PubSubMessage | None", read(timeout=POLL))
+        while True:  # noqa: WPS457 - as in _classic_session; a moved slot ends the session
+            received = cast("PubSubMessage | None", read(timeout=POLL_SECONDS))
             if received is None:
                 yield []  # quiet: the reader may stop
             elif received["type"] == SHARD_UNSUBSCRIBED:
@@ -82,10 +82,10 @@ def _sharded_session(client: Client, channel: str) -> Generator[list[str] | None
 
 
 def _wait(seconds: float) -> Generator[list[str]]:
-    """Wait seconds before a reconnect, an empty list every POLL of it, so the reader may stop meanwhile."""
+    """Wait seconds before a reconnect, an empty list every POLL_SECONDS of it, so the reader may stop meanwhile."""
     deadline = time.monotonic() + seconds
     left = seconds
     while left > 0:
-        time.sleep(min(POLL, left))
+        time.sleep(min(POLL_SECONDS, left))
         yield []
         left = deadline - time.monotonic()

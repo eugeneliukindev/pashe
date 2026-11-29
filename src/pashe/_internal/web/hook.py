@@ -31,18 +31,18 @@ class CacheHeadersHook(Hook):
         >>> app.add_middleware(CacheHeadersMiddleware, hook=headers)
     """
 
-    __slots__ = ("_calls",)
+    __slots__ = ("_outcomes",)
 
     def __init__(self) -> None:
         """Create the hook, recording nothing until a middleware starts a request."""
         # A context variable: the threads of sync endpoints a request starts record into it too.
-        self._calls: ContextVar[list[Outcome] | None] = ContextVar("pashe_request_calls", default=None)
+        self._outcomes: ContextVar[list[Outcome] | None] = ContextVar("pashe_request_calls", default=None)
 
     @override
     def on_call(self, outcome: Outcome, /) -> None:
-        calls = self._calls.get()
-        if calls is not None:
-            calls.append(outcome)
+        outcomes = self._outcomes.get()
+        if outcomes is not None:
+            outcomes.append(outcome)
 
     @contextlib.contextmanager
     def recording(self) -> Generator[Sequence[Outcome]]:
@@ -51,9 +51,9 @@ class CacheHeadersHook(Hook):
         Yields:
             The outcomes of the calls, filled while the block runs.
         """
-        calls: list[Outcome] = []
-        token = self._calls.set(calls)
+        outcomes: list[Outcome] = []
+        token = self._outcomes.set(outcomes)
         try:
-            yield calls
+            yield outcomes
         finally:
-            self._calls.reset(token)
+            self._outcomes.reset(token)

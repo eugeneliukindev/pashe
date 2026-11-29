@@ -56,7 +56,7 @@ class KeyFormat:
         function: Callable[..., object],
         key_template: KeyTemplate | None,
         tag_templates: tuple[KeyTemplate, ...],
-    ) -> Keys:
+    ) -> CallKeys:
         """The key and the tags of a call of function; with no key_template, its name and every argument but self.
 
         A lambda has no name of its own, and a template that names no parameter of function is
@@ -79,31 +79,31 @@ class KeyFormat:
             if unknown:
                 msg = f"{checked} names {{{unknown[0]}}}: {name} has no such parameter"
                 raise InvalidOptionsError(msg)
-        return Keys(key_template, tag_templates, arguments=_Arguments(signature))
+        return CallKeys(key_template, tag_templates, arguments=_Arguments(signature))
 
     def item_keys(
         self,
         function: Callable[..., object],
         key_template: KeyTemplate | None,
         tag_templates: tuple[KeyTemplate, ...],
-    ) -> Keys:
+    ) -> CallKeys:
         """The key and the tags of an item of a batch function, which a template names {}; by default its repr."""
         if key_template is None:
             key_template = self.parse_template(f"{key_name(function)}:{{!r}}")
-        return Keys(key_template, tag_templates, arguments=None)
+        return CallKeys(key_template, tag_templates, arguments=None)
 
-    def tag_keys(self, function: Callable[..., object], tag_templates: tuple[KeyTemplate, ...]) -> Keys:
+    def tag_keys(self, function: Callable[..., object], tag_templates: tuple[KeyTemplate, ...]) -> CallKeys:
         """The tags of a call of function, for invalidates; its key, which nothing reads, is the name of function."""
         return self.call_keys(function, self.parse_template(qualified_name(function)), tag_templates)
 
-    def function_keys(self, function: Callable[..., object], key_template: KeyTemplate | None) -> Keys:
+    def shared_keys(self, function: Callable[..., object], key_template: KeyTemplate | None) -> CallKeys:
         """The keys of a lock or a limit of function: one for every call, its name, unless key_template names more."""
         return self.call_keys(function, key_template or self.parse_template(key_name(function)), ())
 
     def parse_template(self, text: str) -> KeyTemplate:
         return KeyTemplate(text, self)
 
-    def text(self, value: object, field: _Field) -> str:
+    def field_text(self, value: object, field: _Field) -> str:
         """The text of the value of a field: {x!r} as a key of arguments writes it, a digest, or by the spec."""
         match field.conversion:
             case "r":
@@ -202,7 +202,7 @@ class KeyTemplate:
                 value = kwargs[field.argument]
 
             text.append(field.literal)
-            text.append(self._key_format.text(value, field))
+            text.append(self._key_format.field_text(value, field))
         text.append(self._tail)
         return "".join(text)
 
@@ -212,7 +212,7 @@ class KeyTemplate:
 
 
 @final
-class Keys:
+class CallKeys:
     # The key and the tags of a call of a function, or of an item of a batch. A call has its
     # arguments bound to the parameters, which its templates name; an item fills {} and {0}.
     __slots__ = ("_arguments", "_key_template", "_tag_templates")
@@ -230,17 +230,17 @@ class Keys:
         self._arguments = arguments
 
     def key(self, args: Sequence[object], kwargs: Mapping[str, object]) -> str:
-        return self._key_template.render(*self._fields(args, kwargs))
+        return self._key_template.render(*self._bound_arguments(args, kwargs))
 
     def tags(self, args: Sequence[object], kwargs: Mapping[str, object]) -> tuple[str, ...]:
-        fields = self._fields(args, kwargs)
+        fields = self._bound_arguments(args, kwargs)
         return tuple(tag.render(*fields) for tag in self._tag_templates)
 
     def key_and_tags(self, args: Sequence[object], kwargs: Mapping[str, object]) -> KeyAndTags:
-        fields = self._fields(args, kwargs)  # bound once for the key and every tag
+        fields = self._bound_arguments(args, kwargs)  # bound once for the key and every tag
         return KeyAndTags(self._key_template.render(*fields), tuple(tag.render(*fields) for tag in self._tag_templates))
 
-    def _fields(
+    def _bound_arguments(
         self,
         args: Sequence[object],
         kwargs: Mapping[str, object],

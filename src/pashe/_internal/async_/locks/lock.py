@@ -43,7 +43,7 @@ class AsyncLock(BaseLock):
         key: str,
         ttl: float,
         timeout: float | None = None,
-        holders: int = 1,
+        max_holders: int = 1,
         lease: AsyncLease | None = None,
         hooks: Hook,
     ) -> None:
@@ -54,11 +54,11 @@ class AsyncLock(BaseLock):
             key: the name of the lock.
             ttl: how long the lock lives without an extension, in seconds, more than 0.
             timeout: the most entering waits, in seconds, 0 or more; None waits as long as it takes.
-            holders: how many may hold the lock at once, 1 or more.
+            max_holders: how many may hold the lock at once, 1 or more.
             lease: the slot try_lock already took; None takes one on entering.
             hooks: the hooks of the locks: a failed release of the lock goes to their on_error.
         """
-        super().__init__(key=key, ttl=ttl, timeout=timeout, holders=holders, hooks=hooks)
+        super().__init__(key=key, ttl=ttl, timeout=timeout, max_holders=max_holders, hooks=hooks)
 
         self._backend = backend
         self._lease = lease

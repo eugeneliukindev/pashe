@@ -4,7 +4,7 @@ from pashe.backends import MemoryBackend
 from pashe.contrib.zstd import ZstdCompressor
 
 cache = Cache(
-    MemoryBackend(), compressor=ZstdCompressor(level=3, min_size=1024)
+    MemoryBackend(), compressor=ZstdCompressor(level=3, min_bytes=1024)
 )  # the defaults: faster than gzip for the same size
 
 

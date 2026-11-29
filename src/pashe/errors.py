@@ -112,7 +112,7 @@ class ValueTooLargeError(PasheError):
     A cache reports it to on_error and answers without storing; the backend is up, so it is no BackendError.
 
     Attributes:
-        size: the bytes the key and the value take together; None when the backend does not tell.
+        size_bytes: the bytes the key and the value take together; None when the backend does not tell.
         max_bytes: the most bytes the backend keeps; None when the backend does not tell.
 
     Examples:
@@ -123,26 +123,26 @@ class ValueTooLargeError(PasheError):
         the value does not fit into the backend
     """
 
-    size: int | None
+    size_bytes: int | None
     max_bytes: int | None
 
-    def __init__(self, size: int | None, max_bytes: int | None) -> None:
+    def __init__(self, size_bytes: int | None, max_bytes: int | None) -> None:
         """Create the error.
 
         Args:
-            size: the bytes the key and the value take together; None when the backend does not tell.
+            size_bytes: the bytes the key and the value take together; None when the backend does not tell.
             max_bytes: the most bytes the backend keeps; None when the backend does not tell.
         """
-        super().__init__(size, max_bytes)  # the arguments, not the message: pickle calls it again with them
+        super().__init__(size_bytes, max_bytes)  # the arguments, not the message: pickle calls it again with them
 
-        self.size = size
+        self.size_bytes = size_bytes
         self.max_bytes = max_bytes
 
     @override
     def __str__(self) -> str:
-        if self.size is None or self.max_bytes is None:
+        if self.size_bytes is None or self.max_bytes is None:
             return "the value does not fit into the backend"
-        return f"{self.size} bytes do not fit into max_bytes {self.max_bytes}"
+        return f"{self.size_bytes} bytes do not fit into max_bytes {self.max_bytes}"
 
 
 class LockTimeoutError(PasheError, TimeoutError):

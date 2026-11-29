@@ -39,7 +39,7 @@ call per node, all at once, and a batch's `set_many` as one pipeline per node.
 | --- | --- |
 | `try_lock` | 1: `SET NX` |
 | `with locks.lock(...)` | 2: `SET NX`, then the release; one more every third of the TTL while the block runs |
-| `try_lock` or `lock` with `holders=N` | 1 `SET NX` when a place is free, up to N when the others are taken: it tries them one by one |
+| `try_lock` or `lock` with `max_holders=N` | 1 `SET NX` when a slot is free, up to N when the others are taken: it tries them one by one |
 | `count` over a `SlidingWindow` | 2: the increment of the current window and the read of the last one; a refused call takes 1 more, to undo its count |
 | `count` over a `FixedWindow` | 2: the increment, then the time left; the call that starts a ban takes 1 more |
 

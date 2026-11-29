@@ -20,10 +20,10 @@ from pashe._internal.backoff import Backoff
 from pashe._internal.breakers import Breaker, NoOpBreaker
 from pashe._internal.checks import validate_type
 from pashe._internal.redis.clients import translated_errors
-from pashe._internal.redis.listening import PubSubDelivery
 from pashe._internal.redis.messages import encode_message
+from pashe._internal.redis.pubsub import PubSubDelivery
 from pashe._internal.sync.backends.near.bus import InvalidationBus
-from pashe._internal.sync.backends.redis.listeners import pubsub_changes, sharded_changes
+from pashe._internal.sync.backends.redis.listeners import classic_changes, sharded_changes
 from pashe.errors import InvalidOptionsError
 
 if TYPE_CHECKING:
@@ -45,7 +45,7 @@ class RedisPubSubBus(InvalidationBus):
     that slot drops every copy too.
     """
 
-    __slots__ = ("_breaker", "_channel", "_client", "_listen", "_reconnect", "_send")
+    __slots__ = ("_breaker", "_channel", "_client", "_reconnect", "_send", "_subscribe")
 
     def __init__(
         self,
@@ -92,14 +92,14 @@ class RedisPubSubBus(InvalidationBus):
 
         # the one place a delivery is told apart: a new one fails the type checkers here, until it is handled
         self._send: Callable[[str, str], object]
-        self._listen: Callable[[Client, str, Backoff], Generator[list[str] | None, None]]
+        self._subscribe: Callable[[Client, str, Backoff], Generator[list[str] | None, None]]
         match delivery:
             case PubSubDelivery.CLASSIC:
                 self._send = client.publish
-                self._listen = pubsub_changes
+                self._subscribe = classic_changes
             case PubSubDelivery.SHARDED:
                 self._send = client.spublish
-                self._listen = sharded_changes
+                self._subscribe = sharded_changes
             case _:
                 assert_never(delivery)
 
@@ -111,4 +111,4 @@ class RedisPubSubBus(InvalidationBus):
 
     @override
     def subscribe(self) -> Generator[list[str] | None, None]:
-        return self._listen(self._client, self._channel, self._reconnect)
+        return self._subscribe(self._client, self._channel, self._reconnect)

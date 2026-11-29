@@ -123,7 +123,7 @@ class Follower[T]:
     stop waits as long as the stream takes to yield one: an InvalidationBus yields at least once a second.
     """
 
-    __slots__ = ("_failure", "_on_failure", "_on_item", "_open", "_stopped", "_thread")
+    __slots__ = ("_failure", "_on_failure", "_on_item", "_open_stream", "_stopped", "_thread")
 
     def __init__(
         self,
@@ -131,7 +131,7 @@ class Follower[T]:
         on_item: Callable[[T], None],
         on_failure: Callable[[Exception], None],
     ) -> None:
-        self._open = open_stream
+        self._open_stream = open_stream
         self._on_item = on_item
         self._on_failure = on_failure
         self._stopped = threading.Event()  # also wakes the wait before a restart
@@ -144,7 +144,7 @@ class Follower[T]:
         Opening is cheap, as for a generator, and it comes before start returns, so what the
         stream registers on opening, such as a subscription of a bus in memory, is there at once.
         """
-        stream = self._open()
+        stream = self._open_stream()
         self._thread = threading.Thread(
             target=self._follow_reporting, args=(stream,), name=f"{_THREAD_PREFIX}-follower", daemon=True
         )
@@ -174,7 +174,7 @@ class Follower[T]:
         while not self._stopped.is_set():
             try:  # noqa: WPS229 - opening a stream fails as reading it does: both open it again
                 if stream is None:
-                    stream = self._open()
+                    stream = self._open_stream()
                 with contextlib.closing(stream) as opened:  # closed however reading ends
                     for item in opened:
                         if self._stopped.is_set():

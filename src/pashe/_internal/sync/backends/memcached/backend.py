@@ -190,7 +190,7 @@ class MemcachedBackend(Backend):
             if current.code == protocol.MISS or current.value != value:
                 return False
             done = self._answer(command(current.cas))
-            if done.code != protocol.CHANGED:
+            if done.code != protocol.EXISTS:
                 return done.code == protocol.DONE
         raise _kept_changing(key)
 

@@ -159,7 +159,7 @@ class Outcome:
         key: the key of the call with the prefix of the cache, as the backend keeps it.
         status: how the call was answered.
         load_seconds: seconds the function ran for this call; 0 when it did not run.
-        fresh_seconds: seconds the result of the call stays fresh from the call, negative for a
+        fresh_seconds_left: seconds the result of the call stays fresh from the call, negative for a
             stale answer; None when no result is stored.
 
     Examples:
@@ -184,7 +184,7 @@ class Outcome:
     key: str
     status: CacheStatus
     load_seconds: float
-    fresh_seconds: float | None
+    fresh_seconds_left: float | None
 
 
 @enum.unique

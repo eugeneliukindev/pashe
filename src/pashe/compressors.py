@@ -14,7 +14,7 @@ __all__ = ["Compressor", "GzipCompressor", "NoOpCompressor"]
 
 _GZIP: Final = 31  # the wbits of zlib for the gzip format, as gzip.compress with mtime=0 makes it
 _FASTEST: Final = 1
-_MIN_SIZE: Final = 1024  # a shorter value shrinks little for the time it costs
+_MIN_BYTES: Final = 1024  # a shorter value shrinks little for the time it costs
 _SMALLEST: Final = 9
 
 
@@ -31,14 +31,14 @@ class Compressor(ABC):
     __slots__ = ()
 
     @property
-    def min_size(self) -> int:
+    def min_bytes(self) -> int:
         """Bytes of the codec from which a value is compressed; a shorter one is stored as it is.
 
         A value is kept compressed only if that made it smaller. 0 by default: every value.
 
         Examples:
             >>> from pashe.compressors import GzipCompressor
-            >>> GzipCompressor().min_size
+            >>> GzipCompressor().min_bytes
             1024
         """
         return 0
@@ -91,19 +91,19 @@ class GzipCompressor(Compressor):
         >>> compressor = GzipCompressor(level=9)
     """
 
-    __slots__ = ("_level", "_min_size")
+    __slots__ = ("_level", "_min_bytes")
 
-    def __init__(self, *, level: int = 6, min_size: int = _MIN_SIZE) -> None:
+    def __init__(self, *, level: int = 6, min_bytes: int = _MIN_BYTES) -> None:
         """Create the compressor.
 
         Args:
             level: from 1, the fastest, to 9, the smallest.
-            min_size: bytes of the codec from which a value is compressed: a short value shrinks
+            min_bytes: bytes of the codec from which a value is compressed: a short value shrinks
                 little and costs the time to compress it; 0 compresses every value.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
-            InvalidOptionsError: level is not from 1 to 9, or min_size is negative.
+            InvalidOptionsError: level is not from 1 to 9, or min_bytes is negative.
         """
         self._level = parse_int(
             "GzipCompressor.level",
@@ -112,17 +112,17 @@ class GzipCompressor(Compressor):
             high=_SMALLEST,
             meaning="from 1, the fastest, to 9, the smallest",
         )
-        self._min_size = parse_int(
-            "GzipCompressor.min_size",
-            min_size,
+        self._min_bytes = parse_int(
+            "GzipCompressor.min_bytes",
+            min_bytes,
             low=0,
             meaning="bytes from which a value is compressed, 0 or more",
         )
 
     @property
     @override
-    def min_size(self) -> int:
-        return self._min_size
+    def min_bytes(self) -> int:
+        return self._min_bytes
 
     @override
     def compress(self, data: bytes, /) -> bytes:

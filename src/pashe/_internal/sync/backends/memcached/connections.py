@@ -13,7 +13,7 @@ from pashe.errors import BackendError
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-_CHUNK: Final = 65536  # bytes a read asks the socket for at most
+_CHUNK_BYTES: Final = 65536  # bytes a read asks the socket for at most
 _LINE_END: Final = b"\r\n"
 
 
@@ -36,7 +36,7 @@ class MemcachedConnections:
         self._host = host
         self._port = port
         self._timeout = timeout
-        self._idle: list[_Stream] = []
+        self._idle: list[_Connection] = []
         self._lock = threading.Lock()  # over _idle and _closed: each connection serves one thread at a time
         self._closed = False
 
@@ -81,7 +81,7 @@ class MemcachedConnections:
         for stream in idle:
             stream.close()
 
-    def _reusable(self) -> _Stream | None:
+    def _reusable(self) -> _Connection | None:
         """An idle connection memcached still keeps open; one it closed, as on a restart, is dropped."""
         with self._lock:
             while self._idle:
@@ -91,17 +91,17 @@ class MemcachedConnections:
                 stream.close()
         return None
 
-    def _open(self) -> _Stream:
+    def _open(self) -> _Connection:
         try:
             sock = socket.create_connection((self._host, self._port), timeout=self._timeout)
         except OSError as error:
             msg = f"memcached: can't connect to {self._host}:{self._port}: {error!r}"
             raise BackendError(msg) from error
-        return _Stream(sock)
+        return _Connection(sock)
 
 
 @final
-class _Stream:
+class _Connection:
     """A socket and what it read past the last answer, each send and read bounded by one deadline."""
 
     __slots__ = ("_buffer", "_sock")
@@ -146,7 +146,7 @@ class _Stream:
 
     def _fill(self, deadline: float) -> None:
         self._sock.settimeout(_left(deadline))
-        chunk = self._sock.recv(_CHUNK)
+        chunk = self._sock.recv(_CHUNK_BYTES)
         if not chunk:
             msg = "memcached: the connection closed in the middle of an answer"
             raise EOFError(msg)

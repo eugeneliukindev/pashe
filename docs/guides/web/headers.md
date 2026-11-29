@@ -88,9 +88,9 @@ whatever else the response holds.
 
 !!! warning "Responses are private by default"
 
-    The default [`cache_control`][pashe.asgi.CacheHeadersMiddleware(cache_control)], `"private"`,
+    The default [`cacheability`][pashe.asgi.CacheHeadersMiddleware(cacheability)], `"private"`,
     lets only the client keep a response, since cached data may belong to one user. Set
-    `cache_control="public"` only when responses are the same for everyone. Then shared caches
+    `cacheability="public"` only when responses are the same for everyone. Then shared caches
     and proxies keep them too.
 
 ## A request that asks for fresh data

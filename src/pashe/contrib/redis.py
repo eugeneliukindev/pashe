@@ -45,7 +45,7 @@ except ModuleNotFoundError as error:
 
 from pashe._internal.async_.backends.redis.backend import AsyncRedisBackend
 from pashe._internal.async_.backends.redis.buses import AsyncRedisPubSubBus
-from pashe._internal.redis.listening import PubSubDelivery
+from pashe._internal.redis.pubsub import PubSubDelivery
 from pashe._internal.sync.backends.redis.backend import RedisBackend
 from pashe._internal.sync.backends.redis.buses import RedisPubSubBus
 
