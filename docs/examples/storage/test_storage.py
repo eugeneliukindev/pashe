@@ -14,5 +14,5 @@ async def test_a_cached_result_keeps_the_bytes_the_page_shows(side: str) -> None
     raw = await call(example.backend.get, "shop:user:1")
 
     assert raw is not None
-    assert len(raw) == 65
+    assert len(raw) == 69
     assert raw.endswith(b'{"id":1,"name":"Ada"}')

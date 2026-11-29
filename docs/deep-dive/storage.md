@@ -17,23 +17,24 @@ Every key starts with the cache's `prefix`; the examples use `prefix="shop:"`.
     --8<-- "storage/cached_result_async.py:show"
     ```
 
-Called at the moment `1764000000`, `get_user(1)` stores 65 bytes under `shop:user:1`:
+Called at the moment `1764000000`, `get_user(1)` stores 69 bytes under `shop:user:1`:
 
 ```text
-03 | 41 da 49 20 8b 00 00 00 | 00 | 96 87 df b8 c0 ce 34 23 | 00 03 | 0b e3 ab 06 f1 d6 9d 90 | 2a 51 0c 77 e2 19 4b 08 | 1d 94 c3 5e 07 a8 f2 61 | {"id":1,"name":"Ada"}
+04 | 41 da 49 20 8b 00 00 00 | 00 00 00 00 | 00 | 96 87 df b8 c0 ce 34 23 | 00 03 | 0b e3 ab 06 f1 d6 9d 90 | 2a 51 0c 77 e2 19 4b 08 | 1d 94 c3 5e 07 a8 f2 61 | {"id":1,"name":"Ada"}
 ```
 
 | Bytes | Field | Here | What it is |
 | ---: | --- | --- | --- |
-| 1 | version | `3` | the entry's format; an entry with another version is a miss |
+| 1 | version | `4` | the entry's format; an entry with another version is a miss |
 | 8 | `stale_at` | `1764000300.0` | when the result stops being fresh: the moment of the call plus `ttl` |
+| 4 | `load_seconds` | `0.0` | how long the load took, a 32-bit float; `Stampede(revalidate_early=...)` reloads that much earlier |
 | 1 | flags | `0` | bit 0: a "not found" kept by `Negative`; bit 1: the payload went through the compressor |
 | 8 | `type_fingerprint` | `0x9687dfb8c0ce3423` | a hash of the return type and its fields; when a deploy changes it, the entry is a miss |
 | 2 | tags | `3` | how many tag generations follow: of `users`, then of the function and of the cache |
 | 8 each | `tag_generations` | `856716400446053776` | each tag's generation when the result was stored |
 | the rest | payload | `{"id":1,"name":"Ada"}` | the value, as the codec wrote it and the compressor shrank it |
 
-The numbers are big-endian. The header is 44 bytes here, and the payload follows it unchanged. So
+The numbers are big-endian. The header is 48 bytes here, and the payload follows it unchanged. So
 `redis-cli GET` shows a few unreadable bytes, then the value.
 
 The key lives 360 seconds in Redis: 300 for `ttl` plus 60 for the longest `Stale` window. During

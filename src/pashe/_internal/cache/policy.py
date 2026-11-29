@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, NamedTuple, Self, final
@@ -91,6 +92,7 @@ class Policy:
             for name, given in (
                 ("Stampede.lock_for", policy.stampede.lock_for),
                 ("Stampede.revalidate_before", policy.stampede.revalidate_before),
+                ("Stampede.revalidate_early", policy.stampede.revalidate_early),
                 ("Stale.while_revalidate", policy.stale.while_revalidate),
                 ("Stale.if_slow", policy.stale.if_slow),
             )
@@ -164,11 +166,14 @@ class Policy:
     def should_revalidate(self, answer: Answer) -> bool:
         """Whether the answer is reloaded in the background.
 
-        Stale while revalidate, or fresh in the last seconds of Stampede.revalidate_before.
+        Stale while revalidate, fresh in the last seconds of Stampede.revalidate_before, or due by
+        XFetch: ``now - load_seconds * beta * ln(random()) >= stale_at`` (Vattani et al., VLDB 2015).
         """
         if answer.status is CacheStatus.STALE_WHILE_REVALIDATE:
             return True
         ahead = self.stampede.revalidate_before
+        if self.stampede.revalidate_early:
+            ahead = -answer.stored_load_seconds * self.stampede.revalidate_early * math.log(1 - random.random())  # noqa: S311 - a spread, not a secret
         due = answer.stale_at is not None and answer.stale_at - self.clock() < ahead
         return answer.status is CacheStatus.HIT and due
 

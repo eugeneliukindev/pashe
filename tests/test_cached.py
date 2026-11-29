@@ -757,6 +757,20 @@ async def test_revalidate_before_reloads_a_fresh_result_in_its_last_seconds(
     assert results(outcomes) == [CacheStatus.MISS, CacheStatus.HIT, CacheStatus.HIT, CacheStatus.HIT]
 
 
+@pytest.mark.parametrize(("beta", "reloads"), [(1e12, 1), (0, 0)], ids=["xfetch", "off"])
+async def test_revalidate_early_reloads_a_fresh_result_as_xfetch_says(side: Side, beta: float, reloads: int) -> None:
+    cache = side.new_cache(side.memory())
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, stampede=Stampede(revalidate_early=beta))
+    await call(get_user, 1)  # a load of a few microseconds: a beta this large reloads at once
+
+    user = await call(get_user, 1)
+    await close(cache)  # waits for the reload in the background
+
+    assert user["version"] == 1
+    assert source.calls == 1 + reloads
+
+
 @pytest.mark.no_leaks(threads=False, blocking_threshold=LOOP_BLOCK_SECONDS)
 @pytest.mark.parametrize("side", ["async"], indirect=True)
 async def test_share_loads_shares_one_load_between_tasks(new_process_cache: NewCache) -> None:
@@ -1693,6 +1707,9 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: Stale(if_error=-1), r"Stale\.if_error is -1"),
         (lambda: Stale(if_error_on=(KeyError,)), r"Stale\.if_error_on names errors and Stale\.if_error is 0"),
         (lambda: Stampede(revalidate_before=-1), r"Stampede\.revalidate_before is -1"),
+        (lambda: Stampede(revalidate_early=-1), r"Stampede\.revalidate_early is -1"),
+        (lambda: Stampede(revalidate_before=10, revalidate_early=1), "take one"),
+        (lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(revalidate_early=1)), "revalidate_early"),
         (lambda: Cache(MemoryBackend())(ttl=10, stampede=Stampede(revalidate_before=10)), "must be shorter"),
         (
             lambda: Cache(MemoryBackend())(ttl=60, stampede=Stampede(revalidate_before=40, jitter=0.5)),

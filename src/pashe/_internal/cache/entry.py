@@ -13,8 +13,10 @@ if TYPE_CHECKING:
     from pashe.compressors import Compressor
     from pashe.hooks import Hook
 
-_VERSION: Final = b"\x03"  # the format of an entry, its first byte; 3 says whether the payload is compressed
-_HEADER: Final = struct.Struct("!dBQH")  # stale_at, flags, type_fingerprint, how many generations of tags follow
+_VERSION: Final = b"\x04"  # the format of an entry, its first byte; 4 keeps how long its load took
+_HEADER: Final = struct.Struct(
+    "!dfBQH"
+)  # stale_at, load_seconds, flags, type_fingerprint, how many generations of tags follow
 _NEGATIVE: Final = 1  # a flag: the entry keeps a "not found"
 _COMPRESSED: Final = 2  # a flag: the payload went through the compressor
 _HEADER_END: Final = len(_VERSION) + _HEADER.size
@@ -56,13 +58,13 @@ class EntryFormat:
         """``key`` names a failure for the hooks."""
         if not self._policy.should_store_loaded(result, load_seconds):
             return None
-        return self._encode(result, key=key)
+        return self._encode(result, key=key, load_seconds=load_seconds)
 
     def encode(self, result: object, *, key: str) -> Stored | None:
         """A result set by hand: how long a load takes does not count."""
         if not self._policy.should_store(result):
             return None
-        return self._encode(result, key=key)
+        return self._encode(result, key=key, load_seconds=0)
 
     def encode_not_found(self) -> Stored | None:
         fresh_seconds = self._policy.negative_fresh_seconds()
@@ -70,6 +72,7 @@ class EntryFormat:
             return None
         entry = Entry(
             self._policy.clock() + fresh_seconds,
+            load_seconds=0,
             negative=True,
             compressed=False,
             type_fingerprint=self._type_fingerprint,
@@ -94,7 +97,13 @@ class EntryFormat:
             self._hooks.on_error(Failure(Operation.DECODE, lookup.key, error))
             return None
 
-    def _encode(self, result: object, *, key: str) -> Stored | None:
+    def _encode(
+        self,
+        result: object,
+        *,
+        key: str,
+        load_seconds: float,
+    ) -> Stored | None:
         try:
             fresh_seconds = self._policy.fresh_seconds(result)
         except InvalidOptionsError as error:  # a ttl of the result that is negative
@@ -119,6 +128,7 @@ class EntryFormat:
             return None
         entry = Entry(
             self._policy.clock() + fresh_seconds,
+            load_seconds=load_seconds,
             negative=False,
             compressed=payload is not data,
             type_fingerprint=self._type_fingerprint,
@@ -155,6 +165,7 @@ class Lookup(NamedTuple):
 @final
 class Entry(NamedTuple):
     stale_at: float
+    load_seconds: float  # how long the load of the result took: XFetch reloads it that much earlier
     negative: bool
     compressed: bool
     type_fingerprint: int
@@ -164,7 +175,7 @@ class Entry(NamedTuple):
     @override
     def __repr__(self) -> str:
         """The payload by its length: its bytes are too long to read in a repr."""
-        fields = f"stale_at={self.stale_at}, negative={self.negative}, compressed={self.compressed}"
+        fields = f"stale_at={self.stale_at}, load_seconds={self.load_seconds}, negative={self.negative}, compressed={self.compressed}"
         tags = f"type_fingerprint={self.type_fingerprint}, tag_generations={self.tag_generations}"
         return f"Entry({fields}, {tags}, payload=<{len(self.payload)} bytes>)"
 
@@ -175,7 +186,7 @@ type Generations = tuple[int, ...]  # of the tags of a result, in the order of i
 def pack(entry: Entry) -> bytes:
     count = len(entry.tag_generations)
     flags = _NEGATIVE * entry.negative | _COMPRESSED * entry.compressed  # a bool counts as 0 or 1
-    header = _HEADER.pack(entry.stale_at, flags, entry.type_fingerprint, count)
+    header = _HEADER.pack(entry.stale_at, entry.load_seconds, flags, entry.type_fingerprint, count)
     generations = struct.pack(f"!{count}q", *entry.tag_generations) if count else b""  # most results have no tags
     return _VERSION + header + generations + entry.payload
 
@@ -185,11 +196,19 @@ def unpack(raw: bytes) -> Entry:
         msg = "not a cached result of this format"
         raise CodecError(msg)
     try:
-        stale_at, flags, type_fingerprint, tag_count = _HEADER.unpack_from(raw, len(_VERSION))
+        stale_at, load_seconds, flags, type_fingerprint, tag_count = _HEADER.unpack_from(raw, len(_VERSION))  # noqa: WPS236 - the fields of the header, in its order
         # each generation a signed 64-bit integer; struct caches the formats it was given as str
         generations = struct.unpack_from(f"!{tag_count}q", raw, _HEADER_END) if tag_count else ()
     except struct.error as error:
         msg = "not a cached result: it is cut short"
         raise CodecError(msg) from error
     payload = raw[_HEADER_END + _GENERATION_BYTES * tag_count :]
-    return Entry(stale_at, bool(flags & _NEGATIVE), bool(flags & _COMPRESSED), type_fingerprint, generations, payload)
+    return Entry(
+        stale_at,
+        load_seconds,
+        bool(flags & _NEGATIVE),
+        bool(flags & _COMPRESSED),
+        type_fingerprint,
+        generations,
+        payload,
+    )

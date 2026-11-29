@@ -25,6 +25,7 @@ _NOW = strategies.floats(0, 1e10, allow_nan=False, allow_infinity=False)
 _ENTRIES = strategies.builds(
     Entry,
     stale_at=strategies.floats(allow_nan=False),
+    load_seconds=strategies.floats(0, 1e6, width=32),  # kept as a 32-bit float: a load takes no longer
     negative=strategies.booleans(),
     compressed=strategies.booleans(),
     type_fingerprint=strategies.integers(0, 2**64 - 1),

@@ -75,6 +75,7 @@ class Answer(NamedTuple):
     status: CacheStatus
     load_seconds: float = 0
     stale_at: float | None = None  # when the result stops being fresh; None if it was not kept
+    stored_load_seconds: float = 0  # how long the load of a stored result took
 
     @classmethod
     def of(
@@ -83,7 +84,7 @@ class Answer(NamedTuple):
         status: CacheStatus,
         load_seconds: float = 0,
     ) -> Self:
-        return cls(stored.result, status, load_seconds, stored.entry.stale_at)
+        return cls(stored.result, status, load_seconds, stored.entry.stale_at, stored.entry.load_seconds)
 
 
 @final

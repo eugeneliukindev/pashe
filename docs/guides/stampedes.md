@@ -7,11 +7,12 @@ from getting all those calls at once. You can:
 - [share a load](#sharing-a-load-within-a-process) inside a process;
 - [lock it](#locking-a-load-across-processes) across processes;
 - [limit how many loads](#limiting-loads-at-once) run at once;
-- [reload a key](#reload-before-the-ttl) before its TTL ends;
+- [reload a key](#reload-before-the-ttl) before its TTL ends, in a window you pick or as
+  [XFetch](#reload-early-by-chance) says;
 - [spread out when entries expire](#spreading-out-when-entries-expire) if they were stored together.
 
-A [batch](caching/batches.md) takes `jitter` and `max_loads`, but it refuses `lock_for` and
-`revalidate_before`. Why? A batch waits for its own load and never loads in the background.
+A [batch](caching/batches.md) takes `jitter` and `max_loads`, but it refuses `lock_for`,
+`revalidate_before` and `revalidate_early`. Why? A batch waits for its own load and never loads in the background.
 
 Some options work in the memory of one process. Others hold a lock in the backend, so they cover
 every process that uses it: see [Where each feature works](choosing.md#where-each-feature-works).
@@ -159,6 +160,33 @@ after that `Stale` decides.
 If nobody reads the key in those last seconds, it expires as usual. Compare this with
 `Stale(while_revalidate=...)`: here no call ever gets a result past its TTL. The price is a load a
 little more often.
+
+## Reload early by chance
+
+Which window fits `revalidate_before`? It depends on how long the load takes, and you pick it for
+each function. [`revalidate_early`][pashe.options.Stampede(revalidate_early)] picks it for you, as
+XFetch does (Vattani et al., VLDB 2015). Each entry keeps how long its load took. A call reloads
+it in the background with a chance that grows as the TTL comes close, sooner for a slow load:
+
+```text
+reload when  now - load_seconds * revalidate_early * ln(random())  >=  the end of the TTL
+```
+
+=== "Sync"
+
+    ```python hl_lines="14"
+    --8<-- "stampedes/revalidate_early_sync.py:show"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="14"
+    --8<-- "stampedes/revalidate_early_async.py:show"
+    ```
+
+`1` is the paper's choice, and more reloads earlier. One of the calls in the last moments reloads,
+and the processes don't all pick the same moment. It takes the place of `revalidate_before`: set
+one of them. A result set by hand took no load, so it reloads at the TTL.
 
 ## Spreading out when entries expire
 

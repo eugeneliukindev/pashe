@@ -35,6 +35,7 @@ stale = Stale(
 )
 stampede = Stampede(
     revalidate_before=10,  # reload before the ttl ends
+    revalidate_early=0,  # or XFetch picks when, as 1
     lock_for=5,  # one load in every process
     jitter=0.1,  # spread every ttl by +-10%
     max_loads=10,  # loads at once in this process

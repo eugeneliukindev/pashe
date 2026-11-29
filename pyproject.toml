@@ -214,6 +214,7 @@ per-file-ignores = [
     "src/pashe/errors.py: WPS202",  # every error of pashe in the one module users import them from
     "src/pashe/_internal/checks.py: WPS202",  # every check of what users give in one module: one rule, one place
     "src/pashe/_internal/keys.py: WPS201, WPS202, WPS204",  # every rule of what a key is made of in one module, with an error of its own each
+    "src/pashe/options.py: WPS204",  # every option refuses its own wrong values with an error of its own
     "src/pashe/_internal/sqlite.py: WPS201",  # both sides of one backend, and the SQLite under them
     "src/pashe/_internal/web/headers.py: WPS202",  # every header of HTTP pashe reads or writes in one module
     "src/pashe/_internal/json_types.py: WPS232",  # one walk through every kind of type, and one check over it

@@ -141,6 +141,11 @@ class Stampede:
             one caller reloads it in the background, so a key read often never goes stale; 0
             turns it off. It must be shorter than a fixed ttl less its jitter; a ttl from a function shorter
             than it reloads on every call.
+        revalidate_early: the beta of XFetch, probabilistic early expiration: a fresh result
+            reloads in the background a little before its TTL, the earlier the longer its load
+            took and the larger beta, so a key read often reloads once, spread across processes;
+            1 is as the paper says, 0 turns it off. A choice to revalidate_before, which needs a
+            window picked for each function.
         lock_for: when positive, a missing key loads under a lock in the backend: one caller
             loads, the others wait and take its result. It is the longest the lock is held, in
             seconds, so a holder that dies frees it.
@@ -155,19 +160,21 @@ class Stampede:
     Examples:
         >>> from pashe.options import Stampede
         >>> Stampede(revalidate_before=10, jitter=0.1, lock_for=5)
-        Stampede(revalidate_before=10.0, lock_for=5.0, jitter=0.1, max_loads=0, share_loads=True)
+        Stampede(revalidate_before=10.0, revalidate_early=0.0, lock_for=5.0, jitter=0.1, max_loads=0, share_loads=True)
     """
 
     revalidate_before: float
+    revalidate_early: float
     lock_for: float
     jitter: float
     max_loads: int
     share_loads: bool
 
-    def __init__(
+    def __init__(  # noqa: WPS213, WPS238 - each option checked where it is given
         self,
         *,
         revalidate_before: Duration = 0,
+        revalidate_early: float = 0,
         lock_for: Duration = 0,
         jitter: float = 0,
         max_loads: int = 0,
@@ -177,6 +184,7 @@ class Stampede:
 
         Args:
             revalidate_before: seconds or a timedelta.
+            revalidate_early: 0 or more.
             lock_for: seconds or a timedelta.
             jitter: a share from 0 to less than 1.
             max_loads: 0 or more.
@@ -184,10 +192,14 @@ class Stampede:
 
         Raises:
             TypeError: an option is not of the type its annotation names.
-            InvalidOptionsError: jitter is not from 0 to less than 1, or revalidate_before, lock_for or
-                max_loads is negative.
+            InvalidOptionsError: jitter is not from 0 to less than 1, revalidate_before, revalidate_early,
+                lock_for or max_loads is negative, or both revalidate_before and revalidate_early are on.
         """
         validate_type("Stampede.jitter", jitter, int | float)
+        validate_type("Stampede.revalidate_early", revalidate_early, int | float)
+        if revalidate_early < 0:
+            msg = f"Stampede.revalidate_early is {revalidate_early!r}: 0 turns it off, 1 is XFetch as its paper says"
+            raise InvalidOptionsError(msg)
         validate_type("Stampede.max_loads", max_loads, int)
         validate_type("Stampede.share_loads", share_loads, bool)
         if not 0 <= jitter < 1:
@@ -201,7 +213,14 @@ class Stampede:
             "Stampede.revalidate_before", revalidate_before, "0 turns it off, more reloads that long before the TTL"
         )
         lock_for = parse_seconds("Stampede.lock_for", lock_for, "0 turns the lock off, more holds it that long")
+        if revalidate_before and revalidate_early:
+            msg = (
+                f"Stampede.revalidate_before is {revalidate_before:g} and Stampede.revalidate_early is "
+                f"{revalidate_early:g}: each picks when a fresh result reloads, take one"
+            )
+            raise InvalidOptionsError(msg)
         object.__setattr__(self, "revalidate_before", revalidate_before)
+        object.__setattr__(self, "revalidate_early", float(revalidate_early))
         object.__setattr__(self, "lock_for", lock_for)
         object.__setattr__(self, "jitter", float(jitter))
         object.__setattr__(self, "max_loads", max_loads)
