@@ -40,7 +40,7 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     The default `JsonCodec` reads back only what JSON can hold. So if a function returns a
     dataclass or a model, the decorator refuses it. Return a `TypedDict`, or give the cache a codec
     that rebuilds types from the return annotation: `MsgspecJsonCodec`, `MsgspecMsgpackCodec` or
-    `PydanticCodec`. See [Recommended setup](recommended-setup.md).
+    `PydanticCodec`. See [Recommended setup](setup/recommended.md).
 
 <!-- vale Pashe.Contractions = NO -->
 
@@ -95,6 +95,32 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     take it for an outage: it reaches the call instead of the fallback. Fix the password or the
     ACL of the user. A near cache that meets it while it follows its bus tells `on_error` with
     `Operation.LISTEN` and tries again ever less often.
+
+??? question "LoadTimeoutError: the load of 'shop:quote:AAPL' ran past its timeout of 2.0s"
+
+    The call waited for a place under `Load(max_at_once=...)` and for its load longer than
+    `Load(timeout=...)`, so its load was cancelled. Give the function `Stale(if_error=...)`, and
+    a stale result answers instead. A timeout far over your source's usual time means it hangs:
+    see [A load that hangs](options/load.md#a-load-that-hangs).
+
+<!-- vale Pashe.Contractions = NO -->
+
+??? question "InvalidOptionsError: Load.timeout is 2: a def load cannot be stopped in its thread"
+
+    Only `AsyncCache` takes `Load(timeout=...)`: Python can't stop a thread from outside it. On
+    `Cache`, give the source a timeout of its own, such as the `timeout` of its HTTP client.
+
+??? question "TypeError: MemcachedBackend cannot find its keys: delete_all needs a subclass of ScanningBackend"
+
+    `delete_all` scans the keys of the backend, and memcached can't list them, nor can a near
+    cache. Use `cache.invalidate_all()`: the entries are misses at once, and go with their TTL.
+
+<!-- vale Pashe.Contractions = YES -->
+
+??? question "InvalidOptionsError: tag '__all' starts with '__', which the tags of pashe itself start with"
+
+    Keys and tags that start with `__` are the cache's own: its counters, locks and rate limits.
+    Name yours without the two underscores.
 
 ??? question "OverloadedError"
 

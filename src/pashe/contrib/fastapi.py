@@ -60,6 +60,16 @@ class rate_limit:  # noqa: N801 - a dependency is named as what it does, as Depe
         ... )
         ... async def search() -> list[str]:
         ...     return []
+        >>> import asyncio
+        >>> import httpx
+        >>> async def search_once() -> str:
+        ...     transport = httpx.ASGITransport(app=app)
+        ...     client_ip = {"x-forwarded-for": "203.0.113.7"}
+        ...     async with httpx.AsyncClient(transport=transport, base_url="http://shop", headers=client_ip) as client:
+        ...         response = await client.get("/search")
+        ...     return response.headers["ratelimit-remaining"]
+        >>> asyncio.run(search_once())
+        '99'
     """
 
     __slots__ = ("_cost", "_fail_open", "_key", "_limit", "_limiter")
@@ -112,6 +122,40 @@ class rate_limit:  # noqa: N801 - a dependency is named as what it does, as Depe
 
         Raises:
             RateLimitedError: the request is over the limit.
+
+        Examples:
+            An exception handler of the app turns RateLimitedError into a 429.
+
+            >>> import asyncio
+            >>> import httpx
+            >>> from fastapi import Depends, FastAPI, Request
+            >>> from fastapi.responses import JSONResponse
+            >>> from pashe import AsyncRateLimiter
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> from pashe.contrib.fastapi import rate_limit
+            >>> from pashe.errors import RateLimitedError
+            >>> from pashe.ratelimit import FixedWindow
+            >>> limiter = AsyncRateLimiter(AsyncMemoryBackend())
+            >>> app = FastAPI()
+            >>> @app.exception_handler(RateLimitedError)
+            ... async def rate_limited(request: Request, error: RateLimitedError) -> JSONResponse:
+            ...     return JSONResponse({"detail": str(error)}, status_code=429)
+            >>> def client_key(request: Request) -> str:
+            ...     return request.headers["x-forwarded-for"].split(",")[0]
+            >>> logins = FixedWindow(calls=1, per=60, ban_for=300)
+            >>> @app.post("/login", dependencies=[Depends(rate_limit(limiter, logins, key=client_key))])
+            ... async def login() -> str:
+            ...     return "ok"
+            >>> async def log_in_twice() -> list[tuple[int, str]]:
+            ...     transport = httpx.ASGITransport(app=app)
+            ...     client_ip = {"x-forwarded-for": "203.0.113.7"}
+            ...     async with httpx.AsyncClient(
+            ...         transport=transport, base_url="http://shop", headers=client_ip
+            ...     ) as client:
+            ...         responses = [await client.post("/login"), await client.post("/login")]
+            ...     return [(response.status_code, response.text) for response in responses]
+            >>> asyncio.run(log_in_twice())
+            [(200, '"ok"'), (429, '{"detail":"rate limited, retry after 300.000s"}')]
         """
         state = await self._limiter.count(self._limit, self._key(request), cost=self._cost, fail_open=self._fail_open)
         if state is not None:

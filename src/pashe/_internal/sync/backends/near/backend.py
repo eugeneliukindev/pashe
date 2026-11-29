@@ -36,6 +36,21 @@ class NearCacheBackend(Backend):
     in a thread of its own. Closing it stops following and closes both backends.
 
     pashe.contrib.redis shows one in front of Redis, with a bus.
+
+    Examples:
+        A write past the near cache, as by another process, goes unseen while the copy lives. A
+        memory backend stands in for Redis here, so the near cache warns with OneProcessWarning.
+
+        >>> from pashe.backends import MemoryBackend, NearCacheBackend
+        >>> shared = MemoryBackend()
+        >>> near = NearCacheBackend(MemoryBackend(max_entries=1000), shared, local_ttl=5)
+        >>> near.set("user:1", b"Ada")
+        >>> near.get("user:1")
+        b'Ada'
+        >>> shared.set("user:1", b"Grace")
+        >>> near.get("user:1")
+        b'Ada'
+        >>> near.close()
     """
 
     __slots__ = (

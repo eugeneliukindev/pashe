@@ -69,6 +69,23 @@ class Hook:
 
         Args:
             failure: what the cache was doing, with which key, and the error.
+
+        Examples:
+            A result the codec cannot encode is not stored, and the call still answers:
+
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> from pashe.hooks import Failure, Hook
+            >>> class PrintError(Hook):
+            ...     def on_error(self, failure: Failure, /) -> None:
+            ...         print(failure.operation.value, failure.key, failure.error)
+            >>> cache = Cache(MemoryBackend(), hooks=[PrintError()])
+            >>> @cache(ttl=60, key="roles:{user_id}")
+            ... def get_roles(user_id: int) -> dict:
+            ...     return {"roles": {"admin"}}
+            >>> get_roles(1)
+            encode roles:1 cannot encode dict as JSON
+            {'roles': {'admin'}}
         """
 
     def on_rate_limit(self, decision: RateLimitDecision, /) -> None:
@@ -78,6 +95,23 @@ class Hook:
 
         Args:
             decision: the key of the limit, and whether the call went through.
+
+        Examples:
+            >>> from pashe import RateLimiter
+            >>> from pashe.backends import MemoryBackend
+            >>> from pashe.hooks import Hook, RateLimitDecision
+            >>> from pashe.ratelimit import FixedWindow
+            >>> class PrintDecision(Hook):
+            ...     def on_rate_limit(self, decision: RateLimitDecision, /) -> None:
+            ...         print(decision.key, decision.label)
+            >>> limiter = RateLimiter(MemoryBackend(), hooks=[PrintDecision()])
+            >>> login = FixedWindow(calls=1, per=60)
+            >>> state = limiter.count(login, "login:ada@example.com")
+            login:ada@example.com allowed
+            >>> limiter.count(login, "login:ada@example.com")
+            Traceback (most recent call last):
+                ...
+            pashe.errors.RateLimitedError: rate limited, retry after ...
         """
 
     def on_near_read(self, read: NearRead, /) -> None:
@@ -114,8 +148,20 @@ class LoggingHook(Hook):
     Examples:
         >>> from pashe import Cache
         >>> from pashe.backends import MemoryBackend
+        >>> import logging
         >>> from pashe.hooks import LoggingHook
-        >>> cache = Cache(MemoryBackend(), hooks=[LoggingHook()])
+        >>> class PrintRecord(logging.Handler):
+        ...     def emit(self, record: logging.LogRecord) -> None:
+        ...         print(record.levelname, record.getMessage(), record.pashe_operation, record.pashe_key)
+        >>> logger = logging.getLogger("shop.cache")
+        >>> logger.addHandler(PrintRecord())
+        >>> cache = Cache(MemoryBackend(), hooks=[LoggingHook(logger=logger)])
+        >>> @cache(ttl=60, key="roles:{user_id}")
+        ... def get_roles(user_id: int) -> dict:
+        ...     return {"roles": {"admin"}}
+        >>> get_roles(1)
+        WARNING pashe: encode 'roles:1': cannot encode dict as JSON encode roles:1
+        {'roles': {'admin'}}
     """
 
     __slots__ = ("_logger",)
@@ -190,12 +236,45 @@ class StatsHook(Hook):
 
         Returns:
             A copy: the counts after it do not change it.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> from pashe.hooks import StatsHook
+            >>> stats = StatsHook()
+            >>> cache = Cache(MemoryBackend(), hooks=[stats])
+            >>> @cache(ttl=60)
+            ... def get_rate() -> float:
+            ...     return 0.92
+            >>> get_rate()
+            0.92
+            >>> before = stats.stats()
+            >>> get_rate()
+            0.92
+            >>> [calls.calls for calls in before.values()], [calls.calls for calls in stats.stats().values()]
+            ([1], [2])
         """
         with self._lock:
             return {function: CallStats(dict(counts)) for function, counts in self._counts.items()}
 
     def clear(self) -> None:
-        """Forget every count, as between two tests."""
+        """Forget every count, as between two tests.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> from pashe.hooks import StatsHook
+            >>> stats = StatsHook()
+            >>> cache = Cache(MemoryBackend(), hooks=[stats])
+            >>> @cache(ttl=60)
+            ... def get_rate() -> float:
+            ...     return 0.92
+            >>> get_rate()
+            0.92
+            >>> stats.clear()
+            >>> stats.stats()
+            {}
+        """
         with self._lock:
             self._counts.clear()
 
@@ -207,6 +286,23 @@ class CallStats:
 
     Attributes:
         statuses: how many calls each status answered; a status no call had is absent.
+
+    Examples:
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
+        >>> from pashe.hooks import StatsHook
+        >>> stats = StatsHook()
+        >>> cache = Cache(MemoryBackend(), hooks=[stats])
+        >>> @cache(ttl=60, key="user:{user_id}")
+        ... def get_user(user_id: int) -> str:
+        ...     return "ada"
+        >>> [get_user(1) for _ in range(4)]
+        ['ada', 'ada', 'ada', 'ada']
+        >>> (calls,) = stats.stats().values()
+        >>> calls.statuses
+        {<CacheStatus.MISS: 'miss'>: 1, <CacheStatus.HIT: 'hit'>: 3}
+        >>> calls.calls, calls.hit_ratio
+        (4, 0.75)
     """
 
     statuses: dict[CacheStatus, int]
@@ -304,11 +400,16 @@ class Failure:
         error: the error: a PasheError of the cache, or the one the function raised, as it raised it.
 
     Examples:
-        >>> import logging
-        >>> from pashe.hooks import Hook
-        >>> class LoggingHook(Hook):
-        ...     def on_error(self, failure: Failure, /) -> None:
-        ...         logging.warning("%s %r", failure.operation, failure.key, exc_info=failure.error)
+        Count failures for metrics by labels of few values, never by the key:
+
+        >>> import collections
+        >>> from pashe.errors import BackendError
+        >>> from pashe.hooks import Failure, Operation
+        >>> failures = collections.Counter()
+        >>> failure = Failure(Operation.GET, "user:1", BackendError("redis is down"))
+        >>> failures[failure.operation.value, failure.error_type] += 1
+        >>> failures
+        Counter({('get', 'pashe.errors.BackendError'): 1})
     """
 
     operation: Operation
@@ -375,6 +476,11 @@ class RateLimitDecision:
         key: what the limit counts, as count of the rate limiter was given it, such as ``"ip:203.0.113.7"``: for
             logs; too many values for a label of metrics.
         allowed: whether the call went through; False when it raised RateLimitedError.
+
+    Examples:
+        >>> from pashe.hooks import RateLimitDecision
+        >>> RateLimitDecision("ip:203.0.113.7", allowed=False).label
+        'refused'
     """
 
     key: str
@@ -394,6 +500,25 @@ class NearRead:
     Attributes:
         from_local: how many keys its copies in memory answered.
         from_shared: how many keys it read from the shared backend, found or not.
+
+    Examples:
+        The first read of a key goes to the shared backend, the next one its copy answers:
+
+        >>> from pashe.backends import MemoryBackend, NearCacheBackend, SQLiteBackend
+        >>> from pashe.hooks import Hook, NearRead
+        >>> class PrintRead(Hook):
+        ...     def on_near_read(self, read: NearRead, /) -> None:
+        ...         print(read)
+        >>> shared = SQLiteBackend(":memory:")
+        >>> shared.set("user:1", b"ada", ttl=60)
+        >>> near = NearCacheBackend(MemoryBackend(), shared, hooks=[PrintRead()])
+        >>> near.get("user:1")
+        NearRead(from_local=0, from_shared=1)
+        b'ada'
+        >>> near.get("user:1")
+        NearRead(from_local=1, from_shared=0)
+        b'ada'
+        >>> near.close()
     """
 
     from_local: int
@@ -421,6 +546,30 @@ class Circuit:
         open: True when it opened: every call skips the backend for a while, as if it failed;
             False when it closed, as the backend answered again.
         failures: the failures in a row that opened it; 0 when it closed.
+
+    Examples:
+        >>> from pashe.backends import CircuitBreaker
+        >>> from pashe.errors import BackendError
+        >>> from pashe.hooks import Circuit, Hook
+        >>> class PrintCircuit(Hook):
+        ...     def on_circuit(self, circuit: Circuit, /) -> None:
+        ...         print(circuit.state, circuit.failures)
+        >>> now = 0.0
+        >>> breaker = CircuitBreaker(failure_threshold=2, open_for=10, hooks=[PrintCircuit()], clock=lambda: now)
+        >>> for _ in range(2):
+        ...     try:
+        ...         with breaker.guarding():
+        ...             raise BackendError("redis is down")
+        ...     except BackendError:
+        ...         pass
+        open 2
+
+        Past open_for one call tries the backend, and its answer closes the breaker:
+
+        >>> now = 11.0
+        >>> with breaker.guarding():
+        ...     pass
+        closed 0
     """
 
     open: bool

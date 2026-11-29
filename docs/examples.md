@@ -28,7 +28,7 @@ limit holds across them. Step 9 moves the entries to Redis, for many machines.
     ```
 
 `MsgspecJsonCodec` rebuilds a `Product` from the cached function's return annotation. The
-default `JsonCodec` would give you back a `dict`.
+default `JsonCodec` refuses a dataclass when you decorate the function.
 
 ## 1. A slow query
 
@@ -130,8 +130,8 @@ sequenceDiagram
     box rgba(0,150,136,0.14) Process 2
         participant B as Other admins
     end
-    box rgba(247,181,0,0.18) Redis: every process
-        participant R as Redis
+    box rgba(247,181,0,0.18) SQLite: every process of the machine
+        participant R as SQLite
     end
     participant DB as Database
     A->>R: miss, take the load lock
@@ -212,7 +212,7 @@ each token that long, minus a minute of margin:
 
 The limits and locks live in the backend, so every process of the shop shares them. Five failed
 logins for an email in 15 minutes ban it for an hour. A partner gets 100 searches a minute. The
-nightly export runs on one server while the others skip it.
+nightly export runs in one process while the others skip it.
 
 === "Sync"
 
@@ -241,7 +241,7 @@ sequenceDiagram
     participant App as product_page
     Client->>MW: GET /products/1
     MW->>App: product_page(1)
-    App-->>MW: body, from get_product with 300 s left
+    App-->>MW: body, from get_product, with its ttl=300 of step 1 left
     MW-->>Client: 200, ETag, Cache-Control private max-age
     Client->>MW: GET /products/1, If-None-Match
     MW->>App: request

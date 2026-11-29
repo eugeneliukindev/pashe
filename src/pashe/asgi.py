@@ -61,10 +61,37 @@ class CacheHeadersMiddleware:
     response passes as it is.
 
     Examples:
+        >>> import asyncio
+        >>> import httpx
         >>> from fastapi import FastAPI
-        >>> from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware, Sharing
+        >>> from pashe import AsyncCache
+        >>> from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
+        >>> from pashe.backends import AsyncMemoryBackend
+        >>> headers = CacheHeadersHook()
+        >>> cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers], clock=lambda: 0.0)  # stopped: exact seconds
+        >>> @cache(ttl=60, key="rate:{currency}")
+        ... async def get_rate(currency: str) -> float:
+        ...     return 0.92
         >>> app = FastAPI()
-        >>> app.add_middleware(CacheHeadersMiddleware, hook=CacheHeadersHook(), sharing=Sharing.PUBLIC)
+        >>> @app.get("/rates/{currency}")
+        ... async def rate(currency: str) -> float:
+        ...     return await get_rate(currency)
+        >>> app.add_middleware(CacheHeadersMiddleware, hook=headers)
+        >>> async def visit_twice() -> tuple[httpx.Response, httpx.Response]:
+        ...     async with httpx.AsyncClient(
+        ...         transport=httpx.ASGITransport(app=app), base_url="http://shop.example"
+        ...     ) as client:
+        ...         first = await client.get("/rates/EUR")
+        ...         again = await client.get("/rates/EUR", headers={"If-None-Match": first.headers["etag"]})
+        ...         return first, again
+        >>> first, again = asyncio.run(visit_twice())
+        >>> first.headers["cache-control"], first.headers["cache-status"]
+        ('private, max-age=60', 'pashe; fwd=miss; ttl=60')
+
+        A client that sends the ETag back gets 304 without the body:
+
+        >>> again.status_code, again.content
+        (<HTTPStatus.NOT_MODIFIED: 304>, b'')
     """
 
     __slots__ = ("_app", "_header_policy", "_honor_no_cache", "_hook")
@@ -151,20 +178,38 @@ class RateLimitMiddleware:
     other dependencies found, takes rate_limit of pashe.contrib.fastapi instead.
 
     Examples:
+        >>> import asyncio
+        >>> import httpx
         >>> from starlette.applications import Starlette
         >>> from starlette.middleware import Middleware
+        >>> from starlette.responses import PlainTextResponse
+        >>> from starlette.routing import Route
         >>> from pashe import AsyncRateLimiter
         >>> from pashe.asgi import RateLimitMiddleware
         >>> from pashe.backends import AsyncMemoryBackend
-        >>> from pashe.ratelimit import SlidingWindow
+        >>> from pashe.ratelimit import FixedWindow
         >>> limiter = AsyncRateLimiter(AsyncMemoryBackend())
-        >>> def client(scope) -> str:
-        ...     return dict(scope["headers"])[b"x-forwarded-for"].decode().split(",")[0]
+        >>> def client_ip(scope) -> str:
+        ...     # behind a proxy, set by uvicorn --forwarded-allow-ips; never the first X-Forwarded-For, which the client writes
+        ...     return f"ip:{scope['client'][0]}"
+        >>> async def home(request) -> PlainTextResponse:
+        ...     return PlainTextResponse("ok")
         >>> app = Starlette(
+        ...     routes=[Route("/", home)],
         ...     middleware=[
-        ...         Middleware(RateLimitMiddleware, limiter=limiter, limit=SlidingWindow.per_minute(100), key=client)
-        ...     ]
+        ...         Middleware(RateLimitMiddleware, limiter=limiter, limit=FixedWindow(calls=1, per=60), key=client_ip)
+        ...     ],
         ... )
+        >>> async def visit_twice() -> tuple[httpx.Response, httpx.Response]:
+        ...     async with httpx.AsyncClient(
+        ...         transport=httpx.ASGITransport(app=app), base_url="http://shop.example"
+        ...     ) as client:
+        ...         return await client.get("/"), await client.get("/")
+        >>> allowed, refused = asyncio.run(visit_twice())
+        >>> allowed.headers["ratelimit-remaining"]
+        '0'
+        >>> refused.status_code, refused.text
+        (<HTTPStatus.TOO_MANY_REQUESTS: 429>, 'Too Many Requests')
     """
 
     __slots__ = ("_app", "_cost", "_fail_open", "_key", "_limit", "_limiter")

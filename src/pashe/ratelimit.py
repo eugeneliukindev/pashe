@@ -29,9 +29,19 @@ class SlidingWindow:
         per: the span of the window in seconds.
 
     Examples:
+        >>> from pashe import RateLimiter
+        >>> from pashe.backends import MemoryBackend
         >>> from pashe.ratelimit import SlidingWindow
-        >>> SlidingWindow(calls=100, per=60)
-        SlidingWindow(calls=100, per=60.0)
+        >>> limiter = RateLimiter(MemoryBackend())
+        >>> searches = SlidingWindow(calls=2, per=60)
+        >>> limiter.count(searches, "ip:203.0.113.7").remaining
+        1
+        >>> limiter.count(searches, "ip:203.0.113.7").remaining
+        0
+        >>> limiter.count(searches, "ip:203.0.113.7")
+        Traceback (most recent call last):
+            ...
+        pashe.errors.RateLimitedError: rate limited, retry after ...s
     """
 
     calls: int
@@ -131,9 +141,19 @@ class FixedWindow:
         ban_for: how long the first call over the limit blocks the key; None means ``per``.
 
     Examples:
+        The call over the limit blocks the key for ban_for, not for what is left of the window.
+
+        >>> from pashe import RateLimiter
+        >>> from pashe.backends import MemoryBackend
         >>> from pashe.ratelimit import FixedWindow
-        >>> FixedWindow(calls=5, per=60, ban_for=300)
-        FixedWindow(calls=5, per=60.0, ban_for=300.0)
+        >>> limiter = RateLimiter(MemoryBackend())
+        >>> logins = FixedWindow(calls=1, per=60, ban_for=300)
+        >>> limiter.count(logins, "login:ada@example.com").remaining
+        0
+        >>> limiter.count(logins, "login:ada@example.com")
+        Traceback (most recent call last):
+            ...
+        pashe.errors.RateLimitedError: rate limited, retry after 300.000s
     """
 
     calls: int

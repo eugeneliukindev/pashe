@@ -25,7 +25,7 @@ def search_catalogue(partner_id: str, query: str) -> list[Product]:
 def nightly_export() -> None:
     lock = locks.try_lock("job:nightly-export", ttl=timedelta(minutes=10))
     if lock is None:
-        return  # another server runs it
+        return  # another process runs it
     with lock:
         ...  # export the orders of the day
 

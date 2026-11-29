@@ -41,7 +41,7 @@ Its [`key`][pashe.RateLimiter.limited(key)] is a template over the arguments, th
     --8<-- "locks_and_rate_limits/rate_limit_async.py:show"
     ```
 
-A call over the limit raises `RateLimitedError`. Its `retry_after` is what you put in a
+A call over the limit raises `RateLimitedError`. Its `retry_after_seconds` is what you put in a
 `Retry-After` header. `count` returns a [`RateLimitState`][pashe.ratelimit.RateLimitState]: how
 much of the limit is left.
 

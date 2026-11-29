@@ -6,7 +6,7 @@ memory, in front of a shared backend such as Redis. Reading a copy never leaves 
 keys stop loading one Redis node, and reads keep working for a while when Redis is slow.
 
 Each process has its own copies. The bus tells every process that uses the shared backend when to
-drop them: see [Where each feature works](choosing.md#where-each-feature-works).
+drop them: see [Where each feature works](../choosing.md#where-each-feature-works).
 
 ## A near cache in front of Redis
 
@@ -16,13 +16,13 @@ the process's memory answers the read right there. `local` is a `MemoryBackend`,
 
 === "Sync"
 
-    ```python hl_lines="8-11"
+    ```python hl_lines="8-12"
     --8<-- "backends/near_cache_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="8-11"
+    ```python hl_lines="8-12"
     --8<-- "backends/near_cache_async.py:show"
     ```
 
@@ -182,7 +182,7 @@ from pashe.buses import Backoff
 bus = RedisPubSubBus(client, reconnect=Backoff(first=0.5, longest=10))
 ```
 
-A failed publish isn't raised, because the write itself succeeded. The other processes then drop
+A publish that fails because Redis is down isn't raised, because the write itself succeeded. The other processes then drop
 their copies within `local_ttl` at the latest.
 
 ## Writing your own bus

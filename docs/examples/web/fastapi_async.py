@@ -12,7 +12,7 @@ from pashe import AsyncCache, AsyncRateLimiter
 from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
 from pashe.backends import AsyncSQLiteBackend
 from pashe.contrib.fastapi import rate_limit
-from pashe.errors import OverloadedError, RateLimitedError
+from pashe.errors import RateLimitedError
 from pashe.ratelimit import SlidingWindow
 
 headers = CacheHeadersHook()
@@ -34,11 +34,6 @@ async def rate_limited(request: Request, error: RateLimitedError) -> JSONRespons
     retry_after = str(math.ceil(error.retry_after_seconds))  # whole seconds, rounded up: not back too early
     headers = {"Retry-After": retry_after}
     return JSONResponse({"detail": str(error)}, status_code=429, headers=headers)
-
-
-@app.exception_handler(OverloadedError)
-async def overloaded(request: Request, error: OverloadedError) -> JSONResponse:
-    return JSONResponse({"detail": str(error)}, status_code=503)
 
 
 def client_key(request: Request) -> str:

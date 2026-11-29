@@ -53,6 +53,23 @@ class RedisBackend(ScanningBackend):
 
     On a cluster every command but those of many keys reaches the one node of its key; the
     commands of many keys are split by node, as pashe needs no atomicity across keys.
+
+    Examples:
+        The client connects on its first command, so the backend is made without a server:
+
+        >>> import redis
+        >>> from pashe.backends import CircuitBreaker
+        >>> from pashe.contrib.redis import RedisBackend
+        >>> backend = RedisBackend(
+        ...     redis.Redis.from_url("redis://localhost:6379/0", socket_timeout=1), breaker=CircuitBreaker()
+        ... )
+
+        A client that decodes the answers to str is refused at once, as the backend stores bytes:
+
+        >>> RedisBackend(redis.Redis(decode_responses=True, socket_timeout=1))
+        Traceback (most recent call last):
+        ...
+        pashe.errors.InvalidOptionsError: redis: a backend needs a client without decode_responses: it stores bytes
     """
 
     __slots__ = (

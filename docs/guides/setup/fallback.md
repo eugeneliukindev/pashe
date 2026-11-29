@@ -35,13 +35,12 @@ flowchart LR
     class redis,fallback fromCache
     class source fromSource
     style p1 fill:#2b5b8424,stroke:#2b5b84
-    style p2 fill:#00968824,stroke:#009688
     style shared fill:#f7b5002e,stroke:#c98f00
 ```
 
 !!! warning "No invalidation reaches the fallback"
 
-    While Redis is down, `invalidate_tags` and `invalidate` can't reach the fallback. So a result
+    While Redis is down, `invalidate_tags` and `invalidate_all` can't reach the fallback. So a result
     stays there for at most [`Fallback.ttl`][pashe.options.Fallback(ttl)], 30 seconds by default.
     A longer TTL spares the source more; a shorter one means calls get old results for less time.
 

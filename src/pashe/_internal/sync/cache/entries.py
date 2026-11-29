@@ -65,6 +65,21 @@ class Entries[R]:
         Raises:
             NotFoundError: load raised one of Negative.on, now or when it was cached.
             InvalidOptionsError: key or a tag starts with ``"__"``, as those of the cache's own do.
+
+        Examples:
+            The second call answers from the cache, and load does not run again.
+
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> users = Cache(MemoryBackend()).entries("users", dict[str, str], ttl=60)
+            >>> def load_ada() -> dict[str, str]:
+            ...     print("loading")
+            ...     return {"email": "ada@example.com"}
+            >>> users.get_or_load("user:1", load_ada)
+            loading
+            {'email': 'ada@example.com'}
+            >>> users.get_or_load("user:1", load_ada)
+            {'email': 'ada@example.com'}
         """
         return self._function_cache.get_or_load(parse_entry_key(key), self._tags(tags), load)
 
@@ -80,6 +95,18 @@ class Entries[R]:
 
         Raises:
             BackendError: the backend failed: there is no load to answer with.
+
+        Examples:
+            A value is found only with the tags it was stored with.
+
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> flags = Cache(MemoryBackend()).entries("flags", dict[str, bool], ttl=30)
+            >>> flags.set("checkout", {"new_flow": True}, tags=["flags"])
+            >>> flags.get("checkout", tags=["flags"])
+            {'new_flow': True}
+            >>> flags.get("checkout") is None
+            True
         """
         return self._function_cache.get(parse_entry_key(key), self._tags(tags))
 
@@ -100,6 +127,18 @@ class Entries[R]:
 
         Raises:
             BackendError: the backend failed, and nothing is stored.
+
+        Examples:
+            A value set by hand answers get_or_load, so its load does not run.
+
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> users = Cache(MemoryBackend()).entries("users", dict[str, str], ttl=60)
+            >>> users.set("user:1", {"email": "ada@example.com"})
+            >>> def load_ada() -> dict[str, str]:
+            ...     raise AssertionError("not called")
+            >>> users.get_or_load("user:1", load_ada)
+            {'email': 'ada@example.com'}
         """
         self._function_cache.set(parse_entry_key(key), self._tags(tags), value)
 
@@ -114,6 +153,16 @@ class Entries[R]:
 
         Raises:
             BackendError: the backend failed.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> users = Cache(MemoryBackend()).entries("users", dict[str, str], ttl=60)
+            >>> users.set("user:1", {"email": "ada@example.com"})
+            >>> users.delete("user:1")
+            True
+            >>> users.delete("user:1")
+            False
         """
         return self._function_cache.delete(parse_entry_key(key))
 
@@ -122,6 +171,22 @@ class Entries[R]:
 
         Raises:
             BackendError: the backend failed.
+
+        Examples:
+            The entries of another name over the same cache stay.
+
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> cache = Cache(MemoryBackend())
+            >>> users = cache.entries("users", dict[str, int], ttl=60)
+            >>> teams = cache.entries("teams", dict[str, int], ttl=60)
+            >>> users.set("1", {"id": 1})
+            >>> teams.set("1", {"id": 7})
+            >>> users.invalidate_all()
+            >>> users.get("1") is None
+            True
+            >>> teams.get("1")
+            {'id': 7}
         """
         self._function_cache.invalidate_tags(self._own_tags[:1])
 

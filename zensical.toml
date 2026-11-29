@@ -7,16 +7,32 @@ repo_name = "eugeneliukindev/pashe"
 edit_uri = "edit/main/docs/"
 extra_css = ["stylesheets/pashe.css"]
 nav = [
-    # The guides run in the order a user meets the API: each page builds on those before it.
+    # The guides run in the order a user works: set a cache up, use it, tune it, then run it.
+    # Each page builds on those before it, and links back, not forward.
     { "Home" = "index.md" },
     { "Start here" = [
         { "Getting started" = "getting-started.md" },
         { "Core concepts" = "concepts.md" },
-        { "What to choose" = "guides/choosing.md" },
         { "Glossary" = "glossary.md" },
     ] },
-    # A page or a group for each object of the API: everything about it in one place.
-    { "Caching functions" = [
+    { "Setting up a cache" = [
+        { "Creating a cache" = "guides/setup/cache.md" },
+        { "Backends" = [
+            { "Choosing a backend" = "guides/setup/backends/index.md" },
+            { "Memory" = "guides/setup/backends/memory.md" },
+            { "SQLite" = "guides/setup/backends/sqlite.md" },
+            { "Redis and Valkey" = "guides/setup/backends/redis.md" },
+            { "Redis Cluster" = "guides/setup/backends/cluster.md" },
+            { "Memcached" = "guides/setup/backends/memcached.md" },
+            { "Writing your own backend" = "guides/setup/backends/your-own.md" },
+        ] },
+        { "Near cache" = "guides/setup/near-cache.md" },
+        { "Codecs" = "guides/setup/codecs.md" },
+        { "Compressors" = "guides/setup/compressors.md" },
+        { "Fallback and breaker" = "guides/setup/fallback.md" },
+        { "Recommended setup" = "guides/setup/recommended.md" },
+    ] },
+    { "Caching" = [
         { "Caching a function" = "guides/caching/decorator.md" },
         { "Keys" = "guides/caching/keys.md" },
         { "TTL" = "guides/caching/ttl.md" },
@@ -24,45 +40,46 @@ nav = [
         { "Batches" = "guides/caching/batches.md" },
         { "Slots: values no function loads" = "guides/caching/slot.md" },
         { "Entries by keys of yours" = "guides/caching/entries.md" },
+        { "One read per request" = "guides/caching/memo.md" },
     ] },
-    { "Tags and invalidation" = "guides/tags.md" },
-    { "Stale results" = "guides/stale.md" },
-    { "Stampede protection" = "guides/stampedes.md" },
-    { "Negative caching" = "guides/negative.md" },
-    { "Storing only some results" = "guides/store.md" },
-    { "Fallback and breaker" = "guides/fallback.md" },
-    { "Backends" = [
-        { "Choosing a backend" = "guides/backends/index.md" },
-        { "Memory" = "guides/backends/memory.md" },
-        { "SQLite" = "guides/backends/sqlite.md" },
-        { "Redis and Valkey" = "guides/backends/redis.md" },
-        { "Redis Cluster" = "guides/backends/cluster.md" },
-        { "Memcached" = "guides/backends/memcached.md" },
-        { "Writing your own backend" = "guides/backends/your-own.md" },
+    # One page for each group of @cache(...), in the order the decorator takes them.
+    { "Options" = [
+        { "Overview" = "guides/options/index.md" },
+        { "Stale" = "guides/options/stale.md" },
+        { "Stampede" = "guides/options/stampede.md" },
+        { "Load" = "guides/options/load.md" },
+        { "Store" = "guides/options/store.md" },
+        { "Negative" = "guides/options/negative.md" },
     ] },
-    { "Near cache" = "guides/near-cache.md" },
-    { "Codecs" = "guides/codecs.md" },
-    { "Compressors" = "guides/compressors.md" },
-    { "Locks" = "guides/locks.md" },
-    { "Rate limits" = "guides/rate-limits.md" },
-    { "Hooks" = [
+    { "Invalidation" = [
+        { "Tags" = "guides/invalidation/tags.md" },
+        { "Everything at once" = "guides/invalidation/all.md" },
+        { "Writes that invalidate" = "guides/invalidation/writes.md" },
+    ] },
+    { "Web" = [
+        { "HTTP caching headers" = "guides/web/headers.md" },
+        { "Caching an endpoint" = "guides/web/endpoint.md" },
+        { "Behind a CDN" = "guides/web/cdn.md" },
+    ] },
+    { "Locks and rate limits" = [
+        { "Locks" = "guides/locks.md" },
+        { "Rate limits" = "guides/rate-limits.md" },
+        { "Rate limits in FastAPI" = "guides/web/fastapi.md" },
+    ] },
+    { "Observability" = [
         { "How hooks work" = "guides/observability/hooks.md" },
+        { "Stats in development" = "guides/observability/stats.md" },
         { "Logging" = "guides/observability/logging.md" },
         { "OpenTelemetry" = "guides/observability/opentelemetry.md" },
         { "Prometheus" = "guides/observability/prometheus.md" },
         { "Sentry" = "guides/observability/sentry.md" },
     ] },
-    { "HTTP" = [
-        { "HTTP caching headers" = "guides/web/headers.md" },
-        { "Caching an endpoint" = "guides/web/endpoint.md" },
-        { "FastAPI" = "guides/web/fastapi.md" },
-    ] },
-    { "Testing" = "guides/testing.md" },
-    { "Migrating from cashews and aiocache" = "guides/migrating.md" },
     { "In production" = [
-        { "Recommended setup" = "guides/recommended-setup.md" },
-        { "Examples: a shop" = "examples.md" },
+        { "What to choose" = "guides/choosing.md" },
+        { "Testing" = "guides/testing.md" },
         { "Troubleshooting" = "guides/troubleshooting.md" },
+        { "Migrating from cashews and aiocache" = "guides/migrating.md" },
+        { "Examples: a shop" = "examples.md" },
     ] },
     { "API reference" = [
         { "pashe" = "reference/caches.md" },

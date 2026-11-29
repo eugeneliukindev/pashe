@@ -26,21 +26,35 @@ class Breaker(ABC):
     answered, such as WrongTypeError, tells it is up.
 
     Examples:
-        A breaker of your own implements the four:
+        A breaker of your own implements the four; this one skips the backend for good after
+        limit failures in a row:
 
         >>> from pashe.backends import Breaker
-        >>> class Never(Breaker):
+        >>> from pashe.errors import CircuitOpenError
+        >>> class StopAfterFailures(Breaker):
+        ...     def __init__(self, limit):
+        ...         self.limit = limit
+        ...         self.failures = 0
+        ...
         ...     def before_call(self):
-        ...         pass
+        ...         if self.failures >= self.limit:
+        ...             raise CircuitOpenError(self.failures)
         ...
         ...     def on_success(self):
-        ...         pass
+        ...         self.failures = 0
         ...
         ...     def on_failure(self):
-        ...         pass
+        ...         self.failures += 1
         ...
         ...     def on_cancel(self):
-        ...         pass
+        ...         pass  # the server told nothing, so the count stays
+        >>> breaker = StopAfterFailures(limit=2)
+        >>> breaker.on_failure()
+        >>> breaker.on_failure()
+        >>> breaker.before_call()
+        Traceback (most recent call last):
+        ...
+        pashe.errors.CircuitOpenError: the backend is skipped: it failed 2 times in a row
     """
 
     __slots__ = ()
@@ -80,10 +94,26 @@ class Breaker(ABC):
             CircuitOpenError: the call must skip the backend, from before_call.
 
         Examples:
+            An error the server answered leaves the breaker closed; only BackendError counts as a failure:
+
             >>> from pashe.backends import CircuitBreaker
-            >>> breaker = CircuitBreaker()
+            >>> from pashe.errors import BackendError, WrongTypeError
+            >>> breaker = CircuitBreaker(failure_threshold=1)
             >>> with breaker.guarding():
-            ...     pass  # the call to the server
+            ...     raise WrongTypeError("incr on a value that is not an integer")
+            Traceback (most recent call last):
+            ...
+            pashe.errors.WrongTypeError: incr on a value that is not an integer
+            >>> with breaker.guarding():
+            ...     raise BackendError("connection refused")
+            Traceback (most recent call last):
+            ...
+            pashe.errors.BackendError: connection refused
+            >>> with breaker.guarding():
+            ...     print("never runs")
+            Traceback (most recent call last):
+            ...
+            pashe.errors.CircuitOpenError: the backend is skipped: it failed 1 times in a row
         """
         self.before_call()
         try:
@@ -111,10 +141,26 @@ class CircuitBreaker(Breaker):
     breaker to the backend and the bus over the same server, so both skip it together.
 
     Examples:
-        >>> from redis import Redis
+        Opened by failure_threshold failures in a row, it refuses calls at once; after open_for
+        seconds it lets one call try the backend, and the others still skip it meanwhile:
+
         >>> from pashe.backends import CircuitBreaker
-        >>> from pashe.contrib.redis import RedisBackend
-        >>> backend = RedisBackend(Redis(socket_timeout=1), breaker=CircuitBreaker(failure_threshold=5, open_for=10))
+        >>> now = 0.0
+        >>> breaker = CircuitBreaker(failure_threshold=2, open_for=10, clock=lambda: now)
+        >>> breaker.on_failure()
+        >>> breaker.on_failure()
+        >>> breaker.before_call()
+        Traceback (most recent call last):
+        ...
+        pashe.errors.CircuitOpenError: the backend is skipped: it failed 2 times in a row
+        >>> now = 10.0
+        >>> breaker.before_call()
+        >>> breaker.before_call()
+        Traceback (most recent call last):
+        ...
+        pashe.errors.CircuitOpenError: the backend is skipped: it failed 2 times in a row
+        >>> breaker.on_success()
+        >>> breaker.before_call()
     """
 
     __slots__ = (
@@ -207,7 +253,15 @@ class CircuitBreaker(Breaker):
 
 @final
 class NoOpBreaker(Breaker):
-    """Lets every call reach the backend: what a backend has unless it is given another breaker."""
+    """Lets every call reach the backend: what a backend has unless it is given another breaker.
+
+    Examples:
+        >>> from pashe.backends import NoOpBreaker
+        >>> breaker = NoOpBreaker()
+        >>> for _ in range(100):
+        ...     breaker.on_failure()
+        >>> breaker.before_call()  # still lets the call through, as it counts nothing
+    """
 
     __slots__ = ()
 

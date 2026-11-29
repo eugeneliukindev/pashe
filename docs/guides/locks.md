@@ -58,8 +58,9 @@ sequenceDiagram
     Note over R: a process that dies frees the lock after 30 s
 ```
 
-The lock is extended while the block runs, so the block can run longer than `ttl`. The `ttl`
-only matters when a process dies: then its lock frees itself.
+The lock is extended every third of its `ttl` while the block runs, every 10 seconds here, so the
+block can run longer than `ttl`. The `ttl` only matters when a process dies: then its lock frees
+itself.
 
 !!! warning "A lost lock"
 
@@ -91,7 +92,7 @@ arguments, the same as for `@cache`. Without a key, all calls of the function sh
     With `@locks.locked`, each waiter runs the function itself once the lock is free. Do you want
     one load for the whole service, with the waiters getting its result? Then give the cached
     function `stampede=Stampede(lock_for=...)` instead: see
-    [Locking a load across processes](stampedes.md#locking-a-load-across-processes).
+    [Locking a load across processes](options/stampede.md#locking-a-load-across-processes).
 
 ## Taking a lock if it is free
 

@@ -10,13 +10,14 @@ scripts that run in one round trip. pashe's tests count these calls, so the tabl
 | --- | --- | --- |
 | a hit | one `MGET` of the entry and its tags' counters | 1 |
 | a miss | `MGET`, then `SET` after the load; for each new tag, a `SET NX` of its counter | 2, and 1 per new tag |
-| a miss under `Stampede(lock_for=...)` | `MGET`, `SET NX` of the lock, `MGET` once it holds the lock, `SET`, the release | 5 |
+| a miss under `Stampede(lock_for=...)` | `MGET`, `SET NX` of the lock, `MGET` once it holds the lock, `SET`, the release | 5, and 1 per new tag |
 | a stale result under `Stale(while_revalidate=...)` | `MGET`; in the background, `SET NX` of the lock, `SET`, the release | 1 for the call, 3 in the background |
 | `get` or `delete` of a result | `MGET` or `DEL` | 1 |
 | `set` of a result | `MGET` of its tags' counters, then `SET` | 2 |
 | a call inside `no_cache()` | `MGET` of its tags' counters, then `SET` | 2 |
 
-A lookup costs one round trip, with or without tags of yours: the tags' counters come in the same
+Inside `pashe.memo()`, a second call of a key in the block costs nothing: it's answered from
+memory. A lookup costs one round trip, with or without tags of yours: the tags' counters come in the same
 `MGET` as the entry. Every entry has two tags even with no `tags=`: those of its function and of
 the cache, which `invalidate_all` counts on. Their counters are new only on the first miss of a
 function, and of the cache.
@@ -56,10 +57,6 @@ call per node, all at once, and a batch's `set_many` as one pipeline per node.
 
 ## What an entry takes
 
-An entry is its key, with the cache's prefix, plus a value. The value holds a 20-byte header,
-8 bytes per tag and the codec's payload. The payload is compressed when the compressor makes it
-smaller.
-
-Each tag is one more key with a counter, shared by every entry with that tag. A lock or a rate
-limit counter lives only as long as its TTL. To see what these keys look like, read
-[What is in Redis](storage.md).
+An entry is its key, with the cache's prefix, plus a 24-byte header, 8 bytes per tag and the
+codec's payload. Each tag is one more key with a counter, shared by every entry with that tag.
+[What is in Redis](storage.md) shows each byte and each key.

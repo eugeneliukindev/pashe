@@ -1,4 +1,4 @@
-# Negative caching
+# Negative
 
 Someone asks for user 7, and there's no user 7. Without a cache, every request for user 7 asks the
 source again, and gets the same answer. [`Negative`][pashe.options.Negative] caches that "not
@@ -32,3 +32,8 @@ flowchart LR
 While a "not found" is kept, the cached function raises
 [`NotFoundError`][pashe.errors.NotFoundError]. When the call has loaded right now, your function's
 error is its cause. A stale result never hides a "not found".
+
+## Recap
+
+- `Negative(on=(UserNotFoundError,), ttl=30)` keeps "not found" as an answer, for its own TTL.
+- That's every group: next, [Tags](../invalidation/tags.md), to drop results when data changes.

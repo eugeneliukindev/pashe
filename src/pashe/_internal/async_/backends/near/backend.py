@@ -34,6 +34,21 @@ class AsyncNearCacheBackend(AsyncBackend):
     in a thread of its own. Closing it stops following and closes both backends.
 
     pashe.contrib.redis shows one in front of Redis, with a bus.
+
+    Examples:
+        A write past the near cache, as by another process, goes unseen while the copy lives. A
+        memory backend stands in for Redis here, so the near cache warns with OneProcessWarning.
+
+        >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
+        >>> shared = AsyncMemoryBackend()
+        >>> near = AsyncNearCacheBackend(AsyncMemoryBackend(max_entries=1000), shared, local_ttl=5)
+        >>> await near.set("user:1", b"Ada")
+        >>> await near.get("user:1")
+        b'Ada'
+        >>> await shared.set("user:1", b"Grace")
+        >>> await near.get("user:1")
+        b'Ada'
+        >>> await near.aclose()
     """
 
     __slots__ = (

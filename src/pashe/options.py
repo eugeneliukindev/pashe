@@ -46,14 +46,57 @@ __all__ = [
 _WINDOW: Final = "a window"  # what a window of Stale is, in its errors
 
 type Duration = float | timedelta
-"""A span of time: seconds, or a timedelta."""
+"""A span of time: seconds, or a timedelta.
+
+Examples:
+    Either form is kept as seconds:
+
+    >>> from datetime import timedelta
+    >>> from pashe.options import Stale
+    >>> Stale(if_error=timedelta(minutes=10)).if_error, Stale(if_error=600).if_error
+    (600.0, 600.0)
+"""
 
 type TTL = Duration | Callable[[Any], Duration]
-"""How long a result is fresh: a Duration, or a function of the result that returns one."""
+"""How long a result is fresh: a Duration, or a function of the result that returns one.
+
+Examples:
+    A token kept until a minute before it expires:
+
+    >>> from pashe import Cache
+    >>> from pashe.backends import MemoryBackend
+    >>> now = 0.0
+    >>> cache = Cache(MemoryBackend(clock=lambda: now), clock=lambda: now)
+    >>> @cache(ttl=lambda token: token["expires_in"] - 60, key="token")
+    ... def get_token() -> dict[str, int]:
+    ...     print("load")
+    ...     return {"expires_in": 120}
+    >>> get_token()["expires_in"]
+    load
+    120
+    >>> now = 59.0
+    >>> get_token()["expires_in"]
+    120
+    >>> now = 61.0
+    >>> get_token()["expires_in"]
+    load
+    120
+"""
 
 type Tags = list[str] | tuple[str, ...]
 """Tags, or their templates in a decorator, such as ``["users", "user:{user_id}"]``: a list or a
-tuple, as a str would split into one tag per letter."""
+tuple, as a str would split into one tag per letter.
+
+Examples:
+    >>> from pashe import Cache
+    >>> from pashe.backends import MemoryBackend
+    >>> cache = Cache(MemoryBackend())
+    >>> decorator = cache(ttl=60, key="user:{user_id}", tags=("users", "user:{user_id}"))
+    >>> cache(ttl=60, key="user:{user_id}", tags="users")
+    Traceback (most recent call last):
+        ...
+    TypeError: tags must be list or tuple, not str
+"""
 
 
 @final
@@ -76,11 +119,29 @@ class Stale:
             other processes wait, should the process that reloads it die.
 
     Examples:
+        The last rate answers an outage of the rates API for 10 minutes after its TTL:
+
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
         >>> from pashe.options import Stale
-        >>> Stale(while_revalidate=30, if_error=600, if_error_on=(ConnectionError,))
-        Stale(while_revalidate=30.0, if_error=600.0, if_error_on=(<class 'ConnectionError'>,), if_slow=0.0, slow_after=0.0, revalidate_for=60.0)
-        >>> Stale(if_slow=30, slow_after=0.5).slow_after
-        0.5
+        >>> now = 0.0
+        >>> cache = Cache(MemoryBackend(clock=lambda: now), clock=lambda: now)
+        >>> rates = iter([1.08])
+        >>> @cache(ttl=60, key="rate:{currency}", stale=Stale(if_error=600, if_error_on=(ConnectionError,)))
+        ... def get_rate(currency: str) -> float:
+        ...     for rate in rates:
+        ...         return rate
+        ...     raise ConnectionError("the rates API is down")
+        >>> get_rate("EUR")
+        1.08
+        >>> now = 120.0
+        >>> get_rate("EUR")
+        1.08
+        >>> now = 700.0
+        >>> get_rate("EUR")
+        Traceback (most recent call last):
+            ...
+        ConnectionError: the rates API is down
     """
 
     while_revalidate: float
@@ -166,9 +227,19 @@ class XFetch:
         beta: how early: 1 is as the paper says, more reloads earlier.
 
     Examples:
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
         >>> from pashe.options import Stampede, XFetch
-        >>> Stampede(revalidate_early=XFetch(beta=1))
-        Stampede(share_loads=True, lock_for=0.0, revalidate_early=XFetch(beta=1.0), jitter=0.0)
+        >>> cache = Cache(MemoryBackend())
+        >>> @cache(ttl=300, key="rate:{currency}", stampede=Stampede(revalidate_early=XFetch(beta=2)))
+        ... def get_rate(currency: str) -> float:
+        ...     return 1.08
+        >>> get_rate("EUR")
+        1.08
+        >>> XFetch(beta=0)
+        Traceback (most recent call last):
+            ...
+        pashe.errors.InvalidOptionsError: XFetch.beta is 0: more than 0, 1 as the paper says
     """
 
     beta: float
@@ -212,9 +283,17 @@ class Stampede:
             stored together do not expire together: 0.1 means +-10%; the TTL of Negative too.
 
     Examples:
+        A reload before the TTL ends must fit into the TTL:
+
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
         >>> from pashe.options import Stampede
-        >>> Stampede(lock_for=5, revalidate_early=10, jitter=0.1)
-        Stampede(share_loads=True, lock_for=5.0, revalidate_early=10.0, jitter=0.1)
+        >>> cache = Cache(MemoryBackend())
+        >>> decorator = cache(ttl=60, stampede=Stampede(revalidate_early=10, jitter=0.1))
+        >>> cache(ttl=10, stampede=Stampede(revalidate_early=30))
+        Traceback (most recent call last):
+            ...
+        pashe.errors.InvalidOptionsError: Stampede.revalidate_early is 30 and ttl is 10: ...
     """
 
     share_loads: bool
@@ -275,9 +354,17 @@ class Load:
             stopped in its thread.
 
     Examples:
+        A timeout needs AsyncCache, and max_at_once works on both sides:
+
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
         >>> from pashe.options import Load
-        >>> Load(max_at_once=10, timeout=2)
-        Load(max_at_once=10, timeout=2.0)
+        >>> cache = Cache(MemoryBackend())
+        >>> decorator = cache(ttl=60, load=Load(max_at_once=10))
+        >>> cache(ttl=60, load=Load(max_at_once=10, timeout=2))
+        Traceback (most recent call last):
+            ...
+        pashe.errors.InvalidOptionsError: Load.timeout is 2: a def load cannot be stopped in its thread; ...
     """
 
     max_at_once: int
@@ -318,9 +405,27 @@ class Negative:
         ttl: how long a "not found" is kept, in seconds; positive once on names an error.
 
     Examples:
+        The second call asks the source nothing:
+
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
+        >>> from pashe.errors import NotFoundError
         >>> from pashe.options import Negative
-        >>> Negative(on=(LookupError,), ttl=30)
-        Negative(on=(<class 'LookupError'>,), ttl=30.0)
+        >>> class UserNotFoundError(LookupError):
+        ...     pass
+        >>> cache = Cache(MemoryBackend())
+        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(on=(UserNotFoundError,), ttl=30))
+        ... def get_user(user_id: int) -> dict[str, int]:
+        ...     print("load", user_id)
+        ...     raise UserNotFoundError(user_id)
+        >>> for _ in range(2):
+        ...     try:
+        ...         get_user(7)
+        ...     except NotFoundError as error:
+        ...         print(error)
+        load 7
+        'user:7' was not found
+        'user:7' was not found
     """
 
     on: tuple[type[Exception], ...]
@@ -363,9 +468,21 @@ class Store:
             many bytes, so one huge result evicts no others; None stores any size.
 
     Examples:
+        An inactive user is loaded on every call, as it is never stored:
+
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
         >>> from pashe.options import Store
-        >>> Store(slower_than=0.05, max_bytes=512 * 1024)
-        Store(when=None, slower_than=0.05, max_bytes=524288)
+        >>> cache = Cache(MemoryBackend())
+        >>> @cache(ttl=60, key="user:{user_id}", store=Store(when=lambda user: user["active"]))
+        ... def get_user(user_id: int) -> dict[str, int]:
+        ...     print("load", user_id)
+        ...     return {"id": user_id, "active": user_id == 1}
+        >>> for user_id in (1, 1, 2, 2):
+        ...     user = get_user(user_id)
+        load 1
+        load 2
+        load 2
     """
 
     when: Callable[[Any], bool] | None
@@ -410,7 +527,7 @@ class Store:
 class Fallback[B: Backend | AsyncBackend]:
     """Where a cache keeps the results it loads while its backend fails, and for how long.
 
-    The source then gets one load per key and cache instead of one per call. No invalidation
+    The source then gets one load per key and process instead of one per call. No invalidation
     reaches a result there while the backend is down, so it stays at most ttl, and never past its
     own TTL.
 
@@ -419,9 +536,17 @@ class Fallback[B: Backend | AsyncBackend]:
         ttl: the longest a result stays there, in seconds.
 
     Examples:
+        The fallback needs a backend of its own, as the backend of the cache fails with it:
+
+        >>> from pashe import Cache
         >>> from pashe.backends import MemoryBackend
         >>> from pashe.options import Fallback
-        >>> fallback = Fallback(MemoryBackend(max_entries=1000), ttl=60)
+        >>> cache = Cache(MemoryBackend(), fallback=Fallback(MemoryBackend(max_entries=1000), ttl=60))
+        >>> backend = MemoryBackend()
+        >>> Cache(backend, fallback=Fallback(backend))
+        Traceback (most recent call last):
+            ...
+        pashe.errors.InvalidOptionsError: Fallback.backend is the backend of the cache: ...
     """
 
     backend: B

@@ -34,6 +34,15 @@ class AsyncMemcachedBackend(AsyncBackend):
     seconds longer: memcached keeps whole seconds, and its clock ticks once a second. memcached
     drops entries when its memory runs out, the least recently used first, and that includes a
     lock or the count of a rate limit: give it room enough for them.
+
+    Examples:
+        A cache over memcached; the backend connects at its first call:
+
+        >>> from pashe import AsyncCache
+        >>> from pashe.backends import AsyncMemcachedBackend, CircuitBreaker
+        >>> cache = AsyncCache(
+        ...     AsyncMemcachedBackend("memcached.internal", port=11211, timeout=0.5, breaker=CircuitBreaker())
+        ... )
     """
 
     __slots__ = ("_breaker", "_clock", "_connections")

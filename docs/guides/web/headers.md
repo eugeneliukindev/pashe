@@ -10,13 +10,13 @@ successful `GET` response. Use the one from `pashe.wsgi` for a sync app and the 
 
 === "Sync"
 
-    ```python hl_lines="9 10 24"
+    ```python hl_lines="8 9 23"
     --8<-- "web/wsgi_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="8 9 11"
+    ```python hl_lines="7 8 10"
     --8<-- "web/headers_fastapi.py:show"
     ```
 
@@ -95,51 +95,13 @@ whatever else the response holds.
 
 ## Stale windows
 
-A result with [`Stale`](../stale.md) windows tells them too, as RFC 5861 names them. A function
+A result with [`Stale`](../options/stale.md) windows tells them too, as RFC 5861 names them. A function
 with `stale=Stale(while_revalidate=30, if_error=600)` gets
 `cache-control: private, max-age=59, stale-while-revalidate=30, stale-if-error=600`. A response of
 several results takes the shortest window of each kind, and a window under a second is left out.
 
-## Behind a CDN
-
-A CDN that keeps a response for its TTL serves it after the data changed. Purge it by the same
-tags the cache invalidates, and keep the client from holding its own copy, so a purge reaches it at
-once:
-
-```python
-app.add_middleware(
-    CacheHeadersMiddleware,
-    hook=hook,
-    sharing=Sharing.CDN,
-    tag_header=TagHeader.CACHE_TAG,
-)
-```
-
-```console
-cache-control: no-cache
-cdn-cache-control: max-age=59, stale-while-revalidate=30
-cache-tag: product:1,products
-cache-status: pashe; hit; ttl=59
-```
-
-| [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] | Who keeps a response, and by which header |
-| --- | --- |
-| `Sharing.PRIVATE`, the default | the client alone: `Cache-Control: private` |
-| `Sharing.PUBLIC` | the client and every shared cache: `Cache-Control: public` |
-| `Sharing.CDN` | a CDN, by `CDN-Cache-Control` of RFC 9213: Cloudflare, Akamai |
-| `Sharing.SURROGATE` | a CDN, by `Surrogate-Control`: Fastly, Varnish |
-
-| [`tag_header`][pashe.asgi.CacheHeadersMiddleware(tag_header)] | Header | Tags apart by |
-| --- | --- | --- |
-| `TagHeader.SURROGATE_KEY` | `Surrogate-Key`, of Fastly | spaces |
-| `TagHeader.CACHE_TAG` | `Cache-Tag`, of Cloudflare | commas |
-| `TagHeader.EDGE_CACHE_TAG` | `Edge-Cache-Tag`, of Akamai | commas |
-| `TagHeader.XKEY` | `xkey`, of the Varnish module | spaces |
-
-The tags are those of the cached calls, as `invalidate_tags` takes them. A tag the header can't
-name, such as one with a space or a comma, or more tags than 16 KB, keeps the response from every
-shared cache: a CDN could never purge it. pashe sends no purge itself; call your CDN's purge API
-with the tags after you invalidate them.
+Behind a CDN, the headers can keep the freshness for the CDN alone, and name tags for its purge:
+see [Behind a CDN](cdn.md).
 
 ## A request that asks for fresh data
 
@@ -152,11 +114,11 @@ calls load, store what they loaded for the next requests, and answer with
 `Cache-Status: pashe; fwd=request`. Any other request with the header is answered from the cache,
 as if the header weren't there.
 
-```python hl_lines="16 17 20"
+```python hl_lines="15 16 19"
 --8<-- "web/no_cache_fastapi.py:show"
 ```
 
-```console hl_lines="3 6"
+```console hl_lines="2 4"
 $ curl -si http://localhost:8000/products/1 -H 'Cache-Control: no-cache' | grep cache-status
 cache-status: pashe; hit; ttl=59
 $ curl -si http://localhost:8000/products/1 -H 'Cache-Control: no-cache' -H 'X-Role: staff' | grep cache-status

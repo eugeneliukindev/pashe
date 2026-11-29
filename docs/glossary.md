@@ -8,8 +8,8 @@ code.
 | Word | What it is |
 | --- | --- |
 | cache | the object you decorate functions with: `Cache`, or `AsyncCache` for `async def` code |
-| backend | where a cache keeps its entries: `MemoryBackend`, `SQLiteBackend`, `RedisBackend`, `NearCacheBackend` |
-| server | a Redis server, or Valkey, Dragonfly or Garnet, that a `RedisBackend` talks to, or a memcached that a `MemcachedBackend` talks to; an HTTP server such as gunicorn or uvicorn is a WSGI or ASGI server |
+| backend | where a cache keeps its entries: `MemoryBackend`, `SQLiteBackend`, `RedisBackend`, `MemcachedBackend`, `NearCacheBackend` |
+| server | a Redis server, or Valkey, Dragonfly, KeyDB or Garnet, that a `RedisBackend` talks to, or a memcached that a `MemcachedBackend` talks to; an HTTP server such as gunicorn or uvicorn is a WSGI or ASGI server |
 | process | one running copy of your application, such as a worker of gunicorn |
 | machine | a computer or a virtual machine that runs processes |
 | service | your application as a whole: all its processes on all machines |
@@ -38,7 +38,9 @@ that lives in the cache works only in its own process. See
 | expire | what an entry does when its `ttl` ends: it turns stale, or a miss when no window of `Stale` keeps it |
 | stale window | how long past its `ttl` a stale result is still returned, one for each case of `Stale` |
 | tag | a name for a group of results; `invalidate_tags` turns them all into misses at once |
+| own tags | the two tags pashe gives every entry besides yours, one of its function and one of the cache, so `invalidate_all` needs no scan; they start with `__` |
 | invalidate | make results misses at once, so the next calls load; the entries stay in the backend until their TTL ends: `invalidate_tags`, `invalidate_all` |
+| soft, hard | how `invalidate_tags` makes results old: hard makes them misses, soft makes them stale, so `Stale(while_revalidate=...)` answers them while they reload |
 | delete | remove an entry from the backend now, so it takes no more space: `delete` of a cached function |
 | entries | `cache.entries(...)`: values of one type and policy found by keys of yours, with no function to decorate |
 | slot | a place in the cache made by `@cache.slot`, found by the arguments of a function that never runs |
@@ -50,15 +52,19 @@ that lives in the cache works only in its own process. See
 | Word | What it is |
 | --- | --- |
 | stampede | many calls that miss one key at once and all ask the source; `Stampede` shares their load |
+| early revalidation | a reload of a fresh result before its TTL ends, so a key read often never goes stale: `Stampede(revalidate_early=...)`, in a window or as `XFetch` says |
+| load limits | how much a load may cost the source: `Load(max_at_once=..., timeout=...)` |
+| memo | `pashe.memo()`: the answers of one request kept in memory, so it reads each key once |
 | near cache | `NearCacheBackend`: copies of hot entries in each process, in front of a shared backend |
 | copy | an entry a near cache keeps in the memory of one process; it's dropped when the bus says the key changed |
 | local, shared | the memory of a near cache in this process, and the backend behind it |
 | bus | what tells the near cache in every process that keys changed: `RedisPubSubBus` |
 | fallback | where a cache keeps what it loads while its backend fails: `Fallback` |
 | breaker | what skips a backend that's down, for a while: `CircuitBreaker` |
-| lock | a lock in the backend that one holder takes at a time, or `holders` of them: `Locks` takes them |
-| holder | whoever has taken a lock; a lock lets in one holder at a time, or `holders` of them |
+| lock | a lock in the backend that one holder takes at a time, or `max_holders` of them: `Locks` takes them |
+| holder | whoever has taken a lock; a lock lets in one holder at a time, or `max_holders` of them |
 | rate limit | a count of calls per key and window that refuses those over it: `SlidingWindow`, `FixedWindow`, counted by `RateLimiter` |
 | window | the span of time a rate limit counts calls in, such as a minute; not a stale window |
 | hook | what a cache tells how it answered each call, and each error it worked around: `Hook` |
+| sharing | who may keep an HTTP response: the client, every shared cache, or a CDN by its own header: `Sharing` |
 | codec, compressor | how a result turns into bytes, and how those bytes shrink: `Codec`, `Compressor` |

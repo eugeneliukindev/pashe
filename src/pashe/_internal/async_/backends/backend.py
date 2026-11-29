@@ -322,6 +322,13 @@ class AsyncScanningBackend(AsyncBackend):
 
     A subclass implements delete_starting_with too. Memcached finds no keys, and its backend is
     not one.
+
+    Examples:
+        >>> from pashe.backends import AsyncMemcachedBackend, AsyncMemoryBackend, AsyncScanningBackend
+        >>> isinstance(AsyncMemoryBackend(), AsyncScanningBackend)
+        True
+        >>> isinstance(AsyncMemcachedBackend(), AsyncScanningBackend)
+        False
     """
 
     __slots__ = ()

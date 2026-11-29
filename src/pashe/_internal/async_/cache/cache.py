@@ -130,9 +130,9 @@ class AsyncCache:
             >>> cache = AsyncCache(
             ...     AsyncMemoryBackend(),
             ...     prefix="app:",
-            ...     compressor=GzipCompressor(),
-            ...     fallback=Fallback(AsyncMemoryBackend()),
             ...     hooks=[PrintErrors()],
+            ...     fallback=Fallback(AsyncMemoryBackend()),
+            ...     compressor=GzipCompressor(),
             ... )
         """
         validate_type("backend", backend, AsyncBackend)
@@ -566,7 +566,7 @@ class AsyncCache:
         validate_type("starting_with", starting_with, str)
         backend, prefix = self._backend.backend, self._backend.prefix
         if not isinstance(backend, AsyncScanningBackend):
-            msg = f"{type(backend).__name__} cannot find its keys: delete_all needs an AsyncScanningBackend"
+            msg = f"{type(backend).__name__} cannot find its keys: delete_all needs a subclass of {AsyncScanningBackend.__name__}"
             raise TypeError(msg)
         if starting_with.startswith(OWN):
             msg = f"starting_with is {starting_with!r}: the keys of the cache's own start with {OWN!r}"
@@ -661,7 +661,23 @@ class AsyncCache:
         return f"{type(self).__name__}({backend!r}, prefix={prefix!r})"
 
     async def __aenter__(self) -> Self:
-        """Return the cache."""
+        """Enter a block that closes the cache and its backend when it ends, an error included.
+
+        Returns:
+            The cache itself.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> async with AsyncCache(AsyncMemoryBackend()) as cache:
+            ...
+            ...     @cache(ttl=60, key="user:{user_id}")
+            ...     async def get_user(user_id: int) -> dict[str, int]:
+            ...         return {"id": user_id}
+            ...
+            ...     await get_user(1)
+            {'id': 1}
+        """
         return self
 
     async def __aexit__(

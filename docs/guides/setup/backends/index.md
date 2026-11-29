@@ -12,8 +12,7 @@ locks and rate limits, under `prefix + "__"`.
 | several processes or machines | [`RedisBackend`][pashe.contrib.redis.RedisBackend], with `fallback=Fallback(MemoryBackend())`, so a failing Redis doesn't send every call to the source |
 | several processes or machines, and a memcached already running | [`MemcachedBackend`](memcached.md), with the same fallback; keep locks and rate limits on Redis if memcached runs full |
 | hot keys read by every request | [`NearCacheBackend`][pashe.backends.NearCacheBackend] in front of Redis |
-| a near cache, and writes only through pashe | [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] |
-| a near cache, and writes by other services too | [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus], and they publish what they wrote |
+| a near cache | [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus]; a service that writes past pashe publishes what it wrote |
 | sync code and Redis 6 or later | the client-side cache of redis-py, see [`RedisBackend`](redis.md) |
 
 ## Supported servers

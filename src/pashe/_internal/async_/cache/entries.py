@@ -63,6 +63,21 @@ class AsyncEntries[R]:
         Raises:
             NotFoundError: load raised one of Negative.on, now or when it was cached.
             InvalidOptionsError: key or a tag starts with ``"__"``, as those of the cache's own do.
+
+        Examples:
+            The second call answers from the cache, and load does not run again.
+
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> users = AsyncCache(AsyncMemoryBackend()).entries("users", dict[str, str], ttl=60)
+            >>> async def load_ada() -> dict[str, str]:
+            ...     print("loading")
+            ...     return {"email": "ada@example.com"}
+            >>> await users.get_or_load("user:1", load_ada)
+            loading
+            {'email': 'ada@example.com'}
+            >>> await users.get_or_load("user:1", load_ada)
+            {'email': 'ada@example.com'}
         """
         return await self._function_cache.get_or_load(parse_entry_key(key), self._tags(tags), load)
 
@@ -78,6 +93,18 @@ class AsyncEntries[R]:
 
         Raises:
             BackendError: the backend failed: there is no load to answer with.
+
+        Examples:
+            A value is found only with the tags it was stored with.
+
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> flags = AsyncCache(AsyncMemoryBackend()).entries("flags", dict[str, bool], ttl=30)
+            >>> await flags.set("checkout", {"new_flow": True}, tags=["flags"])
+            >>> await flags.get("checkout", tags=["flags"])
+            {'new_flow': True}
+            >>> await flags.get("checkout") is None
+            True
         """
         return await self._function_cache.get(parse_entry_key(key), self._tags(tags))
 
@@ -98,6 +125,18 @@ class AsyncEntries[R]:
 
         Raises:
             BackendError: the backend failed, and nothing is stored.
+
+        Examples:
+            A value set by hand answers get_or_load, so its load does not run.
+
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> users = AsyncCache(AsyncMemoryBackend()).entries("users", dict[str, str], ttl=60)
+            >>> await users.set("user:1", {"email": "ada@example.com"})
+            >>> async def load_ada() -> dict[str, str]:
+            ...     raise AssertionError("not called")
+            >>> await users.get_or_load("user:1", load_ada)
+            {'email': 'ada@example.com'}
         """
         await self._function_cache.set(parse_entry_key(key), self._tags(tags), value)
 
@@ -112,6 +151,16 @@ class AsyncEntries[R]:
 
         Raises:
             BackendError: the backend failed.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> users = AsyncCache(AsyncMemoryBackend()).entries("users", dict[str, str], ttl=60)
+            >>> await users.set("user:1", {"email": "ada@example.com"})
+            >>> await users.delete("user:1")
+            True
+            >>> await users.delete("user:1")
+            False
         """
         return await self._function_cache.delete(parse_entry_key(key))
 
@@ -120,6 +169,22 @@ class AsyncEntries[R]:
 
         Raises:
             BackendError: the backend failed.
+
+        Examples:
+            The entries of another name over the same cache stay.
+
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> cache = AsyncCache(AsyncMemoryBackend())
+            >>> users = cache.entries("users", dict[str, int], ttl=60)
+            >>> teams = cache.entries("teams", dict[str, int], ttl=60)
+            >>> await users.set("1", {"id": 1})
+            >>> await teams.set("1", {"id": 7})
+            >>> await users.invalidate_all()
+            >>> await users.get("1") is None
+            True
+            >>> await teams.get("1")
+            {'id': 7}
         """
         await self._function_cache.invalidate_tags(self._own_tags[:1])
 

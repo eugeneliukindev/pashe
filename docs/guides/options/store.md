@@ -1,4 +1,4 @@
-# Storing only some results
+# Store
 
 By default, pashe stores every result. [`Store`][pashe.options.Store], from `pashe.options`, keeps
 out the results that aren't worth keeping: one that [will change soon](#a-result-that-will-change),
@@ -55,3 +55,8 @@ result gets in. If `when` refuses a result from `get_order.set(order, 1)` or `re
 one is dropped rather than kept, and so is one over `max_bytes`. `set` loads nothing, so
 `slower_than` doesn't apply to it. In a batch, `when` and `max_bytes` are checked for each item,
 and `slower_than` against the load of the whole batch.
+
+## Recap
+
+- `when` stores only what is worth it, `slower_than` only slow loads, `max_bytes` only small payloads.
+- Next: [Negative](negative.md), when "not found" is the answer.

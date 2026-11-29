@@ -30,7 +30,7 @@ pip install "pashe[redis]"
 </div>
 
 pashe caches the results of your functions in Redis, Memcached, SQLite or memory. Redis here also means the
-[servers that speak its protocol](guides/backends/index.md#supported-servers): Valkey,
+[servers that speak its protocol](guides/setup/backends/index.md#supported-servers): Valkey,
 Dragonfly, KeyDB, Garnet and Redis Cluster. Every process of your service sees the same entries,
 tags, locks and rate limits.
 
@@ -75,13 +75,21 @@ is down.
     ---
 
     Calls that miss the same key at once share one load in a process. A lock shares it across
-    processes.
+    processes, and a result reloads before its TTL, in a window you pick or as XFetch says.
+
+-   :material-shield-half-full:{ .lg .middle } **A source that stays up**
+
+    ---
+
+    `Load` bounds how many loads run at once and how long a call waits for one. A fallback in
+    memory answers while the backend is down.
 
 -   :material-tag-multiple:{ .lg .middle } **Tags without scans**
 
     ---
 
     Invalidating a tag costs two calls to the backend, no matter how many entries it covers.
+    A soft one keeps them answering while they reload.
 
 -   :material-memory:{ .lg .middle } **Near caches**
 
@@ -95,7 +103,7 @@ is down.
     ---
 
     You get distributed locks, sliding and fixed window limits, and HTTP caching headers for
-    ASGI, WSGI and FastAPI.
+    ASGI, WSGI and FastAPI, with the tags a CDN purges by.
 
 -   :material-shield-check:{ .lg .middle } **Typed to the end**
 
@@ -109,8 +117,8 @@ is down.
 
     ---
 
-    Every scenario runs over memory, SQLite, Redis, Valkey, Dragonfly and a Redis Cluster, sync
-    and async. Every example in these docs runs as a test.
+    Every scenario runs over memory, SQLite, Redis, Valkey, Dragonfly, a Redis Cluster and
+    Memcached, sync and async. Every example in these docs runs as a test.
 
 </div>
 

@@ -1,5 +1,4 @@
 # ruff: noqa: E402 - the page shows these imports after what it leaves out
-# --8<-- [start:show]
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -19,6 +18,7 @@ record_outcome = outcomes.append
 log_failure = failures.append
 
 
+# --8<-- [start:show]
 from typing import override
 
 from pashe import AsyncCache

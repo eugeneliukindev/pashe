@@ -18,15 +18,15 @@ or Valkey.
 Every process that uses the same Redis shares the entries. The backend takes over its client and
 closes it when it's done.
 
-The client has to return bytes, so leave `decode_responses` off. It also needs a
-`socket_timeout`, so a Redis that hangs fails the call instead of holding it.
+The client has to return bytes, so leave `decode_responses` off, and it needs a `socket_timeout`,
+so a Redis that hangs fails the call instead of holding it: redis-py 8 sets one of 5 seconds.
 [`AsyncRedisBackend`][pashe.contrib.redis.AsyncRedisBackend] takes a `redis.asyncio.Redis`.
 
 !!! tip "A short timeout lets the fallback answer"
 
-    A redis-py 8 client has a `socket_timeout` of 5 seconds by default, so the other examples in
-    these docs leave it out. Before redis-py 8 a client has none, and the backend refuses it, so
-    pass `socket_timeout` there. For a cache, 5 seconds is long: every call waits that long for a
+    The other examples in these docs leave `socket_timeout` out, as redis-py 8 sets one. Before
+    redis-py 8 a client has none, and the backend refuses it, so pass it there. For a cache, 5
+    seconds is long: every call waits that long for a
     Redis that hangs before the fallback or a breaker steps in. `socket_timeout=1`, as above,
     gives up sooner.
 

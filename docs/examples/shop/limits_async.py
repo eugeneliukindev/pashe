@@ -25,7 +25,7 @@ async def search_catalogue(partner_id: str, query: str) -> list[Product]:
 async def nightly_export() -> None:
     lock = await locks.try_lock("job:nightly-export", ttl=timedelta(minutes=10))
     if lock is None:
-        return  # another server runs it
+        return  # another process runs it
     async with lock:
         ...  # export the orders of the day
 

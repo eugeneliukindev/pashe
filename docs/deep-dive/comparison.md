@@ -10,16 +10,17 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 | --- | --- | --- | --- | --- | --- |
 | Sync and async | both, one API | sync | async | async | sync |
 | Shared by processes | Redis, Redis Cluster, Memcached, SQLite | no, the process's memory | Redis, Memcached | Redis, Redis Cluster, a disk cache | Redis, Redis Cluster, Valkey, Memcached, DBM files |
-| Memcached | yes | no | yes | no | yes |
 | Keys from templates | `"user:{user.id}"`, with digests | a key function | a key function | `"user:{user.id}"` | a key function |
-| Invalidating a group | tags: two calls per tag, no set of keys kept | no | no | tags: a set of keys kept per tag | a whole region at once |
-| Stale results | while revalidating, on an error, when slow; reload before the TTL | no | no | an early refresh, on an error | while one caller reloads |
-| Stampedes, in a process | one load per key, a limit of loads at once | with a lock you give | `@cached_stampede`: a lock in the backend | one load per key | one load per key |
+| Values by keys of yours | `cache.entries(...)`, with the options of a cached function | `cache[key]` | `get`, `set`, `delete` | `get`, `set`, `delete` | `get_or_create` of a region |
+| Dropping everything | `invalidate_all`, with no scan; `delete_all`, by a scan | `clear()` | `clear()` of a namespace | `clear()`, `delete_match` | `invalidate()` of a region |
+| Invalidating a group | tags: two calls per tag, no set of keys kept; hard or soft | no | no | tags: a set of keys kept per tag | a whole region at once |
+| Stale results | while revalidating, on an error, when slow; reload before the TTL, in a window or by XFetch | no | no | an early refresh, on an error | while one caller reloads |
+| Stampedes, in a process | one load per key, a limit of loads at once, a timeout of a load | with a lock you give | `@cached_stampede`: a lock in the backend | one load per key | one load per key |
 | Stampedes, across processes | a lock in the backend | no | a lock in the backend | a lock in the backend | a lock in Redis, Valkey or Memcached |
 | Locks and rate limits | both, with ASGI, WSGI and FastAPI | no | locks marked as not for consistency | both, and a circuit breaker | no |
 | Near cache | in front of any backend, by pub/sub, classic or sharded | no | no | Redis client-side caching | no |
 | Negative caching | the errors you name, for a TTL of their own | caches `None` | a cached `None` is a miss | caches `None` and errors | caches `None` |
-| A failing backend | a fallback in memory, a circuit breaker | no | no | a circuit breaker decorator | no |
+| A failing backend | a fallback in memory, a circuit breaker | no | no | no | no |
 | Metrics | Prometheus, OpenTelemetry, Sentry, logging | hit and miss counts | plugins for timing and hit ratio | middleware, Prometheus | logging |
 | Typed | `py.typed`, the signature of your function kept | `py.typed` | no, in the release | `py.typed` | `py.typed` |
 | Values | JSON, orjson, msgspec, pydantic, signed pickle; gzip, zstd | objects in memory | JSON, pickle, msgpack | pickle, JSON; gzip, zlib | pickle, or what you give |

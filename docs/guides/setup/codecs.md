@@ -122,7 +122,7 @@ bytes someone tampered with.
 
     Unpickling runs whatever code the bytes ask for. `PickleCodec` signs every value and refuses
     one that was tampered with, so keep its secret out of Redis: see
-    [Security](../deep-dive/security.md). It's also the slowest to encode. Use it only for objects
+    [Security](../../deep-dive/security.md). It's also the slowest to encode. Use it only for objects
     no other codec can store.
 
 ## A codec of your own
@@ -134,7 +134,7 @@ decorate the function. Without it, you only find a wrong type when a value is re
 ## How they compare
 
 For what each one costs in bytes and microseconds, see
-[Benchmarks](../deep-dive/benchmarks.md#codecs).
+[Benchmarks](../../deep-dive/benchmarks.md#codecs).
 
 !!! tip "The default is the one with no dependency, not the fastest"
 

@@ -26,7 +26,7 @@ A cache calls [`on_call`][pashe.hooks.Hook.on_call] for every call and
 Which fields make good metric labels? The ones with only a few values: a
 [`RateLimitDecision`][pashe.hooks.RateLimitDecision]'s `label`, a
 [`NearRead`][pashe.hooks.NearRead]'s `sources` and a [`Circuit`][pashe.hooks.Circuit]'s `state`.
-An [`Outcome`][pashe.hooks.Outcome]'s function, such as `app.users.get_user`, is the same for
+An [`Outcome`][pashe.hooks.Outcome]'s `name`, such as `app.users.get_user`, is the same for
 every call to it, so it's a label too. The key isn't: keep it out of labels. A
 [`Failure`][pashe.hooks.Failure]'s operation, such as `get` or `publish`, says what the cache was
 doing. Its `error_type`, such as `httpx.ConnectError` for a function that failed, is a label too.
@@ -43,18 +43,8 @@ it the same hooks as the cache on top of it: see
 pashe comes with ready hooks: [`LoggingHook`](logging.md) for errors,
 [OpenTelemetry](opentelemetry.md) and [`PrometheusMetricsHook`](prometheus.md) for metrics, and the
 `CacheHeadersHook` of [`CacheHeadersMiddleware`](../web/headers.md).
-
-Want a hit ratio with no metrics server, in development or in a test?
-[`StatsHook`][pashe.hooks.StatsHook] counts how the calls of each function were answered, in this
-process:
-
-```python
-stats = StatsHook()
-cache = Cache(backend, hooks=[stats])
-...
-for function, calls in stats.stats().items():
-    print(function, calls.calls, f"{calls.hit_ratio:.0%}")
-```
+A hit ratio with no metrics server, for development and tests, is a
+[`StatsHook`](stats.md).
 
 ## The hooks of a near cache
 

@@ -30,7 +30,8 @@ the first two, and pashe counts on its own under a CAS token. That's why older m
 don't work: before 1.6.13, a delete under a CAS token always fails.
 
 memcached keeps TTLs in whole seconds, so pashe rounds a TTL up: `ttl=0.5` lives for 1 second. A
-key longer than memcached takes, 186 bytes, goes in as a digest of itself, so any key works.
+key goes as base64, and one longer than 186 bytes, which base64 makes past the 250 memcached takes,
+goes in as a digest of itself, so any key works.
 
 !!! warning "memcached drops entries when its memory runs out"
 

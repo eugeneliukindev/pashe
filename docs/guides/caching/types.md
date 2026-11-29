@@ -23,7 +23,7 @@ it. The default codec, [`JsonCodec`][pashe.codecs.JsonCodec], gives back what JS
 
 Your function's return annotation tells pashe what type to decode a stored result as. For a batch,
 it's the type of the values in the `dict` it returns. The codec does the decoding, so the codec
-decides which types come back whole. [Codecs](../codecs.md) lists them.
+decides which types come back whole. [Codecs](../setup/codecs.md) lists them.
 
 What if the codec would give your type back as something else? Then pashe refuses it when you
 decorate the function, not when it first reads a result. For example, a dataclass under
@@ -41,4 +41,4 @@ An entry remembers the shape of its type: its classes, their fields and the fiel
 deploy adds a field or renames a class. The old entries then become misses, so a process never
 decodes an entry into the wrong shape. During a rolling deploy, old and new processes each treat
 the other's entries as misses and load. See [Core concepts](../../concepts.md#types) and
-[Codecs](../codecs.md).
+[Codecs](../setup/codecs.md).

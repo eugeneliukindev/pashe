@@ -1,21 +1,19 @@
-# FastAPI
+# Rate limits in FastAPI
+
+You know [rate limits](../rate-limits.md) now. Let's put one on a FastAPI route.
 
 [`rate_limit`][pashe.contrib.fastapi.rate_limit] from `pashe.contrib.fastapi`, in the `fastapi`
 extra, is a dependency. It counts a route's requests with an
 [`AsyncRateLimiter`][pashe.AsyncRateLimiter] from `pashe`.
 
-```python hl_lines="12 31 33 35 43 44 47"
+```python hl_lines="12 30 32 34 37 38 41"
 --8<-- "web/fastapi_async.py:show"
 ```
 
 `rate_limit` counts every request to the route. It tells the client what's left in
 `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. Over the limit, it raises
-[`RateLimitedError`][pashe.errors.RateLimitedError].
-[`OverloadedError`][pashe.errors.OverloadedError] comes from
-[`Load.max_at_once`][pashe.options.Load(max_at_once)].
-
-Answer both with your own handlers, in the error format your API already uses. Above, they're a
-`429` with `Retry-After`, and a `503`.
+[`RateLimitedError`][pashe.errors.RateLimitedError]. Answer it with your own handler, in the
+error format your API already uses. Above, it's a `429` with `Retry-After`.
 
 A request within the limit shows how much is left:
 
@@ -46,7 +44,7 @@ content-type: application/json
 !!! tip "The whole application"
 
     To limit every request, add `RateLimitMiddleware` from `pashe.asgi` with
-    `app.add_middleware(...)`: see [Rate limits for HTTP](../rate-limits.md#rate-limits-of-http-requests).
+    `app.add_middleware(...)`: see [Rate limits of HTTP requests](../rate-limits.md#rate-limits-of-http-requests).
 
 !!! warning "`key` is required"
 

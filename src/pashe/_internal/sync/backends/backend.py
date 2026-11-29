@@ -324,6 +324,13 @@ class ScanningBackend(Backend):
 
     A subclass implements delete_starting_with too. Memcached finds no keys, and its backend is
     not one.
+
+    Examples:
+        >>> from pashe.backends import MemcachedBackend, MemoryBackend, ScanningBackend
+        >>> isinstance(MemoryBackend(), ScanningBackend)
+        True
+        >>> isinstance(MemcachedBackend(), ScanningBackend)
+        False
     """
 
     __slots__ = ()

@@ -26,8 +26,8 @@ such key becomes a miss, which is safe.
 ## HTTP caching
 
 `CacheHeadersMiddleware` sends `Cache-Control: private` by default. Cached data can belong to one
-user, and `public` would let shared caches and proxies hand it to someone else. Use `public` only
-for responses that are the same for everyone.
+user, and `Sharing.PUBLIC` or a CDN would let shared caches and proxies hand it to someone else.
+Share only responses that are the same for everyone.
 
 The ETag is a hash of the response body, so a `304` is correct whatever else the response holds.
 It never mixes up two users on its own, since each user's body differs.

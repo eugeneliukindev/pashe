@@ -171,6 +171,16 @@ class PickleCodec(Codec):
 
     Entries name their classes: after a class is renamed or moved, old entries are misses.
     They are readable by Python only, not by other services.
+
+    Examples:
+        A value signed under another secret, as one written by whoever got to the backend, is refused:
+
+        >>> from pashe.codecs import PickleCodec
+        >>> data = PickleCodec(secret="a secret of sixteen bytes or more").encode({"ada@example.com"})
+        >>> PickleCodec(secret="another secret of sixteen bytes").decode(data, set)
+        Traceback (most recent call last):
+        ...
+        pashe.errors.CodecError: the signature of a pickled value does not match the secret
     """
 
     __slots__ = ("_secret",)

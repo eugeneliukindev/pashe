@@ -61,7 +61,7 @@ ASGI application.
     The default `JsonCodec` stores what JSON can hold, as it is: dicts, lists, strings, numbers
     and `TypedDict`s. If a function returns a dataclass or a model, the decorator refuses it. Do
     your functions return those? Install `msgspec` or `pydantic` and give the cache their codec, as
-    [Recommended setup](guides/recommended-setup.md) shows.
+    [Recommended setup](guides/setup/recommended.md) shows.
 
 !!! note
 
@@ -87,9 +87,8 @@ shares. In tests, or in a single process, memory works too:
 
 !!! warning "redis-py before 8: pass `socket_timeout`"
 
-    A redis-py 8 client waits at most 5 seconds for Redis, so the examples in these docs leave
-    the timeout out. Before version 8, a client waits forever, and the backend refuses it. Create
-    it as `Redis.from_url(url, socket_timeout=1)`.
+    Before version 8, a redis-py client waits forever, and the backend refuses it. Create it as
+    `Redis.from_url(url, socket_timeout=1)`: see [Redis and Valkey](guides/setup/backends/redis.md).
 
 `prefix` goes in front of every key, so several services can share one Redis.
 
@@ -137,7 +136,8 @@ $ redis-cli TTL app:user:1
 (integer) 300
 ```
 
-The cached function keeps your function's signature and adds three methods:
+The cached function keeps your function's signature and adds methods of its own. Here are three,
+and [Caching a function](guides/caching/decorator.md#reading-and-writing-a-result) shows them all:
 
 === "Sync"
 
@@ -170,19 +170,21 @@ expire:
 
 ## Next
 
-The guides follow the order in which you'll meet the API, one page for each part:
+The guides go in the order you'll work: set a cache up, use it, tune it, then run it. Each page
+builds on the ones before it, and the link at the bottom of a page takes you to the next.
 
-- [Core concepts](concepts.md): how pashe answers a cached call, and where each feature works.
-- [What to choose](guides/choosing.md): which part fits each need, and where it works.
-- [Caching functions](guides/caching/decorator.md): the decorator, keys, the TTL, types, batches, values.
-- [Tags and invalidation](guides/tags.md): drop a group of results, and invalidate on a write.
-- [Stale results](guides/stale.md), [stampede protection](guides/stampedes.md),
-  [negative caching](guides/negative.md) and [storing only some results](guides/store.md): the
-  options of `@cache`, one page each.
-- [Fallback and breaker](guides/fallback.md): when the backend fails.
-- [Backends](guides/backends/index.md) and the [near cache](guides/near-cache.md): memory, SQLite, Redis, a cluster, copies in memory.
-- [Codecs](guides/codecs.md) and [compressors](guides/compressors.md): how values are stored.
-- [Locks](guides/locks.md) and [rate limits](guides/rate-limits.md): for calls and for HTTP requests.
-- [Hooks](guides/observability/hooks.md): logs, OpenTelemetry, Prometheus and Sentry.
-- [HTTP](guides/web/headers.md): caching headers, whole responses, FastAPI.
-- [In production](guides/recommended-setup.md): the recommended setup, a whole shop as an example, and troubleshooting.
+- [Core concepts](concepts.md): how pashe answers a cached call, and the words the guides use.
+- [Setting up a cache](guides/setup/cache.md): every option of a cache, then its backend, near
+  cache, codec, compressor and fallback.
+- [Caching](guides/caching/decorator.md): the decorator, keys, the TTL, types, batches, slots,
+  entries by keys of yours, and one read per request.
+- [Options](guides/options/index.md): `Stale`, `Stampede`, `Load`, `Store` and `Negative`, one page
+  each, in the order of the decorator.
+- [Invalidation](guides/invalidation/tags.md): tags, everything at once, and writes that
+  invalidate.
+- [Web](guides/web/headers.md): caching headers, whole responses, a CDN.
+- [Locks and rate limits](guides/locks.md): for calls, for HTTP requests, and for FastAPI routes.
+- [Observability](guides/observability/hooks.md): hooks, stats, logs, OpenTelemetry, Prometheus
+  and Sentry.
+- [In production](guides/choosing.md): what to choose, testing, troubleshooting, migrating, and
+  a whole shop as an example.

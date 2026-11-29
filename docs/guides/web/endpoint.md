@@ -5,10 +5,10 @@ routes, validates and serializes, and the endpoint's body runs once per key and 
 
 Add [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] from `pashe.asgi`, or from
 `pashe.wsgi`, with [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] set to
-`"public"`. It uses the cached call's TTL to tell clients, proxies and CDNs how long the response
+`Sharing.PUBLIC`. It uses the cached call's TTL to tell clients, proxies and CDNs how long the response
 stays fresh.
 
-```python hl_lines="18 19 21 25 26 32"
+```python hl_lines="17 18 20 24 25 31"
 --8<-- "web/endpoint_async.py:show"
 ```
 
@@ -25,7 +25,7 @@ stays fresh.
 !!! warning "Public only when it's the same for every user"
 
     `sharing=Sharing.PUBLIC` lets shared caches keep the response. If a response depends on who
-    asks, leave the default `"private"`. Also put who asks into the key, or the endpoint gives
+    asks, leave the default `Sharing.PRIVATE`. Also put who asks into the key, or the endpoint gives
     everyone one user's result.
 
 ## What a client sees

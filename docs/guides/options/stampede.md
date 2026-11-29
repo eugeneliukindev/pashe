@@ -1,4 +1,4 @@
-# Stampede protection
+# Stampede
 
 When a popular key expires, every caller misses at the same moment, and they all ask the source.
 That's a stampede. [`Stampede`][pashe.options.Stampede], from `pashe.options`, keeps your source
@@ -6,16 +6,17 @@ from getting all those calls at once. You can:
 
 - [share a load](#sharing-a-load-within-a-process) inside a process;
 - [lock it](#locking-a-load-across-processes) across processes;
-- [limit how many loads](#limiting-loads-at-once) run at once, with `Load`;
 - [reload a key](#reload-before-the-ttl) before its TTL ends, in a window you pick or as
   [XFetch](#reload-early-by-chance) says;
 - [spread out when entries expire](#spreading-out-when-entries-expire) if they were stored together.
 
-A [batch](caching/batches.md) takes `jitter` and `Load`, but it refuses `lock_for` and
+How many loads run at once, and for how long, is the next page: [Load](load.md).
+
+A [batch](../caching/batches.md) takes `jitter`, but it refuses `lock_for` and
 `revalidate_early`. Why? A batch waits for its own load and never loads in the background.
 
 Some options work in the memory of one process. Others hold a lock in the backend, so they cover
-every process that uses it: see [Where each feature works](choosing.md#where-each-feature-works).
+every process that uses it: see [Where each feature works](../choosing.md#where-each-feature-works).
 
 ## Sharing a load within a process
 
@@ -62,13 +63,13 @@ load for all of them.
 
 === "Sync"
 
-    ```python hl_lines="17"
+    ```python hl_lines="16"
     --8<-- "stampedes/lock_for_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="17"
+    ```python hl_lines="16"
     --8<-- "stampedes/lock_for_async.py:show"
     ```
 
@@ -94,43 +95,6 @@ sequenceDiagram
 
 `lock_for` is the longest time the lock is held. If a process dies while it holds the lock, the
 lock frees itself after that time. Set it higher than your slowest load.
-
-## Limiting loads at once
-
-Some sources can only handle so many requests at once. [`Load`][pashe.options.Load] sets how much
-a load may cost the source, apart from `Stampede`: its
-[`max_at_once`][pashe.options.Load(max_at_once)] limits how many loads one function runs at the
-same time in one process, whatever their keys.
-
-=== "Sync"
-
-    ```python hl_lines="14"
-    --8<-- "stampedes/max_at_once_sync.py:show"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="14"
-    --8<-- "stampedes/max_at_once_async.py:show"
-    ```
-
-```mermaid
-sequenceDiagram
-    box rgba(43,91,132,0.14) Process 1
-        participant C as get_report(1), (2), (3)
-    end
-    participant DB as Source
-    C->>DB: load 1
-    C->>DB: load 2
-    Note over C: 3 waits for a slot, or a stale result answers it
-    DB-->>C: report 1
-    C->>DB: load 3, in the freed slot
-```
-
-A call over `max_at_once` waits for a free place. If there's a stale result for it, the call returns
-that result right away instead, and your hooks get an `OverloadedError`. On `AsyncCache`,
-[`timeout`][pashe.options.Load(timeout)] bounds that wait and the load together: see
-[A load that hangs](stale.md#a-load-that-hangs).
 
 ## Reload before the TTL
 
@@ -219,3 +183,9 @@ TTL of its own, a little shorter or longer. It applies to the TTL of `Negative` 
 
 With `jitter=0.1` and `ttl=60`, an entry lives between 54 and 66 seconds. Entries stored together
 now reload over 12 seconds instead of all in the same moment.
+
+## Recap
+
+- `share_loads`, on by default, shares a load in a process; `lock_for` shares it across them.
+- `revalidate_early` reloads before the TTL, in a window or as `XFetch` says; `jitter` spreads TTLs.
+- Next: [Load](load.md), how much a load may cost.

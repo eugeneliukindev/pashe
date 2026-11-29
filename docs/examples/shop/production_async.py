@@ -18,6 +18,6 @@ cache = AsyncCache(
     ),
     prefix="shop:",
     codec=MsgspecJsonCodec(),
-    fallback=Fallback(AsyncMemoryBackend(max_entries=1_000), ttl=30),
-    compressor=GzipCompressor(),  # answers while Redis is down
+    fallback=Fallback(AsyncMemoryBackend(max_entries=1_000), ttl=30),  # answers while Redis is down
+    compressor=GzipCompressor(),
 )

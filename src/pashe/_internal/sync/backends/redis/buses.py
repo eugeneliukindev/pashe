@@ -43,6 +43,20 @@ class RedisPubSubBus(InvalidationBus):
     disconnected, so after an error it drops all its copies. On a cluster, PubSubDelivery.SHARDED
     keeps the messages on the nodes of one slot instead of sending each to every node; a move of
     that slot drops every copy too.
+
+    Examples:
+        The bus shares the client and the breaker of the backend, so both skip a Redis that is down:
+
+        >>> import redis
+        >>> from pashe.backends import MemoryBackend, NearCacheBackend, CircuitBreaker
+        >>> from pashe.contrib.redis import RedisBackend, RedisPubSubBus, PubSubDelivery
+        >>> client = redis.Redis.from_url("redis://localhost:6379/0", socket_timeout=1)
+        >>> breaker = CircuitBreaker()
+        >>> backend = NearCacheBackend(
+        ...     MemoryBackend(max_entries=1000),
+        ...     RedisBackend(client, breaker=breaker),
+        ...     bus=RedisPubSubBus(client, delivery=PubSubDelivery.SHARDED, breaker=breaker),
+        ... )
     """
 
     __slots__ = ("_breaker", "_channel", "_client", "_reconnect", "_send", "_subscribe")

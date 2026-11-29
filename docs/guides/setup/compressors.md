@@ -81,4 +81,4 @@ compressor compresses every value, small ones too.
 ## How they compare
 
 100 products as MessagePack take 8 693 bytes. They shrink to 631 bytes with zstd and 844 with
-gzip, and zstd is three times faster. See [Benchmarks](../deep-dive/benchmarks.md#compressors).
+gzip, and zstd is three times faster. See [Benchmarks](../../deep-dive/benchmarks.md#compressors).

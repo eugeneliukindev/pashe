@@ -1,4 +1,4 @@
-# Stale results
+# Stale
 
 A stored result past its TTL is stale. Often a stale result is better than none:
 [`Stale`][pashe.options.Stale], from `pashe.options`, lets calls get it for a while longer. Each
@@ -34,7 +34,7 @@ away, and one caller reloads it in the background.
 </div>
 
 While the window lasts, no caller waits for the source. Want to reload before the result goes
-stale? See [Reload before the TTL](stampedes.md#reload-before-the-ttl).
+stale? See [Reload before the TTL](stampede.md#reload-before-the-ttl).
 
 A reload in the background runs for at most
 [`revalidate_for`][pashe.options.Stale(revalidate_for)], 60 seconds by default. A slower one is cancelled
@@ -74,7 +74,7 @@ error goes to `on_error`.
 
 ### Stale items of a batch
 
-When a [batch](caching/batches.md) function raises, the call can get the items' stale results
+When a [batch](../caching/batches.md) function raises, the call can get the items' stale results
 instead, within `if_error`. But only if every item the function loads has one. If even one item
 has no stale result, the call raises, since the items are one call.
 
@@ -90,8 +90,8 @@ has no stale result, the call raises, since the items are one call.
     --8<-- "caching_functions/batches_if_error_async.py:show"
     ```
 
-A batch waits for its load and never loads in the background. So it refuses `while_revalidate`,
-`if_slow`, `lock_for` and `revalidate_early`.
+A batch waits for its load and never loads in the background. So it refuses `while_revalidate` and
+`if_slow`.
 
 !!! tip "A circuit breaker composes with it"
 
@@ -123,22 +123,6 @@ background for the calls after it. You need to set both: pashe refuses one witho
 <div class="pashe-timeline__fresh" data-start="the load ends"><b>stored</b><br>for the next calls</div>
 </div>
 
-## A load that hangs
-
-`if_slow` answers a slow call, but the load still runs to its end. A source that hangs holds a
-task, and a place of `Load(max_at_once=...)`, for as long as it hangs. Give the call a hard limit
-with [`Load(timeout=...)`][pashe.options.Load(timeout)]: its wait for a place, and the load.
-
-```python
-@cache(ttl=60, stale=Stale(if_error=600), load=Load(timeout=2))
-async def get_quote(symbol: str) -> Quote: ...
-```
-
-A call past it has its load cancelled and raises
-[`LoadTimeoutError`][pashe.errors.LoadTimeoutError], with the `key` and the `timeout_seconds` as
-its fields. `Stale(if_error=...)` answers it as any other error of the load. Only `AsyncCache`
-takes it: a `def` load can't be stopped from outside its thread, so `Cache` refuses a `timeout`.
-
 ## How long the backend keeps a result
 
 A result is fresh for `ttl`. The backend keeps it longer, by the longest window of `Stale`, so
@@ -151,3 +135,9 @@ stale=Stale(while_revalidate=30, if_error=600))`, the backend keeps it for 11 mi
 <div class="pashe-timeline__stale" style="flex: 570" data-start="90 s"><b>STALE_IF_ERROR</b><br>only if the load raises</div>
 <div class="pashe-timeline__source" data-start="11 min"><b>gone</b><br>the backend drops it</div>
 </div>
+
+## Recap
+
+- `while_revalidate` answers at once while a reload runs; `if_error` answers when the load fails;
+  `if_slow` answers when it's slow.
+- Next: [Stampede](stampede.md), when many callers miss one key at once.

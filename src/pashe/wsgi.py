@@ -53,11 +53,27 @@ class CacheHeadersMiddleware:
     Content-Length may be streamed, so it passes as it is.
 
     Examples:
+        >>> from wsgiref.util import setup_testing_defaults
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
         >>> from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware
+        >>> headers = CacheHeadersHook()
+        >>> cache = Cache(MemoryBackend(), hooks=[headers], clock=lambda: 0.0)  # stopped: exact seconds
+        >>> @cache(ttl=60, key="rate:{currency}")
+        ... def get_rate(currency: str) -> str:
+        ...     return "0.92"
         >>> def application(environ, start_response):
-        ...     start_response("200 OK", [("Content-Type", "text/plain"), ("Content-Length", "2")])
-        ...     return [b"ok"]
-        >>> application = CacheHeadersMiddleware(application, hook=CacheHeadersHook())
+        ...     body = get_rate("EUR").encode()
+        ...     start_response("200 OK", [("Content-Type", "text/plain"), ("Content-Length", str(len(body)))])
+        ...     return [body]
+        >>> application = CacheHeadersMiddleware(application, hook=headers)
+        >>> environ = {}
+        >>> setup_testing_defaults(environ)
+        >>> def start_response(status, response_headers, exc_info=None):
+        ...     print(status, dict(response_headers)["cache-control"])
+        >>> application(environ, start_response)
+        200 OK private, max-age=60
+        [b'0.92']
     """
 
     __slots__ = ("_app", "_header_policy", "_honor_no_cache", "_hook")

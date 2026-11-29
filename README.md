@@ -69,18 +69,21 @@ For `def` code, use `Cache`: it has the same methods, without `await`.
 - **Stale results on purpose.** Stale-while-revalidate, stale-if-error and stale-if-slow return
   an old result while the source reloads, fails or hangs.
 - **No stampedes.** Concurrent calls for one key share one load in a process, and a lock shares
-  it across processes.
+  it across processes. A result reloads before its TTL, in a window you pick or as XFetch says.
+- **A source that stays up.** `Load` bounds how many loads run at once and how long a call waits,
+  and a fallback in memory answers while the backend is down.
 - **Tags without scans.** Invalidating a tag costs two backend calls, however many entries it
-  covers.
+  covers. Invalidate it softly, and its results answer stale while they reload; or drop every
+  result of a function or of the cache at once.
 - **Near caches.** A small cache in process memory sits in front of Redis. Pub/sub, classic or
   sharded, keeps it coherent, on one node and on a cluster.
 - **Locks, rate limits, web.** You get distributed locks, sliding and fixed window limits, and
-  HTTP caching headers for ASGI, WSGI and FastAPI.
+  HTTP caching headers for ASGI, WSGI and FastAPI, with the headers and tags a CDN purges by.
 - **Typed to the end.** A cached function keeps your function's signature, and its result decodes
   as its return annotation. pashe ships `py.typed`, and mypy, pyright and pyrefly check it in
   strict mode.
 - **Tested against real servers.** Every scenario runs over memory, SQLite, Redis, Valkey,
-  Dragonfly and a Redis Cluster, sync and async. Every docs example runs too.
+  Dragonfly, a Redis Cluster and Memcached, sync and async. Every docs example runs too.
 
 ## Documentation
 

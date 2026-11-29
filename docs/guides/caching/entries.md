@@ -18,7 +18,8 @@ of your own:
 
 [`get_or_load`][pashe.Entries.get_or_load] does what a call of a cached function does: it answers
 from the cache, or calls the load and stores what it returns. It takes the same
-[`ttl`][pashe.Cache.entries(ttl)], `stale`, `stampede`, `negative` and `store` as `@cache(...)`.
+[`ttl`][pashe.Cache.entries(ttl)], `stale`, `stampede`, `load`, `store` and `negative` as
+`@cache(...)`.
 The value decodes as the type you give, since a load of no arguments says nothing about it.
 
 Why make it once, and not per call? The calls of one `Entries` share their loads, as the calls of

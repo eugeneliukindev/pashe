@@ -11,15 +11,27 @@ class AsyncInvalidationBus(ABC):
     """Carries "these keys changed" between near caches; only key names travel.
 
     Examples:
-        A bus of your own implements publish and subscribe:
+        A bus of your own implements publish and subscribe; this one keeps what a near cache
+        publishes, for a test. A memory backend stands in for Redis, so the near cache warns with
+        OneProcessWarning.
 
+        >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
         >>> from pashe.buses import AsyncInvalidationBus
-        >>> class Quiet(AsyncInvalidationBus):
+        >>> class RecordingBus(AsyncInvalidationBus):
+        ...     def __init__(self):
+        ...         self.published = []
+        ...
         ...     async def publish(self, keys, /):
-        ...         pass
+        ...         self.published.append(keys)
         ...
         ...     async def subscribe(self):
-        ...         yield None  # every copy goes: no message of before is heard
+        ...         yield None  # the messages of before are not heard: every copy goes
+        >>> bus = RecordingBus()
+        >>> near = AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncMemoryBackend(), bus=bus)
+        >>> await near.set("user:1", b"Ada")
+        >>> bus.published
+        [('user:1',)]
+        >>> await near.aclose()
     """
 
     __slots__ = ()
