@@ -28,8 +28,25 @@ filled in.
     --8<-- "invalidation/tags_async.py:show"
     ```
 
-Want to drop a single result? `get_user.delete(1)` drops it by its arguments: see
+Want to drop a single result? `get_user.delete(1)` deletes it by its arguments: see
 [`@cache`](caching/decorator.md#reading-and-writing-a-result).
+
+## Every result at once
+
+Each entry also carries two tags of pashe's own: one of its function and one of the whole cache.
+So you can drop every result without a tag of yours, and without a scan:
+
+| Call | Makes a miss of |
+| --- | --- |
+| [`get_user.invalidate_all()`][pashe.CachedFunction.invalidate_all] | every result of `get_user`, whatever its arguments |
+| [`get_users.invalidate_all()`][pashe.CachedBatchFunction.invalidate_all] | every item of a batch function |
+| [`cache.invalidate_all()`][pashe.Cache.invalidate_all] | every result and value of the cache; locks and rate limits stay |
+
+Like `invalidate_tags`, these leave the entries in the backend until their TTL ends. pashe's own
+tags start with `__`, so `tags=` refuses a tag of yours that starts with it.
+
+Did the type of a result change? There's nothing to drop: an entry stored for another return
+type is a miss already.
 
 ## Tags of a batch
 

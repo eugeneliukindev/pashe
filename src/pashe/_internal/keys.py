@@ -49,6 +49,10 @@ class KeyFormat:
         """The tags= of a decorator: not a str, which would split into one tag per letter."""
         validate_type("tags", tags, list | tuple)  # pyrefly: ignore[implicit-any-type-argument] - isinstance takes it bare
         validate_item_types("tags", tags, str)
+        own = next((tag for tag in tags if tag.startswith(_OWN)), None)
+        if own is not None:
+            msg = f"tag {own!r} starts with {_OWN!r}, which the tags of pashe itself start with"
+            raise InvalidOptionsError(msg)
         return tuple(self.parse_template(tag) for tag in tags)
 
     def call_keys(
@@ -59,27 +63,11 @@ class KeyFormat:
     ) -> CallKeys:
         """The key and the tags of a call of function; with no key_template, its name and every argument but self.
 
-        A lambda has no name of its own, and a template that names no parameter of function is
-        refused here, as it is decorated.
+        Every entry carries the tag of its function and the tag of every entry too, so
+        invalidate_all needs no scan. A lambda has no name of its own, and a template that names
+        no parameter of function is refused here, as it is decorated.
         """
-        name = key_name(function) if key_template is None else qualified_name(function)
-        signature = inspect.signature(function)
-
-        # No key=: a template of every argument, as name=repr, but the self or cls of a method, so
-        # every instance shares the results. The names tell which part is which, in the backend too.
-        if key_template is None:
-            bound = _bound_parameter(function, signature)
-            fields = "".join(
-                f":{parameter}={{{parameter}!r}}" for parameter in signature.parameters if parameter != bound
-            )
-            key_template = self.parse_template(name + fields)
-
-        for checked in (*tag_templates, key_template):
-            unknown = sorted(checked.names - signature.parameters.keys())
-            if unknown:
-                msg = f"{checked} names {{{unknown[0]}}}: {name} has no such parameter"
-                raise InvalidOptionsError(msg)
-        return CallKeys(key_template, tag_templates, arguments=_Arguments(signature))
+        return self._call_keys(function, key_template, tag_templates, own_tags=(function_tag(function), OwnTag.ALL))
 
     def item_keys(
         self,
@@ -90,15 +78,15 @@ class KeyFormat:
         """The key and the tags of an item of a batch function, which a template names {}; by default its repr."""
         if key_template is None:
             key_template = self.parse_template(f"{key_name(function)}:{{!r}}")
-        return CallKeys(key_template, tag_templates, arguments=None)
+        return CallKeys(key_template, tag_templates, arguments=None, own_tags=(function_tag(function), OwnTag.ALL))
 
     def tag_keys(self, function: Callable[..., object], tag_templates: tuple[KeyTemplate, ...]) -> CallKeys:
         """The tags of a call of function, for invalidates; its key, which nothing reads, is the name of function."""
-        return self.call_keys(function, self.parse_template(qualified_name(function)), tag_templates)
+        return self._call_keys(function, self.parse_template(qualified_name(function)), tag_templates, own_tags=())
 
     def shared_keys(self, function: Callable[..., object], key_template: KeyTemplate | None) -> CallKeys:
         """The keys of a lock or a limit of function: one for every call, its name, unless key_template names more."""
-        return self.call_keys(function, key_template or self.parse_template(key_name(function)), ())
+        return self._call_keys(function, key_template or self.parse_template(key_name(function)), (), own_tags=())
 
     def parse_template(self, text: str) -> KeyTemplate:
         return KeyTemplate(text, self)
@@ -134,6 +122,33 @@ class KeyFormat:
             digests = ", ".join(_Digest)
             msg = f"{template!r} uses {spec!r}: the digests are {digests}"
             raise InvalidOptionsError(msg)
+
+    def _call_keys(
+        self,
+        function: Callable[..., object],
+        key_template: KeyTemplate | None,
+        tag_templates: tuple[KeyTemplate, ...],
+        *,
+        own_tags: tuple[str, ...],
+    ) -> CallKeys:
+        name = key_name(function) if key_template is None else qualified_name(function)
+        signature = inspect.signature(function)
+
+        # No key=: a template of every argument, as name=repr, but the self or cls of a method, so
+        # every instance shares the results. The names tell which part is which, in the backend too.
+        if key_template is None:
+            bound = _bound_parameter(function, signature)
+            fields = "".join(
+                f":{parameter}={{{parameter}!r}}" for parameter in signature.parameters if parameter != bound
+            )
+            key_template = self.parse_template(name + fields)
+
+        for checked in (*tag_templates, key_template):
+            unknown = sorted(checked.names - signature.parameters.keys())
+            if unknown:
+                msg = f"{checked} names {{{unknown[0]}}}: {name} has no such parameter"
+                raise InvalidOptionsError(msg)
+        return CallKeys(key_template, tag_templates, arguments=_Arguments(signature), own_tags=own_tags)
 
     def _digest(self, data: bytes, digest: _Digest) -> str:
         match digest:
@@ -215,7 +230,8 @@ class KeyTemplate:
 class CallKeys:
     # The key and the tags of a call of a function, or of an item of a batch. A call has its
     # arguments bound to the parameters, which its templates name; an item fills {} and {0}.
-    __slots__ = ("_arguments", "_key_template", "_tag_templates")
+    # The own tags of an entry follow those of the templates.
+    __slots__ = ("_arguments", "_key_template", "_own_tags", "_tag_templates")
 
     def __init__(
         self,
@@ -223,22 +239,25 @@ class CallKeys:
         tag_templates: Sequence[KeyTemplate],
         *,
         arguments: _Arguments | None,
+        own_tags: tuple[str, ...],
     ) -> None:
         """``arguments``: of the function of a call; None for an item of a batch."""
         self._key_template = key_template
         self._tag_templates = tuple(tag_templates)
         self._arguments = arguments
+        self._own_tags = own_tags
 
     def key(self, args: Sequence[object], kwargs: Mapping[str, object]) -> str:
         return self._key_template.render(*self._bound_arguments(args, kwargs))
 
     def tags(self, args: Sequence[object], kwargs: Mapping[str, object]) -> tuple[str, ...]:
         fields = self._bound_arguments(args, kwargs)
-        return tuple(tag.render(*fields) for tag in self._tag_templates)
+        return (*(tag.render(*fields) for tag in self._tag_templates), *self._own_tags)
 
     def key_and_tags(self, args: Sequence[object], kwargs: Mapping[str, object]) -> KeyAndTags:
         fields = self._bound_arguments(args, kwargs)  # bound once for the key and every tag
-        return KeyAndTags(self._key_template.render(*fields), tuple(tag.render(*fields) for tag in self._tag_templates))
+        tags = (*(tag.render(*fields) for tag in self._tag_templates), *self._own_tags)
+        return KeyAndTags(self._key_template.render(*fields), tags)
 
     def _bound_arguments(
         self,
@@ -267,6 +286,23 @@ class KeyPrefix(enum.StrEnum):
     LOCK = "__lock:"  # a lock of Locks
     SLIDING_WINDOW = "__rate:sliding:"
     FIXED_WINDOW = "__rate:fixed:"
+
+
+@final
+@enum.unique
+class OwnTag(enum.StrEnum):
+    # The tags pashe gives every entry besides those of tags=, so invalidate_all is one more
+    # generation and no scan. The values are the format of keys already in backends, as in KeyPrefix.
+    ALL = "__all"  # of every entry of a cache
+    FUNCTION = "__function:"  # of every entry of one function, by its qualified name
+
+
+_OWN: Final = "__"  # what every OwnTag starts with, and no tag of tags= may
+
+
+def function_tag(function: Callable[..., object]) -> str:
+    """The tag every entry of function carries, for its invalidate_all."""
+    return OwnTag.FUNCTION + qualified_name(function)
 
 
 def key_name(function: Callable[..., object]) -> str:

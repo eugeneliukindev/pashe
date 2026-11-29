@@ -18,6 +18,7 @@ from pashe._internal.keys import (
     CallKeys,
     KeyFormat,
     KeyTemplate,
+    OwnTag,
     qualified_name,
 )
 from pashe._internal.sync.backends.backend import Backend
@@ -422,6 +423,26 @@ class Cache:
         """
         validate_item_types("tags", tags, str)
         self._storage.invalidate_tags(tags)
+
+    def invalidate_all(self) -> None:
+        """Make every result and value of the cache a miss at once: one generation in the backend, no scan.
+
+        The entries stay in the backend until their TTL ends; locks and rate limits are not entries
+        and stay as they are.
+
+        Raises:
+            BackendError: the backend failed.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> cache = Cache(MemoryBackend())
+            >>> @cache(ttl=60)
+            ... def get_user(user_id: int) -> dict[str, int]:
+            ...     return {"id": user_id}
+            >>> cache.invalidate_all()
+        """
+        self._storage.invalidate_tags((OwnTag.ALL,))
 
     def invalidates(self, *, tags: list[str] | tuple[str, ...]) -> Decorator:
         """Invalidate tags after every call of a function that writes, as invalidate_tags would.

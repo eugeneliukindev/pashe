@@ -64,6 +64,9 @@ class AsyncBatchCache[K: Hashable, R]:
     async def delete(self, key: str) -> bool:
         return await self._storage.delete(key)
 
+    async def invalidate_tags(self, tags: tuple[str, ...]) -> None:
+        await self._storage.invalidate_tags(tags)
+
     async def _load(  # noqa: WPS231 - one call of the function, then what it gave each item
         self,
         missing: list[_Pending[K]],

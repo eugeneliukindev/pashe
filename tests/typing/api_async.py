@@ -67,18 +67,20 @@ async def check() -> None:
     assert_type(await get_name.refresh(1), str)
     assert_type(await get_name.set("Ann", 1), None)
     assert_type(await get_name.delete(1), bool)
+    assert_type(await get_name.invalidate_all(), None)
     await get_name("1")  # type: ignore[arg-type]  # the arguments of the function, checked
 
     # a bound method takes the arguments after self
     assert_type(await Users().name(1), str)
 
-    # a value is read and set, never called
+    # a slot is read and set, never called
     assert_type(await get_rate.get("EUR"), float | None)
     await get_rate("EUR")  # type: ignore[operator]  # a value loads nothing by itself
 
     # a batch takes the items and answers a dict of each
     assert_type(await get_names([1, 2]), dict[int, str])
     assert_type(await get_names.delete(1), bool)
+    assert_type(await get_names.invalidate_all(), None)
 
     # the locks and the limits keep the signature of what they decorate
     assert_type(await charge(1), str)

@@ -5,6 +5,8 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, Protocol, final, override
 
+from pashe._internal.keys import function_tag
+
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable
 
@@ -98,6 +100,25 @@ class CachedBatchFunction[K: Hashable, R]:
             True
         """
         return self._batch_cache.delete(self._keys.key((item,), {}))
+
+    def invalidate_all(self) -> None:
+        """Make the cached result of every item a miss at once; no scan, the entries go with their TTL.
+
+        Raises:
+            BackendError: the backend failed.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> cache = Cache(MemoryBackend())
+            >>> @cache.batch(ttl=60, key="user:{}")
+            ... def get_users(user_ids: list[int]) -> dict[int, dict[str, int]]:
+            ...     return {user_id: {"id": user_id} for user_id in user_ids if user_id > 0}
+            >>> get_users([1])
+            {1: {'id': 1}}
+            >>> get_users.invalidate_all()
+        """
+        self._batch_cache.invalidate_tags((function_tag(self._function),))
 
     @override
     def __repr__(self) -> str:

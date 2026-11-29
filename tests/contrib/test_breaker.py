@@ -46,14 +46,15 @@ def _down(
     client: Redis,
     error: Exception,
 ) -> list[str]:
-    """Make every GET of client fail with error; return the GETs that reached it."""
+    """Make every GET and MGET of client fail with error; return the keys of those that reached it."""
     reached: list[str] = []
 
-    def get(key: str) -> Never:
-        reached.append(key)
+    def get(*keys: str) -> Never:
+        reached.extend(keys)
         raise error
 
     monkeypatch.setattr(client, "get", get)
+    monkeypatch.setattr(client, "mget", get)
     return reached
 
 
@@ -122,11 +123,11 @@ def test_an_error_redis_answers_tells_it_is_up(client: Redis, monkeypatch: pytes
 
 def test_a_cached_call_answers_from_the_source_while_it_is_open(client: Redis, monkeypatch: pytest.MonkeyPatch) -> None:
     failures: list[Failure] = []
+    _down(monkeypatch, client, redis.ConnectionError("down"))  # before the backend, which keeps the mget of client
     backend = RedisBackend(client, breaker=CircuitBreaker(failure_threshold=1, open_for=10, clock=Clock()))
     cache = Cache(backend, hooks=[RecordingHook(failures=failures)])
     source = Source()
     get_user = cached_function(cache, source, ttl=60)
-    _down(monkeypatch, client, redis.ConnectionError("down"))
     get_user(1)
 
     user = get_user(1)

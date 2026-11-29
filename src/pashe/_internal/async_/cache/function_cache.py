@@ -139,6 +139,9 @@ class AsyncFunctionCache[R]:
         self._changes += 1  # before the delete, as in set
         return await self._storage.delete(key)
 
+    async def invalidate_tags(self, tags: tuple[str, ...]) -> None:
+        await self._storage.invalidate_tags(tags)
+
     def _answer_with(self, key: str, answer: Answer) -> R:
         self._reporter.report(key, answer.status, load_seconds=answer.load_seconds, stale_at=answer.stale_at)
         if answer.status is CacheStatus.NOT_FOUND:

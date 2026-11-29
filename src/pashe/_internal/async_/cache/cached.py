@@ -3,6 +3,8 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, Concatenate, Protocol, Self, final, overload, override
 
+from pashe._internal.keys import function_tag
+
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
@@ -136,6 +138,29 @@ class AsyncCachedSlot[**P, R]:
             (True, False)
         """
         return await self._function_cache.delete(self._bind(args, kwargs)[0])
+
+    async def invalidate_all(self) -> None:
+        """Make every value stored for the function a miss at once, whatever its arguments; no scan.
+
+        The entries stay in the backend until their TTL ends. It reaches the entries every process
+        stored, as it bumps one generation in the backend.
+
+        Raises:
+            BackendError: the backend failed.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> cache = AsyncCache(AsyncMemoryBackend())
+            >>> @cache.slot(ttl=600, key="otp:{email}")
+            ... async def login_code(email: str) -> str:
+            ...     raise NotImplementedError  # the function of a slot never runs
+            >>> await login_code.set("482913", "ada@example.com")
+            >>> await login_code.invalidate_all()
+            >>> await login_code.get("ada@example.com") is None
+            True
+        """
+        await self._function_cache.invalidate_tags((function_tag(self._function),))
 
     @override
     def __repr__(self) -> str:

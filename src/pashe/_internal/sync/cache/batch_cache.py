@@ -66,6 +66,9 @@ class BatchCache[K: Hashable, R]:
     def delete(self, key: str) -> bool:
         return self._storage.delete(key)
 
+    def invalidate_tags(self, tags: tuple[str, ...]) -> None:
+        self._storage.invalidate_tags(tags)
+
     def _load(  # noqa: WPS231 - one call of the function, then what it gave each item
         self,
         missing: list[_Pending[K]],

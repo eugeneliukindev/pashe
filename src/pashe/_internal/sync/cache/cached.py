@@ -5,6 +5,8 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, Concatenate, Protocol, Self, final, overload, override
 
+from pashe._internal.keys import function_tag
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
@@ -138,6 +140,29 @@ class CachedSlot[**P, R]:
             (True, False)
         """
         return self._function_cache.delete(self._bind(args, kwargs)[0])
+
+    def invalidate_all(self) -> None:
+        """Make every value stored for the function a miss at once, whatever its arguments; no scan.
+
+        The entries stay in the backend until their TTL ends. It reaches the entries every process
+        stored, as it bumps one generation in the backend.
+
+        Raises:
+            BackendError: the backend failed.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> cache = Cache(MemoryBackend())
+            >>> @cache.slot(ttl=600, key="otp:{email}")
+            ... def login_code(email: str) -> str:
+            ...     raise NotImplementedError  # the function of a slot never runs
+            >>> login_code.set("482913", "ada@example.com")
+            >>> login_code.invalidate_all()
+            >>> login_code.get("ada@example.com") is None
+            True
+        """
+        self._function_cache.invalidate_tags((function_tag(self._function),))
 
     @override
     def __repr__(self) -> str:

@@ -38,7 +38,7 @@ that lives in the cache works only in its own process. See
 | expire | what an entry does when its `ttl` ends: it turns stale, or a miss when no window of `Stale` keeps it |
 | stale window | how long past its `ttl` a stale result is still returned, one for each case of `Stale` |
 | tag | a name for a group of results; `invalidate_tags` turns them all into misses at once |
-| invalidate | make results misses at once, so the next calls load; the entries stay in the backend until their TTL ends: `invalidate_tags` |
+| invalidate | make results misses at once, so the next calls load; the entries stay in the backend until their TTL ends: `invalidate_tags`, `invalidate_all` |
 | delete | remove an entry from the backend now, so it takes no more space: `delete` of a cached function |
 | slot | a place in the cache made by `@cache.slot`, found by the arguments of a function that never runs |
 | value | what a slot keeps: data your code writes and no function loads; what a function returns is a result |

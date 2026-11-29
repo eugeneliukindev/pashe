@@ -8,17 +8,18 @@ scripts that run in one round trip. pashe's tests count these calls, so the tabl
 
 | Call | Calls to the backend | Round trips |
 | --- | --- | --- |
-| a hit, no tags | `GET` | 1 |
-| a hit with tags | one `MGET` of the entry and its tags' counters | 1 |
-| a miss, no tags | `GET`, then `SET` after the load | 2 |
-| a miss with tags | `MGET`, then `SET`; for each new tag, a `SET NX` of its counter | 2, and 1 per new tag |
-| a miss under `Stampede(lock_for=...)` | `GET`, `SET NX` of the lock, `GET` once it holds the lock, `SET`, the release | 5 |
-| a stale result under `Stale(while_revalidate=...)` | `GET`; in the background, `SET NX` of the lock, `SET`, the release | 1 for the call, 3 in the background |
-| `get`, `set` or `delete` of a result | `GET`, `SET` or `DEL` | 1 |
-| a call inside `no_cache()` | `MGET` of its tags' counters, if it has tags, then `SET` | 1 or 2 |
+| a hit | one `MGET` of the entry and its tags' counters | 1 |
+| a miss | `MGET`, then `SET` after the load; for each new tag, a `SET NX` of its counter | 2, and 1 per new tag |
+| a miss under `Stampede(lock_for=...)` | `MGET`, `SET NX` of the lock, `MGET` once it holds the lock, `SET`, the release | 5 |
+| a stale result under `Stale(while_revalidate=...)` | `MGET`; in the background, `SET NX` of the lock, `SET`, the release | 1 for the call, 3 in the background |
+| `get` or `delete` of a result | `MGET` or `DEL` | 1 |
+| `set` of a result | `MGET` of its tags' counters, then `SET` | 2 |
+| a call inside `no_cache()` | `MGET` of its tags' counters, then `SET` | 2 |
 
-A lookup costs one round trip, with or without tags: the tags' counters come in the same `MGET`
-as the entry.
+A lookup costs one round trip, with or without tags of yours: the tags' counters come in the same
+`MGET` as the entry. Every entry has two tags even with no `tags=`: those of its function and of
+the cache, which `invalidate_all` counts on. Their counters are new only on the first miss of a
+function, and of the cache.
 
 A load that waits under `lock_for` checks the lock again after 10 ms. Then it waits twice as long
 each time, up to half a second or a tenth of the lock's TTL.
@@ -31,6 +32,7 @@ call per node, all at once, and a batch's `set_many` as one pipeline per node.
 | Call | Round trips |
 | --- | --- |
 | `invalidate_tags` | 2 per tag: `SET NX` of the counter, then `INCRBY` |
+| `invalidate_all`, of a function or of the cache | 2, as one tag |
 | a batch | one `MGET` of every item and their tags' counters, then one `SET` per loaded item, in one pipeline |
 
 ## Locks and rate limits

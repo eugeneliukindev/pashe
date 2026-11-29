@@ -138,7 +138,9 @@ async def test_a_negative_ttl_from_the_result_is_not_stored_and_reported(new_pro
 
 async def test_a_result_too_large_for_the_backend_answers_and_is_reported(side: Side) -> None:
     failures: list[Failure] = []
-    cache = side.new_cache(side.memory(max_bytes=8), hooks=[RecordingHook(failures=failures)])  # under any entry
+    cache = side.new_cache(
+        side.memory(max_bytes=110), hooks=[RecordingHook(failures=failures)]
+    )  # over a tag counter, under any entry
     get_user = cached_function(cache, Source(), ttl=60)
 
     assert await call(get_user, 1) == {"id": 1, "version": 1}
@@ -201,7 +203,7 @@ async def test_a_refresh_the_policy_does_not_store_drops_the_old_result(new_proc
     assert source.calls == 3
 
 
-async def test_invalidate_drops_the_result(new_process_cache: NewCache) -> None:
+async def test_delete_drops_the_result(new_process_cache: NewCache) -> None:
     cache = new_process_cache()
     source = Source()
     get_user = cached_function(cache, source, ttl=60)
@@ -214,13 +216,47 @@ async def test_invalidate_drops_the_result(new_process_cache: NewCache) -> None:
     assert source.calls == 2
 
 
-async def test_invalidate_of_a_missing_result_answers_false(new_process_cache: NewCache) -> None:
+async def test_delete_of_a_missing_result_answers_false(new_process_cache: NewCache) -> None:
     cache = new_process_cache()
     get_user = cached_function(cache, Source(), ttl=60)
 
     removed = await call(get_user.delete, 1)
 
     assert not removed
+
+
+async def test_invalidate_all_of_a_function_makes_every_result_load_again(new_process_cache: NewCache) -> None:
+    cache = new_process_cache()
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60)
+    await call(get_user, 1)
+    await call(get_user, 2)
+
+    await call(get_user.invalidate_all)
+    await call(get_user, 1)
+    await call(get_user, 2)
+
+    assert source.calls == 4
+
+
+async def test_invalidate_all_of_a_cache_makes_every_result_load_again(new_process_cache: NewCache) -> None:
+    cache = new_process_cache()
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"])
+    await call(get_user, 1)
+
+    await call(cache.invalidate_all)
+    await call(get_user, 1)
+    await call(get_user, 1)
+
+    assert source.calls == 2
+
+
+def test_a_tag_that_starts_as_a_tag_of_pashe_is_refused(side: Side) -> None:
+    cache = side.new_cache(side.memory())
+
+    with pytest.raises(InvalidOptionsError, match="starts with '__'"):
+        cache(ttl=60, tags=["__all"])
 
 
 # Tags
@@ -1322,6 +1358,17 @@ async def test_a_batch_loads_only_the_missing_items(new_process_cache: NewCache)
 
     assert items == {1: 10, 2: 20}
     assert asked == [[1, 2], [3]]
+
+
+async def test_invalidate_all_of_a_batch_makes_every_item_load_again(new_process_cache: NewCache) -> None:
+    asked: list[list[int]] = []
+    get_items = batch_function(new_process_cache(), asked)
+    await call(get_items, [1, 2])
+
+    await call(get_items.invalidate_all)
+    await call(get_items, [1, 2])
+
+    assert asked == [[1, 2], [1, 2]]
 
 
 async def test_a_batch_answers_from_the_fallback_while_the_backend_fails(side: Side) -> None:
