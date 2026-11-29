@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import itertools
 import math
 import threading
 import time
-from collections import OrderedDict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final, override
 
@@ -18,7 +16,11 @@ if TYPE_CHECKING:
 
 
 class AsyncMemoryBackend(AsyncScanningBackend):
-    """A backend in memory: an LRU with a TTL per entry, safe for threads.
+    """A backend in memory, with a TTL per entry, safe for threads; past its limits it evicts by SIEVE.
+
+    SIEVE (Zhang et al., NSDI 2024) keeps entries in the order they came, and a hit only marks one
+    as read: no entry moves. A hand walks from the oldest, spares a read entry once, and evicts the
+    first unread one, so an entry read once and never again goes soon, and one read often stays.
 
     Only the caches over this object see its entries. Expired entries are never returned; they are dropped
     when read or evicted, there is no background purge.
@@ -29,7 +31,17 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         >>> cache = AsyncCache(AsyncMemoryBackend(max_entries=10_000, max_bytes=64 * 1024 * 1024))
     """
 
-    __slots__ = ("_clock", "_entries", "_lock", "_max_bytes", "_max_entries", "_used_bytes")
+    __slots__ = (
+        "_clock",
+        "_entries",
+        "_hand",
+        "_lock",
+        "_max_bytes",
+        "_max_entries",
+        "_newest",
+        "_oldest",
+        "_used_bytes",
+    )
 
     def __init__(
         self,
@@ -41,8 +53,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         """Create an empty backend.
 
         Args:
-            max_entries: the most entries it keeps; the least recently used one is evicted
-                past it.
+            max_entries: the most entries it keeps; past it one is evicted by SIEVE.
             max_bytes: the most bytes keys and values may take together, Python overhead not
                 counted; None means no limit.
             clock: seconds of a monotonic clock, for tests.
@@ -67,7 +78,12 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         self._clock = clock
 
         self._lock = threading.Lock()
-        self._entries: OrderedDict[str, _Entry] = OrderedDict()  # the last is the most recently used
+        # The entries in the order they came, linked by their keys from the oldest to the newest; the
+        # hand of SIEVE is the next one it looks at, None for the oldest.
+        self._entries: dict[str, _Entry] = {}
+        self._oldest: str | None = None
+        self._newest: str | None = None
+        self._hand: str | None = None
         self._used_bytes = 0  # bytes of all keys and values
 
     @property
@@ -292,6 +308,9 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         """
         with self._lock:
             self._entries.clear()
+            self._oldest = None
+            self._newest = None
+            self._hand = None
             self._used_bytes = 0
 
     @override
@@ -313,7 +332,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         if _is_expired(entry, self._clock()):
             self._remove(key)
             return None
-        self._entries.move_to_end(key)
+        entry.read = True
         return entry
 
     def _put(
@@ -331,27 +350,54 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         if self._max_bytes is not None and size > self._max_bytes:
             raise ValueTooLargeError(size, self._max_bytes)
 
-        self._entries[key] = _Entry(value, expires_at, pinned)
+        self._entries[key] = _Entry(value, expires_at, pinned, older=self._newest)
+        if self._newest is None:
+            self._oldest = key
+        else:
+            self._entries[self._newest].newer = key
+        self._newest = key
         self._used_bytes += size
         self._evict()
 
     def _evict(self) -> None:
-        """Evict the least recently used entries until the limits hold.
+        """Evict by SIEVE until the limits hold; the newest entry always fits.
 
-        A live lock or counter goes only once nothing else is left.
+        A live lock or counter is spared as a read entry is, and goes only once nothing else is left.
         """
-        # shortcut: scans past the live locks and counters at the old end, fine while they are few; keep them apart if not
+        # shortcut: walks past the live locks and counters each time, fine while they are few; keep them apart if not
         now = self._clock()
         while len(self._entries) > self._max_entries or (
             self._max_bytes is not None and self._used_bytes > self._max_bytes
         ):
-            older = itertools.islice(self._entries.items(), len(self._entries) - 1)  # the newest one always fits
-            evictable = (key for key, entry in older if not entry.pinned or _is_expired(entry, now))
-            self._remove(next(evictable, next(iter(self._entries))))
+            victim = self._victim(now)
+            self._hand = victim  # removed, it moves on to the next newer one
+            self._remove(victim)
+
+    def _victim(self, now: float) -> str:
+        """The entry the hand stops at: the first one not read since it passed, nor live state."""
+        key = self._oldest if self._hand is None else self._hand
+        for _ in range(2 * len(self._entries)):  # two rounds clear every mark: then only state is left
+            entry = self._entries[key]  # type: ignore[index]  # a key of the list: it links only those
+            spared = entry.read or (entry.pinned and not _is_expired(entry, now))
+            if key != self._newest and not spared:
+                return key  # type: ignore[return-value]  # as above
+            entry.read = False
+            key = self._oldest if entry.newer is None else entry.newer
+        return self._oldest  # type: ignore[return-value]  # more entries than the limit: one at least
 
     def _remove(self, key: str) -> None:
         entry = self._entries.pop(key)
         self._used_bytes -= _size(key, entry.value)
+        if self._hand == key:  # SIEVE goes on from the next newer one
+            self._hand = entry.newer
+        if entry.older is None:
+            self._oldest = entry.newer
+        else:
+            self._entries[entry.older].newer = entry.newer
+        if entry.newer is None:
+            self._newest = entry.older
+        else:
+            self._entries[entry.newer].older = entry.older
 
     def _value(self, key: str) -> bytes | None:
         entry = self._live(key)
@@ -367,6 +413,9 @@ class _Entry:
     value: bytes
     expires_at: float | None  # a reading of the clock; None means no expiry
     pinned: bool = False  # set_if_absent or incr with a TTL: state, not a copy, so it is evicted last
+    read: bool = False  # read since SIEVE last passed it
+    older: str | None = None  # the key of the entry that came before it
+    newer: str | None = None  # the key of the entry that came after it
 
 
 def _is_expired(entry: _Entry, now: float) -> bool:

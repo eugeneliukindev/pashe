@@ -174,3 +174,26 @@ def test_a_bus_waits_longer_while_redis_keeps_failing_and_starts_over_after_a_ca
     assert max(waits) <= 30
     assert waits[-1] >= 15  # it grew to the longest, jitter applied
     assert after_calm <= 1
+
+
+_OPERATIONS = strategies.lists(
+    strategies.tuples(strategies.sampled_from(["set", "get", "delete", "lock"]), strategies.sampled_from("abcdef")),
+    max_size=60,
+)
+
+
+@given(_OPERATIONS)
+def test_a_memory_backend_keeps_its_limit_and_the_entry_set_last(operations: list[tuple[str, str]]) -> None:
+    backend = MemoryBackend(max_entries=3)
+    for operation, key in operations:
+        match operation:
+            case "set":
+                backend.set(key, key.encode())
+                assert backend.get(key) == key.encode()  # the newest entry always fits
+            case "get":
+                backend.get(key)
+            case "delete":
+                backend.delete(key)
+            case _:
+                backend.set_if_absent(key, b"owner", ttl=10)
+        assert sum(value is not None for value in backend.get_many(list("abcdef"))) <= 3

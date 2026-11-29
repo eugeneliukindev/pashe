@@ -37,13 +37,22 @@ def test_clear_removes_every_entry() -> None:
     assert backend.get("c") == b"3"
 
 
-def test_evicts_least_recently_used() -> None:
+def test_evicts_an_entry_read_since_the_hand_passed_it_last() -> None:
     backend = MemoryBackend(max_entries=2)
     backend.set("a", b"1")
     backend.set("b", b"2")
     backend.get("a")
     backend.set("c", b"3")
     assert backend.get_many(["a", "b", "c"]) == [b"1", None, b"3"]
+
+
+def test_sieve_keeps_an_entry_read_before_the_ones_read_never() -> None:
+    backend = MemoryBackend(max_entries=3)
+    backend.set("hot", b"1")
+    backend.get("hot")  # read once, long before the others came: an LRU would evict it first
+    for key in ("b", "c", "d", "e"):
+        backend.set(key, b"1")
+    assert backend.get_many(["hot", "b", "c", "d", "e"]) == [b"1", None, None, b"1", b"1"]
 
 
 def test_max_bytes() -> None:
