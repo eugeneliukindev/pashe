@@ -93,6 +93,54 @@ whatever else the response holds.
     `cacheability="public"` only when responses are the same for everyone. Then shared caches
     and proxies keep them too.
 
+## Stale windows
+
+A result with [`Stale`](../stale.md) windows tells them too, as RFC 5861 names them. A function
+with `stale=Stale(while_revalidate=30, if_error=600)` gets
+`cache-control: private, max-age=59, stale-while-revalidate=30, stale-if-error=600`. A response of
+several results takes the shortest window of each kind, and a window under a second is left out.
+
+## Behind a CDN
+
+A CDN that keeps a response for its TTL serves it after the data changed. Purge it by the same
+tags the cache invalidates, and keep the client from holding its own copy, so a purge reaches it at
+once:
+
+```python
+app.add_middleware(
+    CacheHeadersMiddleware,
+    hook=hook,
+    cacheability="public",
+    shared_cache=SharedCache.CDN_CACHE_CONTROL,
+    tag_header=TagHeader.CACHE_TAG,
+)
+```
+
+```console
+cache-control: no-cache
+cdn-cache-control: max-age=59, stale-while-revalidate=30
+cache-tag: product:1,products
+cache-status: pashe; hit; ttl=59
+```
+
+| [`shared_cache`][pashe.asgi.CacheHeadersMiddleware(shared_cache)] | Who reads it |
+| --- | --- |
+| `SharedCache.CACHE_CONTROL`, the default | one `Cache-Control` for the client and every shared cache |
+| `SharedCache.CDN_CACHE_CONTROL` | `CDN-Cache-Control` of RFC 9213: Cloudflare, Akamai |
+| `SharedCache.SURROGATE_CONTROL` | `Surrogate-Control`: Fastly, Varnish |
+
+| [`tag_header`][pashe.asgi.CacheHeadersMiddleware(tag_header)] | Header | Tags apart by |
+| --- | --- | --- |
+| `TagHeader.SURROGATE_KEY` | `Surrogate-Key`, of Fastly | spaces |
+| `TagHeader.CACHE_TAG` | `Cache-Tag`, of Cloudflare | commas |
+| `TagHeader.EDGE_CACHE_TAG` | `Edge-Cache-Tag`, of Akamai | commas |
+| `TagHeader.XKEY` | `xkey`, of the Varnish module | spaces |
+
+The tags are those of the cached calls, as `invalidate_tags` takes them. A tag the header can't
+name, such as one with a space or a comma, or more tags than 16 KB, keeps the response from every
+shared cache: a CDN could never purge it. pashe sends no purge itself; call your CDN's purge API
+with the tags after you invalidate them.
+
 ## A request that asks for fresh data
 
 A browser on a hard reload, or `curl -H 'Cache-Control: no-cache'`, asks to skip every stored

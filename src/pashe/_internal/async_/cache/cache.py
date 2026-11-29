@@ -686,7 +686,7 @@ class AsyncCache:
         entry_format = EntryFormat(
             policy, value_type, codec=self._codec, compressor=self._compressor, hooks=self._hooks
         )
-        reporter = CallReporter(name, hooks=self._hooks, clock=self._clock)
+        reporter = CallReporter(name, policy.stale, hooks=self._hooks, clock=self._clock)
         return entry_format, reporter
 
     async def _invalidate_after_write(self, tags: tuple[str, ...]) -> None:

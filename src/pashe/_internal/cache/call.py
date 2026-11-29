@@ -5,6 +5,7 @@ import contextvars
 import time
 from typing import TYPE_CHECKING, Final, NamedTuple, Self, final
 
+from pashe._internal.keys import OWN
 from pashe.hooks import CacheStatus, Hook, Outcome
 
 if TYPE_CHECKING:
@@ -12,6 +13,7 @@ if TYPE_CHECKING:
     from types import TracebackType
 
     from pashe._internal.cache.entry import Stored
+    from pashe.options import Stale
 
 
 _NO_CACHE: Final = contextvars.ContextVar("pashe_no_cache", default=False)
@@ -87,29 +89,43 @@ class Answer(NamedTuple):
 @final
 class CallReporter:
     # tells the hooks how every call of one cached function was answered
-    __slots__ = ("_clock", "_function_name", "_hooks")
+    __slots__ = ("_clock", "_function_name", "_hooks", "_stale")
 
     def __init__(
         self,
         function_name: str,
+        stale: Stale,
         *,
         hooks: Hook,
         clock: Callable[[], float],
     ) -> None:
         self._function_name = function_name  # qualified
+        self._stale = stale
         self._hooks = hooks
         self._clock = clock
 
     def report(
         self,
         key: str,
+        tags: tuple[str, ...],
         status: CacheStatus,
         *,
         load_seconds: float = 0,
         stale_at: float | None = None,
     ) -> None:
+        """``tags``: as stored, with the own tags of pashe, which an Outcome leaves out."""
         left = None if stale_at is None else stale_at - self._clock()
-        self._hooks.on_call(Outcome(self._function_name, key, status, load_seconds, left))
+        outcome = Outcome(
+            self._function_name,
+            key,
+            status,
+            load_seconds,
+            left,
+            tags=tuple(tag for tag in tags if not tag.startswith(OWN)),
+            stale_while_revalidate_seconds=self._stale.while_revalidate,
+            stale_if_error_seconds=self._stale.if_error,
+        )
+        self._hooks.on_call(outcome)
 
 
 @final

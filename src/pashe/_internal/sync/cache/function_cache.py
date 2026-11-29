@@ -91,9 +91,9 @@ class FunctionCache[R]:
             else:
                 answer = self._serve(call, load)
         except Exception:
-            self._reporter.report(key, CacheStatus.MISS, load_seconds=call.stopwatch.seconds)
+            self._reporter.report(key, tags, CacheStatus.MISS, load_seconds=call.stopwatch.seconds)
             raise
-        return self._answer_with(key, answer)
+        return self._answer_with(key, tags, answer)
 
     def refresh(
         self,
@@ -116,13 +116,13 @@ class FunctionCache[R]:
     def get(self, key: str, tags: tuple[str, ...]) -> R | None:
         """The fresh result alone, loading nothing: a failing backend raises, as there is no load to answer with."""
         if in_no_cache():
-            self._reporter.report(key, CacheStatus.MISS)
+            self._reporter.report(key, tags, CacheStatus.MISS)
             return None
         answer = self._policy.answer_for(self._entry_format.decode(self._storage.get(key, tags)))
         if answer is None or answer.status is CacheStatus.STALE_WHILE_REVALIDATE:
-            self._reporter.report(key, CacheStatus.MISS)
+            self._reporter.report(key, tags, CacheStatus.MISS)
             return None
-        return self._answer_with(key, answer)
+        return self._answer_with(key, tags, answer)
 
     def set(
         self,
@@ -144,8 +144,13 @@ class FunctionCache[R]:
     def invalidate_tags(self, tags: tuple[str, ...]) -> None:
         self._storage.invalidate_tags(tags)
 
-    def _answer_with(self, key: str, answer: Answer) -> R:
-        self._reporter.report(key, answer.status, load_seconds=answer.load_seconds, stale_at=answer.stale_at)
+    def _answer_with(
+        self,
+        key: str,
+        tags: tuple[str, ...],
+        answer: Answer,
+    ) -> R:
+        self._reporter.report(key, tags, answer.status, load_seconds=answer.load_seconds, stale_at=answer.stale_at)
         if answer.status is CacheStatus.NOT_FOUND:
             raise NotFoundError(key)  # kept by an earlier call, as Negative says
         return answer.result  # type: ignore[return-value]  # decoded as the return type

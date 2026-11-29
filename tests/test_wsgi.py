@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from wsgiref.util import setup_testing_defaults
 from wsgiref.validate import validator
 
@@ -13,7 +13,9 @@ import pytest
 import pashe
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware
+from pashe.errors import InvalidOptionsError
+from pashe.options import Stale
+from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware, SharedCache, TagHeader
 from tests.harness.helpers import Source
 
 if TYPE_CHECKING:
@@ -226,3 +228,58 @@ def test_a_streamed_body_loads_past_the_stored_results_to_its_end() -> None:
     _get(CacheHeadersMiddleware(stream, hook=headers, honor_no_cache=lambda _environ: True), CACHE_CONTROL="no-cache")
 
     assert source.calls == 3  # the first call, and both chunks of the request with no-cache
+
+
+def _tagged_client(
+    clock: Clock,
+    tag: str,
+    **options: Any,
+) -> httpx.Client:
+    """A client of an application whose response is one cached call, tagged tag, with stale windows."""
+    headers = CacheHeadersHook()
+    cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
+
+    @cache(ttl=60, key="user:1", tags=[tag], stale=Stale(while_revalidate=30, if_error=600))
+    def get_user() -> dict[str, int]:
+        return {"id": 1}
+
+    def application(environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:  # noqa: ARG001 - a WSGI application takes it
+        body = json.dumps(get_user()).encode()
+        start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
+        return [body]
+
+    middleware = CacheHeadersMiddleware(application, hook=headers, cacheability="public", **options)
+    return httpx.Client(transport=httpx.WSGITransport(app=middleware), base_url="http://test")
+
+
+def test_a_response_tells_the_stale_windows_of_its_results(clock: Clock) -> None:
+    with _tagged_client(clock, "user:1") as client:
+        response = client.get("/")
+
+    assert response.headers["cache-control"] == "public, max-age=60, stale-while-revalidate=30, stale-if-error=600"
+
+
+@pytest.mark.parametrize(
+    ("shared_cache", "header"),
+    [(SharedCache.CDN_CACHE_CONTROL, "cdn-cache-control"), (SharedCache.SURROGATE_CONTROL, "surrogate-control")],
+)
+def test_a_cdn_header_keeps_the_freshness_from_the_client(clock: Clock, shared_cache: SharedCache, header: str) -> None:
+    with _tagged_client(clock, "user:1", shared_cache=shared_cache, tag_header=TagHeader.CACHE_TAG) as client:
+        response = client.get("/")
+
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.headers[header] == "max-age=60, stale-while-revalidate=30, stale-if-error=600"
+    assert response.headers["cache-tag"] == "user:1"
+
+
+def test_a_tag_the_header_cannot_name_keeps_the_response_from_shared_caches(clock: Clock) -> None:
+    with _tagged_client(clock, "user 1", tag_header=TagHeader.SURROGATE_KEY) as client:
+        response = client.get("/")
+
+    assert response.headers["cache-control"].startswith("private, ")
+    assert "surrogate-key" not in response.headers
+
+
+def test_a_cdn_header_of_a_private_response_is_refused() -> None:
+    with pytest.raises(InvalidOptionsError, match='cacheability must be "public"'):
+        CacheHeadersMiddleware(lambda *_: [], hook=CacheHeadersHook(), shared_cache=SharedCache.CDN_CACHE_CONTROL)

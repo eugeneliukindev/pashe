@@ -17,13 +17,15 @@ from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.cache.call import no_cache
 from pashe._internal.checks import FUNCTION, validate_type
-from pashe._internal.web.headers import (
+from pashe._internal.web.headers import (  # noqa: WPS235 - the headers of caching are one module, read whole
     Cacheability,
     Header,
     Headers,
+    SharedCache,
+    TagHeader,
     add_cache_headers,
     is_cacheable,
-    parse_cacheability,
+    parse_header_policy,
     parse_if_none_match,
     reloads,
 )
@@ -36,7 +38,7 @@ if TYPE_CHECKING:
     from _typeshed import OptExcInfo
 
 
-__all__ = ["CacheHeadersHook", "CacheHeadersMiddleware"]
+__all__ = ["CacheHeadersHook", "CacheHeadersMiddleware", "SharedCache", "TagHeader"]
 
 # WSGI hands a request header as HTTP_ and its name in upper case, dashes turned into underscores.
 _IF_NONE_MATCH: Final = "HTTP_IF_NONE_MATCH"
@@ -59,7 +61,7 @@ class CacheHeadersMiddleware:
         >>> application = CacheHeadersMiddleware(application, hook=CacheHeadersHook())
     """
 
-    __slots__ = ("_app", "_cacheability", "_honor_no_cache", "_hook")
+    __slots__ = ("_app", "_header_policy", "_honor_no_cache", "_hook")
 
     def __init__(
         self,
@@ -68,6 +70,8 @@ class CacheHeadersMiddleware:
         *,
         hook: CacheHeadersHook,
         cacheability: Cacheability = "private",
+        shared_cache: SharedCache = SharedCache.CACHE_CONTROL,
+        tag_header: TagHeader | None = None,
         honor_no_cache: Callable[[WSGIEnvironment], bool] | None = None,
     ) -> None:
         """Wrap app.
@@ -77,6 +81,11 @@ class CacheHeadersMiddleware:
             hook: the hook of the caches the application calls, which records their calls.
             cacheability: who may keep a response: "private", the client only, as cached data may
                 belong to one user; "public" lets shared caches keep it too.
+            shared_cache: which header tells a shared cache how long to keep a response; a CDN
+                header needs cacheability "public", and the client then asks again each time.
+            tag_header: the header that names the tags of the cached calls, so a CDN purges
+                the responses of a tag; None names none. A response whose tags it cannot name,
+                such as a tag with a space, is kept by no shared cache.
             honor_no_cache: given the environment of a request with ``Cache-Control: no-cache``,
                 whether it may load past the stored results, which then store what it loaded, as
                 in pashe.no_cache; none may by default. Any client can send the header, and every
@@ -84,14 +93,15 @@ class CacheHeadersMiddleware:
 
         Raises:
             TypeError: app is not an application, or hook not a CacheHeadersHook.
-            InvalidOptionsError: cacheability is neither "private" nor "public".
+            InvalidOptionsError: cacheability is neither "private" nor "public", or a CDN header
+                is asked with "private".
         """
         validate_type("app", app, FUNCTION)
         validate_type("hook", hook, CacheHeadersHook)
         validate_type("honor_no_cache", honor_no_cache, FUNCTION | None)
 
         self._app = app
-        self._cacheability: Cacheability = parse_cacheability(cacheability)
+        self._header_policy = parse_header_policy(cacheability, shared_cache, tag_header)
         self._hook = hook
         self._honor_no_cache = honor_no_cache
 
@@ -136,7 +146,7 @@ class CacheHeadersMiddleware:
                 body,
                 client_etags=parse_if_none_match(environ.get(_IF_NONE_MATCH)),
                 outcomes=outcomes,
-                cacheability=self._cacheability,
+                header_policy=self._header_policy,
                 reload=reload,
             )
         start_response(f"{code} {HTTPStatus(code).phrase}", headers, started.exc_info)

@@ -161,6 +161,11 @@ class Outcome:
         load_seconds: seconds the function ran for this call; 0 when it did not run.
         fresh_seconds_left: seconds the result of the call stays fresh from the call, negative for a
             stale answer; None when no result is stored.
+        tags: the tags of the call, as invalidate_tags takes them, such as ``("user:1",)``.
+        stale_while_revalidate_seconds: Stale.while_revalidate of the function: how long past its
+            TTL its result still answers while it reloads.
+        stale_if_error_seconds: Stale.if_error of the function: how long past its TTL its result
+            still answers when a load fails.
 
     Examples:
         >>> from pashe import Cache
@@ -185,6 +190,9 @@ class Outcome:
     status: CacheStatus
     load_seconds: float
     fresh_seconds_left: float | None
+    tags: tuple[str, ...] = ()
+    stale_while_revalidate_seconds: float = 0
+    stale_if_error_seconds: float = 0
 
 
 @enum.unique

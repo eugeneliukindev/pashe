@@ -9,6 +9,10 @@ The middlewares of HTTP caching and of rate limits; they need no extra.
 
 ::: pashe.asgi.CacheHeadersMiddleware
 
+::: pashe.asgi.SharedCache
+
+::: pashe.asgi.TagHeader
+
 ::: pashe.asgi.RateLimitMiddleware
 
 ::: pashe.asgi.CacheHeadersHook

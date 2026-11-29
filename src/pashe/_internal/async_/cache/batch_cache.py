@@ -47,12 +47,12 @@ class AsyncBatchCache[K: Hashable, R]:
         no_cache = in_no_cache()  # no entry answers: every item loads, and is kept for the calls after it
         batch: list[_Pending[K]] = []
         for item, lookup in zip(keys_and_tags, lookups, strict=True):
-            pending = _Pending(item, lookup)
+            pending = _Pending(item, lookup, keys_and_tags[item].tags)
             stored = None if no_cache else self._entry_format.decode(lookup)
             answer = self._policy.answer_for(stored, fresh_status=lookup.fresh_status)
             if answer is not None and answer.status is not CacheStatus.NOT_FOUND:  # a batch keeps no "not found"
                 pending.answer(answer.result)
-                self._reporter.report(lookup.key, answer.status, stale_at=answer.stale_at)
+                self._reporter.report(lookup.key, pending.tags, answer.status, stale_at=answer.stale_at)
             elif stored is not None and not stored.entry.negative:
                 pending.stored = stored
             batch.append(pending)
@@ -93,13 +93,14 @@ class AsyncBatchCache[K: Hashable, R]:
         for pending in missing:
             key = pending.lookup.key
             if pending.item not in loaded:  # the function left it out: absent from the result, not kept
-                self._reporter.report(key, CacheStatus.MISS, load_seconds=stopwatch.seconds)
+                self._reporter.report(key, pending.tags, CacheStatus.MISS, load_seconds=stopwatch.seconds)
                 continue
             result = loaded[pending.item]
             stored = self._entry_format.encode_loaded(result, load_seconds=stopwatch.seconds, key=key)
             pending.answer(result)
             self._reporter.report(
                 key,
+                pending.tags,
                 CacheStatus.MISS,
                 load_seconds=stopwatch.seconds,
                 stale_at=None if stored is None else stored.entry.stale_at,
@@ -134,7 +135,9 @@ class AsyncBatchCache[K: Hashable, R]:
         self._hooks.on_error(Failure(Operation.LOAD, "", error))
         for pending, stale in zip(missing, answers, strict=True):
             pending.answer(stale.result)
-            self._reporter.report(pending.lookup.key, stale.status, load_seconds=load_seconds, stale_at=stale.stale_at)
+            self._reporter.report(
+                pending.lookup.key, pending.tags, stale.status, load_seconds=load_seconds, stale_at=stale.stale_at
+            )
         return True
 
 
@@ -147,6 +150,7 @@ class _Pending[K: Hashable]:
     # an item of a batch call and what the call learns of it, from the read to the keep
     item: K
     lookup: Lookup  # what the read found under its key, and where a load keeps it
+    tags: tuple[str, ...]
     answered: bool = False
     result: object = None  # decoded as the type of the results, once answered
     stored: Stored | None = None  # what the backend kept past its TTL: it may answer if the load fails
