@@ -33,6 +33,7 @@ call per node, all at once, and a batch's `set_many` as one pipeline per node.
 | --- | --- |
 | `invalidate_tags` | 2 per tag: `SET NX` of the counter, then `INCRBY` |
 | `invalidate_all`, of a function or of the cache | 2, as one tag |
+| `delete_all` | one `SCAN` per 1000 keys of the backend, and one `UNLINK` per 1000 keys it removes |
 | a batch | one `MGET` of every item and their tags' counters, then one `SET` per loaded item, in one pipeline |
 
 ## Locks and rate limits

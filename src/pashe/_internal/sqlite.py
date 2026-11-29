@@ -10,10 +10,10 @@ import threading
 import time
 from typing import TYPE_CHECKING, Final, final, override
 
-from pashe._internal.async_.backends.backend import AsyncBackend
+from pashe._internal.async_.backends.backend import AsyncScanningBackend
 from pashe._internal.checks import FUNCTION, parse_seconds, validate_type
 from pashe._internal.counters import parse_counter, validate_int64
-from pashe._internal.sync.backends.backend import Backend
+from pashe._internal.sync.backends.backend import ScanningBackend
 from pashe.errors import BackendError
 
 if TYPE_CHECKING:
@@ -70,6 +70,10 @@ _DELETE: Final = "DELETE FROM pashe_entries WHERE key = ? AND (expires_at IS NUL
 _DELETE_IF_EQUALS: Final = (
     "DELETE FROM pashe_entries WHERE key = ? AND (expires_at IS NULL OR expires_at > ?) AND value = ?"
 )
+_DELETE_STARTING_WITH: Final = (  # an empty sparing spares nothing: every key starts with ""
+    "DELETE FROM pashe_entries WHERE substr(key, 1, ?) = ? AND (? = '' OR substr(key, 1, ?) != ?)"
+    " AND (expires_at IS NULL OR expires_at > ?)"
+)
 _EXPIRE: Final = "UPDATE pashe_entries SET expires_at = ? WHERE key = ? AND (expires_at IS NULL OR expires_at > ?)"
 _EXPIRE_IF_EQUALS: Final = (
     "UPDATE pashe_entries SET expires_at = ? WHERE key = ? AND (expires_at IS NULL OR expires_at > ?) AND value = ?"
@@ -77,7 +81,7 @@ _EXPIRE_IF_EQUALS: Final = (
 
 
 @final
-class SQLiteBackend(Backend):
+class SQLiteBackend(ScanningBackend):
     """A backend in a file of SQLite: it outlives a restart, and every process on the machine shares it.
 
     It needs no server and no extra: sqlite3 of the standard library. Every process that opens the
@@ -175,6 +179,12 @@ class SQLiteBackend(Backend):
             return self._connection.execute(_DELETE, (key, self._clock())).rowcount > 0
 
     @override
+    def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
+        with self._lock, _translated_errors():
+            arguments = (len(prefix), prefix, sparing, len(sparing), sparing, self._clock())
+            return self._connection.execute(_DELETE_STARTING_WITH, arguments).rowcount
+
+    @override
     def incr(
         self,
         key: str,
@@ -244,7 +254,7 @@ class SQLiteBackend(Backend):
 
 
 @final
-class AsyncSQLiteBackend(AsyncBackend):
+class AsyncSQLiteBackend(AsyncScanningBackend):
     """SQLiteBackend for AsyncCache: every call runs in a thread, so a wait for the file blocks no task.
 
     Examples:
@@ -308,6 +318,10 @@ class AsyncSQLiteBackend(AsyncBackend):
     @override
     async def delete(self, key: str, /) -> bool:
         return await asyncio.to_thread(self._sync.delete, key)
+
+    @override
+    async def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
+        return await asyncio.to_thread(self._sync.delete_starting_with, prefix, sparing=sparing)
 
     @override
     async def incr(

@@ -18,7 +18,7 @@ from tests.harness.stores import SERVED, STORE_PARAMS, STORES
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
 
-    from pashe.backends import AsyncBackend
+    from pashe.backends import AsyncBackend, AsyncScanningBackend
     from tests.harness.helpers import EitherBackend, Side
 
 _INT64_MAX = 2**63 - 1
@@ -72,6 +72,27 @@ async def backend(
 
     yield driven
     await driven.aclose()
+
+
+@pytest.fixture(params=[name for name in STORE_PARAMS if getattr(name, "values", (name,))[0] != "memcached"])
+async def scanning_backend(request: pytest.FixtureRequest, side: Side) -> AsyncIterator[AsyncScanningBackend]:
+    """An empty backend of every store that finds its keys, unprefixed: delete_starting_with is under test."""
+    created = STORES[request.param](request, side)()
+    driven = _awaited(created) if isinstance(created, Backend) else created
+
+    yield driven  # type: ignore[misc]  # a scanning backend of either side
+    await driven.aclose()
+
+
+async def test_delete_starting_with(scanning_backend: AsyncScanningBackend, key_prefix: str) -> None:
+    keys = [f"{key_prefix}a", f"{key_prefix}*b", f"{key_prefix}__lock"]
+    await scanning_backend.set_many(dict.fromkeys(keys, b"1"))
+
+    starred = await scanning_backend.delete_starting_with(f"{key_prefix}*")  # a star as it is, not a pattern
+    spared = await scanning_backend.delete_starting_with(key_prefix, sparing=f"{key_prefix}__")
+
+    assert (starred, spared) == (1, 1)
+    assert await scanning_backend.get_many(keys) == [None, None, b"1"]
 
 
 def test_redis_needs_bytes() -> None:

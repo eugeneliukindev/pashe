@@ -45,6 +45,17 @@ So you can drop every result without a tag of yours, and without a scan:
 Like `invalidate_tags`, these leave the entries in the backend until their TTL ends. pashe's own
 tags start with `__`, so `tags=` refuses a tag of yours that starts with it.
 
+## Free the space now
+
+Do the entries take space you need back before their TTL ends? Then delete them:
+[`cache.delete_all()`][pashe.Cache.delete_all] removes every entry under the cache's `prefix`,
+and `cache.delete_all(starting_with="report:")` those whose key starts with `report:`. The keys of
+the cache's own, such as its locks and rate limits, stay.
+
+It's a scan of every key of the backend, a page at a time: on Redis, `SCAN` and `UNLINK`, so a big
+database takes a while, though no call blocks Redis for long. Only a backend that can find its keys
+does it: memory, SQLite and Redis. Memcached can't, and neither can a near cache.
+
 Did the type of a result change? There's nothing to drop: an entry stored for another return
 type is a miss already.
 

@@ -6,7 +6,7 @@ import time
 import warnings
 from typing import TYPE_CHECKING, Self, final, override
 
-from pashe._internal.async_.backends.backend import AsyncBackend
+from pashe._internal.async_.backends.backend import AsyncBackend, AsyncScanningBackend
 from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
 from pashe._internal.async_.cache.batch_cache import AsyncBatchCache
 from pashe._internal.async_.cache.cached import AsyncCachedFunction, AsyncCachedSlot
@@ -22,6 +22,7 @@ from pashe._internal.cache.value_types import batch_value_type, return_type
 from pashe._internal.checks import FUNCTION, validate_item_types, validate_type
 from pashe._internal.hooks import Hooks
 from pashe._internal.keys import (
+    OWN,
     CallKeys,
     KeyFormat,
     KeyTemplate,
@@ -441,6 +442,47 @@ class AsyncCache:
             >>> await cache.invalidate_all()
         """
         await self._storage.invalidate_tags((OwnTag.ALL,))
+
+    async def delete_all(self, *, starting_with: str = "") -> int:
+        """Delete every entry of the cache from the backend now, to free its space; a scan of every key.
+
+        invalidate_all makes the entries misses at once, and they take space until their TTL
+        ends; this removes them. The keys of the cache's own, such as its locks and rate limits,
+        stay. An entry stored meanwhile may stay or go.
+
+        Args:
+            starting_with: only the entries whose key starts with it, after the prefix of the
+                cache, such as ``"report:"``; "" is every entry.
+
+        Returns:
+            How many keys were removed.
+
+        Raises:
+            TypeError: the backend cannot find its keys, as a memcached or a near cache cannot.
+            InvalidOptionsError: starting_with starts with ``"__"``, as the keys of the cache's own do.
+            BackendError: the backend failed; the keys removed before stay removed.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:")
+            >>> @cache(ttl=60, key="report:{day}")
+            ... async def report(day: str) -> int:
+            ...     return 1
+            >>> await report("monday")
+            1
+            >>> await cache.delete_all(starting_with="report:")
+            1
+        """
+        validate_type("starting_with", starting_with, str)
+        backend, prefix = self._backend.backend, self._backend.prefix
+        if not isinstance(backend, AsyncScanningBackend):
+            msg = f"{type(backend).__name__} cannot find its keys: delete_all needs an AsyncScanningBackend"
+            raise TypeError(msg)
+        if starting_with.startswith(OWN):
+            msg = f"starting_with is {starting_with!r}: the keys of the cache's own start with {OWN!r}"
+            raise InvalidOptionsError(msg)
+        return await backend.delete_starting_with(prefix + starting_with, sparing=prefix + OWN)
 
     def invalidates(self, *, tags: list[str] | tuple[str, ...]) -> AsyncDecorator:
         """Invalidate tags after every call of a function that writes, as invalidate_tags would.

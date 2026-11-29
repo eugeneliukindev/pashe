@@ -9,7 +9,8 @@
 # A command queued on a pipeline returns the pipeline; execute runs them all.
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, final, override
+import re
+from typing import TYPE_CHECKING, Final, final, override
 
 import redis
 
@@ -33,14 +34,18 @@ from pashe._internal.redis.clients import (  # noqa: WPS235 - what both sides sh
     translated_errors,
     validate_client,
 )
-from pashe._internal.sync.backends.backend import Backend
+from pashe._internal.sync.backends.backend import ScanningBackend
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 
+_GLOB_SPECIAL: Final = re.compile(r"[*?[\]\\]")  # what SCAN MATCH reads as a pattern
+_SCAN_PAGE: Final = 1000  # keys per SCAN and per UNLINK: a few dozen KB a round trip
+
+
 @final
-class RedisBackend(Backend):
+class RedisBackend(ScanningBackend):
     """A backend over Redis or Valkey through a redis-py client of its side, of one node or of a cluster.
 
     ``redis.Redis`` or ``redis.cluster.RedisCluster`` for sync code, their ``redis.asyncio``
@@ -141,6 +146,25 @@ class RedisBackend(Backend):
     def delete(self, key: str, /) -> bool:
         with self._breaker.guarding(), translated_errors():
             return bool(self._client.delete(key))
+
+    @override
+    def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
+        spared = sparing.encode() if sparing else None
+        escaped = _GLOB_SPECIAL.sub(r"\\\g<0>", prefix)  # the prefix as it is, not as a pattern
+        match = f"{escaped}*"
+        removed = 0
+        page: list[bytes] = []
+        with self._breaker.guarding(), translated_errors():
+            # SCAN walks every node of a cluster; UNLINK splits a page by slot and frees it in the background
+            for key in self._client.scan_iter(match=match, count=_SCAN_PAGE):
+                if spared is None or not key.startswith(spared):
+                    page.append(key)
+                if len(page) == _SCAN_PAGE:
+                    removed += self._client.unlink(*page)
+                    page.clear()
+            if page:
+                removed += self._client.unlink(*page)
+        return removed
 
     @override
     def incr(

@@ -252,6 +252,51 @@ async def test_invalidate_all_of_a_cache_makes_every_result_load_again(new_proce
     assert source.calls == 2
 
 
+async def test_delete_all_removes_the_entries_and_keeps_the_keys_of_the_cache(side: Side) -> None:
+    backend = side.memory()
+    cache = side.new_cache(backend, prefix="shop:")
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, key="user:{user_id}")
+    await call(get_user, 1)
+    await call(get_user, 2)
+
+    removed = await call(cache.delete_all)
+
+    assert removed == 2
+    assert await call(backend.get, "shop:user:1") is None
+    assert await call(backend.get, "shop:__tag:__all") is not None  # a key of the cache's own stays
+
+
+async def test_delete_all_starting_with_removes_those_entries_alone(side: Side) -> None:
+    cache = side.new_cache(side.memory())
+    users, orders = Source(), Source()
+    get_user = cached_function(cache, users, ttl=60, key="user:{user_id}")
+    get_order = cached_function(cache, orders, ttl=60, key="order:{user_id}")
+    await call(get_user, 1)
+    await call(get_order, 1)
+
+    removed = await call(cache.delete_all, starting_with="user:")
+    await call(get_user, 1)
+    await call(get_order, 1)
+
+    assert removed == 1
+    assert (users.calls, orders.calls) == (2, 1)
+
+
+async def test_delete_all_refuses_a_backend_that_cannot_find_its_keys(side: Side) -> None:
+    cache = side.new_cache(side.near())
+
+    with pytest.raises(TypeError, match="cannot find its keys"):
+        await call(cache.delete_all)
+
+
+async def test_delete_all_refuses_the_keys_of_the_cache_own(side: Side) -> None:
+    cache = side.new_cache(side.memory())
+
+    with pytest.raises(InvalidOptionsError, match="the keys of the cache's own"):
+        await call(cache.delete_all, starting_with="__lock:")
+
+
 def test_a_tag_that_starts_as_a_tag_of_pashe_is_refused(side: Side) -> None:
     cache = side.new_cache(side.memory())
 

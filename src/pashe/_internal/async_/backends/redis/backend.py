@@ -7,13 +7,14 @@
 # A command queued on a pipeline returns the pipeline; execute runs them all.
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, final, override
+import re
+from typing import TYPE_CHECKING, Final, final, override
 
 # The classes of redis-py by their full names, as a reader of the docs finds them. The sync side keeps
 # this import too: redis loads its asyncio package whatever is imported.
 import redis.asyncio.cluster  # noqa: WPS301 - it names redis.asyncio and its cluster too
 
-from pashe._internal.async_.backends.backend import AsyncBackend
+from pashe._internal.async_.backends.backend import AsyncScanningBackend
 from pashe._internal.breakers import Breaker, NoOpBreaker
 from pashe._internal.checks import validate_type
 from pashe._internal.counters import validate_int64
@@ -34,8 +35,12 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 
+_GLOB_SPECIAL: Final = re.compile(r"[*?[\]\\]")  # what SCAN MATCH reads as a pattern
+_SCAN_PAGE: Final = 1000  # keys per SCAN and per UNLINK: a few dozen KB a round trip
+
+
 @final
-class AsyncRedisBackend(AsyncBackend):
+class AsyncRedisBackend(AsyncScanningBackend):
     """A backend over Redis or Valkey through a redis-py client of its side, of one node or of a cluster.
 
     ``redis.Redis`` or ``redis.cluster.RedisCluster`` for sync code, their ``redis.asyncio``
@@ -138,6 +143,25 @@ class AsyncRedisBackend(AsyncBackend):
     async def delete(self, key: str, /) -> bool:
         with self._breaker.guarding(), translated_errors():
             return bool(await self._client.delete(key))
+
+    @override
+    async def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
+        spared = sparing.encode() if sparing else None
+        escaped = _GLOB_SPECIAL.sub(r"\\\g<0>", prefix)  # the prefix as it is, not as a pattern
+        match = f"{escaped}*"
+        removed = 0
+        page: list[bytes] = []
+        with self._breaker.guarding(), translated_errors():
+            # SCAN walks every node of a cluster; UNLINK splits a page by slot and frees it in the background
+            async for key in self._client.scan_iter(match=match, count=_SCAN_PAGE):
+                if spared is None or not key.startswith(spared):
+                    page.append(key)
+                if len(page) == _SCAN_PAGE:
+                    removed += await self._client.unlink(*page)
+                    page.clear()
+            if page:
+                removed += await self._client.unlink(*page)
+        return removed
 
     @override
     async def incr(

@@ -8,7 +8,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.async_.backends.backend import AsyncBackend
+from pashe._internal.async_.backends.backend import AsyncScanningBackend
 from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.counters import parse_counter, validate_int64
 from pashe.errors import InvalidOptionsError, ValueTooLargeError
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
 
 
-class AsyncMemoryBackend(AsyncBackend):
+class AsyncMemoryBackend(AsyncScanningBackend):
     """A backend in memory: an LRU with a TTL per entry, safe for threads.
 
     Only the caches over this object see its entries. Expired entries are never returned; they are dropped
@@ -182,6 +182,17 @@ class AsyncMemoryBackend(AsyncBackend):
         """
         with self._lock:
             live = {key for key in keys if self._live(key) is not None}
+            for key in live:
+                self._remove(key)
+            return len(live)
+
+    @override
+    async def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
+        with self._lock:
+            matching = [key for key in self._entries if key.startswith(prefix)]
+            live = [
+                key for key in matching if not (sparing and key.startswith(sparing)) and self._live(key) is not None
+            ]
             for key in live:
                 self._remove(key)
             return len(live)

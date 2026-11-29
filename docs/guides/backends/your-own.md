@@ -14,4 +14,9 @@ Some part of a cache uses every method:
   `expire_if_equals`;
 - rate limits need `incr`, `expire` and `ttl`.
 
+Can your store find its keys by how they start? Subclass
+[`ScanningBackend`][pashe.backends.ScanningBackend] instead, or
+[`AsyncScanningBackend`][pashe.backends.AsyncScanningBackend], and implement
+`delete_starting_with` too: `cache.delete_all()` needs it.
+
 Each method has to be atomic, because several processes call it on the same key at once.

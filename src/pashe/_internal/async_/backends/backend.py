@@ -315,3 +315,35 @@ class AsyncBackend(ABC):
             >>> await backend.aclose()
         """
         raise NotImplementedError
+
+
+class AsyncScanningBackend(AsyncBackend):
+    """A backend that finds its keys by how they start, as AsyncCache.delete_all needs.
+
+    A subclass implements delete_starting_with too. Memcached finds no keys, and its backend is
+    not one.
+    """
+
+    __slots__ = ()
+
+    @abstractmethod
+    async def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
+        """Remove every key that starts with prefix, but those that start with sparing.
+
+        It walks every key of the backend, a page at a time: a key written meanwhile may stay or go.
+
+        Args:
+            prefix: what the keys to remove start with; "" is every key.
+            sparing: what the keys to keep start with; "" keeps none.
+
+        Returns:
+            How many keys it removed.
+
+        Examples:
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> backend = AsyncMemoryBackend()
+            >>> await backend.set_many({"shop:a": b"1", "shop:__lock:b": b"2", "blog:c": b"3"})
+            >>> await backend.delete_starting_with("shop:", sparing="shop:__")
+            1
+        """
+        raise NotImplementedError

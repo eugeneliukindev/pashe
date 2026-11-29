@@ -12,14 +12,14 @@ from typing import TYPE_CHECKING, final, override
 
 from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.counters import parse_counter, validate_int64
-from pashe._internal.sync.backends.backend import Backend
+from pashe._internal.sync.backends.backend import ScanningBackend
 from pashe.errors import InvalidOptionsError, ValueTooLargeError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
 
 
-class MemoryBackend(Backend):
+class MemoryBackend(ScanningBackend):
     """A backend in memory: an LRU with a TTL per entry, safe for threads.
 
     Only the caches over this object see its entries. Expired entries are never returned; they are dropped
@@ -184,6 +184,17 @@ class MemoryBackend(Backend):
         """
         with self._lock:
             live = {key for key in keys if self._live(key) is not None}
+            for key in live:
+                self._remove(key)
+            return len(live)
+
+    @override
+    def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
+        with self._lock:
+            matching = [key for key in self._entries if key.startswith(prefix)]
+            live = [
+                key for key in matching if not (sparing and key.startswith(sparing)) and self._live(key) is not None
+            ]
             for key in live:
                 self._remove(key)
             return len(live)

@@ -49,9 +49,9 @@ class KeyFormat:
         """The tags= of a decorator: not a str, which would split into one tag per letter."""
         validate_type("tags", tags, list | tuple)  # pyrefly: ignore[implicit-any-type-argument] - isinstance takes it bare
         validate_item_types("tags", tags, str)
-        own = next((tag for tag in tags if tag.startswith(_OWN)), None)
+        own = next((tag for tag in tags if tag.startswith(OWN)), None)
         if own is not None:
-            msg = f"tag {own!r} starts with {_OWN!r}, which the tags of pashe itself start with"
+            msg = f"tag {own!r} starts with {OWN!r}, which the tags of pashe itself start with"
             raise InvalidOptionsError(msg)
         return tuple(self.parse_template(tag) for tag in tags)
 
@@ -297,7 +297,7 @@ class OwnTag(enum.StrEnum):
     FUNCTION = "__function:"  # of every entry of one function, by its qualified name
 
 
-_OWN: Final = "__"  # what every OwnTag starts with, and no tag of tags= may
+OWN: Final = "__"  # what every KeyPrefix and OwnTag starts with, and no key or tag of yours may
 
 
 def function_tag(function: Callable[..., object]) -> str:
