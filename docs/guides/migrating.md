@@ -26,7 +26,7 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `time_condition=` | [`slower_than`][pashe.options.Store(slower_than)] | [A load that was fast](store.md#a-load-that-was-fast) |
 | `pickle_type=` | a [`codec`][pashe.Cache(codec)], such as [`PickleCodec`][pashe.codecs.PickleCodec] | [Codecs](codecs.md) |
 | `"redis://...?client_side=true"` | [`NearCacheBackend`][pashe.backends.NearCacheBackend] with a [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] | [Near cache](near-cache.md) |
-| `cache.get(key)`, `cache.set(key, ...)`, `cache.delete(key)` | `get`, `set` and `delete` of the cached function, with its arguments; or [`@cache.slot`][pashe.Cache.slot] for data no function loads | [Reading and writing a result](caching/decorator.md#reading-and-writing-a-result) |
+| `cache.get(key)`, `cache.set(key, ...)`, `cache.delete(key)` | `get`, `set` and `delete` of the cached function, with its arguments; [`cache.entries`][pashe.Cache.entries] for keys of yours; or [`@cache.slot`][pashe.Cache.slot] for data no function loads | [Reading and writing a result](caching/decorator.md#reading-and-writing-a-result) |
 
 Two cashews decorators have no counterpart. `@cache.hit` reloads after a number of hits, and
 pashe only counts time. `@cache.circuit_breaker` wraps your function, while pashe's
@@ -47,7 +47,7 @@ shows.
 | `@multi_cached(keys_from_attr=...)` | [`@cache.batch(...)`][pashe.Cache.batch] | [Batches](caching/batches.md) |
 | `skip_cache_func=` | [`when`][pashe.options.Store(when)], with the meaning flipped: it says what to store | [Storing only some results](store.md) |
 | `serializer=` | a [`codec`][pashe.Cache(codec)] | [Codecs](codecs.md) |
-| `cache.get`, `cache.set`, `cache.delete` | `get`, `set` and `delete` of the cached function; or [`@cache.slot`][pashe.Cache.slot] | [Reading and writing a result](caching/decorator.md#reading-and-writing-a-result) |
+| `cache.get`, `cache.set`, `cache.delete` | `get`, `set` and `delete` of the cached function; [`cache.entries`][pashe.Cache.entries] for keys of yours; or [`@cache.slot`][pashe.Cache.slot] | [Reading and writing a result](caching/decorator.md#reading-and-writing-a-result) |
 
 aiocache has no tags, stale results, near cache or rate limits. pashe adds them when you need
 them: [Tags and invalidation](tags.md), [Stale results](stale.md), [Near cache](near-cache.md),

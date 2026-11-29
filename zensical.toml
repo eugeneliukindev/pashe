@@ -23,6 +23,7 @@ nav = [
         { "Types" = "guides/caching/types.md" },
         { "Batches" = "guides/caching/batches.md" },
         { "Slots: values no function loads" = "guides/caching/slot.md" },
+        { "Entries by keys of yours" = "guides/caching/entries.md" },
     ] },
     { "Tags and invalidation" = "guides/tags.md" },
     { "Stale results" = "guides/stale.md" },

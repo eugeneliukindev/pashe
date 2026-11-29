@@ -11,6 +11,7 @@ from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
 from pashe._internal.async_.cache.batch_cache import AsyncBatchCache
 from pashe._internal.async_.cache.cached import AsyncCachedFunction, AsyncCachedSlot
 from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunction
+from pashe._internal.async_.cache.entries import AsyncEntries
 from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
 from pashe._internal.async_.cache.storage import AsyncStorage
 from pashe._internal.async_.locks.locking import AsyncLoadLocks
@@ -351,7 +352,9 @@ class AsyncCache:
 
         def decorator[K: Hashable, R](function: AsyncBatchFunction[K, R], /) -> AsyncCachedBatchFunction[K, R]:
             validate_async(function, "cache", self)
-            entry_format, reporter = self._format_and_reporter(function, policy, batch_value_type(function))
+            entry_format, reporter = self._format_and_reporter(
+                qualified_name(function), policy, batch_value_type(function)
+            )
             keys = self._key_format.item_keys(function, key_template, tag_templates)
             batch_cache = AsyncBatchCache[K, R](
                 policy,
@@ -363,6 +366,71 @@ class AsyncCache:
             return AsyncCachedBatchFunction(function, keys, batch_cache)
 
         return decorator
+
+    def entries[R](
+        self,
+        name: str,
+        value_type: type[R],
+        /,
+        *,
+        ttl: TTL,
+        stale: Stale = Stale(),
+        stampede: Stampede = Stampede(),
+        negative: Negative = Negative(),
+        store: Store = Store(),
+    ) -> AsyncEntries[R]:
+        """Keep values found by keys of yours, as ``users = cache.entries("users", User, ttl=60)``.
+
+        For code with no function to decorate: ``users.get_or_load(key, load)`` does what a call
+        of a cached function does, with the same options. Make it once, as a decorator: calls of
+        one AsyncEntries share their loads, and calls of two do not.
+
+        Args:
+            name: what the hooks name the entries by, as the name of a cached function; their
+                invalidate_all makes a miss of every one of that name.
+            value_type: what a value decodes as, such as ``User`` or ``dict[str, int]``.
+            ttl: how long a value is fresh, as in ``@cache(...)``.
+            stale: as in ``@cache(...)``.
+            stampede: as in ``@cache(...)``.
+            negative: as in ``@cache(...)``.
+            store: as in ``@cache(...)``.
+
+        Returns:
+            The entries.
+
+        Raises:
+            InvalidOptionsError: the options cannot work together, or the codec cannot give
+                value_type back.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> cache = AsyncCache(AsyncMemoryBackend())
+            >>> flags = cache.entries("flags", dict[str, bool], ttl=30)
+            >>> await flags.set("checkout", {"new_flow": True})
+            >>> await flags.get("checkout")
+            {'new_flow': True}
+        """
+        validate_type("name", name, str)
+        policy = Policy.of(
+            ttl=ttl,
+            stale=stale,
+            stampede=stampede,
+            negative=negative,
+            store=store,
+            clock=self._clock,
+        )
+        entry_format, reporter = self._format_and_reporter(name, policy, value_type)
+        function_cache = AsyncFunctionCache[R](
+            policy,
+            storage=self._storage,
+            entry_format=entry_format,
+            load_locks=self._load_locks,
+            background=self._background,
+            reporter=reporter,
+            hooks=self._hooks,
+        )
+        return AsyncEntries(name, function_cache)
 
     def fill(
         self,
@@ -595,7 +663,7 @@ class AsyncCache:
         """What a cached function or a value of function finds and keeps its results with."""
         validate_async(function, "cache", self)
         keys = self._key_format.call_keys(function, key_template, tag_templates)
-        entry_format, reporter = self._format_and_reporter(function, policy, return_type(function))
+        entry_format, reporter = self._format_and_reporter(qualified_name(function), policy, return_type(function))
         function_cache = AsyncFunctionCache[R](
             policy,
             storage=self._storage,
@@ -609,16 +677,16 @@ class AsyncCache:
 
     def _format_and_reporter(
         self,
-        function: Callable[..., object],
+        name: str,
         policy: Policy,
         value_type: object,
     ) -> tuple[EntryFormat, CallReporter]:
-        """How the results of function are stored and reported; value_type is of a result, or of an item of a batch."""
+        """How the results named name are stored and reported; value_type is of a result, or of an item of a batch."""
         self._codec.validate(value_type)  # a type the codec gives back as another one is refused when decorated
         entry_format = EntryFormat(
             policy, value_type, codec=self._codec, compressor=self._compressor, hooks=self._hooks
         )
-        reporter = CallReporter(qualified_name(function), hooks=self._hooks, clock=self._clock)
+        reporter = CallReporter(name, hooks=self._hooks, clock=self._clock)
         return entry_format, reporter
 
     async def _invalidate_after_write(self, tags: tuple[str, ...]) -> None:

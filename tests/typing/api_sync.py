@@ -9,6 +9,7 @@ from pashe import (
     CachedBatchFunction,
     CachedFunction,
     CachedSlot,
+    Entries,
     Locks,
     RateLimiter,
 )
@@ -52,12 +53,20 @@ def login(user_id: int) -> bool:
     return user_id > 0
 
 
+names = cache.entries("names", str, ttl=60)
+
+
+def load_name() -> str:
+    return "Ann"
+
+
 # the objects of the decorators, with the signature of the function, a method bound as a function would be
 cached: CachedFunction[[int], str] = get_name
 unbound: CachedFunction[[Users, int], str] = Users.name
 bound: CachedFunction[[int], str] = Users().name
 value: CachedSlot[[str], float] = get_rate
 batch: CachedBatchFunction[int, str] = get_names
+entries: Entries[str] = names
 
 
 def check() -> None:
@@ -76,6 +85,11 @@ def check() -> None:
     # a slot is read and set, never called
     assert_type(get_rate.get("EUR"), float | None)
     get_rate("EUR")  # type: ignore[operator]  # a value loads nothing by itself
+
+    # entries are of the type they were made with, found by a key of yours
+    assert_type(names.get_or_load("user:1", load_name), str)
+    assert_type(names.get("user:1"), str | None)
+    names.set(1, "user:1")  # type: ignore[arg-type]  # the key comes first, then a value of the type
 
     # a batch takes the items and answers a dict of each
     assert_type(get_names([1, 2]), dict[int, str])

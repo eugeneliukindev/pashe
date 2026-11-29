@@ -86,6 +86,18 @@ async def test_a_one_time_code_checks_once(side: str) -> None:
 
 
 @pytest.mark.parametrize("side", ["sync", "async"])
+async def test_entries_load_a_user_once_by_a_key_of_yours(side: str) -> None:
+    example = importlib.import_module(f"examples.caching_functions.entries_{side}")
+    await call(example.show_user, 1)
+
+    await call(example.cache.invalidate_tags, "user:1")
+    user = await call(example.show_user, 1)
+
+    assert user == example.User(id=1, name="Ada")
+    assert await call(example.users.get, "user:1", tags=["user:1"]) == user
+
+
+@pytest.mark.parametrize("side", ["sync", "async"])
 async def test_a_stored_result_decodes_as_the_return_annotation(side: str) -> None:
     example = importlib.import_module(f"examples.caching_functions.types_{side}")
     await call(example.get_user, 1)

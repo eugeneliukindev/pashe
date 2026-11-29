@@ -10,12 +10,14 @@ from importlib.metadata import version
 from pashe._internal.async_.cache.cache import AsyncCache
 from pashe._internal.async_.cache.cached import AsyncCachedFunction, AsyncCachedSlot
 from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunction
+from pashe._internal.async_.cache.entries import AsyncEntries
 from pashe._internal.async_.limiter import AsyncRateLimiter
 from pashe._internal.async_.locks.locks import AsyncLocks
 from pashe._internal.cache.call import no_cache
 from pashe._internal.sync.cache.cache import Cache
 from pashe._internal.sync.cache.cached import CachedFunction, CachedSlot
 from pashe._internal.sync.cache.cached_batch import CachedBatchFunction
+from pashe._internal.sync.cache.entries import Entries
 from pashe._internal.sync.limiter import RateLimiter
 from pashe._internal.sync.locks.locks import Locks
 
@@ -26,12 +28,14 @@ __all__ = [
     "AsyncCachedBatchFunction",
     "AsyncCachedFunction",
     "AsyncCachedSlot",
+    "AsyncEntries",
     "AsyncLocks",
     "AsyncRateLimiter",
     "Cache",
     "CachedBatchFunction",
     "CachedFunction",
     "CachedSlot",
+    "Entries",
     "Locks",
     "RateLimiter",
     "no_cache",
