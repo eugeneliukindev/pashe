@@ -10,10 +10,10 @@ from wsgiref.validate import validator
 import httpx
 import pytest
 
+import pashe
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.hooks import CacheHeadersHook
-from pashe.wsgi import CacheHeadersMiddleware
+from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware
 from tests.harness.helpers import Source
 
 if TYPE_CHECKING:
@@ -123,6 +123,25 @@ def test_a_request_with_no_cache_it_is_allowed_reloads_its_results(clock: Clock)
 
     assert source.calls == 2
     assert response.headers["cache-status"] == "pashe; fwd=request; ttl=60"
+
+
+def test_a_request_that_asked_nothing_is_not_told_it_reloaded_under_an_outer_no_cache(clock: Clock) -> None:
+    headers, source = CacheHeadersHook(), Source()
+    cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
+
+    @cache(ttl=60, key="user")
+    def get_user() -> dict[str, int]:
+        return source(1)
+
+    def application(_environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
+        body = json.dumps(get_user()).encode()
+        start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
+        return [body]
+
+    with pashe.no_cache():
+        started, _ = _get(CacheHeadersMiddleware(application, hook=headers))
+
+    assert "fwd=request" not in dict(started)["cache-status"]
 
 
 def _get(

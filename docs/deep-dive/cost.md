@@ -49,7 +49,7 @@ call per node, all at once, and a batch's `set_many` as one pipeline per node.
 | --- | --- |
 | a read that its copy answers | 0 |
 | a read that makes a copy | 1 to the shared backend |
-| a write | the write, plus one `PUBLISH` with `RedisPubSubBus`; `RedisTrackingBus` publishes nothing |
+| a write | the write, plus one `PUBLISH` with `RedisPubSubBus`, or `SPUBLISH` when sharded |
 
 ## What an entry takes
 

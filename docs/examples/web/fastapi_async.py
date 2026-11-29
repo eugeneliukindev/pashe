@@ -9,11 +9,10 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from pashe import AsyncCache, AsyncRateLimiter
-from pashe.asgi import CacheHeadersMiddleware
+from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
 from pashe.backends import AsyncSQLiteBackend
 from pashe.contrib.fastapi import rate_limit
 from pashe.errors import OverloadedError, RateLimitedError
-from pashe.hooks import CacheHeadersHook
 from pashe.ratelimit import SlidingWindow
 
 headers = CacheHeadersHook()

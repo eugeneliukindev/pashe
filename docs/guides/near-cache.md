@@ -92,7 +92,6 @@ sequenceDiagram
     box rgba(43,91,132,0.14) Process 1
         participant A as pashe
     end
-    participant O as Another service
     box rgba(247,181,0,0.18) Redis: every process
         participant R as Redis
     end
@@ -102,14 +101,11 @@ sequenceDiagram
     A->>R: SET user:1
     A->>R: PUBLISH user:1
     R-->>B: RedisPubSubBus: drop user:1
-    O->>R: SET user:2
-    R-->>B: RedisTrackingBus: drop user:2, as Redis saw the write
 ```
 
-| Bus | How it learns of a change | Sees writes of | Needs |
-| --- | --- | --- | --- |
-| [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] | the writer publishes the keys it changed on a channel | pashe only | any Redis, Valkey, a Redis Cluster |
-| [`RedisTrackingBus`][pashe.contrib.redis.RedisTrackingBus] | Redis tells, with `CLIENT TRACKING` in broadcasting mode | anyone: pashe, other services, `redis-cli` | Redis or Valkey 6 or later, one node |
+[`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] works over any Redis or Valkey, on one node
+or on a Redis Cluster. The near cache that writes publishes the keys it changed, and every other
+one drops its copies of them.
 
 ### Writes through pashe
 
@@ -137,45 +133,54 @@ Near caches can share a bus and its client. The async Redis Cluster client has p
 redis-py 8 on. With an older redis-py, `AsyncRedisPubSubBus` refuses it with
 `InvalidOptionsError`.
 
-### Every write, whoever made it
+On a Redis Cluster, a plain `PUBLISH` reaches every node, so each write costs every node of the
+cluster a message. Pass
+[`delivery=PubSubDelivery.SHARDED`][pashe.contrib.redis.RedisPubSubBus(delivery)] to send with
+`SPUBLISH` instead: only the nodes that serve the slot of the channel get it. It works on one
+node too, and needs Redis or Valkey 7 or later: an older server refuses `SPUBLISH`, and a write
+raises the `ResponseError` of redis-py. When the cluster moves the slot of the channel, the near
+caches subscribe again and drop every copy, as after a lost connection. Give every process of one
+cache the same `delivery`, as the same channel.
 
-What if other services or people write the same keys, or a worker that caches without a near
-cache? Then let Redis itself report every write under a
-[`prefix`][pashe.contrib.redis.RedisTrackingBus(prefix)], whoever made it. pashe publishes nothing.
-The bus listens to the near cache's shared backend itself, so it hears the Redis your entries live
-in, and the near cache refuses a shared backend that isn't Redis as you create it.
-`AsyncRedisTrackingBus` is the async side.
+### Writes past the near cache
+
+A write that skips every near cache isn't published: a worker that caches without one, a script,
+a `DEL` or `FLUSHDB` by hand. The copies of those keys live out their `local_ttl`. To drop them at
+once, publish on the bus yourself, from any process: name the keys as Redis keeps them, with the
+prefix of the cache, or publish `None` to drop every copy. `AsyncRedisPubSubBus` is the async side.
 
 === "Sync"
 
-    ```python hl_lines="10"
-    --8<-- "backends/tracking_bus_sync.py:show"
+    ```python
+    --8<-- "backends/publish_by_hand_sync.py:show"
     ```
 
 === "Async"
 
-    ```python hl_lines="10"
-    --8<-- "backends/tracking_bus_async.py:show"
+    ```python
+    --8<-- "backends/publish_by_hand_async.py:show"
     ```
 
-!!! warning "Give it the cache's prefix"
-
-    The prefix is `""` by default, so every process hears about every write to the whole Redis.
-    Give it the cache's prefix, such as `prefix="app:"`.
-
-Tracking in broadcasting mode costs the server no memory. The bus listens on its own connection.
-On a Redis Cluster, each node tracks only its own keys, so use `RedisPubSubBus` there.
-
-!!! note
-
-    `RedisTrackingBus` needs Redis or Valkey 6 or later. For a Redis clone without
-    `CLIENT TRACKING`, such as some versions of Dragonfly, use `RedisPubSubBus`.
+Give that bus the channel and the `delivery` of the near caches.
 
 ### When messages are lost
 
 A message sent while a process is disconnected never reaches it. So whenever a bus can't be sure
 it heard everything, say after a connection error, the near cache drops all its copies and starts
 listening again on its own.
+
+How long it waits before it listens again is
+[`reconnect`][pashe.contrib.redis.RedisPubSubBus(reconnect)], a
+[`Backoff`][pashe.invalidation.Backoff] from `pashe.invalidation`: 1 second at first, twice as long
+after each failure in a row, up to 30 seconds. While it waits, the near cache hears nothing, so it
+reads Redis past its copies. A shorter wait gets it back sooner; a longer one spares a Redis that is
+down from every process at once.
+
+```python
+from pashe.invalidation import Backoff
+
+bus = RedisPubSubBus(client, reconnect=Backoff(first=0.5, longest=10))
+```
 
 A failed publish isn't raised, because the write itself succeeded. The other processes then drop
 their copies within `local_ttl` at the latest.
@@ -184,9 +189,12 @@ their copies within `local_ttl` at the latest.
 
 Using another transport, such as NATS or Kafka? Subclass
 [`InvalidationBus`][pashe.invalidation.InvalidationBus], or `AsyncInvalidationBus`, from
-`pashe.invalidation`, and pass it as `bus=`. Its type parameter is the shared backend it can listen
-to: `InvalidationBus[Backend]` for any, as most transports carry their own messages. It reaches
-wherever your transport does. You write two methods: [`publish`][pashe.invalidation.InvalidationBus.publish] and
-[`listen`][pashe.invalidation.InvalidationBus.listen]. Can your bus hear only some shared backends?
-Then also override [`validate`][pashe.invalidation.InvalidationBus.validate], and the near cache refuses
-the others as you create it.
+`pashe.invalidation`, and pass it as `bus=`. It reaches wherever your transport does.
+
+You write two methods. [`publish`][pashe.invalidation.InvalidationBus.publish] sends the keys that
+changed. [`subscribe`][pashe.invalidation.InvalidationBus.subscribe] is a generator of the keys
+others changed: yield `None` whenever messages may have been lost, such as after a reconnect, and
+reconnect on your own. The near cache reads it in a task or a thread of its own, so an error of
+your bus, or of its hooks, never mixes with the other's. On the sync side, yield an empty list at
+least once a second while nothing changes, so the near cache can stop reading when it closes.
+A generator that keeps failing is opened again ever less often, up to 30 seconds apart.

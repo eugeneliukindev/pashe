@@ -194,7 +194,7 @@ per-file-ignores = [
     # the facade wires every part of a cache and of each cached function together, each method names the arguments it checks, such as
     # "ttl", and the defaults of the groups of options, such as Stale(), are frozen, safe to share
     "src/pashe/_internal/async_/cache/cache.py: WPS201, WPS203, WPS226, WPS404",
-    "src/pashe/_internal/async_/backends/near.py: WPS404",  # AsyncNoOpBus() as the default of bus has no state, safe to share
+    "src/pashe/_internal/async_/backends/near/backend.py: WPS404",  # AsyncNoOpBus() as the default of bus has no state, safe to share
     # NoOpBreaker() as the default of breaker has no state, safe to share
     "src/pashe/_internal/async_/backends/redis/backend.py: WPS404",
     "src/pashe/_internal/async_/backends/redis/buses.py: WPS404",
@@ -203,9 +203,20 @@ per-file-ignores = [
     "src/pashe/_internal/async_/cache/function_cache.py: WPS201",  # get-or-load decides with every part a cached call is made of
     "src/pashe/_internal/async_/limiter.py: WPS201",  # it checks what it is given, counts in both windows, and decorates
     "src/pashe/_internal/async_/locks/locks.py: WPS201",  # it checks what it is given, warns of one process, takes locks, and decorates
+    # deep bodies: a stream of changes is a reconnect around a session around its read, a follower a
+    # restart around a stream around an item, and a call of memcached a send and the read of each answer
+    "src/pashe/_internal/async_/backends/redis/listeners.py: WPS220, WPS231, WPS232",
+    "src/pashe/_internal/sync/backends/redis/listeners.py: WPS213, WPS220, WPS231, WPS232",
+    "src/pashe/_internal/async_/tasks.py: WPS220, WPS231",
+    "src/pashe/_internal/sync/threads.py: WPS220, WPS231",
+    "src/pashe/_internal/async_/backends/memcached/connections.py: WPS220, WPS231",
+    "src/pashe/_internal/sync/backends/memcached/connections.py: WPS220, WPS231",
     "src/pashe/errors.py: WPS202",  # every error of pashe in the one module users import them from
     "src/pashe/_internal/checks.py: WPS202",  # every check of what users give in one module: one rule, one place
-    "src/pashe/_internal/cache/keys.py: WPS202",  # every rule of what a key is made of in one module
+    "src/pashe/_internal/keys.py: WPS202",  # every rule of what a key is made of in one module
+    "src/pashe/_internal/sqlite.py: WPS201",  # both sides of one backend, and the SQLite under them
+    "src/pashe/_internal/web/headers.py: WPS202",  # every header of HTTP pashe reads or writes in one module
+    "src/pashe/_internal/json_types.py: WPS232",  # one walk through every kind of type, and one check over it
     "src/pashe/asgi.py: WPS201, WPS226",  # both middlewares of ASGI and the types of its specification
     "src/pashe/ratelimit.py: WPS226",  # every window and its helpers name the "calls" they allow  # an ASGI message is a dict keyed by "type", "headers", "status" and "body"
 ]
@@ -230,9 +241,9 @@ layers = [
     "pashe.asgi | pashe.backends | pashe.invalidation | pashe.locks | pashe.wsgi",
     "pashe._internal.sqlite",  # both sides of one backend: the async one runs the sync one in threads
     # the engine, apart from its checks, which the public types below take too
-    "pashe._internal.async_ : pashe._internal.sync : pashe._internal.breakers : pashe._internal.cache : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.memcached : pashe._internal.redis : pashe._internal.web",
+    "pashe._internal.async_ : pashe._internal.sync : pashe._internal.backoff : pashe._internal.breakers : pashe._internal.cache : pashe._internal.counters : pashe._internal.keys : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.memcached : pashe._internal.redis : pashe._internal.web",
     "pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.ratelimit",
-    "pashe._internal.checks",
+    "pashe._internal.checks | pashe._internal.json_types",
     "pashe.errors",
 ]
 
@@ -371,9 +382,7 @@ addopts = [
     "--benchmark-disable"
 ]  # a benchmark runs once as a test; just bench measures
 doctest_optionflags = ["ELLIPSIS"]  # an example shows a digest as "..."
-# a warning is a bug the tests found; a memory backend stands for the shared server in most of them,
-# as testing.md shows users, and the tests of OneProcessWarning catch it with pytest.warns
-filterwarnings = ["error", "ignore::pashe.errors.OneProcessWarning"]
+filterwarnings = ["error"]  # a warning is a bug the tests found; tests/conftest.py lets OneProcessWarning by
 markers = [
     "memcached: takes the memcached of the run, started in Docker",
     "no_leaks: pyleak fails the test on a task it leaves running or a loop it blocks",
@@ -419,8 +428,8 @@ extend-safe-fixes = [
 typing-extensions = false
 
 [tool.ruff.lint.per-file-ignores]
-# validate of a bus is optional, as that of a codec is: a bus that listens to any shared backend leaves it
-"src/pashe/_internal/*/backends/near.py" = ["B027"]
+# the sync side is made of the async one, which has no yield from: a loop that yields stays
+"src/pashe/_internal/sync/backends/near/bus.py" = ["UP028"]
 # The helpers of tests drive both sides of one call, so they take and return Any.
 "tests/**" = ["ANN401", "D", "INP001", "PLR0917", "PLR2004", "S101", "S105", "S106"]
 # The benchmarks, which run once as tests: they check what they measured.
@@ -438,10 +447,11 @@ typing-extensions = false
 # The groups of options are frozen: one made as a default is safe to share.
 extend-immutable-calls = [
     "pashe._internal.breakers.NoOpBreaker",
-    "pashe._internal.async_.backends.near.AsyncNoOpBus",
-    "pashe._internal.sync.backends.near.NoOpBus",
+    "pashe._internal.async_.backends.near.bus.AsyncNoOpBus",
+    "pashe._internal.sync.backends.near.bus.NoOpBus",
     "pashe.codecs.JsonCodec",
     "pashe.compressors.NoOpCompressor",
+    "pashe._internal.backoff.Backoff",
     "pashe.options.Negative",
     "pashe.options.Stale",
     "pashe.options.Stampede",
@@ -538,7 +548,9 @@ ruff_format = true
 "src/pashe/_internal/async_/locks/locking.py" = "src/pashe/_internal/sync/locks/locking.py"
 "src/pashe/_internal/async_/locks/locks.py" = "src/pashe/_internal/sync/locks/locks.py"
 "src/pashe/_internal/async_/backends/memory.py" = "src/pashe/_internal/sync/backends/memory.py"
-"src/pashe/_internal/async_/backends/near.py" = "src/pashe/_internal/sync/backends/near.py"
+"src/pashe/_internal/async_/backends/near/__init__.py" = "src/pashe/_internal/sync/backends/near/__init__.py"
+"src/pashe/_internal/async_/backends/near/bus.py" = "src/pashe/_internal/sync/backends/near/bus.py"
+"src/pashe/_internal/async_/backends/near/backend.py" = "src/pashe/_internal/sync/backends/near/backend.py"
 "src/pashe/_internal/async_/backends/prefixed.py" = "src/pashe/_internal/sync/backends/prefixed.py"
 "src/pashe/_internal/async_/backends/redis/backend.py" = "src/pashe/_internal/sync/backends/redis/backend.py"
 "src/pashe/_internal/async_/backends/redis/buses.py" = "src/pashe/_internal/sync/backends/redis/buses.py"
@@ -576,10 +588,12 @@ AsyncLoadAndStore = "LoadAndStore"
 "pashe._internal.async_.cache.reload.AsyncLoadAndStore" = "pashe._internal.sync.cache.reload.LoadAndStore"
 AsyncPrefixedBackend = "PrefixedBackend"
 "pashe._internal.async_.backends.prefixed.AsyncPrefixedBackend" = "pashe._internal.sync.backends.prefixed.PrefixedBackend"
-AsyncPubSubListener = "PubSubListener"
-"pashe._internal.async_.backends.redis.listeners.AsyncPubSubListener" = "pashe._internal.sync.backends.redis.listeners.PubSubListener"
-AsyncTrackingListener = "TrackingListener"
-"pashe._internal.async_.backends.redis.listeners.AsyncTrackingListener" = "pashe._internal.sync.backends.redis.listeners.TrackingListener"
+apubsub_changes = "pubsub_changes"
+"pashe._internal.async_.backends.redis.listeners.apubsub_changes" = "pashe._internal.sync.backends.redis.listeners.pubsub_changes"
+asharded_changes = "sharded_changes"
+"pashe._internal.async_.backends.redis.listeners.asharded_changes" = "pashe._internal.sync.backends.redis.listeners.sharded_changes"
+AsyncFollower = "Follower"
+"pashe._internal.async_.tasks.AsyncFollower" = "pashe._internal.sync.threads.Follower"
 AsyncLoadLocks = "LoadLocks"
 AsyncLocks = "Locks"
 "pashe._internal.async_.locks.locks.AsyncLocks" = "pashe._internal.sync.locks.locks.Locks"
@@ -605,13 +619,11 @@ AsyncBackend = "Backend"
 AsyncMemoryBackend = "MemoryBackend"
 "pashe._internal.async_.backends.memory.AsyncMemoryBackend" = "pashe._internal.sync.backends.memory.MemoryBackend"
 AsyncInvalidationBus = "InvalidationBus"
-"pashe._internal.async_.backends.near.AsyncInvalidationBus" = "pashe._internal.sync.backends.near.InvalidationBus"
+"pashe._internal.async_.backends.near.bus.AsyncInvalidationBus" = "pashe._internal.sync.backends.near.bus.InvalidationBus"
 AsyncNoOpBus = "NoOpBus"
-"pashe._internal.async_.backends.near.AsyncNoOpBus" = "pashe._internal.sync.backends.near.NoOpBus"
-AsyncInvalidationHandler = "InvalidationHandler"
-"pashe._internal.async_.backends.near.AsyncInvalidationHandler" = "pashe._internal.sync.backends.near.InvalidationHandler"
+"pashe._internal.async_.backends.near.bus.AsyncNoOpBus" = "pashe._internal.sync.backends.near.bus.NoOpBus"
 AsyncNearCacheBackend = "NearCacheBackend"
-"pashe._internal.async_.backends.near.AsyncNearCacheBackend" = "pashe._internal.sync.backends.near.NearCacheBackend"
+"pashe._internal.async_.backends.near.backend.AsyncNearCacheBackend" = "pashe._internal.sync.backends.near.backend.NearCacheBackend"
 AsyncMemcachedBackend = "MemcachedBackend"
 "pashe._internal.async_.backends.memcached.backend.AsyncMemcachedBackend" = "pashe._internal.sync.backends.memcached.backend.MemcachedBackend"
 AsyncMemcachedConnections = "MemcachedConnections"
@@ -619,7 +631,8 @@ AsyncMemcachedConnections = "MemcachedConnections"
 AsyncRedisBackend = "RedisBackend"
 "pashe._internal.async_.backends.redis.backend.AsyncRedisBackend" = "pashe._internal.sync.backends.redis.backend.RedisBackend"
 AsyncRedisPubSubBus = "RedisPubSubBus"
-AsyncRedisTrackingBus = "RedisTrackingBus"
+AsyncClient = "Client"
+"pashe._internal.redis.clients.AsyncClient" = "pashe._internal.redis.clients.Client"
 "asyncio.wait" = "concurrent.futures.wait"
 "asyncio.Task" = "concurrent.futures.Future"
 "asyncio.timeout" = "contextlib.nullcontext"  # a thread cannot be interrupted: the block runs out

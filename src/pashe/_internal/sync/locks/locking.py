@@ -7,7 +7,7 @@ import secrets
 import time
 from typing import TYPE_CHECKING, Final, final
 
-from pashe._internal.cache.keys import KeyPrefix
+from pashe._internal.keys import KeyPrefix
 from pashe._internal.sync.threads import shield
 from pashe.errors import BackendError
 from pashe.hooks import Failure, Operation
@@ -25,10 +25,48 @@ _PAUSES_PER_TTL: Final = 10  # a waiter checks at least this often within the tt
 _JITTER: Final = 0.5  # a pause is cut by up to this share, so waiters do not check together
 
 
+def take(
+    backend: Backend,
+    slots: Sequence[str],
+    ttl: float,
+    *,
+    timeout: float | None = None,
+    key: str,
+    hooks: Hook,
+) -> Lease | None:
+    """A slot of the lock, waiting while each is taken; None after timeout."""
+    backoff = _Backoff(ttl, timeout)
+    lease = try_take(backend, slots, ttl, key=key, hooks=hooks)
+    while lease is None:
+        pause = backoff.next_pause()
+        if pause is None:
+            return None
+        time.sleep(pause)
+        lease = try_take(backend, slots, ttl, key=key, hooks=hooks)
+    return lease
+
+
+def try_take(
+    backend: Backend,
+    slots: Sequence[str],
+    ttl: float,
+    *,
+    key: str,
+    hooks: Hook,
+) -> Lease | None:
+    """A slot of the lock if one is free now."""
+    first = random.randrange(len(slots))  # noqa: S311 - spreads the holders over the slots, not a secret
+    for slot in (*slots[first:], *slots[:first]):
+        lease = Lease(backend, slot, secrets.token_hex(_OWNER_BYTES).encode(), key=key, hooks=hooks)
+        if lease.take(ttl):  # noqa: WPS476 - the next slot only if this one is taken
+            return lease
+    return None
+
+
 @final
 class Lease:
     # A lock taken in the backend: only its holder, by the owner token, extends and releases it.
-    __slots__ = ("_backend", "_hooks", "_name", "_owner", "_slot")
+    __slots__ = ("_backend", "_hooks", "_key", "_owner", "_slot")
 
     def __init__(
         self,
@@ -36,14 +74,24 @@ class Lease:
         slot: str,
         owner: bytes,
         *,
-        name: str,
+        key: str,
         hooks: Hook,
     ) -> None:
         self._backend = backend
-        self._slot = slot  # the key in the backend of the place it holds
+        self._slot = slot  # the key in the backend of the slot it holds
         self._owner = owner
-        self._name = name  # what a failure of its release names
+        self._key = key  # what a failure of its release names: the key of the lock, as its caller named it
         self._hooks = hooks
+
+    def take(self, ttl: float) -> bool:
+        """False if someone else holds the slot; a failing backend raises."""
+        try:
+            return self._backend.set_if_absent(self._slot, self._owner, ttl=ttl)
+        except Exception:
+            raise
+        except BaseException:  # cancelled, maybe after the backend stored it: given back, not held until ttl
+            self.release()
+            raise
 
     def extend(self, ttl: float) -> bool:
         """False if the lock expired and may be someone else's now; a failing backend raises."""
@@ -54,7 +102,7 @@ class Lease:
         try:
             shield(self._backend.delete_if_equals(self._slot, self._owner))  # a cancelled caller still releases it
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.RELEASE_LOCK, self._name, error))
+            self._hooks.on_error(Failure(Operation.RELEASE_LOCK, self._key, error))
 
 
 @final
@@ -71,12 +119,12 @@ class LoadLocks:
     def take_load(self, key: str, ttl: float) -> Lease | None:
         """Waits while another load of key holds it: None only for a timeout, which it has none of."""
         lock_key = KeyPrefix.STAMPEDE_LOCK + key
-        return take(self._backend, (lock_key,), ttl, name=lock_key, hooks=self._hooks)
+        return take(self._backend, (lock_key,), ttl, key=key, hooks=self._hooks)
 
     def try_take_reload(self, key: str, ttl: float) -> Lease | None:
         """None while another reload of key holds it."""
         lock_key = KeyPrefix.REVALIDATION_LOCK + key
-        return try_take(self._backend, (lock_key,), ttl, name=lock_key, hooks=self._hooks)
+        return try_take(self._backend, (lock_key,), ttl, key=key, hooks=self._hooks)
 
 
 @final
@@ -95,41 +143,3 @@ class _Backoff:
             return pause
         left = self._deadline - time.monotonic()
         return None if left <= 0 else min(pause, left)
-
-
-def take(
-    backend: Backend,
-    slots: Sequence[str],
-    ttl: float,
-    *,
-    timeout: float | None = None,
-    name: str,
-    hooks: Hook,
-) -> Lease | None:
-    """A place of the lock, waiting while each is taken; None after timeout."""
-    backoff = _Backoff(ttl, timeout)
-    lease = try_take(backend, slots, ttl, name=name, hooks=hooks)
-    while lease is None:
-        pause = backoff.next_pause()
-        if pause is None:
-            return None
-        time.sleep(pause)
-        lease = try_take(backend, slots, ttl, name=name, hooks=hooks)
-    return lease
-
-
-def try_take(
-    backend: Backend,
-    slots: Sequence[str],
-    ttl: float,
-    *,
-    name: str,
-    hooks: Hook,
-) -> Lease | None:
-    """A place of the lock if one is free now."""
-    first = random.randrange(len(slots))  # noqa: S311 - spreads the holders over the slots, not a secret
-    for slot in (*slots[first:], *slots[:first]):
-        owner = secrets.token_hex(_OWNER_BYTES).encode()
-        if backend.set_if_absent(slot, owner, ttl=ttl):  # noqa: WPS476 - the next place only if this one is taken
-            return Lease(backend, slot, owner, name=name, hooks=hooks)
-    return None

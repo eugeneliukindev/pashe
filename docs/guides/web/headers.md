@@ -79,7 +79,7 @@ flowchart LR
 ```
 
 How does the middleware know about a request's cached calls? Through a
-[`CacheHeadersHook`][pashe.hooks.CacheHeadersHook] from `pashe.hooks`. Give the same hook to every
+[`CacheHeadersHook`][pashe.asgi.CacheHeadersHook] from `pashe.asgi`, or `pashe.wsgi`. Give the same hook to every
 cache your app calls and to the middleware. Your endpoint code doesn't change.
 
 Calls to a cache without the hook are left out of `Cache-Control` and `Cache-Status`. `ETag` and

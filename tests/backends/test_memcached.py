@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, override
 import pytest
 
 from pashe.backends import AsyncMemcachedBackend, MemcachedBackend
-from pashe.errors import BackendError, InvalidOptionsError
+from pashe.errors import BackendError, InvalidOptionsError, ValueTooLargeError
 from tests.harness.helpers import call, close, open_sockets
 
 if TYPE_CHECKING:
@@ -142,11 +142,11 @@ async def test_a_memcached_that_does_not_answer_raises_backend_error_in_time(sid
     await close(backend)
 
 
-async def test_a_value_too_large_raises_backend_error_and_the_next_call_works(
+async def test_a_value_too_large_raises_value_too_large_error_and_the_next_call_works(
     backend: EitherBackend,
     key_prefix: str,
 ) -> None:
-    with pytest.raises(BackendError, match="too large"):
+    with pytest.raises(ValueTooLargeError):
         await call(backend.set, f"{key_prefix}big", b"x" * 2_000_000)  # past the 1 MB memcached takes by default
 
     await call(backend.set, f"{key_prefix}small", b"1")

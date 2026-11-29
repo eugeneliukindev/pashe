@@ -36,6 +36,12 @@ away, and one caller reloads it in the background.
 While the window lasts, no caller waits for the source. Want to reload before the result goes
 stale? See [Reload before the TTL](stampedes.md#reload-before-the-ttl).
 
+A reload in the background runs for at most
+[`reload_for`][pashe.options.Stale(reload_for)], 60 seconds by default. A slower one is cancelled
+on the async side and goes to `on_error`, and the result stays stale; a thread can't be
+interrupted, so the sync side lets it run out. As long, no other process reloads the key, should
+the one that does die. Give a slow function a longer `reload_for`.
+
 ## Stale if error
 
 Your source goes down. Without a stale result, the call raises. Within

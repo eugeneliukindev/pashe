@@ -5,9 +5,8 @@ from typing import Any
 from fastapi import FastAPI
 
 from pashe import AsyncCache
-from pashe.asgi import CacheHeadersMiddleware
+from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
 from pashe.backends import AsyncMemoryBackend
-from pashe.hooks import CacheHeadersHook
 
 headers = CacheHeadersHook()
 cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers])

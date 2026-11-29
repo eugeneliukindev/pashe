@@ -19,7 +19,8 @@ The entries survive a restart, and every process that opens the file shares them
 workers on one machine, a CLI from one run to the next, or a desktop app.
 
 Locks, counters and rate limits work across processes, because SQLite writes one at a time. A call
-waits up to 5 seconds for another process's write, then raises `BackendError`.
+waits up to [`timeout`][pashe.backends.SQLiteBackend(timeout)] for another process's write, 5
+seconds by default, then raises `BackendError`.
 [`AsyncSQLiteBackend`][pashe.backends.AsyncSQLiteBackend] runs every call in a thread, so that wait
 doesn't block any task.
 

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, Final, NamedTuple, final, override
 
 from pashe._internal.cache.value_types import fingerprint
 from pashe.errors import CodecError, InvalidOptionsError
-from pashe.hooks import Failure, Operation
+from pashe.hooks import CacheStatus, Failure, Operation
 
 if TYPE_CHECKING:
     from pashe._internal.cache.policy import Policy
@@ -19,45 +19,6 @@ _NEGATIVE: Final = 1  # a flag: the entry keeps a "not found"
 _COMPRESSED: Final = 2  # a flag: the payload went through the compressor
 _HEADER_END: Final = len(_VERSION) + _HEADER.size
 _GENERATION_BYTES: Final = 8  # a generation of a tag, as !q packs it
-
-
-type Generations = tuple[int, ...]  # of the tags of a result, in the order of its tags
-
-
-@final
-class Stored(NamedTuple):
-    # an entry with its result; its generations of tags are set where it is stored
-    entry: Entry
-    result: object  # decoded as the return type
-    fresh_seconds: float = 0
-    storage_seconds: float = 0  # how long the backend keeps it: fresh, then the stale windows
-
-
-@final
-class Lookup(NamedTuple):
-    # What a call found under its key: an entry the generations of its tags still match, or none.
-    # A load after it stores with these generations, so a tag invalidated meanwhile makes it a miss.
-    key: str
-    entry: Entry | None
-    tag_generations: Generations = ()
-    from_fallback: bool = False  # the backend failed: the entry is of the fallback, and a store goes there
-
-
-@final
-class Entry(NamedTuple):
-    stale_at: float
-    negative: bool
-    compressed: bool
-    type_fingerprint: int
-    tag_generations: Generations
-    payload: bytes
-
-    @override
-    def __repr__(self) -> str:
-        """The payload by its length: its bytes are too long to read in a repr."""
-        fields = f"stale_at={self.stale_at}, negative={self.negative}, compressed={self.compressed}"
-        tags = f"type_fingerprint={self.type_fingerprint}, tag_generations={self.tag_generations}"
-        return f"Entry({fields}, {tags}, payload=<{len(self.payload)} bytes>)"
 
 
 @final
@@ -104,18 +65,20 @@ class EntryFormat:
         return self._encode(result, key=key)
 
     def encode_not_found(self) -> Stored | None:
-        lifetime = self._policy.negative_lifetime()
-        if lifetime is None:
+        fresh_seconds = self._policy.negative_fresh_seconds()
+        if fresh_seconds is None:
             return None
         entry = Entry(
-            self._policy.clock() + lifetime,
+            self._policy.clock() + fresh_seconds,
             negative=True,
             compressed=False,
             type_fingerprint=self._type_fingerprint,
             tag_generations=(),
             payload=b"",
         )
-        return Stored(entry, None, lifetime, storage_seconds=lifetime)  # a "not found" is kept only while fresh
+        return Stored(
+            entry, None, fresh_seconds, storage_seconds=fresh_seconds
+        )  # a "not found" is kept only while fresh
 
     def decode(self, lookup: Lookup) -> Stored | None:
         """None for no entry, or one stored as another type, such as before a deploy changed it."""
@@ -133,11 +96,11 @@ class EntryFormat:
 
     def _encode(self, result: object, *, key: str) -> Stored | None:
         try:
-            lifetime = self._policy.freshness_lifetime(result)
+            fresh_seconds = self._policy.fresh_seconds(result)
         except InvalidOptionsError as error:  # a ttl of the result that is negative
             self._hooks.on_error(Failure(Operation.TTL, key, error))
             return None
-        if lifetime is None:
+        if fresh_seconds is None:
             return None
         # A miss answers with the result itself: a type validate took comes back from the codec as it
         # went in. One left open by Any, or by no annotation, may come back as another type on a hit.
@@ -152,14 +115,58 @@ class EntryFormat:
             if len(packed) < len(data):  # kept only if that makes it smaller
                 payload = packed
         entry = Entry(
-            self._policy.clock() + lifetime,
+            self._policy.clock() + fresh_seconds,
             negative=False,
             compressed=payload is not data,
             type_fingerprint=self._type_fingerprint,
             tag_generations=(),
             payload=payload,
         )
-        return Stored(entry, result, lifetime, self._policy.storage_seconds(lifetime))
+        return Stored(entry, result, fresh_seconds, self._policy.storage_seconds(fresh_seconds))
+
+
+@final
+class Stored(NamedTuple):
+    # an entry with its result; its generations of tags are set where it is stored
+    entry: Entry
+    result: object  # decoded as the return type
+    fresh_seconds: float = 0
+    storage_seconds: float = 0  # how long the backend keeps it: fresh, then the stale windows
+
+
+@final
+class Lookup(NamedTuple):
+    # What a call found under its key: an entry the generations of its tags still match, or none.
+    # A load after it stores with these generations, so a tag invalidated meanwhile makes it a miss.
+    key: str
+    entry: Entry | None
+    tag_generations: Generations = ()
+    from_fallback: bool = False  # the backend failed: the entry is of the fallback, and a store goes there
+
+    @property
+    def fresh_status(self) -> CacheStatus:
+        """The status of a fresh answer from this entry."""
+        return CacheStatus.FALLBACK if self.from_fallback else CacheStatus.HIT
+
+
+@final
+class Entry(NamedTuple):
+    stale_at: float
+    negative: bool
+    compressed: bool
+    type_fingerprint: int
+    tag_generations: Generations
+    payload: bytes
+
+    @override
+    def __repr__(self) -> str:
+        """The payload by its length: its bytes are too long to read in a repr."""
+        fields = f"stale_at={self.stale_at}, negative={self.negative}, compressed={self.compressed}"
+        tags = f"type_fingerprint={self.type_fingerprint}, tag_generations={self.tag_generations}"
+        return f"Entry({fields}, {tags}, payload=<{len(self.payload)} bytes>)"
+
+
+type Generations = tuple[int, ...]  # of the tags of a result, in the order of its tags
 
 
 def pack(entry: Entry) -> bytes:

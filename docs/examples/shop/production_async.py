@@ -4,17 +4,17 @@ from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.compressors import GzipCompressor
 from pashe.contrib.msgspec import MsgspecJsonCodec
-from pashe.contrib.redis import AsyncRedisBackend, AsyncRedisTrackingBus
+from pashe.contrib.redis import AsyncRedisBackend, AsyncRedisPubSubBus
 from pashe.options import Fallback
 
-shared = AsyncRedisBackend(Redis.from_url("redis://localhost:6379/0", socket_timeout=0.5))
+client = Redis.from_url("redis://localhost:6379/0", socket_timeout=0.5)
 
 cache = AsyncCache(
     AsyncNearCacheBackend(
         AsyncMemoryBackend(max_entries=10_000),  # hot entries in the memory of the worker
-        shared,  # every worker of every server
+        AsyncRedisBackend(client),  # every worker of every server
         local_ttl=5,
-        bus=AsyncRedisTrackingBus(prefix="shop:"),  # a write to Redis drops the copies
+        bus=AsyncRedisPubSubBus(client),  # a write through pashe drops the copies of the other workers
     ),
     prefix="shop:",
     codec=MsgspecJsonCodec(),

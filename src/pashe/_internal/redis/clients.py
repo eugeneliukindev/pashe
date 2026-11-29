@@ -10,8 +10,8 @@ import math
 from typing import TYPE_CHECKING, Final
 
 import redis.asyncio  # noqa: WPS301 - it names redis and its asyncio package too
+import redis.exceptions  # noqa: WPS301 - as above
 from redis.connection import AbstractConnection
-from redis.exceptions import RedisError, ResponseError
 
 from pashe.errors import BackendError, InvalidOptionsError, WrongTypeError
 
@@ -19,9 +19,24 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
 
+type Client = redis.Redis | redis.RedisCluster
+type AsyncClient = redis.asyncio.Redis | redis.asyncio.RedisCluster
+
 _MILLISECONDS: Final = 1000
 _NO_KEY: Final = -2  # what PTTL answers for a missing key
 _NO_EXPIRY: Final = -1  # what PTTL answers for a key without a TTL
+# ConnectionError covers a lost connection, a full pool and a Redis that loads its data, TryAgainError and
+# ClusterDownError a cluster that moves slots, ReadOnlyError a replica a failover left behind
+_OUTAGES: Final = (
+    redis.exceptions.ConnectionError,
+    redis.exceptions.TimeoutError,
+    redis.exceptions.ClusterDownError,
+    redis.exceptions.TryAgainError,
+    redis.exceptions.ReadOnlyError,
+    redis.exceptions.OutOfMemoryError,
+)
+# ConnectionErrors that no wait fixes
+_REFUSED_LOGINS: Final = (redis.exceptions.AuthenticationError, redis.exceptions.AuthorizationError)
 # what a connection of a client not given socket_timeout takes, as from_url: 5 seconds from redis-py 8, none before
 _DEFAULT_TIMEOUT: Final = inspect.signature(AbstractConnection.__init__).parameters["socket_timeout"].default
 
@@ -51,25 +66,7 @@ return redis.call("INCRBY", KEYS[1], ARGV[1])
 """
 
 
-@contextlib.contextmanager
-def translated_errors() -> Generator[None]:
-    """The errors of redis-py raised as those of pashe; an async call awaits in it as a sync one does."""
-    try:
-        yield
-    except RedisError as error:
-        raise translate_error(error) from error
-
-
-def translate_error(error: RedisError) -> OverflowError | WrongTypeError | BackendError:
-    msg = f"redis: {error}"
-    if isinstance(error, ResponseError) and "overflow" in msg:
-        return OverflowError(msg)
-    if isinstance(error, ResponseError) and ("not an integer" in msg or "WRONGTYPE" in msg):
-        return WrongTypeError(msg)  # an error a caller tells apart by its type
-    return BackendError(msg)
-
-
-def check_client(client: redis.Redis | redis.RedisCluster | redis.asyncio.Redis | redis.asyncio.RedisCluster) -> None:
+def check_client(client: Client | AsyncClient) -> None:
     settings = client.get_connection_kwargs()
     if settings.get("decode_responses"):
         msg = "redis: a backend needs a client without decode_responses: it stores bytes"
@@ -80,28 +77,25 @@ def check_client(client: redis.Redis | redis.RedisCluster | redis.asyncio.Redis 
         raise InvalidOptionsError(msg)
 
 
-def disconnect_cluster_pools(
-    client: redis.Redis | redis.RedisCluster | redis.asyncio.Redis | redis.asyncio.RedisCluster,
-) -> None:
-    """Close the sockets of every node of a sync cluster; any other client closes its own.
+@contextlib.contextmanager
+def translated_errors() -> Generator[None]:
+    """The errors of redis-py raised as those of pashe; an async call awaits in it as a sync one does.
 
-    RedisCluster.from_url builds the client of each node over a pool its close does not close, so
-    the sockets would stay open until the garbage collector finds them.
+    An outage becomes BackendError, and an answer a caller tells apart becomes its own error; the rest,
+    such as a bad argument or a script that fails, shows a bug of pashe and goes up as it is.
     """
-    if isinstance(client, redis.RedisCluster):
-        client.disconnect_connection_pools()  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
+    try:
+        yield
+    except redis.exceptions.RedisError as error:
+        translated = _translated(error)
+        if translated is None:
+            raise
+        raise translated from error
 
 
-async def adisconnect_cluster_pools(
-    client: redis.Redis | redis.RedisCluster | redis.asyncio.Redis | redis.asyncio.RedisCluster,
-) -> None:
-    """Close the sockets of every node of an async cluster; any other client closes its own.
-
-    redis.asyncio.RedisCluster.aclose disconnects its nodes already: this says so on the async side
-    as disconnect_cluster_pools does on the sync one, and holds should redis-py stop doing it.
-    """
-    if isinstance(client, redis.asyncio.RedisCluster):
-        await asyncio.gather(*(node.disconnect() for node in client.get_nodes()))
+def is_outage(error: redis.exceptions.RedisError) -> bool:
+    """Whether Redis is down, busy or failing over: the same call may work later, unlike a refused login."""
+    return isinstance(error, _OUTAGES) and not isinstance(error, _REFUSED_LOGINS)
 
 
 def px(ttl: float | None) -> int | None:
@@ -118,3 +112,39 @@ def seconds_left(pttl: int) -> float | None:
     if pttl == _NO_EXPIRY:
         return math.inf
     return pttl / _MILLISECONDS
+
+
+def disconnect_cluster_pools(
+    client: Client | AsyncClient,
+) -> None:
+    """Close the sockets of every node of a sync cluster; any other client closes its own.
+
+    RedisCluster.from_url builds the client of each node over a pool its close does not close, so
+    the sockets would stay open until the garbage collector finds them.
+    """
+    if isinstance(client, redis.RedisCluster):
+        client.disconnect_connection_pools()  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
+
+
+async def adisconnect_cluster_pools(
+    client: Client | AsyncClient,
+) -> None:
+    """Close the sockets of every node of an async cluster; any other client closes its own.
+
+    The twin unasyncd turns into disconnect_cluster_pools, which the sync side needs: without this
+    call there, the generated sync backend would leave the sockets of a cluster open.
+    """
+    if isinstance(client, redis.asyncio.RedisCluster):
+        await asyncio.gather(*(node.disconnect() for node in client.get_nodes()))
+
+
+def _translated(error: redis.exceptions.RedisError) -> OverflowError | WrongTypeError | BackendError | None:
+    """None: a bug of pashe, raised as it is."""
+    msg = f"redis: {error}"
+    if isinstance(error, redis.exceptions.ResponseError) and "overflow" in msg:
+        return OverflowError(msg)
+    if isinstance(error, redis.exceptions.ResponseError) and ("not an integer" in msg or "WRONGTYPE" in msg):
+        return WrongTypeError(msg)  # an error a caller tells apart by its type
+    if is_outage(error):
+        return BackendError(msg)
+    return None

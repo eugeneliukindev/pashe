@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING, Final, final, override
 from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.memcached.connections import AsyncMemcachedConnections
 from pashe._internal.breakers import Breaker, NoOpBreaker
-from pashe._internal.checks import FUNCTION, parse_counter, parse_int, parse_seconds, validate_int64, validate_type
+from pashe._internal.checks import FUNCTION, parse_int, parse_positive_seconds, validate_type
+from pashe._internal.counters import parse_counter, validate_int64
 from pashe._internal.memcached import protocol
 from pashe.errors import BackendError
 
@@ -19,18 +20,9 @@ if TYPE_CHECKING:
 _DEFAULT_PORT: Final = 11211
 _MAX_PORT: Final = 65535
 
-# The answers of memcached by their codes
-_STORED: Final = b"HD"  # also "deleted" and "found" of an mg without v
-_VALUE: Final = b"VA"
-_MISS: Final = b"EN"
-_NOT_STORED: Final = b"NS"  # an add over a key that holds a value
-_CHANGED: Final = b"EX"  # a CAS token that no longer matches
-_GONE: Final = b"NF"  # a CAS or a delete over a key that holds nothing
-_NO_OP: Final = b"MN"
 # A key that changes under every turn of a CAS loop: a server that keeps answering EX, as memcached
 # before 1.6.13 does to a delete under a CAS token, fails the call instead of holding it forever
 _TURNS: Final = 100
-_KNOWN: Final = frozenset((_STORED, _VALUE, _MISS, _NOT_STORED, _CHANGED, _GONE, _NO_OP))
 
 
 @final
@@ -74,7 +66,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         """
         validate_type("host", host, str)
         parse_int("port", port, low=1, high=_MAX_PORT, meaning="the port of memcached, 1 to 65535")
-        seconds = parse_seconds("timeout", timeout, "how long a call waits for memcached", positive=True)
+        seconds = parse_positive_seconds("timeout", timeout, "how long a call waits for memcached")
         validate_type("breaker", breaker, Breaker)
         validate_type("clock", clock, FUNCTION)
 
@@ -107,22 +99,22 @@ class AsyncMemcachedBackend(AsyncBackend):
     ) -> bool:
         for _ in range(_TURNS):  # each turn again means another call changed the key meanwhile
             flags = protocol.ttl_flag(ttl, self._clock())
-            if (await self._answer(protocol.store(key, value, b"%b ME" % flags))).code == _STORED:
+            if (await self._answer(protocol.store(key, value, b"%b ME" % flags))).code == protocol.DONE:
                 return True
             current = await self._answer(protocol.get(key, b"v c"))
-            if current.code == _MISS:
+            if current.code == protocol.MISS:
                 continue
             if current.value != value:
                 return False
             # the key holds this very value: a repeat of a call whose answer was lost takes it again
             taken = await self._answer(protocol.store(key, value, b"%b C%d" % (flags, current.cas)))
-            if taken.code == _STORED:
+            if taken.code == protocol.DONE:
                 return True
         raise _kept_changing(key)
 
     @override
     async def delete(self, key: str, /) -> bool:
-        return (await self._answer(protocol.delete(key))).code == _STORED
+        return (await self._answer(protocol.delete(key))).code == protocol.DONE
 
     @override
     async def incr(
@@ -137,7 +129,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         # the counters of memcached hold no sign and stop at 0: pashe counts itself, under a CAS token
         for _ in range(_TURNS):  # each turn again means another call changed the key meanwhile
             current = await self._answer(protocol.get(key, b"v c t"))
-            if current.code == _MISS:
+            if current.code == protocol.MISS:
                 new = by
                 flags = b"%b ME" % protocol.ttl_flag(ttl, self._clock())
             else:
@@ -146,18 +138,18 @@ class AsyncMemcachedBackend(AsyncBackend):
                 left = current.seconds_left  # the TTL the counter has goes with the new value
                 ttl_left = protocol.ttl_flag(None if math.isinf(left) else left, self._clock())
                 flags = b"%b C%d" % (ttl_left, current.cas)
-            if (await self._answer(protocol.store(key, str(new).encode(), flags))).code == _STORED:
+            if (await self._answer(protocol.store(key, str(new).encode(), flags))).code == protocol.DONE:
                 return new
         raise _kept_changing(key)
 
     @override
     async def expire(self, key: str, ttl: float, /) -> bool:
-        return (await self._answer(protocol.get(key, protocol.ttl_flag(ttl, self._clock())))).code == _STORED
+        return (await self._answer(protocol.get(key, protocol.ttl_flag(ttl, self._clock())))).code == protocol.DONE
 
     @override
     async def ttl(self, key: str, /) -> float | None:
         answer = await self._answer(protocol.get(key, b"t"))
-        return None if answer.code == _MISS else answer.seconds_left
+        return None if answer.code == protocol.MISS else answer.seconds_left
 
     @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
@@ -193,11 +185,11 @@ class AsyncMemcachedBackend(AsyncBackend):
         """Send command of the CAS token of key while key holds value; whether memcached took it."""
         for _ in range(_TURNS):  # as in set_if_absent
             current = await self._answer(protocol.get(key, b"v c"))
-            if current.code == _MISS or current.value != value:
+            if current.code == protocol.MISS or current.value != value:
                 return False
             done = await self._answer(command(current.cas))
-            if done.code != _CHANGED:
-                return done.code == _STORED
+            if done.code != protocol.CHANGED:
+                return done.code == protocol.DONE
         raise _kept_changing(key)
 
     async def _answer(self, command: bytes) -> protocol.Answer:
@@ -209,7 +201,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         with self._breaker.guarding():
             answers = await self._connections.send(commands)
         for answer in answers:
-            if answer.code not in _KNOWN:
+            if answer.code not in protocol.KNOWN:
                 msg = f"memcached answered {answer.code!r}, which pashe doesn't know"
                 raise RuntimeError(msg)
         return answers

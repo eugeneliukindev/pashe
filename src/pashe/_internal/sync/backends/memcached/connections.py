@@ -49,9 +49,15 @@ class MemcachedConnections:
         """
         deadline = time.monotonic() + self._timeout
         stream = self._reusable() or self._open()
-        try:
+        answers: list[Answer] = []
+        try:  # noqa: WPS229 - the call the except closes the connection of
             stream.send(b"".join(commands), deadline)
-            answers = [_read_answer(stream, deadline) for _ in commands]
+            for _ in commands:  # one stream, read in order
+                answer, size = read_header(stream.read_line(deadline))
+                if size is not None:
+                    data = stream.read_exactly(size + 2, deadline)  # the value and its \r\n
+                    answer = Answer(code=answer.code, flags=answer.flags, value=data[:-2])
+                answers.append(answer)
         except BaseException as error:
             # a connection left in the middle of an answer would read it as the answer of the next call
             stream.close()
@@ -150,14 +156,6 @@ class _Stream:
         taken = bytes(self._buffer[:size])
         self._buffer = self._buffer[size:]
         return taken
-
-
-def _read_answer(stream: _Stream, deadline: float) -> Answer:
-    answer, size = read_header(stream.read_line(deadline))
-    if size is None:
-        return answer
-    data = stream.read_exactly(size + 2, deadline)  # the value and its \r\n
-    return Answer(code=answer.code, flags=answer.flags, value=data[:-2])
 
 
 def _left(deadline: float) -> float:

@@ -77,6 +77,9 @@ class AsyncBackend(ABC):
             value: the bytes to store.
             ttl: seconds the entry lives, positive; None means no expiry.
 
+        Raises:
+            ValueTooLargeError: value does not fit into the backend even alone; it is not stored.
+
         Examples:
             >>> from pashe.backends import AsyncMemoryBackend
             >>> backend = AsyncMemoryBackend()
@@ -91,6 +94,10 @@ class AsyncBackend(ABC):
         Args:
             values: the bytes to store under each key.
             ttl: seconds the entry lives, positive; None means no expiry.
+
+        Raises:
+            ValueTooLargeError: a value does not fit into the backend even alone; which others are
+                stored is up to the backend.
 
         Examples:
             >>> from pashe.backends import AsyncMemoryBackend
@@ -274,8 +281,8 @@ class AsyncBackend(ABC):
     def shared_by_processes(self) -> bool:
         """Whether other processes see what this backend keeps; True unless it lives in this one.
 
-        A cache warns with OneProcessWarning of an option that shares across processes over a
-        backend that says False, such as Stampede.lock_for over memory.
+        False means what one process writes, another never reads: a value set_if_absent took is
+        taken in this process alone.
 
         Examples:
             >>> from pashe.backends import AsyncMemoryBackend

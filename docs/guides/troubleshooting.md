@@ -88,6 +88,14 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     `Redis.from_url(url, socket_timeout=1)`. A redis-py 8 client has a 5 second timeout unless you
     pass `socket_timeout=None`. Before version 8, a client has none.
 
+??? question "redis.exceptions.AuthenticationError, or NoPermissionError, from a cached call"
+
+    Redis refused the login, or the user of the client lacks a permission a command needs, such
+    as `EVALSHA` for locks or `SPUBLISH` for a sharded bus. No wait fixes it, so pashe doesn't
+    take it for an outage: it reaches the call instead of the fallback. Fix the password or the
+    ACL of the user. A near cache that meets it while it follows its bus tells `on_error` with
+    `Operation.LISTEN` and tries again ever less often.
+
 ??? question "OverloadedError"
 
     `Stampede.max_loads` is reached, and a stale result could answer the call instead. With a
@@ -99,6 +107,10 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     The lock expired while its block was running, so someone else may hold it now. pashe extends
     a lock every third of its `ttl`, so you lose it only when Redis was unreachable for longer than
     that. Give the lock a longer `ttl`, and make the block's work safe to run twice.
+
+    Its [`reason`][pashe.errors.LockLostError] tells why: `LockLoss.EXPIRED`, the backend no
+    longer had the lock, or `LockLoss.NOT_EXTENDED`, the backend failed to extend it, with its
+    error as the `__cause__`.
 
 ??? question "NotFoundError"
 

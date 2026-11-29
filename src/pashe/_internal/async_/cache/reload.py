@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
-from typing import TYPE_CHECKING, Final, final
+from typing import TYPE_CHECKING, final
 
 from pashe.errors import BackendError
 from pashe.hooks import Failure, Operation
@@ -15,18 +15,12 @@ if TYPE_CHECKING:
     from pashe._internal.cache.call import Answer, Call
     from pashe.hooks import Hook
 
-# Bounds the revalidation lock and the load holding it, so a load that hangs or a revalidator that
-# dies blocks revalidations for at most this long.
-_LOCK_SECONDS: Final = 60.0
-
-type AsyncLoadAndStore = Callable[[Call], Awaitable[Answer]]  # loads the entry of a call and stores it
-
 
 @final
 class AsyncReload:
     # The loads of an entry that run apart from the call it answers: one per key across processes,
     # under a lock in the backend, in the background tasks of the cache.
-    __slots__ = ("_background", "_hooks", "_load_locks", "_slow_after")
+    __slots__ = ("_background", "_hooks", "_load_locks", "_reload_for", "_slow_after")
 
     def __init__(
         self,
@@ -34,17 +28,19 @@ class AsyncReload:
         load_locks: AsyncLoadLocks,
         background: AsyncBackgroundTasks,
         slow_after: float,
+        reload_for: float,
         hooks: Hook,
     ) -> None:
         self._load_locks = load_locks
         self._background = background
         self._slow_after = slow_after  # Stale.slow_after, in seconds
+        self._reload_for = reload_for  # Stale.reload_for: bounds the reload lock and the load that holds it
         self._hooks = hooks
 
     async def start(self, call: Call, load_and_store: AsyncLoadAndStore) -> None:
         """Revalidate in the background, unless another call does already; the call answers at once."""
         try:  # held as long as a load in the background may take, not the window: a slow load still stores
-            lease = await self._load_locks.try_take_reload(call.key, _LOCK_SECONDS)
+            lease = await self._load_locks.try_take_reload(call.key, self._reload_for)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, call.key, error))
             return
@@ -52,7 +48,7 @@ class AsyncReload:
             return
 
         task = self._background.add_task(
-            self._load, call.restarted(), load_and_store, lease=lease, within=_LOCK_SECONDS
+            self._load, call.restarted(), load_and_store, lease=lease, within=self._reload_for
         )
         if task is None:
             await lease.release()  # the cache is closing
@@ -65,7 +61,7 @@ class AsyncReload:
         """
         lease: AsyncLease | None
         try:
-            lease = await self._load_locks.try_take_reload(call.key, _LOCK_SECONDS)
+            lease = await self._load_locks.try_take_reload(call.key, self._reload_for)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, call.key, error))
             lease = None  # load all the same, with no lock to release
@@ -79,24 +75,23 @@ class AsyncReload:
             call.restarted(),
             load_and_store,
             lease=lease,
-            within=_LOCK_SECONDS,
+            within=self._reload_for,
             answered=answered,
         )
 
         if task is None:  # the cache is closing: no background work, wait for the load
             return await self._load(call, load_and_store, lease=lease, within=None, answered=answered)
 
+        read = False
         try:  # the load goes on either way; the call waits for it at most Stale.slow_after
             await asyncio.wait({task}, timeout=self._slow_after)
+            read = task.done()
         finally:
-            if not task.done():
+            if not read:  # slower, or the caller was cancelled
                 answered.set()
-
-        if answered.is_set():
-            # a load that fails as the caller stops waiting may raise into the task: nobody reads it there
-            task.add_done_callback(functools.partial(self._report_unread, call.key))
-            return None
-        return task.result()
+                # a load that fails as the caller stops waiting may raise into the task: nobody reads it there
+                task.add_done_callback(functools.partial(self._report_unread, call.key))
+        return task.result() if read else None
 
     async def _load(
         self,
@@ -126,3 +121,6 @@ class AsyncReload:
         error = task.exception()
         if isinstance(error, Exception):
             self._hooks.on_error(Failure(Operation.REVALIDATION, key, error))
+
+
+type AsyncLoadAndStore = Callable[[Call], Awaitable[Answer]]  # loads the entry of a call and stores it

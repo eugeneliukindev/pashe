@@ -8,16 +8,8 @@ from typing import TYPE_CHECKING, Protocol, final, override
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable
 
-    from pashe._internal.cache.keys import ItemKeys
+    from pashe._internal.keys import ItemKeys
     from pashe._internal.sync.cache.batch_cache import BatchCache, BatchFunction
-
-
-class CachedBatchFunctionDecorator(Protocol):
-    """What ``@cache.batch(...)`` returns: a decorator that caches every item of a batch function on its own."""
-
-    def __call__[K: Hashable, R](self, function: BatchFunction[K, R], /) -> CachedBatchFunction[K, R]:
-        """Cache the items function loads: it takes a list of items and returns a dict of those it found."""
-        ...
 
 
 @final
@@ -111,3 +103,11 @@ class CachedBatchFunction[K: Hashable, R]:
     def __repr__(self) -> str:
         """Show the batch function, by its qualified name."""
         return f"{type(self).__name__}({getattr(self._function, '__qualname__', self._function)})"
+
+
+class CachedBatchFunctionDecorator(Protocol):
+    """What ``@cache.batch(...)`` returns: a decorator that caches every item of a batch function on its own."""
+
+    def __call__[K: Hashable, R](self, function: BatchFunction[K, R], /) -> CachedBatchFunction[K, R]:
+        """Cache the items function loads: it takes a list of items and returns a dict of those it found."""
+        ...

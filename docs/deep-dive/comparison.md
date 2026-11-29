@@ -17,7 +17,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 | Stampedes, in a process | one load per key, a limit of loads at once | with a lock you give | `@cached_stampede`: a lock in the backend | one load per key | one load per key |
 | Stampedes, across processes | a lock in the backend | no | a lock in the backend | a lock in the backend | a lock in Redis, Valkey or Memcached |
 | Locks and rate limits | both, with ASGI, WSGI and FastAPI | no | locks marked as not for consistency | both, and a circuit breaker | no |
-| Near cache | in front of any backend, by pub/sub or by Redis client tracking | no | no | Redis client-side caching | no |
+| Near cache | in front of any backend, by pub/sub, classic or sharded | no | no | Redis client-side caching | no |
 | Negative caching | the errors you name, for a TTL of their own | caches `None` | a cached `None` is a miss | caches `None` and errors | caches `None` |
 | A failing backend | a fallback in memory, a circuit breaker | no | no | a circuit breaker decorator | no |
 | Metrics | Prometheus, OpenTelemetry, Sentry, logging | hit and miss counts | plugins for timing and hit ratio | middleware, Prometheus | logging |

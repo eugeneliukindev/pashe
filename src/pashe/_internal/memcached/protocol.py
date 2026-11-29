@@ -12,7 +12,7 @@ import math
 from dataclasses import dataclass
 from typing import Final
 
-from pashe.errors import BackendError
+from pashe.errors import BackendError, ValueTooLargeError
 
 _MAX_KEY_BYTES: Final = 186  # base64 of 187 bytes is 252, past the 250 memcached takes
 # A digest starts with a byte no key of text starts with, so it can't be taken for a short key
@@ -26,25 +26,15 @@ _TICK: Final = 1
 
 NO_OP: Final = b"mn\r\n"
 
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Answer:
-    """One answer of memcached: its code, such as HD or EN, its flags, and the value of a VA."""
-
-    code: bytes
-    flags: dict[bytes, bytes]
-    value: bytes | None = None
-
-    @property
-    def cas(self) -> int:
-        """The CAS token, which the c flag asks for."""
-        return int(self.flags[b"c"])
-
-    @property
-    def seconds_left(self) -> float:
-        """The seconds left of the TTL pashe asked for, which the t flag reads; math.inf for none."""
-        left = self.flags[b"t"]
-        return math.inf if left == _NO_EXPIRY else float(max(0, int(left) - _TICK))
+# The answers of memcached by their codes
+DONE: Final = b"HD"  # stored, deleted, or found by an mg without v
+VALUE: Final = b"VA"
+MISS: Final = b"EN"
+NOT_STORED: Final = b"NS"  # an add over a key that holds a value
+CHANGED: Final = b"EX"  # a CAS token that no longer matches
+GONE: Final = b"NF"  # a CAS or a delete over a key that holds nothing
+NO_OP_DONE: Final = b"MN"
+KNOWN: Final = frozenset((DONE, VALUE, MISS, NOT_STORED, CHANGED, GONE, NO_OP_DONE))
 
 
 def get(key: str, flags: bytes) -> bytes:
@@ -79,11 +69,11 @@ def ttl_flag(ttl: float | None, now: float) -> bytes:
     return b"T%d" % seconds
 
 
-def read_header(line: bytes) -> tuple[Answer, int | None]:
+def read_header(line: bytes) -> tuple[Answer, int | None]:  # noqa: WPS238 - an error of its own for each kind of answer
     """The answer a line starts, and the size of the value that follows it, for a VA.
 
-    A SERVER_ERROR, such as for a value too large, is BackendError; a command memcached refused as
-    malformed is a bug of pashe, a RuntimeError.
+    A value too large is ValueTooLargeError, another SERVER_ERROR BackendError; a command memcached
+    refused as malformed is a bug of pashe, a RuntimeError.
     """
     if not line.endswith(b"\r\n"):
         msg = "memcached: the connection closed in the middle of an answer"
@@ -91,6 +81,8 @@ def read_header(line: bytes) -> tuple[Answer, int | None]:
 
     code, *tokens = line[:-2].split(b" ")
     text = line[:-2].decode(errors="replace")
+    if code == b"SERVER_ERROR" and b"too large" in line:  # over the item size memcached runs with, -I
+        raise ValueTooLargeError(None, None)
     if code == b"SERVER_ERROR":
         msg = f"memcached: {text}"
         raise BackendError(msg)
@@ -98,10 +90,30 @@ def read_header(line: bytes) -> tuple[Answer, int | None]:
         msg = f"memcached refused a command of pashe: {text}"
         raise RuntimeError(msg)
 
-    if code == b"VA":
+    if code == VALUE:
         size, *tokens = tokens
         return Answer(code=code, flags=_flags(tokens)), int(size)
     return Answer(code=code, flags=_flags(tokens)), None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Answer:
+    """One answer of memcached: its code, such as HD or EN, its flags, and the value of a VA."""
+
+    code: bytes
+    flags: dict[bytes, bytes]
+    value: bytes | None = None
+
+    @property
+    def cas(self) -> int:
+        """The CAS token, which the c flag asks for."""
+        return int(self.flags[b"c"])
+
+    @property
+    def seconds_left(self) -> float:
+        """The seconds left of the TTL pashe asked for, which the t flag reads; math.inf for none."""
+        left = self.flags[b"t"]
+        return math.inf if left == _NO_EXPIRY else float(max(0, int(left) - _TICK))
 
 
 def _flags(tokens: list[bytes]) -> dict[bytes, bytes]:

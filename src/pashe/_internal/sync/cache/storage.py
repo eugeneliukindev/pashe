@@ -6,24 +6,21 @@ import random
 from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.cache.entry import Lookup, pack, unpack
-from pashe._internal.cache.keys import KeyPrefix
-from pashe.errors import BackendError, CodecError
+from pashe._internal.keys import KeyPrefix
+from pashe.errors import BackendError, CodecError, ValueTooLargeError
 from pashe.hooks import Failure, Operation
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from pashe._internal.cache.entry import Generations, Stored
-    from pashe._internal.cache.keys import KeyAndTags
+    from pashe._internal.keys import KeyAndTags
     from pashe._internal.sync.backends.backend import Backend
     from pashe._internal.sync.backends.prefixed import PrefixedBackend
     from pashe.hooks import Hook
     from pashe.options import Fallback
 
 _GENERATION_BITS: Final = 62  # leaves room for a counter to count up within 64 bits
-
-
-type _Read = tuple[bytes | None, Generations]  # an entry as the backend keeps it, and the generations of its tags
 
 
 @final
@@ -79,17 +76,15 @@ class Storage:
             for (key, tags), raw in zip(keys_and_tags, raws, strict=False)  # raws: the entries, then the counters
         ]
 
-    def keep(self, lookup: Lookup, stored: Stored | None) -> bool:
-        """Whether stored is kept, in the backend or in the fallback.
-
-        None, what the policy does not store, keeps nothing.
-        """
-        if stored is None:
-            return False
+    def keep(self, lookup: Lookup, stored: Stored) -> bool:
+        """Whether stored is kept, in the backend or in the fallback."""
         if lookup.from_fallback:
             return self._keep_in_fallback(lookup.key, stored)
         try:
             self._backend.set(lookup.key, _packed(stored, lookup.tag_generations), ttl=stored.storage_seconds)
+        except ValueTooLargeError as error:  # the backend is up: the fallback would never answer it
+            self._hooks.on_error(Failure(Operation.SET, lookup.key, error))
+            return False
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.SET, lookup.key, error))
             return self._keep_in_fallback(lookup.key, stored)
@@ -103,23 +98,13 @@ class Storage:
             raws = {key: _packed(stored, tag_generations[key]) for key, stored in in_backend.items()}
             try:
                 self._backend.set_many(raws, ttl=max(stored.storage_seconds for stored in in_backend.values()))
+            except ValueTooLargeError as error:  # as in keep
+                self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
             except BackendError as error:
                 self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
                 in_fallback.update(in_backend)
         for key, stored in in_fallback.items():
             self._keep_in_fallback(key, stored)  # noqa: WPS476 - memory, nothing to win at once
-
-    def replace(self, lookup: Lookup, stored: Stored | None) -> None:
-        """Keep what refresh loaded in place of what lookup found.
-
-        None, what the policy does not store, deletes it, as the old result must not answer
-        after a refresh. A failing backend raises, unless the lookup already went to the
-        fallback, which keeps nothing to delete.
-        """
-        if stored is not None:
-            self.keep(lookup, stored)
-        elif not lookup.from_fallback:
-            self._backend.delete(lookup.key)
 
     # By hand, as the backend does: a failing backend raises
 
@@ -131,12 +116,8 @@ class Storage:
         self,
         key: str,
         tags: tuple[str, ...],
-        stored: Stored | None,
+        stored: Stored,
     ) -> None:
-        """None, what the policy does not store, deletes what is stored."""
-        if stored is None:
-            self._backend.delete(key)
-            return
         tag_generations: Generations = ()
         if tags:
             counters = _counters(tags)
@@ -195,7 +176,7 @@ class Storage:
             self._fallback.backend.set(
                 key, _packed(stored, ()), ttl=min(fresh_seconds, ttl) if fresh_seconds > 0 else ttl
             )
-        except BackendError as error:
+        except (BackendError, ValueTooLargeError) as error:
             self._hooks.on_error(Failure(Operation.FALLBACK_SET, key, error))
             return False
         return True
@@ -222,6 +203,9 @@ class Storage:
             return _parse(start)
         created = self._backend.get(counter)  # another caller created it first
         return _parse(created or start)
+
+
+type _Read = tuple[bytes | None, Generations]  # an entry as the backend keeps it, and the generations of its tags
 
 
 def _counters(tags: Sequence[str]) -> list[str]:

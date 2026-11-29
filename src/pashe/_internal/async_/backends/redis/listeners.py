@@ -1,130 +1,85 @@
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 # pyright: reportUnknownParameterType=false
 # redis-py is typed in part: what its untyped methods return is unknown to pyright, as to mypy.
+"""The changes the Redis buses hear, as streams: written by hand for each side, as asyncio and threads differ."""
+
 from __future__ import annotations
 
 import asyncio
 import contextlib
-from typing import TYPE_CHECKING, final
+import functools
+from typing import TYPE_CHECKING, cast
 
-import redis.asyncio  # noqa: WPS301 - it names redis and its asyncio package too
+import redis.asyncio.cluster  # noqa: WPS301 - it names redis, its asyncio package and its cluster too
 
-from pashe._internal.redis.listening import (
-    INVALIDATE_CHANNEL,
-    POLL,
-    ReconnectBackoff,
-    listen_failure,
-    listening_connection,
-    tracking_command,
-)
-from pashe._internal.redis.messages import decode_message, read_invalidation
+from pashe._internal.backoff import Retries
+from pashe._internal.redis.clients import is_outage
+from pashe._internal.redis.listening import POLL, SHARD_MESSAGE, SHARD_UNSUBSCRIBED
+from pashe._internal.redis.messages import decode_message
 
 if TYPE_CHECKING:
-    from redis.asyncio.client import PubSub
-    from redis.asyncio.connection import AbstractConnection
+    from collections.abc import AsyncGenerator, Callable
 
-    from pashe._internal.async_.backends.near import AsyncInvalidationHandler
-    from pashe.hooks import Hook
+    from pashe._internal.backoff import Backoff
+    from pashe._internal.redis.clients import AsyncClient
+    from pashe._internal.redis.messages import PubSubMessage
 
 
-@final
-class AsyncPubSubListener:
-    __slots__ = ("_channel", "_client", "_hooks", "_on_invalidate", "_retries", "_task")
+def apubsub_changes(client: AsyncClient, channel: str, reconnect: Backoff) -> AsyncGenerator[list[str] | None]:
+    """The keys published on channel; None once subscribed and after every lost connection."""
+    return _reconnecting(functools.partial(_pubsub_session, client, channel), reconnect)
 
-    def __init__(
-        self,
-        client: redis.asyncio.Redis | redis.asyncio.RedisCluster,
-        channel: str,
-        on_invalidate: AsyncInvalidationHandler,
-        *,
-        hooks: Hook,
-    ) -> None:
-        self._client = client
-        self._channel = channel
-        self._on_invalidate = on_invalidate
-        self._hooks = hooks
 
-        self._retries = ReconnectBackoff()
-        self._task = asyncio.create_task(self._listen())
+def asharded_changes(client: AsyncClient, channel: str, reconnect: Backoff) -> AsyncGenerator[list[str] | None]:
+    """The keys published on the shard channel; None once subscribed, after a lost connection and a moved slot."""
+    return _reconnecting(functools.partial(_sharded_session, client, channel), reconnect)
 
-    async def stop(self) -> None:
-        self._task.cancel()
-        await asyncio.wait({self._task})
 
-    async def _listen(self) -> None:
-        while True:
-            try:
-                if isinstance(self._client, redis.asyncio.RedisCluster):
-                    # the same client back: a cluster not used yet knows no slots, so subscribe would fail
-                    self._client = await self._client.initialize()
-                async with self._client.pubsub(ignore_subscribe_messages=True) as pubsub:
-                    await self._relay(pubsub)
-            except redis.asyncio.RedisError:
-                await self._on_invalidate(None)  # messages may have been lost meanwhile
-                await asyncio.sleep(self._retries.next_delay())
-            except Exception as error:  # noqa: BLE001 - told through on_error; the next subscription drops every copy
-                self._hooks.on_error(listen_failure(error))
-                await asyncio.sleep(self._retries.next_delay())
+async def _reconnecting(
+    session: Callable[[], AsyncGenerator[list[str] | None]],
+    reconnect: Backoff,
+) -> AsyncGenerator[list[str] | None]:
+    """The changes of one session after another: one that ends opens the next, a lost connection after a pause."""
+    retries = Retries(reconnect)
+    while True:
+        try:
+            async with contextlib.aclosing(session()) as changes:  # closed with this stream: its connection too
+                async for keys in changes:
+                    yield keys
+        except redis.asyncio.RedisError as error:
+            if not is_outage(error):
+                raise  # not a lost connection: the follower reports it
+            yield None  # messages may have been lost meanwhile
+            await asyncio.sleep(retries.next_delay())
 
-    async def _relay(self, pubsub: PubSub) -> None:
-        await pubsub.subscribe(self._channel)
-        await self._on_invalidate(None)  # a copy made before the subscription may be old
-        while True:  # not listen: before redis-py 8.1 its reads fail after socket_timeout of quiet
-            received = await pubsub.get_message(timeout=POLL)
+
+async def _pubsub_session(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
+    if isinstance(client, redis.asyncio.RedisCluster):
+        # the same client back: a cluster not used yet knows no slots, so subscribe would fail
+        client = await client.initialize()
+    async with client.pubsub(ignore_subscribe_messages=True) as pubsub:
+        await pubsub.subscribe(channel)
+        yield None  # a copy made before the subscription may be old
+        while True:  # noqa: WPS457 - not listen: before redis-py 8.1 its reads fail after socket_timeout of quiet
+            received = cast("PubSubMessage | None", await pubsub.get_message(timeout=POLL))
             if received is not None:
-                await self._on_invalidate(decode_message(received["data"]))  # its own too: a copy goes, read again
+                yield decode_message(received["data"])  # its own too: a copy goes, read again
 
 
-@final
-class AsyncTrackingListener:
-    __slots__ = ("_hooks", "_on_invalidate", "_pool", "_prefix", "_retries", "_task")
-
-    def __init__(
-        self,
-        client: redis.asyncio.Redis,
-        prefix: str,
-        on_invalidate: AsyncInvalidationHandler,
-        *,
-        hooks: Hook,
-    ) -> None:
-        self._pool = client.connection_pool
-        self._prefix = prefix
-        self._on_invalidate = on_invalidate
-        self._hooks = hooks
-
-        self._retries = ReconnectBackoff()
-        self._task = asyncio.create_task(self._run())
-
-    async def stop(self) -> None:
-        self._task.cancel()
-        await asyncio.wait({self._task})
-
-    async def _run(self) -> None:
-        while True:
-            try:
-                await self._listen()
-            except redis.asyncio.RedisError:
-                await self._on_invalidate(None)  # messages may have been lost meanwhile
-                await asyncio.sleep(self._retries.next_delay())
-            except Exception as error:  # noqa: BLE001 - told through on_error; the next tracking drops every copy
-                self._hooks.on_error(listen_failure(error))
-                await asyncio.sleep(self._retries.next_delay())
-
-    async def _listen(self) -> None:
-        connection = listening_connection(self._pool.connection_class, self._pool.connection_kwargs)
-        async with contextlib.AsyncExitStack() as held:
-            held.push_async_callback(connection.disconnect)
-            await connection.connect()  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
-            client_id = await self._command(connection, "CLIENT", "ID")
-            await self._command(connection, *tracking_command(client_id, self._prefix))
-            await self._command(connection, "SUBSCRIBE", INVALIDATE_CHANNEL)
-            await self._on_invalidate(None)  # a copy made before tracking started may be old
-            while True:
-                received = await connection.read_response()
-                tracked, keys = read_invalidation(received)
-                if tracked:
-                    await self._on_invalidate(keys)
-
-    async def _command(self, connection: AbstractConnection, *command: str | int) -> object:
-        await connection.send_command(*command)
-        return await connection.read_response()
+async def _sharded_session(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
+    if isinstance(client, redis.asyncio.RedisCluster):
+        client = await client.initialize()  # as in _pubsub_session
+    # with the messages of subscribing: the sunsubscribe of a moved slot is one of them
+    async with client.pubsub() as pubsub:
+        await pubsub.ssubscribe(channel)
+        cluster = isinstance(pubsub, redis.asyncio.cluster.ClusterPubSub)
+        read = pubsub.get_sharded_message if cluster else pubsub.get_message
+        yield None  # a copy made before the subscription may be old
+        while True:  # noqa: WPS457 - as in _pubsub_session; a moved slot ends the session
+            received = cast("PubSubMessage | None", await read(timeout=POLL))
+            if received is None:
+                continue
+            if received["type"] == SHARD_UNSUBSCRIBED:
+                return  # the next session subscribes again, and every copy goes: messages of the move are lost
+            if received["type"] == SHARD_MESSAGE:
+                yield decode_message(received["data"])

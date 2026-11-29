@@ -45,6 +45,14 @@ flowchart LR
     stays there for at most [`Fallback.ttl`][pashe.options.Fallback(ttl)], 30 seconds by default.
     A longer TTL spares the source more; a shorter one means calls get old results for less time.
 
+!!! note "What counts as a backend that is down"
+
+    Only a failure the same call might get past later: a lost connection or a timeout, a Redis
+    that loads its data, a cluster that moves slots or fails over, a full Redis, a SQLite file
+    another process holds too long. Those raise `BackendError`, and the cache works around them.
+    A refused login, a missing permission (`NOPERM`) or a command Redis rejects is not an
+    outage: no wait fixes it, so it reaches your call as the error of redis-py, or of sqlite3.
+
 ## Skip a backend that is down
 
 Until Redis is back, every call waits for its connection's timeout before it loads. Two settings

@@ -121,8 +121,12 @@ Some calls cost your source more than others, such as an exact search. Give such
 
 ## When the backend fails
 
-When the backend fails, the call gets through uncounted, and the error goes to `on_error`. A
-broken rate limit shouldn't take your service down.
+When the backend fails, the call gets through uncounted, and the error goes to `on_error` with
+`Operation.RATE_LIMIT`. A broken rate limit shouldn't take your service down.
+
+A call already over the limit is refused all the same, even when the backend fails right after
+the count: when pashe can't take back the count of a refused call, or can't start the ban of a
+`FixedWindow`. That error goes to `on_error` with `Operation.RATE_LIMIT_REFUSAL`.
 
 But when a limit guards against abuse, such as for logins or password resets, you want it to fail
 closed. Turn [`fail_open`][pashe.RateLimiter.count(fail_open)] off, and a failing backend raises

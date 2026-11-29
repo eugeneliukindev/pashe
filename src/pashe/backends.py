@@ -17,13 +17,13 @@ while after it failed several times in a row, so a server that is down costs no 
 from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.memcached.backend import AsyncMemcachedBackend
 from pashe._internal.async_.backends.memory import AsyncMemoryBackend
-from pashe._internal.async_.backends.near import AsyncNearCacheBackend
+from pashe._internal.async_.backends.near.backend import AsyncNearCacheBackend
 from pashe._internal.breakers import Breaker, CircuitBreaker, NoOpBreaker
 from pashe._internal.sqlite import AsyncSQLiteBackend, SQLiteBackend
 from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.memcached.backend import MemcachedBackend
 from pashe._internal.sync.backends.memory import MemoryBackend
-from pashe._internal.sync.backends.near import NearCacheBackend
+from pashe._internal.sync.backends.near.backend import NearCacheBackend
 
 __all__ = [
     "AsyncBackend",

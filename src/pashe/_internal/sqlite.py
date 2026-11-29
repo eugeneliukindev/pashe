@@ -11,12 +11,15 @@ import time
 from typing import TYPE_CHECKING, Final, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend
-from pashe._internal.checks import FUNCTION, parse_counter, validate_int64, validate_type
+from pashe._internal.checks import FUNCTION, parse_seconds, validate_type
+from pashe._internal.counters import parse_counter, validate_int64
 from pashe._internal.sync.backends.backend import Backend
 from pashe.errors import BackendError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Mapping, Sequence
+
+    from pashe.options import Duration
 
 # Every entry in one table; expires_at is a Unix time, the same for every process, NULL never
 # expires. An entry is live while expires_at IS NULL OR expires_at > now.
@@ -27,16 +30,24 @@ PRAGMA synchronous = NORMAL;
 CREATE TABLE IF NOT EXISTS pashe_entries (key TEXT PRIMARY KEY, value BLOB NOT NULL, expires_at REAL) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS pashe_entries_expiry ON pashe_entries (expires_at);
 """
-# the errors of a statement SQLite refused, past the failures of the file
-_BUGS: Final = (
-    sqlite3.DataError,
-    sqlite3.IntegrityError,
-    sqlite3.InternalError,
-    sqlite3.NotSupportedError,
-    sqlite3.ProgrammingError,
+# what SQLite answers when the file, not the statement, fails: locked too long, full, unreadable, not a database
+_FILE_FAILURES: Final = frozenset(
+    (
+        sqlite3.SQLITE_BUSY,
+        sqlite3.SQLITE_CANTOPEN,
+        sqlite3.SQLITE_CORRUPT,
+        sqlite3.SQLITE_FULL,
+        sqlite3.SQLITE_IOERR,
+        sqlite3.SQLITE_LOCKED,
+        sqlite3.SQLITE_NOMEM,
+        sqlite3.SQLITE_NOTADB,
+        sqlite3.SQLITE_PERM,
+        sqlite3.SQLITE_PROTOCOL,
+        sqlite3.SQLITE_READONLY,
+    )
 )
+_PRIMARY_CODE: Final = 0xFF  # an extended result code keeps its primary one in the low byte
 _MAX_KEYS_PER_QUERY: Final = 900  # under 999, the fewest variables a statement of an old SQLite takes
-_BUSY_TIMEOUT: Final = 5.0  # seconds a call waits for the write of another process, as sqlite3 waits by default
 
 _GET_MANY: Final = (  # {} takes a placeholder per key
     "SELECT key, value FROM pashe_entries WHERE key IN ({}) AND (expires_at IS NULL OR expires_at > ?)"
@@ -83,19 +94,30 @@ class SQLiteBackend(Backend):
 
     __slots__ = ("_clock", "_connection", "_lock", "_shared_by_processes")
 
-    def __init__(self, path: str | os.PathLike[str], /, *, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        path: str | os.PathLike[str],
+        /,
+        *,
+        timeout: Duration = 5,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         """Open the file, creating it and its table if absent.
 
         Args:
             path: the file, such as ``"/var/cache/app.db"``; ``":memory:"`` keeps the entries in
                 this object alone.
+            timeout: how long a call waits while another process writes the file, seconds or a
+                timedelta, 0 or more; then it raises BackendError. 5 by default, as sqlite3 waits.
             clock: seconds of the Unix time, which every process reads alike; for tests.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
+            InvalidOptionsError: timeout is negative.
             BackendError: the file cannot be opened or written.
         """
         validate_type("path", path, str | os.PathLike)  # pyrefly: ignore[implicit-any-type-argument] - isinstance takes it bare
+        seconds = parse_seconds("timeout", timeout, "how long a call waits for the write of another process")
         validate_type("clock", clock, FUNCTION)
 
         self._clock = clock
@@ -104,9 +126,7 @@ class SQLiteBackend(Backend):
 
         self._lock = threading.Lock()  # one connection for every thread: a transaction at a time
         with _translated_errors():
-            self._connection = sqlite3.connect(
-                path, timeout=_BUSY_TIMEOUT, isolation_level=None, check_same_thread=False
-            )
+            self._connection = sqlite3.connect(path, timeout=seconds, isolation_level=None, check_same_thread=False)
             try:
                 self._connection.executescript(_SCHEMA)
             except BaseException:
@@ -237,19 +257,29 @@ class AsyncSQLiteBackend(AsyncBackend):
 
     __slots__ = ("_sync",)
 
-    def __init__(self, path: str | os.PathLike[str], /, *, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        path: str | os.PathLike[str],
+        /,
+        *,
+        timeout: Duration = 5,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         """Open the file, creating it and its table if absent.
 
         Args:
             path: the file, such as ``"/var/cache/app.db"``; ``":memory:"`` keeps the entries in
                 this object alone.
+            timeout: how long a call waits while another process writes the file, seconds or a
+                timedelta, 0 or more; then it raises BackendError. 5 by default, as sqlite3 waits.
             clock: seconds of the Unix time, which every process reads alike; for tests.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
+            InvalidOptionsError: timeout is negative.
             BackendError: the file cannot be opened or written.
         """
-        self._sync = SQLiteBackend(path, clock=clock)
+        self._sync = SQLiteBackend(path, timeout=timeout, clock=clock)
 
     @property
     @override
@@ -327,16 +357,11 @@ def _expires_at(now: float, ttl: float | None) -> float | None:
 
 @contextlib.contextmanager
 def _translated_errors() -> Generator[None]:
-    """Raise a failure of the database file as BackendError.
-
-    A file locked too long, full, unreadable or not a database is a failure of the
-    backend: an OperationalError, or a bare DatabaseError for a corrupt file. Its other
-    subclasses are bugs.
-    """
+    """Raise a failure of the database file as BackendError; an error of a statement is a bug, and goes up."""
     try:
         yield
-    except _BUGS:
-        raise
     except sqlite3.DatabaseError as error:
+        if error.sqlite_errorcode & _PRIMARY_CODE not in _FILE_FAILURES:
+            raise
         msg = f"sqlite: {error}"
         raise BackendError(msg) from error

@@ -4,7 +4,7 @@ Django and Flask under WSGI take it::
 
     application = CacheHeadersMiddleware(application, hook=headers)
 
-where headers is the CacheHeadersHook of pashe.hooks the caches of the application were given.
+where headers is the CacheHeadersHook the caches of the application were given.
 """
 
 from __future__ import annotations
@@ -15,18 +15,19 @@ import itertools
 from http import HTTPMethod, HTTPStatus
 from typing import TYPE_CHECKING, Final, final
 
-from pashe._internal.cache.call import in_no_cache, no_cache
+from pashe._internal.cache.call import no_cache
 from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.web.headers import (
     Directive,
     Header,
     Headers,
     add_cache_headers,
-    honors_no_cache,
     is_cacheable,
     parse_cache_control,
+    parse_if_none_match,
+    reloads,
 )
-from pashe.hooks import CacheHeadersHook
+from pashe._internal.web.hook import CacheHeadersHook
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterable, Iterator
@@ -35,7 +36,7 @@ if TYPE_CHECKING:
     from _typeshed import OptExcInfo
 
 
-__all__ = ["CacheHeadersMiddleware"]
+__all__ = ["CacheHeadersHook", "CacheHeadersMiddleware"]
 
 # WSGI hands a request header as HTTP_ and its name in upper case, dashes turned into underscores.
 _IF_NONE_MATCH: Final = "HTTP_IF_NONE_MATCH"
@@ -51,11 +52,10 @@ class CacheHeadersMiddleware:
     Content-Length may be streamed, so it passes as it is.
 
     Examples:
-        >>> from pashe.wsgi import CacheHeadersMiddleware
+        >>> from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware
         >>> def application(environ, start_response):
         ...     start_response("200 OK", [("Content-Type", "text/plain"), ("Content-Length", "2")])
         ...     return [b"ok"]
-        >>> from pashe.hooks import CacheHeadersHook
         >>> application = CacheHeadersMiddleware(application, hook=CacheHeadersHook())
     """
 
@@ -95,7 +95,7 @@ class CacheHeadersMiddleware:
         self._hook = hook
         self._honor_no_cache = honor_no_cache
 
-    def __call__(self, environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
+    def __call__(self, environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:  # noqa: WPS210 - one request, start to end
         """Run the request, and add the headers of caching to a GET response.
 
         Args:
@@ -108,7 +108,10 @@ class CacheHeadersMiddleware:
         if environ["REQUEST_METHOD"] != HTTPMethod.GET:
             return self._app(environ, start_response)
         started = _Started()
-        with self._hook.recording() as calls, no_cache() if self._reloads(environ) else contextlib.nullcontext():
+        reload = reloads(
+            self._honor_no_cache, environ, cache_control=environ.get(_CACHE_CONTROL), pragma=environ.get(_PRAGMA)
+        )
+        with self._hook.recording() as calls, no_cache() if reload else contextlib.nullcontext():
             app_iter = self._app(environ, started.start_response)
             with _closed_if_it_fails(app_iter):
                 chunks = iter(app_iter)
@@ -131,18 +134,13 @@ class CacheHeadersMiddleware:
                 code,
                 started.headers,
                 body,
-                if_none_match=environ.get(_IF_NONE_MATCH),
+                client_etags=parse_if_none_match(environ.get(_IF_NONE_MATCH)),
                 calls=calls,
                 cache_control=self._cache_control,
-                no_cache=in_no_cache(),
+                reload=reload,
             )
         start_response(f"{code} {HTTPStatus(code).phrase}", headers, started.exc_info)
         return [body]
-
-    def _reloads(self, environ: WSGIEnvironment) -> bool:
-        return honors_no_cache(
-            self._honor_no_cache, environ, cache_control=environ.get(_CACHE_CONTROL), pragma=environ.get(_PRAGMA)
-        )
 
 
 @final

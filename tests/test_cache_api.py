@@ -11,7 +11,14 @@ import pytest
 import pashe
 from pashe import AsyncLocks, Cache, Locks, RateLimiter
 from pashe.backends import AsyncMemoryBackend, MemoryBackend, NearCacheBackend
-from pashe.errors import BackendError, InvalidOptionsError, LockLostError, LockTimeoutError, RateLimitedError
+from pashe.errors import (
+    BackendError,
+    InvalidOptionsError,
+    LockLoss,
+    LockLostError,
+    LockTimeoutError,
+    RateLimitedError,
+)
 from pashe.hooks import Operation
 from pashe.locks import Lock
 from pashe.options import Fallback
@@ -25,12 +32,12 @@ if TYPE_CHECKING:
 
 
 class _ExtensionsFail(MemoryBackend):
-    """A backend that cannot extend a lock while down is set, as one unreachable for longer than its ttl."""
+    """A backend that cannot extend a lock once failure is set: it raises it, as one down raises BackendError."""
 
     def __init__(self) -> None:
         super().__init__()
 
-        self.down = False
+        self.failure: Exception | None = None
 
     @override
     def expire_if_equals(
@@ -40,9 +47,8 @@ class _ExtensionsFail(MemoryBackend):
         ttl: float,
         /,
     ) -> bool:
-        if self.down:
-            msg = "the backend is down"
-            raise BackendError(msg)
+        if self.failure is not None:
+            raise self.failure
         return super().expire_if_equals(key, value, ttl)
 
 
@@ -52,7 +58,7 @@ class _AsyncExtensionsFail(AsyncMemoryBackend):
     def __init__(self) -> None:
         super().__init__()
 
-        self.down = False
+        self.failure: Exception | None = None
 
     @override
     async def expire_if_equals(
@@ -62,9 +68,8 @@ class _AsyncExtensionsFail(AsyncMemoryBackend):
         ttl: float,
         /,
     ) -> bool:
-        if self.down:
-            msg = "the backend is down"
-            raise BackendError(msg)
+        if self.failure is not None:
+            raise self.failure
         return await super().expire_if_equals(key, value, ttl)
 
 
@@ -270,11 +275,110 @@ def test_a_lock_lost_is_raised_after_the_block() -> None:
     lock = Locks(backend).lock("job", ttl=0.06)
     lock.__enter__()
 
-    backend.down = True
+    backend.failure = BackendError("the backend is down")
     time.sleep(0.1)  # an extension is due and fails
+
+    with pytest.raises(LockLostError) as raised:
+        lock.__exit__(None, None, None)
+
+    assert raised.value.reason is LockLoss.NOT_EXTENDED
+    assert isinstance(raised.value.__cause__, BackendError)
+
+
+def test_a_lock_the_backend_no_longer_has_is_lost_as_expired() -> None:
+    class Forgets(MemoryBackend):
+        @override
+        def expire_if_equals(
+            self,
+            key: str,
+            value: bytes,
+            ttl: float,
+            /,
+        ) -> bool:
+            return False
+
+    lock = Locks(Forgets()).lock("job", ttl=0.06)
+    lock.__enter__()
+
+    time.sleep(0.1)  # an extension is due and finds no lock
+
+    with pytest.raises(LockLostError) as raised:
+        lock.__exit__(None, None, None)
+
+    assert raised.value.reason is LockLoss.EXPIRED
+
+
+def test_a_bug_of_the_extender_is_raised_after_the_block() -> None:
+    backend = _ExtensionsFail()
+    lock = Locks(backend).lock("job", ttl=0.06)
+    lock.__enter__()
+
+    backend.failure = ZeroDivisionError()
+    time.sleep(0.1)  # an extension is due and fails
+
+    with pytest.raises(ZeroDivisionError):
+        lock.__exit__(None, None, None)
+
+
+async def test_a_bug_of_the_async_extender_cancels_the_block_and_is_raised() -> None:
+    backend = _AsyncExtensionsFail()
+    locks = AsyncLocks(backend)
+    finished = False
+
+    async def hold() -> None:
+        nonlocal finished
+        async with locks.lock("job", ttl=0.06):
+            backend.failure = ZeroDivisionError()
+            await asyncio.sleep(1)
+            finished = True
+
+    with pytest.raises(ZeroDivisionError):
+        await hold()
+
+    assert not finished
+
+
+def test_a_lock_lost_refuses_to_be_entered_inside_its_own_block() -> None:
+    backend = _ExtensionsFail()
+    lock = Locks(backend).lock("job", ttl=0.06)
+    lock.__enter__()
+    backend.failure = BackendError("the backend is down")
+    time.sleep(0.1)  # the extender gives up, and the block still runs
+
+    with pytest.raises(RuntimeError, match="inside its own block"):
+        lock.__enter__()
 
     with pytest.raises(LockLostError):
         lock.__exit__(None, None, None)
+
+
+class _AnswersLate(AsyncMemoryBackend):
+    """Stores a lock at once and answers late, as a backend whose reply is still on its way."""
+
+    __slots__ = ()
+
+    @override
+    async def set_if_absent(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        taken = await super().set_if_absent(key, value, ttl=ttl)
+        await asyncio.sleep(1)
+        return taken
+
+
+async def test_a_lock_cancelled_while_taken_is_given_back() -> None:
+    locks = AsyncLocks(_AnswersLate())
+
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(0.05), locks.lock("job", ttl=30):
+            pass
+
+    assert await locks.try_lock("job", ttl=30) is not None
 
 
 async def test_an_async_lock_lost_cancels_the_block() -> None:
@@ -285,7 +389,7 @@ async def test_an_async_lock_lost_cancels_the_block() -> None:
     async def hold() -> None:
         nonlocal finished
         async with locks.lock("job", ttl=0.06):
-            backend.down = True
+            backend.failure = BackendError("the backend is down")
             await asyncio.sleep(1)
             finished = True
 
@@ -382,7 +486,7 @@ async def test_an_async_lock_entered_again_is_still_cancelled_when_lost() -> Non
 
     async def hold() -> None:
         async with lock:
-            backend.down = True
+            backend.failure = BackendError("the backend is down")
             await asyncio.sleep(1)
 
     with pytest.raises(LockLostError):
@@ -472,7 +576,7 @@ async def test_the_state_of_a_sliding_window(new_process_limiter: NewLimiter, cl
 
     assert first is not None
     assert second is not None
-    assert (first.limit, first.remaining) == (3, 2)
+    assert (first.calls, first.remaining) == (3, 2)
     assert second.remaining == 0
     assert 0 < second.reset_after <= 1
 
@@ -556,7 +660,31 @@ def test_a_call_over_the_limit_is_refused_when_taking_back_its_count_fails() -> 
         limiter.count("api", limit)
 
     assert [(failure.operation, type(failure.error)) for failure in hook.failures] == [
-        (Operation.RATE_LIMIT, BackendError)
+        (Operation.RATE_LIMIT_REFUSAL, BackendError)
+    ]
+
+
+class _BanFails(MemoryBackend):
+    # the backend fails to start the ban of a fixed window
+    __slots__ = ()
+
+    @override
+    def expire(self, key: str, ttl: float, /) -> bool:
+        msg = "the backend is down"
+        raise BackendError(msg)
+
+
+def test_a_call_over_a_fixed_window_is_refused_when_starting_its_ban_fails() -> None:
+    hook = RecordingHook()
+    limiter = RateLimiter(_BanFails(), hooks=[hook])
+    limit = FixedWindow(calls=1, per=60, ban_for=600)
+    limiter.count("api", limit, fail_open=True)
+
+    with pytest.raises(RateLimitedError):
+        limiter.count("api", limit, fail_open=True)
+
+    assert [(failure.operation, type(failure.error)) for failure in hook.failures] == [
+        (Operation.RATE_LIMIT_REFUSAL, BackendError)
     ]
 
 

@@ -18,7 +18,9 @@ pashe speaks memcached's protocol itself, so you need no extra and no client lib
 Every process that uses the same memcached shares the entries, tags, locks and rate limits. The
 backend opens its connections at the first call and closes them when you close the cache. A call
 waits up to [`timeout`][pashe.backends.MemcachedBackend(timeout)], 1 second by default, then
-raises `BackendError`, so a fallback or a breaker can step in.
+raises `BackendError`, so a fallback or a breaker can step in. A value bigger than memcached
+takes, 1 MB unless it runs with `-I`, raises `ValueTooLargeError` instead: memcached is up, so the
+breaker doesn't count it, and a cached function answers with the value and tells `on_error`.
 
 ## What memcached does differently
 

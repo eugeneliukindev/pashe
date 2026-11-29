@@ -43,8 +43,8 @@ answers costs no round trip, but a copy may be up to `local_ttl` old.
 | a key read by most requests, such as settings or a catalog | `NearCacheBackend` in front of Redis | [Near cache](near-cache.md) |
 | keys written as often as read, or no tolerance for a copy up to `local_ttl` old | no near cache | |
 | a near cache, writes only through pashe | `RedisPubSubBus` | [Telling the other processes](near-cache.md#telling-the-other-processes) |
-| a near cache over a Redis Cluster | `RedisPubSubBus`: tracking follows one node | [Writes through pashe](near-cache.md#writes-through-pashe) |
-| a near cache, and other services or people write the same keys | `RedisTrackingBus`, on one Redis node of version 6 or later | [Every write, whoever made it](near-cache.md#every-write-whoever-made-it) |
+| a near cache over a Redis Cluster | `RedisPubSubBus`, with `delivery=PubSubDelivery.SHARDED` on Redis 7 or later | [Writes through pashe](near-cache.md#writes-through-pashe) |
+| a near cache, and other services or people write the same keys | `RedisPubSubBus`, and they publish what they wrote | [Writes past the near cache](near-cache.md#writes-past-the-near-cache) |
 | one process, or copies that may live out `local_ttl` | `NoOpBus`, the default | [How long a copy lives](near-cache.md#how-long-a-copy-lives) |
 | sync code over one Redis node, no near cache of pashe | the client-side cache of redis-py | [Redis and Valkey](backends/redis.md) |
 

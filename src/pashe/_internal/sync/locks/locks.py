@@ -6,9 +6,9 @@ import functools
 import warnings
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.cache.keys import CallKeys, KeyPrefix, KeyTemplate, key_name, parse_key
 from pashe._internal.checks import parse_secret, validate_type
 from pashe._internal.hooks import Hooks
+from pashe._internal.keys import KeyPrefix, function_keys, parse_key
 from pashe._internal.locks.lock import lock_slots, parse_lock_holders, parse_lock_timeout, parse_lock_ttl
 from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.prefixed import PrefixedBackend
@@ -40,7 +40,7 @@ class Locks:
         ...     pass
     """
 
-    __slots__ = ("_backend", "_hooks", "_key_secret")
+    __slots__ = ("_backend", "_hooks", "_key_secret", "_prefix")
 
     def __init__(
         self,
@@ -73,6 +73,7 @@ class Locks:
             warnings.warn(msg, OneProcessWarning, stacklevel=2)
 
         self._backend = PrefixedBackend(backend, prefix + KeyPrefix.LOCK)
+        self._prefix = prefix
         self._hooks = Hooks(hooks)
         self._key_secret = None if key_secret is None else parse_secret("key_secret", key_secret)
 
@@ -165,7 +166,7 @@ class Locks:
         ttl = parse_lock_ttl(ttl)
         holders = parse_lock_holders(holders)
 
-        lease = try_take(self._backend, lock_slots(key, holders), ttl, name=key, hooks=self._hooks)
+        lease = try_take(self._backend, lock_slots(key, holders), ttl, key=key, hooks=self._hooks)
         if lease is None:
             return None
         return Lock(self._backend, key=key, ttl=ttl, holders=holders, lease=lease, hooks=self._hooks)
@@ -211,7 +212,7 @@ class Locks:
 
         def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
             validate_sync(function, "decorate", self)
-            keys = CallKeys(function, key_template or KeyTemplate(key_name(function), key_secret=self._key_secret), ())
+            keys = function_keys(function, key_template, key_secret=self._key_secret)
 
             @functools.wraps(function)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
@@ -233,5 +234,5 @@ class Locks:
     @override
     def __repr__(self) -> str:
         """Show the backend and the prefix of the locks."""
-        backend, prefix = self._backend.backend, self._backend.prefix.removesuffix(KeyPrefix.LOCK)
-        return f"{type(self).__name__}({backend!r}, prefix={prefix!r})"
+        backend = self._backend.backend
+        return f"{type(self).__name__}({backend!r}, prefix={self._prefix!r})"

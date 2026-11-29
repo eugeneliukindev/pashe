@@ -11,12 +11,10 @@
 
 ::: pashe.invalidation.NoOpBus
     options:
-      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^publish$", "!^listen$"]  # its base tells the contract; the library calls the rest
+      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^publish$", "!^subscribe$"]  # its base tells the contract; the library calls the rest
 
 ::: pashe.invalidation.AsyncNoOpBus
     options:
-      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^publish$", "!^listen$"]  # its base tells the contract; the library calls the rest
+      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^publish$", "!^subscribe$"]  # its base tells the contract; the library calls the rest
 
-::: pashe.invalidation.InvalidationHandler
-
-::: pashe.invalidation.AsyncInvalidationHandler
+::: pashe.invalidation.Backoff

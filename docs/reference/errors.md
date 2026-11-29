@@ -23,6 +23,8 @@
 
 ::: pashe.errors.LockLostError
 
+::: pashe.errors.LockLoss
+
 ::: pashe.errors.LockTimeoutError
 
 ::: pashe.errors.RateLimitedError

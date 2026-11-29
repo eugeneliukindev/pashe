@@ -16,7 +16,8 @@ import pickle
 from abc import ABC, abstractmethod
 from typing import Final, final, override
 
-from pashe._internal.checks import parse_secret, validate_json_type
+from pashe._internal.checks import parse_secret
+from pashe._internal.json_types import validate_json_type
 from pashe.errors import CodecError
 
 __all__ = ["Codec", "JsonCodec", "PickleCodec"]

@@ -8,24 +8,8 @@ from typing import TYPE_CHECKING, Concatenate, Protocol, Self, final, overload, 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from pashe._internal.cache.keys import CallKeys
+    from pashe._internal.keys import CallKeys
     from pashe._internal.sync.cache.function_cache import FunctionCache, Load
-
-
-class CachedFunctionDecorator(Protocol):
-    """What ``@cache(...)`` returns: a decorator that caches the results of a function."""
-
-    def __call__[**P, R](self, function: Callable[P, R], /) -> CachedFunction[P, R]:
-        """Cache the results of function, of the side of the cache."""
-        ...
-
-
-class CachedValueDecorator(Protocol):
-    """What ``@cache.value(...)`` returns: a decorator that makes a value set by hand of a function."""
-
-    def __call__[**P, R](self, function: Callable[P, R], /) -> CachedValue[P, R]:
-        """Make function a value: its signature gives the key, its body never runs."""
-        ...
 
 
 class CachedValue[**P, R]:
@@ -280,3 +264,19 @@ class CachedFunction[**P, R](CachedValue[P, R]):
         if instance is None:
             return self
         return CachedFunction(self._function, self._keys, self._function_cache, instance=instance)
+
+
+class CachedFunctionDecorator(Protocol):
+    """What ``@cache(...)`` returns: a decorator that caches the results of a function."""
+
+    def __call__[**P, R](self, function: Callable[P, R], /) -> CachedFunction[P, R]:
+        """Cache the results of function, of the side of the cache."""
+        ...
+
+
+class CachedValueDecorator(Protocol):
+    """What ``@cache.value(...)`` returns: a decorator that makes a value set by hand of a function."""
+
+    def __call__[**P, R](self, function: Callable[P, R], /) -> CachedValue[P, R]:
+        """Make function a value: its signature gives the key, its body never runs."""
+        ...

@@ -15,7 +15,7 @@
 
 [redis]
 default = "redis-8"
-lowest = "redis-6.2"  # the oldest Redis with CLIENT TRACKING, still offered by clouds
+lowest = "redis-6.2"  # the oldest Redis still offered by clouds
 
 [redis.servers."redis-6.2"]
 image = "redis:6.2-alpine"

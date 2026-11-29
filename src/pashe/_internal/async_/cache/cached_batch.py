@@ -7,15 +7,7 @@ if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable
 
     from pashe._internal.async_.cache.batch_cache import AsyncBatchCache, AsyncBatchFunction
-    from pashe._internal.cache.keys import ItemKeys
-
-
-class AsyncCachedBatchFunctionDecorator(Protocol):
-    """What ``@cache.batch(...)`` returns: a decorator that caches every item of a batch function on its own."""
-
-    def __call__[K: Hashable, R](self, function: AsyncBatchFunction[K, R], /) -> AsyncCachedBatchFunction[K, R]:
-        """Cache the items function loads: it takes a list of items and returns a dict of those it found."""
-        ...
+    from pashe._internal.keys import ItemKeys
 
 
 @final
@@ -109,3 +101,11 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
     def __repr__(self) -> str:
         """Show the batch function, by its qualified name."""
         return f"{type(self).__name__}({getattr(self._function, '__qualname__', self._function)})"
+
+
+class AsyncCachedBatchFunctionDecorator(Protocol):
+    """What ``@cache.batch(...)`` returns: a decorator that caches every item of a batch function on its own."""
+
+    def __call__[K: Hashable, R](self, function: AsyncBatchFunction[K, R], /) -> AsyncCachedBatchFunction[K, R]:
+        """Cache the items function loads: it takes a list of items and returns a dict of those it found."""
+        ...

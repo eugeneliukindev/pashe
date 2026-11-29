@@ -20,8 +20,6 @@ if TYPE_CHECKING:
     from pashe._internal.cache.policy import Policy
     from pashe.hooks import Hook
 
-type AsyncLoad[R] = Callable[[], Awaitable[R]]  # a call of the cached function with its arguments, run on a miss
-
 
 @final
 class AsyncFunctionCache[R]:
@@ -63,7 +61,11 @@ class AsyncFunctionCache[R]:
         self._changes = 0
         self._shared_loads = AsyncSharedLoads()
         self._reload = AsyncReload(
-            load_locks=load_locks, background=background, slow_after=policy.stale.slow_after, hooks=hooks
+            load_locks=load_locks,
+            background=background,
+            slow_after=policy.stale.slow_after,
+            reload_for=policy.stale.reload_for,
+            hooks=hooks,
         )
         self._load_limit = AsyncLoadLimit(policy.stampede.max_loads)
 
@@ -99,10 +101,14 @@ class AsyncFunctionCache[R]:
     ) -> R:
         call = Call(key, tags, self._changes, Stopwatch())
         lookup = await self._storage.lookup(key, tags)
-        result = await self._run(call, load, has_stale_answer=False)
+        result = await self._load_in_slot(call, load, has_stale_answer=False)
         stored = self._entry_format.encode_loaded(result, load_seconds=call.stopwatch.seconds, key=key)
-        if call.changes_at_start == self._changes:  # set or deleted by hand while it loaded: what it loaded is old
-            await self._storage.replace(lookup, stored)
+        if self._changed_since(call):
+            return result
+        if stored is not None:
+            await self._storage.keep(lookup, stored)
+        elif not lookup.from_fallback:  # the old result must not answer after a refresh; the fallback keeps none
+            await self._storage.delete(key)
         return result
 
     async def get(self, key: str, tags: tuple[str, ...]) -> R | None:
@@ -123,7 +129,11 @@ class AsyncFunctionCache[R]:
         result: R,
     ) -> None:
         self._changes += 1  # before the write: a load that ends after it must not overwrite it
-        await self._storage.set(key, tags, self._entry_format.encode(result, key=key))
+        stored = self._entry_format.encode(result, key=key)
+        if stored is None:  # what the policy does not store: the result stored before goes too
+            await self._storage.delete(key)
+            return
+        await self._storage.set(key, tags, stored)
 
     async def delete(self, key: str) -> bool:
         self._changes += 1  # before the delete, as in set
@@ -138,7 +148,7 @@ class AsyncFunctionCache[R]:
     async def _serve(self, call: Call, load: AsyncLoad[R]) -> Answer:
         lookup = await self._storage.lookup(call.key, call.tags)
         stored = self._entry_format.decode(lookup)
-        answer = self._policy.answer_for(stored, hit=CacheStatus.FALLBACK if lookup.from_fallback else CacheStatus.HIT)
+        answer = self._policy.answer_for(stored, fresh_status=lookup.fresh_status)
         if answer is not None:
             if self._policy.should_revalidate(answer):
                 load_and_store = functools.partial(
@@ -153,7 +163,7 @@ class AsyncFunctionCache[R]:
             return await self._load_under_lock(call, lookup, load)
         return await self._load_and_store(call, lookup, load)
 
-    async def _run(
+    async def _load_in_slot(
         self,
         call: Call,
         load: AsyncLoad[R],
@@ -174,7 +184,7 @@ class AsyncFunctionCache[R]:
         has_stale_answer: bool = False,
     ) -> Answer:
         try:
-            result = await self._run(call, load, has_stale_answer=has_stale_answer)
+            result = await self._load_in_slot(call, load, has_stale_answer=has_stale_answer)
         except Exception as error:
             if not self._policy.is_negative(error):
                 raise
@@ -188,6 +198,10 @@ class AsyncFunctionCache[R]:
         stale_at = stored.entry.stale_at if kept and stored is not None else None  # how long it answers, once kept
         return Answer(result, CacheStatus.MISS, call.stopwatch.seconds, stale_at)
 
+    def _changed_since(self, call: Call) -> bool:
+        """Whether a set or a delete by hand came while call loaded: what it loaded is old then."""
+        return call.changes_at_start != self._changes
+
     async def _keep_unless_changed(
         self,
         call: Call,
@@ -195,7 +209,7 @@ class AsyncFunctionCache[R]:
         stored: Stored | None,
     ) -> bool:
         """Whether it kept stored."""
-        if call.changes_at_start != self._changes:  # set or deleted by hand while it loaded: what it loaded is old
+        if stored is None or self._changed_since(call):
             return False
         return await self._storage.keep(lookup, stored)
 
@@ -236,14 +250,14 @@ class AsyncFunctionCache[R]:
         stored: Stored,
     ) -> Answer:
         """A result past its TTL that a window of Stale keeps: it answers if the load fails or is slow."""
-        if_error, if_slow = self._policy.stale_windows(stored)
-        has_stale_answer = if_error or if_slow
+        within_if_error, within_if_slow = self._policy.stale_windows(stored)
+        has_stale_answer = within_if_error or within_if_slow
         load_and_store = functools.partial(
             self._load_and_store, lookup=lookup, load=load, has_stale_answer=has_stale_answer
         )
         try:
             loaded = await (
-                self._reload.wait_at_most_slow_after(call, load_and_store) if if_slow else load_and_store(call)
+                self._reload.wait_at_most_slow_after(call, load_and_store) if within_if_slow else load_and_store(call)
             )
         except Exception as error:
             stale_answer = self._policy.stale_answer(
@@ -256,3 +270,6 @@ class AsyncFunctionCache[R]:
         if loaded is None:  # too slow to wait for
             return Answer.of(stored, CacheStatus.STALE_IF_SLOW, call.stopwatch.seconds)
         return loaded
+
+
+type AsyncLoad[R] = Callable[[], Awaitable[R]]  # a call of the cached function with its arguments, run on a miss

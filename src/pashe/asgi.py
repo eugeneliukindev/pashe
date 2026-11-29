@@ -6,7 +6,7 @@ FastAPI, Starlette, Litestar, Quart and Django under ASGI all take them::
     Litestar(route_handlers=[...], middleware=[DefineMiddleware(CacheHeadersMiddleware, hook=headers)])
     application = CacheHeadersMiddleware(application, hook=headers)  # any ASGI application
 
-where headers is the CacheHeadersHook of pashe.hooks the caches of the application were given.
+where headers is the CacheHeadersHook the caches of the application were given.
 """
 
 from __future__ import annotations
@@ -20,17 +20,19 @@ from typing import TYPE_CHECKING, Any, Final, final
 from pashe import AsyncRateLimiter
 from pashe._internal.cache.call import no_cache
 from pashe._internal.checks import FUNCTION, validate_type
-from pashe._internal.limits import LIMIT, parse_cost, rate_limit_headers
+from pashe._internal.limits import LIMIT, parse_cost
 from pashe._internal.web.headers import (
     Directive,
     Header,
     add_cache_headers,
-    honors_no_cache,
     is_cacheable,
     parse_cache_control,
+    parse_if_none_match,
+    rate_limit_headers,
+    reloads,
 )
+from pashe._internal.web.hook import CacheHeadersHook
 from pashe.errors import RateLimitedError
-from pashe.hooks import CacheHeadersHook
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Iterable, MutableMapping, Sequence
@@ -39,27 +41,11 @@ if TYPE_CHECKING:
     from pashe.hooks import Outcome
     from pashe.ratelimit import Limit
 
-__all__ = ["CacheHeadersMiddleware", "RateLimitMiddleware"]
+__all__ = ["CacheHeadersHook", "CacheHeadersMiddleware", "RateLimitMiddleware"]
 
 _START: Final = "http.response.start"
 _BODY: Final = "http.response.body"
 _LATIN1: Final = "latin-1"  # the charset of HTTP header bytes in ASGI
-
-
-# The types of the ASGI specification, by the names starlette.types gives them.
-type Scope = MutableMapping[str, Any]  # what the server tells of a connection: its type, method, path and headers
-
-
-type Message = MutableMapping[str, Any]  # an event of the connection, such as http.response.start
-
-
-type Receive = Callable[[], Awaitable[Message]]
-
-
-type Send = Callable[[Message], Awaitable[None]]
-
-
-type ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 
 @final
@@ -74,8 +60,7 @@ class CacheHeadersMiddleware:
 
     Examples:
         >>> from fastapi import FastAPI
-        >>> from pashe.asgi import CacheHeadersMiddleware
-        >>> from pashe.hooks import CacheHeadersHook
+        >>> from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
         >>> app = FastAPI()
         >>> app.add_middleware(CacheHeadersMiddleware, hook=CacheHeadersHook(), cache_control="public")
     """
@@ -132,7 +117,7 @@ class CacheHeadersMiddleware:
             await self._app(scope, receive, send)
             return
         headers = _joined(scope["headers"])
-        reload = honors_no_cache(
+        reload = reloads(
             self._honor_no_cache,
             scope,
             cache_control=headers.get(Header.CACHE_CONTROL),
@@ -141,10 +126,10 @@ class CacheHeadersMiddleware:
         with self._hook.recording() as calls, no_cache() if reload else contextlib.nullcontext():
             held = _HeldResponse(
                 send,
-                if_none_match=headers.get(Header.IF_NONE_MATCH),
+                client_etags=parse_if_none_match(headers.get(Header.IF_NONE_MATCH)),
                 calls=calls,
                 cache_control=self._cache_control,
-                no_cache=reload,
+                reload=reload,
             )
             await self._app(scope, receive, held.send)
 
@@ -244,39 +229,40 @@ class RateLimitMiddleware:
         await self._app(scope, receive, told.send)
 
 
-@final
-class _RateLimitHeadersSender:
-    # sends the response with the RateLimit headers of the request added to its start
-    __slots__ = ("_headers", "_send")
+type ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
-    def __init__(self, send: Send, headers: list[tuple[bytes, bytes]]) -> None:
-        self._send = send
-        self._headers = headers
 
-    async def send(self, message: Message) -> None:
-        if message["type"] == _START:
-            message["headers"] = [*message.get("headers", []), *self._headers]
-        await self._send(message)
+# The types of the ASGI specification, by the names starlette.types gives them.
+type Scope = MutableMapping[str, Any]  # what the server tells of a connection: its type, method, path and headers
+
+
+type Message = MutableMapping[str, Any]  # an event of the connection, such as http.response.start
+
+
+type Receive = Callable[[], Awaitable[Message]]
+
+
+type Send = Callable[[Message], Awaitable[None]]
 
 
 @final
 class _HeldResponse:
-    __slots__ = ("_cache_control", "_calls", "_if_none_match", "_no_cache", "_send", "_start")
+    __slots__ = ("_cache_control", "_calls", "_client_etags", "_reload", "_send", "_start")
 
     def __init__(
         self,
         send: Send,
         *,
-        if_none_match: str | None,
+        client_etags: frozenset[str],
         calls: Sequence[Outcome],
         cache_control: Directive,
-        no_cache: bool,
+        reload: bool,
     ) -> None:
         self._send = send
-        self._if_none_match = if_none_match
+        self._client_etags = client_etags
         self._calls = calls  # filled while the endpoint runs, read when the body is whole
         self._cache_control: Directive = cache_control
-        self._no_cache = no_cache
+        self._reload = reload
 
         self._start: Message | None = None
 
@@ -298,16 +284,31 @@ class _HeldResponse:
             start["status"],
             _decoded(start.get("headers", [])),
             whole,
-            if_none_match=self._if_none_match,
+            client_etags=self._client_etags,
             calls=self._calls,
             cache_control=self._cache_control,
-            no_cache=self._no_cache,
+            reload=self._reload,
         )
 
         start["status"] = status
         start["headers"] = _encoded(headers)
         await self._send(start)
         await self._send({"type": _BODY, "body": body})
+
+
+@final
+class _RateLimitHeadersSender:
+    # sends the response with the RateLimit headers of the request added to its start
+    __slots__ = ("_headers", "_send")
+
+    def __init__(self, send: Send, headers: list[tuple[bytes, bytes]]) -> None:
+        self._send = send
+        self._headers = headers
+
+    async def send(self, message: Message) -> None:
+        if message["type"] == _START:
+            message["headers"] = [*message.get("headers", []), *self._headers]
+        await self._send(message)
 
 
 def _joined(raw: Iterable[tuple[bytes, bytes]]) -> dict[str, str]:

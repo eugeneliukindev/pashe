@@ -1,5 +1,6 @@
 """Errors pashe raises, and the warnings it gives."""
 
+import enum
 from typing import override
 
 __all__ = [
@@ -7,6 +8,7 @@ __all__ = [
     "CircuitOpenError",
     "CodecError",
     "InvalidOptionsError",
+    "LockLoss",
     "LockLostError",
     "LockTimeoutError",
     "MissingExtraError",
@@ -28,41 +30,40 @@ class InvalidOptionsError(PasheError, ValueError):
     """Options that cannot work, such as a negative limit."""
 
 
-class WrongTypeError(PasheError, TypeError):
-    """An entry holds data the operation cannot use, such as ``incr`` on a value that is not an integer."""
+class BackendError(PasheError):
+    """The backend failed or cannot be reached; the error of its client is the ``__cause__``.
 
-
-class ValueTooLargeError(PasheError):
-    """A value that does not fit into ``max_bytes`` of a memory backend even alone; it is not stored.
-
-    Attributes:
-        size: the bytes the key and the value take together.
-        max_bytes: the most bytes the backend keeps.
-
-    Examples:
-        >>> from pashe.errors import ValueTooLargeError
-        >>> print(ValueTooLargeError(2048, 1024))
-        2048 bytes do not fit into max_bytes 1024
+    A backend raises it for every failure the caller cannot fix by changing the call.
     """
 
-    size: int
-    max_bytes: int
 
-    def __init__(self, size: int, max_bytes: int) -> None:
+class CircuitOpenError(BackendError):
+    """The Breaker of the backend is open after the backend failed: the call skipped it, without a wait.
+
+    Attributes:
+        failures: the failures in a row that opened it.
+
+    Examples:
+        >>> from pashe.errors import CircuitOpenError
+        >>> print(CircuitOpenError(5))
+        the backend is skipped: it failed 5 times in a row
+    """
+
+    failures: int
+
+    def __init__(self, failures: int) -> None:
         """Create the error.
 
         Args:
-            size: the bytes the key and the value take together.
-            max_bytes: the most bytes the backend keeps.
+            failures: the failures in a row that opened it.
         """
-        super().__init__(size, max_bytes)  # the arguments, not the message: pickle calls it again with them
+        super().__init__(failures)  # the arguments, not the message: pickle calls it again with them
 
-        self.size = size
-        self.max_bytes = max_bytes
+        self.failures = failures
 
     @override
     def __str__(self) -> str:
-        return f"{self.size} bytes do not fit into max_bytes {self.max_bytes}"
+        return f"the backend is skipped: it failed {self.failures} times in a row"
 
 
 class NotFoundError(PasheError, LookupError):
@@ -97,77 +98,51 @@ class NotFoundError(PasheError, LookupError):
         return f"{self.key!r} was not found"
 
 
-class BackendError(PasheError):
-    """The backend failed or cannot be reached; the error of its client is the ``__cause__``.
-
-    A backend raises it for every failure the caller cannot fix by changing the call.
-    """
-
-
 class CodecError(PasheError):
     """A value could not be turned into bytes, or bytes into a value of the asked type."""
 
 
-class LockLostError(PasheError):
-    """A lock expired before its holder extended it; someone else may hold it now.
+class WrongTypeError(PasheError, TypeError):
+    """An entry holds data the operation cannot use, such as ``incr`` on a value that is not an integer."""
+
+
+class ValueTooLargeError(PasheError):
+    """A value the backend does not store, as it does not fit even alone, such as over ``max_bytes`` of memory.
+
+    A cache reports it to on_error and answers without storing; the backend is up, so it is no BackendError.
 
     Attributes:
-        key: the name of the lock.
-        expired: True when the backend no longer had it, False when the backend failed to extend it.
+        size: the bytes the key and the value take together; None when the backend does not tell.
+        max_bytes: the most bytes the backend keeps; None when the backend does not tell.
 
     Examples:
-        >>> from pashe.errors import LockLostError
-        >>> print(LockLostError("report", expired=True))
-        the lock 'report' expired
+        >>> from pashe.errors import ValueTooLargeError
+        >>> print(ValueTooLargeError(2048, 1024))
+        2048 bytes do not fit into max_bytes 1024
+        >>> print(ValueTooLargeError(None, None))
+        the value does not fit into the backend
     """
 
-    key: str
-    expired: bool
+    size: int | None
+    max_bytes: int | None
 
-    def __init__(self, key: str, *, expired: bool = False) -> None:
+    def __init__(self, size: int | None, max_bytes: int | None) -> None:
         """Create the error.
 
         Args:
-            key: the name of the lock.
-            expired: True when the backend no longer had it, False when the backend failed to extend it.
+            size: the bytes the key and the value take together; None when the backend does not tell.
+            max_bytes: the most bytes the backend keeps; None when the backend does not tell.
         """
-        super().__init__(key)  # pickle calls it again with the key and then restores expired from the attributes
+        super().__init__(size, max_bytes)  # the arguments, not the message: pickle calls it again with them
 
-        self.key = key
-        self.expired = expired
+        self.size = size
+        self.max_bytes = max_bytes
 
     @override
     def __str__(self) -> str:
-        return f"the lock {self.key!r} expired" if self.expired else f"the lock {self.key!r} was lost while held"
-
-
-class CircuitOpenError(BackendError):
-    """The Breaker of the backend is open after the backend failed: the call skipped it, without a wait.
-
-    Attributes:
-        failures: the failures in a row that opened it.
-
-    Examples:
-        >>> from pashe.errors import CircuitOpenError
-        >>> print(CircuitOpenError(5))
-        the backend is skipped: it failed 5 times in a row
-    """
-
-    failures: int
-
-    def __init__(self, failures: int) -> None:
-        """Create the error.
-
-        Args:
-            failures: the failures in a row that opened it.
-        """
-        super().__init__(failures)  # the arguments, not the message: pickle calls it again with them
-
-        self.failures = failures
-
-    @override
-    def __str__(self) -> str:
-        return f"the backend is skipped: it failed {self.failures} times in a row"
+        if self.size is None or self.max_bytes is None:
+            return "the value does not fit into the backend"
+        return f"{self.size} bytes do not fit into max_bytes {self.max_bytes}"
 
 
 class LockTimeoutError(PasheError, TimeoutError):
@@ -201,6 +176,48 @@ class LockTimeoutError(PasheError, TimeoutError):
     @override
     def __str__(self) -> str:
         return f"the lock {self.key!r} stayed busy for {self.timeout}s"
+
+
+class LockLoss(enum.StrEnum):
+    """Why a held lock was lost."""
+
+    EXPIRED = "expired"  # the backend no longer had it
+    NOT_EXTENDED = "not_extended"  # the backend failed to extend it; its error is the __cause__
+
+
+class LockLostError(PasheError):
+    """A lock expired before its holder extended it; someone else may hold it now.
+
+    Attributes:
+        key: the name of the lock.
+        reason: why it was lost.
+
+    Examples:
+        >>> from pashe.errors import LockLoss, LockLostError
+        >>> print(LockLostError("report", LockLoss.EXPIRED))
+        the lock 'report' expired
+    """
+
+    key: str
+    reason: LockLoss
+
+    def __init__(self, key: str, reason: LockLoss) -> None:
+        """Create the error.
+
+        Args:
+            key: the name of the lock.
+            reason: why it was lost.
+        """
+        super().__init__(key, reason)  # the arguments, not the message: pickle calls it again with them
+
+        self.key = key
+        self.reason = reason
+
+    @override
+    def __str__(self) -> str:
+        if self.reason is LockLoss.EXPIRED:
+            return f"the lock {self.key!r} expired"
+        return f"the lock {self.key!r} could not be extended"
 
 
 class RateLimitedError(PasheError):

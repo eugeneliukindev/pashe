@@ -72,8 +72,8 @@ For `def` code, use `Cache`: it has the same methods, without `await`.
   it across processes.
 - **Tags without scans.** Invalidating a tag costs two backend calls, however many entries it
   covers.
-- **Near caches.** A small cache in process memory sits in front of Redis. Pub/sub or Redis
-  client tracking keeps it coherent.
+- **Near caches.** A small cache in process memory sits in front of Redis. Pub/sub, classic or
+  sharded, keeps it coherent, on one node and on a cluster.
 - **Locks, rate limits, web.** You get distributed locks, sliding and fixed window limits, and
   HTTP caching headers for ASGI, WSGI and FastAPI.
 - **Typed to the end.** A cached function keeps your function's signature, and its result decodes

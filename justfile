@@ -45,6 +45,8 @@ unasyncd:
 ruff:
     uv run ruff check --exit-non-zero-on-fix
     uv run ruff format --check --diff
+    # a module takes no name of another that starts with _; a preview rule, so apart, and over src: tests read internals
+    uv run ruff check --preview --select PLC2701 src
 
 [doc('Run wemake-python-styleguide and the plugins of flake8 that ruff has no rules for')]
 [group('lint')]
@@ -169,9 +171,10 @@ test-fast *args='':
 [group('testing')]
 [no-exit-message]
 doctest:
-    uv run pytest -n 0 --no-cov -p no:randomly --doctest-modules src/pashe --ignore=src/pashe/_internal/async_
+    # an example over memory stands for a shared server, as in the tests; with no coverage, -W may import pashe
+    uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe --ignore=src/pashe/_internal/async_
     # the modules of the async side written by hand have no generated twin to check them in
-    uv run pytest -n 0 --no-cov -p no:randomly --doctest-modules src/pashe/_internal/async_/locks/lock.py src/pashe/_internal/async_/tasks.py
+    uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe/_internal/async_/locks/lock.py src/pashe/_internal/async_/tasks.py
 
 [doc('Run the tests of races and timing many times each over xdist, to catch one that passes by luck; after a change to them')]
 [group('testing')]

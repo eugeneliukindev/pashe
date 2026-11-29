@@ -24,6 +24,16 @@ if TYPE_CHECKING:
 
 pytest_plugins = ["tests.harness.servers"]
 
+# A memory backend stands for the shared server in most tests, as testing.md shows users, so
+# OneProcessWarning is let by; the tests of it catch it with pytest.warns. A mark, not an entry of
+# filterwarnings in pyproject.toml: that one imports pashe before coverage starts.
+_ONE_PROCESS = pytest.mark.filterwarnings("ignore::pashe.errors.OneProcessWarning")
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    for item in items:
+        item.add_marker(_ONE_PROCESS)
+
 
 @pytest.fixture(params=list(SIDES))
 def side(request: pytest.FixtureRequest) -> Side:

@@ -4,8 +4,7 @@ from wsgiref.types import StartResponse, WSGIEnvironment
 
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.hooks import CacheHeadersHook
-from pashe.wsgi import CacheHeadersMiddleware
+from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware
 
 headers = CacheHeadersHook()  # records the cached calls of each request
 cache = Cache(MemoryBackend(), hooks=[headers])  # every cache the application calls gets it

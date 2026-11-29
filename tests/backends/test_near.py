@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
 import warnings
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, Never, override
 
 import pytest
 import redis.asyncio
@@ -13,10 +14,8 @@ from redis import Redis, ResponseError
 from redis.cluster import RedisCluster
 
 from pashe import Cache
-from pashe._internal.redis.listening import tracking_command
-from pashe._internal.redis.messages import read_invalidation
+from pashe._internal.sync.backends.redis.listeners import pubsub_changes, sharded_changes
 from pashe.backends import (
-    AsyncMemcachedBackend,
     AsyncMemoryBackend,
     AsyncNearCacheBackend,
     Backend,
@@ -28,23 +27,21 @@ from pashe.backends import (
 from pashe.contrib.redis import (
     AsyncRedisBackend,
     AsyncRedisPubSubBus,
-    AsyncRedisTrackingBus,
+    PubSubDelivery,
     RedisBackend,
     RedisPubSubBus,
-    RedisTrackingBus,
 )
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
 from pashe.hooks import Hook, Operation
-from pashe.invalidation import InvalidationBus
+from pashe.invalidation import Backoff, InvalidationBus
 from pashe.options import Fallback
 from tests.harness.helpers import MemoryBus, RecordingHook
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Generator, Sequence
     from pathlib import Path
 
     from pashe.hooks import Failure
-    from pashe.invalidation import InvalidationHandler
 
 
 _WAIT = 5.0  # seconds a message may take through Redis
@@ -83,7 +80,7 @@ def test_a_bus_drops_the_copies_of_other_processes() -> None:
     assert second.get("other") == b"3"
     first.close()
     second.close()
-    assert not wire.listeners
+    assert not wire.readers
 
 
 def test_local_ttl_must_be_positive() -> None:
@@ -91,12 +88,27 @@ def test_local_ttl_must_be_positive() -> None:
         NearCacheBackend(MemoryBackend(), MemoryBackend(), local_ttl=0)
 
 
-def test_redis_bus(redis_url: str) -> None:
+@pytest.fixture(params=list(PubSubDelivery))
+def delivery(request: pytest.FixtureRequest, redis_url: str) -> PubSubDelivery:
+    """Each way a pub/sub bus sends; skips SHARDED on a server older than 7, which has no SPUBLISH."""
+    delivery: PubSubDelivery = request.param
+    if delivery is PubSubDelivery.SHARDED:
+        with Redis.from_url(redis_url, socket_timeout=1) as client:
+            try:
+                client.spublish("pashe:probe", "")
+            except ResponseError as error:
+                pytest.skip(f"the server has no sharded pub/sub: {error}")
+    return delivery
+
+
+def test_redis_bus(redis_url: str, delivery: PubSubDelivery) -> None:
     with Redis.from_url(redis_url, socket_timeout=1) as admin:
         admin.flushdb()
     clients = [Redis.from_url(redis_url, socket_timeout=1) for _ in range(2)]
     first, second = (
-        NearCacheBackend(MemoryBackend(), RedisBackend(client), bus=RedisPubSubBus(client, channel=redis_url))
+        NearCacheBackend(
+            MemoryBackend(), RedisBackend(client), bus=RedisPubSubBus(client, channel=redis_url, delivery=delivery)
+        )
         for client in clients
     )
     first.set("k", b"1")
@@ -110,13 +122,15 @@ def test_redis_bus(redis_url: str) -> None:
     second.close()
 
 
-async def test_async_redis_bus(redis_url: str) -> None:
+async def test_async_redis_bus(redis_url: str, delivery: PubSubDelivery) -> None:
     async with redis.asyncio.Redis.from_url(redis_url, socket_timeout=1) as admin:
         await admin.flushdb()
     clients = [redis.asyncio.Redis.from_url(redis_url, socket_timeout=1) for _ in range(2)]
     first, second = (
         AsyncNearCacheBackend(
-            AsyncMemoryBackend(), AsyncRedisBackend(client), bus=AsyncRedisPubSubBus(client, channel=redis_url)
+            AsyncMemoryBackend(),
+            AsyncRedisBackend(client),
+            bus=AsyncRedisPubSubBus(client, channel=redis_url, delivery=delivery),
         )
         for client in clients
     )
@@ -131,10 +145,12 @@ async def test_async_redis_bus(redis_url: str) -> None:
     await second.aclose()
 
 
-def test_a_pub_sub_bus_over_a_cluster(redis_cluster_url: str, key_prefix: str) -> None:
+def test_a_pub_sub_bus_over_a_cluster(redis_cluster_url: str, key_prefix: str, delivery: PubSubDelivery) -> None:
     clients = [RedisCluster.from_url(redis_cluster_url, socket_timeout=1) for _ in range(2)]
     first, second = (
-        NearCacheBackend(MemoryBackend(), RedisBackend(client), bus=RedisPubSubBus(client, channel=key_prefix))
+        NearCacheBackend(
+            MemoryBackend(), RedisBackend(client), bus=RedisPubSubBus(client, channel=key_prefix, delivery=delivery)
+        )
         for client in clients
     )
     key = f"{key_prefix}k"
@@ -151,11 +167,15 @@ def test_a_pub_sub_bus_over_a_cluster(redis_cluster_url: str, key_prefix: str) -
 
 
 @_ASYNC_CLUSTER_PUB_SUB
-async def test_an_async_pub_sub_bus_over_a_cluster(redis_cluster_url: str, key_prefix: str) -> None:
+async def test_an_async_pub_sub_bus_over_a_cluster(
+    redis_cluster_url: str, key_prefix: str, delivery: PubSubDelivery
+) -> None:
     clients = [redis.asyncio.RedisCluster.from_url(redis_cluster_url, socket_timeout=1) for _ in range(2)]
     first, second = (
         AsyncNearCacheBackend(
-            AsyncMemoryBackend(), AsyncRedisBackend(client), bus=AsyncRedisPubSubBus(client, channel=key_prefix)
+            AsyncMemoryBackend(),
+            AsyncRedisBackend(client),
+            bus=AsyncRedisPubSubBus(client, channel=key_prefix, delivery=delivery),
         )
         for client in clients
     )
@@ -180,16 +200,17 @@ async def test_an_async_pub_sub_bus_listens_over_a_cluster_it_has_not_used_yet(
     bus = AsyncRedisPubSubBus(client, channel=key_prefix)
     heard: list[list[str] | None] = []
 
-    async def on_invalidate(keys: list[str] | None) -> None:
-        heard.append(keys)
+    async def follow() -> None:
+        async for keys in bus.subscribe():  # before any command of the client
+            heard.append(keys)  # noqa: PERF401 - the stream never ends, and the test reads heard meanwhile
 
-    stop = bus.listen(AsyncMemoryBackend(), on_invalidate)  # before any command of the client; pub/sub leaves shared
-
+    following = asyncio.create_task(follow())
     async with asyncio.timeout(_WAIT):
         while ["k"] not in heard:
             await bus.publish(["k"])
             await asyncio.sleep(0.05)
-    await stop()
+    following.cancel()
+    await asyncio.wait({following})
     await client.aclose()
 
 
@@ -227,75 +248,6 @@ def test_a_backend_over_a_server_is_seen_by_other_processes() -> None:
     assert MemcachedBackend("localhost").shared_by_processes  # connects at its first call, never here
 
 
-def test_a_tracking_bus_refuses_a_backend_that_never_writes_to_redis() -> None:
-    with pytest.raises(TypeError, match="shared must be RedisBackend, not MemcachedBackend"):
-        NearCacheBackend(MemoryBackend(), MemcachedBackend(), bus=RedisTrackingBus())  # type: ignore[misc]  # as a caller without types
-    with pytest.raises(TypeError, match="shared must be AsyncRedisBackend, not AsyncMemcachedBackend"):
-        AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncMemcachedBackend(), bus=AsyncRedisTrackingBus())  # type: ignore[misc]  # as above
-
-
-def test_a_near_cache_refuses_a_tracking_bus_over_a_cluster(redis_cluster_url: str) -> None:
-    backend = RedisBackend(RedisCluster.from_url(redis_cluster_url, socket_timeout=1))  # connects to the nodes already
-
-    with pytest.raises(InvalidOptionsError, match="over a Redis Cluster"):
-        NearCacheBackend(MemoryBackend(), backend, bus=RedisTrackingBus())
-    backend.close()
-    async_backend = AsyncRedisBackend(redis.asyncio.RedisCluster.from_url(redis_cluster_url, socket_timeout=1))
-    with pytest.raises(InvalidOptionsError, match="over a Redis Cluster"):
-        AsyncNearCacheBackend(AsyncMemoryBackend(), async_backend, bus=AsyncRedisTrackingBus())
-
-
-@pytest.fixture
-def tracking_prefix(redis_url: str) -> str:
-    """A prefix of keys only this test writes; skips a server without CLIENT TRACKING, such as some clones of Redis."""
-    client = Redis.from_url(redis_url, socket_timeout=1)
-    try:
-        client.client_tracking_on(prefix=["probe:"], bcast=True)
-    except ResponseError as error:
-        pytest.skip(f"the server has no CLIENT TRACKING: {error}")
-    finally:
-        client.close()
-    return f"tracked:{redis_url.rsplit('/', 1)[-1]}:"  # tracking is per server, not per database
-
-
-def test_redis_tracking_bus_drops_copies_of_any_write(redis_url: str, tracking_prefix: str) -> None:
-    clients = [Redis.from_url(redis_url, socket_timeout=1) for _ in range(2)]
-    first, second = (
-        NearCacheBackend(MemoryBackend(), shared, bus=RedisTrackingBus(prefix=tracking_prefix))
-        for shared in (RedisBackend(client) for client in clients)
-    )
-    key = f"{tracking_prefix}k"
-    first.set(key, b"1")
-    assert second.get(key) == b"1"
-    time.sleep(0.2)  # the listener of second turns tracking on in a thread of its own
-    first.set(key, b"2")
-    _wait_for(lambda: second.get(key) == b"2")
-    with Redis.from_url(redis_url, socket_timeout=1) as outsider:
-        outsider.set(key, b"3")
-    _wait_for(lambda: second.get(key) == b"3")
-    first.close()
-    second.close()
-
-
-async def test_async_redis_tracking_bus_drops_copies_of_any_write(redis_url: str, tracking_prefix: str) -> None:
-    clients = [redis.asyncio.Redis.from_url(redis_url, socket_timeout=1) for _ in range(2)]
-    first, second = (
-        AsyncNearCacheBackend(AsyncMemoryBackend(), shared, bus=AsyncRedisTrackingBus(prefix=tracking_prefix))
-        for shared in (AsyncRedisBackend(client) for client in clients)
-    )
-    key = f"{tracking_prefix}k"
-    await first.set(key, b"1")
-    assert await second.get(key) == b"1"
-    await asyncio.sleep(0.2)  # the listener of second turns tracking on in a task
-    async with redis.asyncio.Redis.from_url(redis_url, socket_timeout=1) as outsider:
-        await outsider.set(key, b"3")
-    async with asyncio.timeout(_WAIT):
-        while await second.get(key) != b"3":  # noqa: ASYNC110 - polls what a message from Redis changes
-            await asyncio.sleep(0.01)
-    await first.aclose()
-    await second.aclose()
-
-
 def _wait_for(done: Callable[[], bool]) -> None:
     deadline = time.monotonic() + _WAIT
     while not done() and time.monotonic() < deadline:
@@ -313,31 +265,38 @@ class _FlushFails(Hook):
         raise ValueError(msg)
 
 
-def test_a_redis_pub_sub_bus_tells_an_error_while_it_listens(redis_url: str, key_prefix: str) -> None:
+def test_a_near_cache_tells_an_error_of_dropping_what_its_redis_bus_heard(redis_url: str, key_prefix: str) -> None:
     client = Redis.from_url(redis_url, socket_timeout=1)
     heard = RecordingHook()
-    bus = RedisPubSubBus(client, channel=key_prefix, hooks=[heard])
-    near = NearCacheBackend(MemoryBackend(), RedisBackend(client), bus=bus, hooks=[_FlushFails()])
-    near.get("k")  # starts listening
+    bus = RedisPubSubBus(client, channel=key_prefix)
+    near = NearCacheBackend(MemoryBackend(), RedisBackend(client), bus=bus, hooks=[_FlushFails(), heard])
+    client.set(f"{key_prefix}k", b"1")
+    near.get(f"{key_prefix}k")  # the first copy starts following the bus
 
     RedisPubSubBus(client, channel=key_prefix).publish(None)
     _wait_for(lambda: bool(heard.failures))
-    near.close()
+    with pytest.raises(ValueError, match="a bug of a hook"):  # it failed again as the failure dropped every copy
+        near.close()
 
     assert (heard.failures[0].operation, type(heard.failures[0].error)) == (Operation.LISTEN, ValueError)
 
 
-async def test_an_async_redis_pub_sub_bus_tells_an_error_while_it_listens(redis_url: str, key_prefix: str) -> None:
+async def test_an_async_near_cache_tells_an_error_of_dropping_what_its_redis_bus_heard(
+    redis_url: str,
+    key_prefix: str,
+) -> None:
     client = redis.asyncio.Redis.from_url(redis_url, socket_timeout=1)
     heard = RecordingHook()
-    bus = AsyncRedisPubSubBus(client, channel=key_prefix, hooks=[heard])
-    near = AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncRedisBackend(client), bus=bus, hooks=[_FlushFails()])
+    bus = AsyncRedisPubSubBus(client, channel=key_prefix)
+    near = AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncRedisBackend(client), bus=bus, hooks=[_FlushFails(), heard])
 
-    await near.get("k")  # starts listening: the subscription drops every copy
+    await client.set(f"{key_prefix}k", b"1")
+    await near.get(f"{key_prefix}k")  # the first copy starts following: the subscription drops every copy
     async with asyncio.timeout(_WAIT):
         while not heard.failures:  # noqa: ASYNC110 - polls what the task of the listener records
             await asyncio.sleep(0.01)
-    await near.aclose()
+    with pytest.raises(ValueError, match="a bug of a hook"):  # as on the sync side
+        await near.aclose()
 
     assert (heard.failures[0].operation, type(heard.failures[0].error)) == (Operation.LISTEN, ValueError)
 
@@ -362,7 +321,8 @@ async def test_an_async_redis_pub_sub_bus_keeps_its_copies_through_a_quiet_longe
     bus = AsyncRedisPubSubBus(client, channel=key_prefix)
     near = AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncRedisBackend(client), bus=bus, hooks=[counted])
 
-    await near.get("k")  # starts listening: the subscription drops every copy, once
+    await client.set(f"{key_prefix}k", b"1")
+    await near.get(f"{key_prefix}k")  # the first copy starts following: the subscription drops every copy, once
     await asyncio.sleep(0.5)  # no message: a read that failed after socket_timeout would drop them again
     await near.aclose()
 
@@ -407,21 +367,142 @@ def test_near_caches_that_share_a_pub_sub_bus_hear_every_write_of_each_other(red
     bus = RedisPubSubBus(client, channel=key_prefix)
     heard_mine: list[list[str] | None] = []
     heard_theirs: list[list[str] | None] = []
-    stops = [bus.listen(MemoryBackend(), heard.append) for heard in (heard_mine, heard_theirs)]  # pub/sub leaves shared
+    streams = [bus.subscribe() for _ in range(2)]
+    for stream in streams:
+        assert next(stream) is None  # subscribed: the publish below reaches both
 
     bus.publish(["k"])
-    deadline = time.monotonic() + _WAIT
-    while not (["k"] in heard_mine and ["k"] in heard_theirs) and time.monotonic() < deadline:
-        time.sleep(0.01)
+    for stream, heard in zip(streams, (heard_mine, heard_theirs), strict=True):
+        deadline = time.monotonic() + _WAIT
+        while ["k"] not in heard and time.monotonic() < deadline:
+            heard.append(next(stream))
 
     assert ["k"] in heard_theirs
     assert ["k"] in heard_mine  # its own too: the copy of the writer goes, and is read again
-    for stop in stops:
-        stop()
+    for stream in streams:
+        stream.close()
     client.close()
 
 
-class _Flaky(InvalidationBus[Backend]):
+class _BreaksOnce(MemoryBus):
+    """A bus whose stream fails the first time it is opened, as a bus with a bug."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.opened = 0
+
+    @override
+    def subscribe(self) -> Generator[list[str] | None]:
+        self.opened += 1
+        return self._broken() if self.opened == 1 else super().subscribe()
+
+    def _broken(self) -> Generator[list[str] | None]:
+        if self.opened == 1:  # always: changes opens it so, and a generator fails as it is read
+            msg = "a bug of the bus"
+            raise RuntimeError(msg)
+        yield None
+
+
+def test_a_near_cache_tells_a_failure_of_its_bus_and_follows_it_again() -> None:
+    bus, heard, shared = _BreaksOnce(), RecordingHook(), MemoryBackend()
+    near = NearCacheBackend(MemoryBackend(), shared, bus=bus, hooks=[heard])
+    shared.set("k", b"old")
+
+    assert near.get("k") == b"old"  # starts following, and the stream fails at once
+    _wait_for(lambda: bus.readers == 1)  # opened again, after the wait of a restart
+    shared.set("k", b"new")
+    bus.publish(["k"])
+
+    assert near.get("k") == b"new"
+    assert [(failure.operation, type(failure.error)) for failure in heard.failures] == [
+        (Operation.LISTEN, RuntimeError)
+    ]
+    near.close()
+
+
+class _Opens(MemoryBus):
+    """A bus that counts how many times a near cache began to follow it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.opened = 0
+
+    @override
+    def subscribe(self) -> Generator[list[str] | None]:
+        self.opened += 1
+        return super().subscribe()
+
+
+def test_a_read_after_close_follows_no_bus() -> None:
+    bus, shared = _Opens(), MemoryBackend()
+    near = NearCacheBackend(MemoryBackend(), shared, bus=bus)
+    shared.set("k", b"v")
+    near.close()
+
+    near.get("k")
+
+    assert bus.opened == 0
+
+
+class _Refuses:
+    """A client of Redis whose every subscription fails with error."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def pubsub(self, **_options: object) -> Never:
+        raise self.error
+
+
+class _MovesTheSlot:
+    """A client of one Redis whose shard channel moves once: Redis drops the subscriber with a sunsubscribe."""
+
+    def __init__(self) -> None:
+        self.subscribed = 0
+        self.replies: list[dict[str, object]] = [
+            {"type": "sunsubscribe", "data": 0},
+            {"type": "smessage", "data": '{"keys": ["k"]}'},
+        ]
+
+    @contextlib.contextmanager
+    def pubsub(self) -> Generator[_MovesTheSlot]:
+        yield self
+
+    def ssubscribe(self, _channel: str) -> None:
+        self.subscribed += 1
+
+    def get_message(self, *, timeout: float) -> dict[str, object] | None:  # noqa: ARG002 - as redis-py takes it
+        return self.replies.pop(0) if self.replies else None
+
+
+def test_a_sharded_listener_drops_every_copy_and_subscribes_again_once_its_slot_moved() -> None:
+    client = _MovesTheSlot()
+    changes = sharded_changes(client, "c", Backoff())  # type: ignore[arg-type]  # a stand-in
+
+    heard = [next(changes) for _ in range(3)]
+
+    assert heard == [None, None, ["k"]]  # subscribed, the slot moved and it subscribed again, then a message
+    assert client.subscribed == 2
+    changes.close()
+
+
+def test_a_pub_sub_listener_reconnects_after_a_lost_connection() -> None:
+    changes = pubsub_changes(_Refuses(redis.ConnectionError("lost")), "c", Backoff())  # type: ignore[arg-type]  # a stand-in
+
+    assert next(changes) is None  # every copy goes, then it reconnects
+    changes.close()
+
+
+def test_a_pub_sub_listener_raises_what_no_reconnect_fixes() -> None:
+    changes = pubsub_changes(_Refuses(ResponseError("NOPERM this user has no permissions")), "c", Backoff())  # type: ignore[arg-type]  # a stand-in
+
+    with pytest.raises(ResponseError):  # the follower reports it to on_error
+        next(changes)
+
+
+class _Flaky(InvalidationBus):
     """A bus whose next publish fails while down is set; it keeps what went through."""
 
     def __init__(self) -> None:
@@ -436,8 +517,8 @@ class _Flaky(InvalidationBus[Backend]):
         self.sent.append(None if keys is None else list(keys))
 
     @override
-    def listen(self, shared: Backend, on_invalidate: InvalidationHandler, /) -> Callable[[], None]:
-        return lambda: None
+    def subscribe(self) -> Generator[list[str] | None]:
+        yield from ()  # hears nothing
 
 
 def test_a_drop_the_bus_missed_drops_every_copy_of_the_others_once_it_works() -> None:
@@ -461,29 +542,6 @@ def test_a_publish_that_fails_goes_to_the_hooks() -> None:
     near.set("a", b"1")
 
     assert [(failure.operation, failure.key) for failure in hook.failures] == [(Operation.PUBLISH, "a")]
-
-
-@pytest.mark.parametrize(
-    ("received", "read"),
-    [
-        ([b"message", b"__redis__:invalidate", [b"k1", b"k2"]], (True, ["k1", "k2"])),
-        ([b"message", b"__redis__:invalidate", None], (True, None)),  # every key, as after FLUSHALL
-        ([b"message", b"__redis__:invalidate"], (True, None)),  # cut short: every copy goes
-        ([b"message", b"__redis__:invalidate", [b"k", 7]], (True, None)),
-        ([b"subscribe", b"__redis__:invalidate", 1], (False, None)),  # the reply to SUBSCRIBE
-        (b"OK", (False, None)),
-    ],
-    ids=["keys", "every key", "cut short", "a key not of bytes", "subscribe", "a reply"],
-)
-def test_a_reply_of_tracking_is_read_whole_and_one_pashe_cannot_read_drops_every_copy(
-    received: object, read: tuple[bool, list[str] | None]
-) -> None:
-    assert read_invalidation(received) == read
-
-
-def test_tracking_refuses_a_reply_to_client_id_that_is_not_the_id_of_a_connection() -> None:
-    with pytest.raises(ResponseError, match="CLIENT ID answered"):
-        tracking_command(b"7", "app:")
 
 
 class _DroppedWhileCopied(MemoryBackend):

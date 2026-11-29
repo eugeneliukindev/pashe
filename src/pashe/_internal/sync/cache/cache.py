@@ -10,7 +10,11 @@ from typing import TYPE_CHECKING, Self, final, override
 
 from pashe._internal.cache.call import CallReporter
 from pashe._internal.cache.entry import EntryFormat
-from pashe._internal.cache.keys import (
+from pashe._internal.cache.policy import Policy
+from pashe._internal.cache.value_types import batch_value_type, return_type
+from pashe._internal.checks import FUNCTION, parse_secret, validate_item_types, validate_type
+from pashe._internal.hooks import Hooks
+from pashe._internal.keys import (
     CallKeys,
     ItemKeys,
     KeyTemplate,
@@ -19,10 +23,6 @@ from pashe._internal.cache.keys import (
     parse_tags,
     qualified_name,
 )
-from pashe._internal.cache.policy import Policy
-from pashe._internal.cache.value_types import batch_value_type, return_type
-from pashe._internal.checks import FUNCTION, parse_secret, validate_item_types, validate_type
-from pashe._internal.hooks import Hooks
 from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.prefixed import PrefixedBackend
 from pashe._internal.sync.cache.batch_cache import BatchCache
@@ -151,7 +151,7 @@ class Cache:
 
         self._backend = PrefixedBackend(backend, prefix)
         self._codec = codec
-        self._hooks = Hooks(hooks)
+        self._hooks = Hooks(hooks, key_prefix=prefix)
         self._fallback = (  # under the prefix of the cache, as its backend is
             None if fallback is None else Fallback(PrefixedBackend(fallback.backend, prefix), ttl=fallback.ttl)
         )
@@ -351,20 +351,13 @@ class Cache:
 
         def decorator[K: Hashable, R](function: BatchFunction[K, R], /) -> CachedBatchFunction[K, R]:
             validate_sync(function, "cache", self)
-            value_type = batch_value_type(function)
-            self._codec.validate(value_type)  # as for a cached function, of the type of an item
-
-            entry_format = EntryFormat(
-                policy, value_type, codec=self._codec, compressor=self._compressor, hooks=self._hooks
-            )
+            entry_format, reporter = self._format_and_reporter(function, policy, batch_value_type(function))
             keys = ItemKeys(function, key_template, tag_templates)
             batch_cache = BatchCache[K, R](
                 policy,
                 storage=self._storage,
                 entry_format=entry_format,
-                reporter=CallReporter(
-                    qualified_name(function), self._backend.prefix, hooks=self._hooks, clock=self._clock
-                ),
+                reporter=reporter,
                 hooks=self._hooks,
             )
             return CachedBatchFunction(function, keys, batch_cache)
@@ -543,26 +536,36 @@ class Cache:
         if key_template is None:
             key_name(function)  # refuses a lambda, whose name is no key of its own
         keys = CallKeys(function, key_template, tag_templates)
-        value_type = return_type(function)
-        self._codec.validate(value_type)  # a type the codec gives back as another one is refused when decorated
-
-        entry_format = EntryFormat(
-            policy, value_type, codec=self._codec, compressor=self._compressor, hooks=self._hooks
-        )
+        entry_format, reporter = self._format_and_reporter(function, policy, return_type(function))
         function_cache = FunctionCache[R](
             policy,
             storage=self._storage,
             entry_format=entry_format,
             load_locks=self._load_locks,
             background=self._background,
-            reporter=CallReporter(qualified_name(function), self._backend.prefix, hooks=self._hooks, clock=self._clock),
+            reporter=reporter,
             hooks=self._hooks,
         )
         return keys, function_cache
+
+    def _format_and_reporter(
+        self,
+        function: Callable[..., object],
+        policy: Policy,
+        value_type: object,
+    ) -> tuple[EntryFormat, CallReporter]:
+        """How the results of function are stored and reported; value_type is of a result, or of an item of a batch."""
+        self._codec.validate(value_type)  # a type the codec gives back as another one is refused when decorated
+        entry_format = EntryFormat(
+            policy, value_type, codec=self._codec, compressor=self._compressor, hooks=self._hooks
+        )
+        reporter = CallReporter(qualified_name(function), hooks=self._hooks, clock=self._clock)
+        return entry_format, reporter
 
     def _invalidate_after_write(self, tags: tuple[str, ...]) -> None:
         """A failing backend goes to on_error: the write returns or raises as it would without it."""
         try:
             self._storage.invalidate_tags(tags)
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.INVALIDATE, ", ".join(tags), error))
+            for tag in tags:  # each with its prefix, as the backend keeps it
+                self._hooks.on_error(Failure(Operation.INVALIDATE, tag, error))

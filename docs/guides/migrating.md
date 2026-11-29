@@ -25,7 +25,7 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `condition=` | [`when`][pashe.options.Store(when)] | [Storing only some results](store.md) |
 | `time_condition=` | [`slower_than`][pashe.options.Store(slower_than)] | [A load that was fast](store.md#a-load-that-was-fast) |
 | `pickle_type=` | a [`codec`][pashe.Cache(codec)], such as [`PickleCodec`][pashe.codecs.PickleCodec] | [Codecs](codecs.md) |
-| `"redis://...?client_side=true"` | [`NearCacheBackend`][pashe.backends.NearCacheBackend] with a [`RedisTrackingBus`][pashe.contrib.redis.RedisTrackingBus] | [Near cache](near-cache.md) |
+| `"redis://...?client_side=true"` | [`NearCacheBackend`][pashe.backends.NearCacheBackend] with a [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] | [Near cache](near-cache.md) |
 | `cache.get(key)`, `cache.set(key, ...)`, `cache.delete(key)` | `get`, `set` and `invalidate` of the cached function, with its arguments; or [`@cache.value`][pashe.Cache.value] for data no function loads | [Reading and writing a result](caching/decorator.md#reading-and-writing-a-result) |
 
 Two cashews decorators have no counterpart. `@cache.hit` reloads after a number of hits, and

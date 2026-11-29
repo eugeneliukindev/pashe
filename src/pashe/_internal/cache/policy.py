@@ -124,7 +124,7 @@ class Policy:
         """A result set by hand: how long a load takes does not count."""
         return self.store.when is None or self.store.when(result)
 
-    def freshness_lifetime(self, result: object) -> float | None:
+    def fresh_seconds(self, result: object) -> float | None:
         """None when no window would ever answer with the result; a negative ttl of the user raises."""
         fresh = duration_seconds(self.ttl(result))
         if fresh < 0:
@@ -134,7 +134,7 @@ class Policy:
             return None
         return self.add_jitter(fresh)
 
-    def negative_lifetime(self) -> float | None:
+    def negative_fresh_seconds(self) -> float | None:
         """None when Negative keeps no "not found"."""
         return self.add_jitter(self.negative.ttl) if self.negative.on else None
 
@@ -146,9 +146,9 @@ class Policy:
         self,
         stored: Stored | None,
         *,
-        hit: CacheStatus = CacheStatus.HIT,
+        fresh_status: CacheStatus = CacheStatus.HIT,
     ) -> Answer | None:
-        """``hit``: the status of a fresh answer, FALLBACK for an entry of the fallback."""
+        """``fresh_status``: the status of a fresh answer, FALLBACK for an entry of the fallback."""
         if stored is None:
             return None
         entry = stored.entry
@@ -156,7 +156,7 @@ class Policy:
         if entry.negative:
             return Answer(None, CacheStatus.NOT_FOUND) if now < entry.stale_at else None
         if now < entry.stale_at:
-            return Answer.of(stored, hit)
+            return Answer.of(stored, fresh_status)
         if now < entry.stale_at + self.stale.while_revalidate:
             return Answer.of(stored, CacheStatus.STALE_WHILE_REVALIDATE)
         return None

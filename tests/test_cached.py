@@ -20,8 +20,9 @@ from pashe import AsyncCache, AsyncRateLimiter, Cache, Locks, RateLimiter
 from pashe.backends import AsyncMemoryBackend, MemoryBackend, SQLiteBackend
 from pashe.compressors import Compressor, GzipCompressor
 from pashe.contrib.msgspec import MsgspecJsonCodec
-from pashe.errors import BackendError, InvalidOptionsError, NotFoundError, OneProcessWarning
+from pashe.errors import BackendError, InvalidOptionsError, NotFoundError, OneProcessWarning, ValueTooLargeError
 from pashe.hooks import CacheStatus, LoggingHook, Operation
+from pashe.invalidation import Backoff
 from pashe.options import Fallback, Negative, Stale, Stampede, Store
 from pashe.ratelimit import SlidingWindow
 from tests.harness.helpers import (
@@ -133,6 +134,16 @@ async def test_a_negative_ttl_from_the_result_is_not_stored_and_reported(new_pro
 
     assert source.calls == 2
     assert [type(failure.error) for failure in failures] == [InvalidOptionsError, InvalidOptionsError]
+
+
+async def test_a_result_too_large_for_the_backend_answers_and_is_reported(side: Side) -> None:
+    failures: list[Failure] = []
+    cache = side.new_cache(side.memory(max_bytes=8), hooks=[RecordingHook(failures=failures)])  # under any entry
+    get_user = cached_function(cache, Source(), ttl=60)
+
+    assert await call(get_user, 1) == {"id": 1, "version": 1}
+
+    assert [(failure.operation, type(failure.error)) for failure in failures] == [(Operation.SET, ValueTooLargeError)]
 
 
 # set, refresh and invalidate
@@ -528,6 +539,34 @@ async def test_a_reload_in_the_background_slower_than_its_window_still_stores(
     fresh = await later(ttl=60, stale=Stale(while_revalidate=0.05))(load_version)()
 
     assert (stale, fresh) == (1, 2)
+
+
+@pytest.mark.no_leaks(threads=False, blocking_threshold=LOOP_BLOCK_SECONDS)
+@pytest.mark.parametrize("side", ["async"], indirect=True)  # a thread cannot be cancelled: the sync side runs it out
+async def test_a_reload_in_the_background_longer_than_reload_for_is_cancelled_and_reported(
+    new_process_cache: NewCache, clock: Clock
+) -> None:
+    failures: list[Failure] = []
+    version = 1
+
+    async def load_version() -> int:
+        if version > 1:
+            await asyncio.sleep(1)  # past reload_for
+        return version
+
+    cache = new_process_cache(clock=clock, hooks=[RecordingHook(failures=failures)])
+    assert isinstance(cache, AsyncCache)
+    get_version = cache(ttl=60, stale=Stale(while_revalidate=30, reload_for=0.05))(load_version)
+    await get_version()
+    clock.now += 60.01
+    version = 2
+
+    assert await get_version() == 1  # stale, while the reload starts in the background
+    await cache.aclose()  # waits for the reload, which reload_for cut short
+
+    assert [(failure.operation, type(failure.error)) for failure in failures] == [
+        (Operation.REVALIDATION, TimeoutError)
+    ]
 
 
 async def test_stale_if_error_answers_a_failing_function(new_process_cache: NewCache, clock: Clock) -> None:
@@ -1561,6 +1600,10 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: Negative(on=(ValueError,)), r"Negative\.ttl is 0"),
         (lambda: Store(slower_than=-1), r"Store\.slower_than is -1"),
         (lambda: Fallback(MemoryBackend(), ttl=0), r"Fallback\.ttl is 0"),
+        (lambda: Stale(reload_for=0), r"Stale\.reload_for is 0"),
+        (lambda: Backoff(first=0), r"Backoff\.first is 0"),
+        (lambda: Backoff(first=10, longest=5), r"Backoff\.longest is 5 and Backoff\.first is 10"),
+        (lambda: SQLiteBackend(":memory:", timeout=-1), "timeout is -1"),
         (lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(lock_for=5)), "lock_for"),
         (
             lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(revalidate_before=5)),

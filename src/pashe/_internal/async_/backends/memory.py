@@ -9,19 +9,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend
-from pashe._internal.checks import FUNCTION, parse_counter, validate_int64, validate_type
+from pashe._internal.checks import FUNCTION, validate_type
+from pashe._internal.counters import parse_counter, validate_int64
 from pashe.errors import InvalidOptionsError, ValueTooLargeError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
-
-
-@final
-@dataclass(slots=True)
-class _Entry:
-    data: bytes
-    expires_at: float | None  # a reading of the clock; None means no expiry
-    pinned: bool = False  # a lock or a counter: evicting it frees the lock or resets the limit
 
 
 class AsyncMemoryBackend(AsyncBackend):
@@ -172,7 +165,7 @@ class AsyncMemoryBackend(AsyncBackend):
             return True
 
     async def delete_many(self, keys: Iterable[str], /) -> int:
-        """Remove all keys, as a near cache drops its copies.
+        """Remove all keys.
 
         Args:
             keys: the keys to remove.
@@ -276,7 +269,7 @@ class AsyncMemoryBackend(AsyncBackend):
             return True
 
     async def clear(self) -> None:
-        """Remove every entry: what a near cache does with its copies when messages may have been lost.
+        """Remove every entry.
 
         Examples:
             >>> from pashe.backends import AsyncMemoryBackend
@@ -353,6 +346,14 @@ class AsyncMemoryBackend(AsyncBackend):
 
     def _expires_at(self, ttl: float | None) -> float | None:
         return None if ttl is None else self._clock() + ttl
+
+
+@final
+@dataclass(slots=True)
+class _Entry:
+    data: bytes
+    expires_at: float | None  # a reading of the clock; None means no expiry
+    pinned: bool = False  # set_if_absent or incr with a TTL: state, not a copy, so it is evicted last
 
 
 def _is_expired(entry: _Entry, now: float) -> bool:

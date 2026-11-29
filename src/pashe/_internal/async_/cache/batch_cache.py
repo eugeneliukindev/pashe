@@ -13,26 +13,9 @@ if TYPE_CHECKING:
     from pashe._internal.async_.cache.storage import AsyncStorage
     from pashe._internal.cache.call import Answer, CallReporter
     from pashe._internal.cache.entry import EntryFormat, Lookup, Stored
-    from pashe._internal.cache.keys import KeyAndTags
     from pashe._internal.cache.policy import Policy
+    from pashe._internal.keys import KeyAndTags
     from pashe.hooks import Hook
-
-type AsyncBatchFunction[K: Hashable, R] = Callable[[list[K]], Awaitable[Mapping[K, R]]]
-
-
-@final
-@dataclass(slots=True)
-class _Pending[K: Hashable]:
-    # an item of a batch call and what the call learns of it, from the read to the keep
-    item: K
-    lookup: Lookup  # what the read found under its key, and where a load keeps it
-    answered: bool = False
-    result: object = None  # decoded as the type of the results, once answered
-    stored: Stored | None = None  # what the backend kept past its TTL: it may answer if the load fails
-
-    def answer(self, result: object) -> None:
-        self.answered = True
-        self.result = result
 
 
 @final
@@ -66,9 +49,7 @@ class AsyncBatchCache[K: Hashable, R]:
         for item, lookup in zip(keys_and_tags, lookups, strict=True):
             pending = _Pending(item, lookup)
             stored = None if no_cache else self._entry_format.decode(lookup)
-            answer = self._policy.answer_for(
-                stored, hit=CacheStatus.FALLBACK if lookup.from_fallback else CacheStatus.HIT
-            )
+            answer = self._policy.answer_for(stored, fresh_status=lookup.fresh_status)
             if answer is not None and answer.status is not CacheStatus.NOT_FOUND:  # a batch keeps no "not found"
                 pending.answer(answer.result)
                 self._reporter.report(lookup.key, answer.status, stale_at=answer.stale_at)
@@ -101,7 +82,7 @@ class AsyncBatchCache[K: Hashable, R]:
                 with stopwatch:
                     loaded = await load([pending.item for pending in missing])
         except Exception as error:
-            if not self._answer_stale(missing, error):
+            if not self._answer_stale(missing, error, load_seconds=stopwatch.seconds):
                 raise
             return []
 
@@ -124,7 +105,13 @@ class AsyncBatchCache[K: Hashable, R]:
                 to_keep.append((pending.lookup, stored))
         return to_keep
 
-    def _answer_stale(self, missing: list[_Pending[K]], error: Exception) -> bool:
+    def _answer_stale(
+        self,
+        missing: list[_Pending[K]],
+        error: Exception,
+        *,
+        load_seconds: float,
+    ) -> bool:
         """Answer with stale results after the load failed; whether they all answered.
 
         Each item it was for needs one in Stale.if_error: the items are one call, so with
@@ -135,7 +122,7 @@ class AsyncBatchCache[K: Hashable, R]:
             answer = (
                 None
                 if pending.stored is None
-                else self._policy.stale_answer(pending.stored, error, load_seconds=0, has_stale_answer=False)
+                else self._policy.stale_answer(pending.stored, error, load_seconds=load_seconds, has_stale_answer=False)
             )
             if answer is None:
                 return False
@@ -144,5 +131,23 @@ class AsyncBatchCache[K: Hashable, R]:
         self._hooks.on_error(Failure(Operation.LOAD, "", error))
         for pending, stale in zip(missing, answers, strict=True):
             pending.answer(stale.result)
-            self._reporter.report(pending.lookup.key, stale.status, stale_at=stale.stale_at)
+            self._reporter.report(pending.lookup.key, stale.status, load_seconds=load_seconds, stale_at=stale.stale_at)
         return True
+
+
+type AsyncBatchFunction[K: Hashable, R] = Callable[[list[K]], Awaitable[Mapping[K, R]]]
+
+
+@final
+@dataclass(slots=True)
+class _Pending[K: Hashable]:
+    # an item of a batch call and what the call learns of it, from the read to the keep
+    item: K
+    lookup: Lookup  # what the read found under its key, and where a load keeps it
+    answered: bool = False
+    result: object = None  # decoded as the type of the results, once answered
+    stored: Stored | None = None  # what the backend kept past its TTL: it may answer if the load fails
+
+    def answer(self, result: object) -> None:
+        self.answered = True
+        self.result = result

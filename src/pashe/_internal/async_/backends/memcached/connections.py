@@ -42,11 +42,17 @@ class AsyncMemcachedConnections:
         connection of a call that raised is closed, as an answer may be left unread on it.
         """
         reader, writer = self._reusable() or await self._open()
-        try:
+        answers: list[Answer] = []
+        try:  # noqa: WPS229 - the call the except closes the connection of
             async with asyncio.timeout(self._timeout):
                 writer.write(b"".join(commands))
                 await writer.drain()
-                answers = [await _read_answer(reader) for _ in commands]  # noqa: WPS476 - one stream, read in order
+                for _ in commands:  # one stream, read in order
+                    answer, size = read_header(await reader.readline())  # noqa: WPS476 - as above
+                    if size is not None:
+                        data = await reader.readexactly(size + 2)  # noqa: WPS476 - the value and its \r\n
+                        answer = Answer(code=answer.code, flags=answer.flags, value=data[:-2])
+                    answers.append(answer)
         except BaseException as error:
             # a connection left in the middle of an answer would read it as the answer of the next call
             writer.close()
@@ -83,14 +89,6 @@ class AsyncMemcachedConnections:
         except OSError as error:
             msg = f"memcached: can't connect to {self._host}:{self._port}: {error!r}"
             raise BackendError(msg) from error
-
-
-async def _read_answer(reader: asyncio.StreamReader) -> Answer:
-    answer, size = read_header(await reader.readline())
-    if size is None:
-        return answer
-    data = await reader.readexactly(size + 2)  # the value and its \r\n
-    return Answer(code=answer.code, flags=answer.flags, value=data[:-2])
 
 
 async def _close(writer: asyncio.StreamWriter) -> None:

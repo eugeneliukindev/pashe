@@ -7,23 +7,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from pashe._internal.async_.cache.function_cache import AsyncFunctionCache, AsyncLoad
-    from pashe._internal.cache.keys import CallKeys
-
-
-class AsyncCachedFunctionDecorator(Protocol):
-    """What ``@cache(...)`` returns: a decorator that caches the results of a function."""
-
-    def __call__[**P, R](self, function: Callable[P, Awaitable[R]], /) -> AsyncCachedFunction[P, R]:
-        """Cache the results of function, of the side of the cache."""
-        ...
-
-
-class AsyncCachedValueDecorator(Protocol):
-    """What ``@cache.value(...)`` returns: a decorator that makes a value set by hand of a function."""
-
-    def __call__[**P, R](self, function: Callable[P, Awaitable[R]], /) -> AsyncCachedValue[P, R]:
-        """Make function a value: its signature gives the key, its body never runs."""
-        ...
+    from pashe._internal.keys import CallKeys
 
 
 class AsyncCachedValue[**P, R]:
@@ -278,3 +262,19 @@ class AsyncCachedFunction[**P, R](AsyncCachedValue[P, R]):
         if instance is None:
             return self
         return AsyncCachedFunction(self._function, self._keys, self._function_cache, instance=instance)
+
+
+class AsyncCachedFunctionDecorator(Protocol):
+    """What ``@cache(...)`` returns: a decorator that caches the results of a function."""
+
+    def __call__[**P, R](self, function: Callable[P, Awaitable[R]], /) -> AsyncCachedFunction[P, R]:
+        """Cache the results of function, of the side of the cache."""
+        ...
+
+
+class AsyncCachedValueDecorator(Protocol):
+    """What ``@cache.value(...)`` returns: a decorator that makes a value set by hand of a function."""
+
+    def __call__[**P, R](self, function: Callable[P, Awaitable[R]], /) -> AsyncCachedValue[P, R]:
+        """Make function a value: its signature gives the key, its body never runs."""
+        ...

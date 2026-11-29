@@ -37,7 +37,7 @@ async def main() -> None:
     )  # RateLimitedError over the limit
     if state is not None:  # None: the backend failed
         # what is left of the limit, for RateLimit headers
-        limit, left, resets_in = state.limit, state.remaining, state.reset_after
+        calls, left, resets_in = state.calls, state.remaining, state.reset_after
     await export(1)
 
 

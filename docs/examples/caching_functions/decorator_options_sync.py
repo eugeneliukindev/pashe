@@ -29,6 +29,7 @@ stale = Stale(
     if_error_on=(ConnectionError,),  # the errors it answers; every Exception by default
     if_slow=60,  # answer a load slower than slow_after
     slow_after=0.5,  # how long a call waits for the load
+    reload_for=120,  # the longest a reload behind runs
 )
 stampede = Stampede(
     revalidate_before=10,  # reload before the ttl ends

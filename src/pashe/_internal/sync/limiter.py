@@ -8,9 +8,9 @@ import time
 import warnings
 from typing import TYPE_CHECKING, Final, assert_never, final, override
 
-from pashe._internal.cache.keys import CallKeys, KeyPrefix, KeyTemplate, key_name, parse_key
 from pashe._internal.checks import FUNCTION, parse_secret, validate_type
 from pashe._internal.hooks import Hooks
+from pashe._internal.keys import KeyPrefix, function_keys, parse_key
 from pashe._internal.limits import LIMIT, parse_cost
 from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.prefixed import PrefixedBackend
@@ -184,7 +184,7 @@ class RateLimiter:
 
         def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
             validate_sync(function, "decorate", self)
-            keys = CallKeys(function, key_template or KeyTemplate(key_name(function), key_secret=self._key_secret), ())
+            keys = function_keys(function, key_template, key_secret=self._key_secret)
 
             @functools.wraps(function)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
@@ -229,7 +229,7 @@ class RateLimiter:
             try:
                 self._backend.incr(current_key, -cost, ttl=_WINDOWS_KEPT * limit.per)
             except BackendError as error:  # refused all the same: the counter is too high until the window ends
-                self._hooks.on_error(Failure(Operation.RATE_LIMIT, key, error))
+                self._hooks.on_error(Failure(Operation.RATE_LIMIT_REFUSAL, key, error))
             raise RateLimitedError(_retry_after(limit, previous=previous, before=current - cost, now=now, cost=cost))
         return RateLimitState(limit.calls, max(0, math.floor(limit.calls - used)), limit.per - elapsed)
 
@@ -245,7 +245,10 @@ class RateLimiter:
         calls = self._backend.incr(counter, cost, ttl=limit.per)
 
         if calls - cost <= limit.calls < calls:  # the first call over the limit starts the ban
-            self._backend.expire(counter, limit.ban_seconds)
+            try:
+                self._backend.expire(counter, limit.ban_seconds)
+            except BackendError as error:  # refused all the same: the counter is over the limit until per ends
+                self._hooks.on_error(Failure(Operation.RATE_LIMIT_REFUSAL, key, error))
             raise RateLimitedError(limit.ban_seconds)
 
         left = self._backend.ttl(counter)

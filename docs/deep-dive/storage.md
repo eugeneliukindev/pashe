@@ -58,11 +58,10 @@ its window.
 
 ## Near caches
 
-By default, `RedisPubSubBus` publishes on the channel `pashe:near-cache`. A message is JSON:
+By default, `RedisPubSubBus` publishes on the channel `pashe:invalidation`. A message is JSON:
 
 ```json
 {"keys": ["shop:user:1"]}
 ```
 
-`{"keys": null}` drops every copy, as after a reconnect. `RedisTrackingBus` publishes nothing:
-Redis tells the near caches itself, through `CLIENT TRACKING`.
+`{"keys": null}` drops every copy, as after a reconnect.

@@ -43,12 +43,14 @@ also writes `coverage.xml` and `junit.xml`.
 one. Edit `src/pashe/_internal/async_` and run `just fmt`. When you add a module to `async_`, add
 it to `[tool.unasyncd.files]` in `pyproject.toml`.
 
-Three modules do things that asyncio and threads each do their own way, so each side has its own
+Four modules do things that asyncio and threads each do their own way, so each side has its own
 hand-written copy:
 
-- `tasks.py` (`threads.py` on the sync side): the tasks, waits and shared loads;
+- `tasks.py` (`threads.py` on the sync side): the tasks, waits, shared loads and the follower of a
+  near cache's bus;
 - `locks/lock.py`: the lock of `with` blocks;
-- `backends/redis/listeners.py`: how the Redis buses listen.
+- `backends/redis/listeners.py`: the streams of changes the Redis buses hear;
+- `backends/memcached/connections.py`: the connections to memcached.
 
 When you change one side, change the other too.
 
@@ -77,7 +79,9 @@ A call takes what it works on by position, before `/`, such as `Cache(backend)` 
 The methods of a contract, such as `Backend.get` or `Codec.encode`, take everything by position.
 That's how pashe calls them, so an implementation can name its parameters as it likes.
 
-A public call checks what it takes with `expect`; pashe trusts what it passes to itself.
+A public call checks what it takes once, where it comes in, with the `validate_*` and `parse_*`
+of `_internal/checks.py`; pashe trusts what it passes to itself. A module takes no name of another
+that starts with `_`: `just ruff` checks it.
 
 Docstrings and examples cover what pashe users can reach: the public modules, the names in their
 `__all__` and the methods of those classes. Inside `_internal`, a reason the code can't show goes
@@ -93,7 +97,7 @@ letters stand for. Pick the letter for what the type means, not for where it app
 | `**P` | the parameters of the decorated function | `CachedFunction[**P, R]` |
 | `R` | what the function returns, a result; in a batch, the result of one item | `CachedFunction[**P, R]`, `CachedBatchFunction[K, R]` |
 | `K` | an item of a batch, a key of the dict it returns; always `K: Hashable` | `CachedBatchFunction[K, R]` |
-| `B` | a backend, bound by `Backend` or `AsyncBackend` | `Fallback[B]`, `NearCacheBackend[B]`, `InvalidationBus[B]` |
+| `B` | a backend, bound by `Backend` or `AsyncBackend` | `Fallback[B]` |
 | `S`, `**Q` | only in `__get__`: the instance a method binds to, and the parameters left after it, as `P` is the class's | `__get__[S, **Q]` |
 | `T` | any type the code passes along and knows nothing of | `Codec.decode[T]` |
 

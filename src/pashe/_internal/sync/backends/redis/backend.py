@@ -19,7 +19,8 @@ import redis.asyncio.cluster  # noqa: WPS301 - it names redis.asyncio and its cl
 import redis.cluster
 
 from pashe._internal.breakers import Breaker, NoOpBreaker
-from pashe._internal.checks import validate_int64, validate_type
+from pashe._internal.checks import validate_type
+from pashe._internal.counters import validate_int64
 from pashe._internal.redis.clients import (  # noqa: WPS235 - what both sides share about Redis is one module, read whole
     DELETE_IF_EQUALS,
     EXPIRE_IF_EQUALS,
@@ -89,11 +90,6 @@ class RedisBackend(Backend):
         self._delete_if_equals = client.register_script(DELETE_IF_EQUALS)
         self._expire_if_equals = client.register_script(EXPIRE_IF_EQUALS)
         self._incr_with_ttl = client.register_script(INCR_WITH_TTL)
-
-    @property
-    def client(self) -> redis.Redis | redis.cluster.RedisCluster:
-        """The redis-py client the backend talks through, and closes."""
-        return self._client
 
     @override
     def get(self, key: str, /) -> bytes | None:

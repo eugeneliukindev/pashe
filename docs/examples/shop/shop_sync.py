@@ -5,7 +5,7 @@ from pathlib import Path
 from pashe import Cache, Locks, RateLimiter
 from pashe.backends import SQLiteBackend
 from pashe.contrib.msgspec import MsgspecJsonCodec
-from pashe.hooks import CacheHeadersHook
+from pashe.wsgi import CacheHeadersHook
 
 headers = CacheHeadersHook()  # for the HTTP headers of the web part
 backend = SQLiteBackend(Path(tempfile.gettempdir()) / "shop.db")  # every worker of the machine

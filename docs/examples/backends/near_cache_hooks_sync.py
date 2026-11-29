@@ -11,8 +11,8 @@ client = Redis.from_url("redis://localhost:6379/0")
 backend = NearCacheBackend(
     MemoryBackend(max_entries=1000),
     RedisBackend(client),
-    bus=RedisPubSubBus(client, hooks=[metrics]),  # an error while it listens
-    hooks=[metrics],  # the keys its copies answered, and when it dropped every copy
+    bus=RedisPubSubBus(client),
+    hooks=[metrics],  # the keys its copies answered, when it dropped every copy, and an error of its bus
 )
 cache = Cache(backend, hooks=[metrics])
 # --8<-- [end:show]

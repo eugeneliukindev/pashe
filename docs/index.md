@@ -87,8 +87,8 @@ is down.
 
     ---
 
-    A small cache in process memory sits in front of Redis. Pub/sub or Redis client tracking
-    keeps it in sync.
+    A small cache in process memory sits in front of Redis. Pub/sub, classic or sharded, keeps
+    it in sync.
 
 -   :material-lock:{ .lg .middle } **Locks, rate limits, web**
 

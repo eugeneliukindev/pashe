@@ -3,9 +3,8 @@
 A backend takes over its client and closes it in ``close``; the client must return bytes, so leave
 ``decode_responses`` off.
 
-RedisPubSubBus sends the keys pashe changed over pub/sub. RedisTrackingBus lets Redis tell about
-every write itself, by anyone, with CLIENT TRACKING; it needs one node, not a cluster. A bus
-shares the client of a backend and never closes it.
+RedisPubSubBus sends the keys pashe changed over pub/sub, classic or sharded, as PubSubDelivery says;
+both work on one node and on a cluster. A bus shares the client of a backend and never closes it.
 
 Examples:
     A cache over Redis; a client connects on its first command:
@@ -24,16 +23,16 @@ Examples:
     ...     AsyncRedisBackend(redis.asyncio.Redis.from_url("redis://localhost:6379/0", socket_timeout=1))
     ... )
 
-    A near cache in front of Redis: the bus hears the writes to the Redis of its backend.
+    A near cache in front of Redis: the bus tells the near caches of the other processes what this one wrote.
 
     >>> from pashe.backends import MemoryBackend, NearCacheBackend
-    >>> from pashe.contrib.redis import RedisTrackingBus
-    >>> shared = RedisBackend(Redis.from_url("redis://localhost:6379/0", socket_timeout=1))
+    >>> from pashe.contrib.redis import RedisPubSubBus
+    >>> client = Redis.from_url("redis://localhost:6379/0", socket_timeout=1)
     >>> backend = NearCacheBackend(
     ...     MemoryBackend(max_entries=1000),
-    ...     shared,
+    ...     RedisBackend(client),
     ...     local_ttl=5,
-    ...     bus=RedisTrackingBus(prefix="app:"),
+    ...     bus=RedisPubSubBus(client),
     ... )
 """
 
@@ -45,15 +44,15 @@ except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "redis", name=error.name) from error
 
 from pashe._internal.async_.backends.redis.backend import AsyncRedisBackend
-from pashe._internal.async_.backends.redis.buses import AsyncRedisPubSubBus, AsyncRedisTrackingBus
+from pashe._internal.async_.backends.redis.buses import AsyncRedisPubSubBus
+from pashe._internal.redis.listening import PubSubDelivery
 from pashe._internal.sync.backends.redis.backend import RedisBackend
-from pashe._internal.sync.backends.redis.buses import RedisPubSubBus, RedisTrackingBus
+from pashe._internal.sync.backends.redis.buses import RedisPubSubBus
 
 __all__ = [
     "AsyncRedisBackend",
     "AsyncRedisPubSubBus",
-    "AsyncRedisTrackingBus",
+    "PubSubDelivery",
     "RedisBackend",
     "RedisPubSubBus",
-    "RedisTrackingBus",
 ]

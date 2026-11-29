@@ -8,6 +8,7 @@ import pytest
 
 from pashe.errors import (
     CircuitOpenError,
+    LockLoss,
     LockLostError,
     LockTimeoutError,
     NotFoundError,
@@ -22,14 +23,15 @@ from pashe.errors import (
     "error",
     [
         NotFoundError("user:1"),
-        LockLostError("report", expired=True),
+        LockLostError("report", LockLoss.EXPIRED),
         LockTimeoutError("report", 5.0),
         CircuitOpenError(3),
         OverloadedError(),
         ValueTooLargeError(2048, 1024),
+        ValueTooLargeError(None, None),
         RateLimitedError(1.5),
     ],
-    ids=lambda error: type(error).__name__,
+    ids=lambda error: f"{type(error).__name__}: {error}",
 )
 def test_an_error_keeps_its_fields_and_its_message_through_pickle(error: PasheError) -> None:
     copied = pickle.loads(pickle.dumps(error))  # noqa: S301 - our own bytes

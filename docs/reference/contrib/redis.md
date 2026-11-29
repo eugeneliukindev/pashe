@@ -15,16 +15,10 @@
 
 ::: pashe.contrib.redis.RedisPubSubBus
     options:
-      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^publish$", "!^listen$"]  # its base tells the contract; the library calls the rest
+      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^subscribe$"]  # its base tells the contract; the library calls the rest
 
 ::: pashe.contrib.redis.AsyncRedisPubSubBus
     options:
-      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^publish$", "!^listen$"]  # its base tells the contract; the library calls the rest
+      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^subscribe$"]  # its base tells the contract; the library calls the rest
 
-::: pashe.contrib.redis.RedisTrackingBus
-    options:
-      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^publish$", "!^listen$"]  # its base tells the contract; the library calls the rest
-
-::: pashe.contrib.redis.AsyncRedisTrackingBus
-    options:
-      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^publish$", "!^listen$"]  # its base tells the contract; the library calls the rest
+::: pashe.contrib.redis.PubSubDelivery

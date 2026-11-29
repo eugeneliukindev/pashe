@@ -50,7 +50,7 @@ that lives in the cache works only in its own process. See
 | near cache | `NearCacheBackend`: copies of hot entries in each process, in front of a shared backend |
 | copy | an entry a near cache keeps in the memory of one process; it's dropped when the bus says the key changed |
 | local, shared | the memory of a near cache in this process, and the backend behind it |
-| bus | what tells the near cache in every process that keys changed: `RedisPubSubBus`, `RedisTrackingBus` |
+| bus | what tells the near cache in every process that keys changed: `RedisPubSubBus` |
 | fallback | where a cache keeps what it loads while its backend fails: `Fallback` |
 | breaker | what skips a backend that's down, for a while: `CircuitBreaker` |
 | lock | a lock in the backend that one holder takes at a time, or `holders` of them: `Locks` takes them |

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import enum
 import hashlib
+import math
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple, final, get_args
 
@@ -12,6 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from pashe.hooks import Outcome
+    from pashe.ratelimit import RateLimitState
 
 
 @final
@@ -52,26 +54,15 @@ type Directive = Literal["private", "public"]
 _DIRECTIVES: Final = frozenset(get_args(Directive.__value__))
 
 
-type Headers = list[tuple[str, str]]
-
-
-@final
-class Response(NamedTuple):
-    # a response with the headers of caching added, or turned into a 304
-    status: int
-    headers: Headers
-    body: bytes
-
-
 def add_cache_headers(
     status: int,
     headers: Sequence[tuple[str, str]],
     body: bytes,
     *,
-    if_none_match: str | None,
+    client_etags: frozenset[str],
     calls: Sequence[Outcome],
     cache_control: Directive,
-    no_cache: bool,
+    reload: bool,
 ) -> Response:
     """``status`` is one cacheable took: the transports check it before they hold the body back."""
     present = {name.lower(): value for name, value in headers}
@@ -80,31 +71,31 @@ def add_cache_headers(
     full = [*headers, *([] if Header.ETAG in present else [(Header.ETAG.value, etag)])]
 
     if calls:
-        full += _freshness(calls, cache_control, has_cache_control=Header.CACHE_CONTROL in present, no_cache=no_cache)
+        full += _freshness(calls, cache_control, has_cache_control=Header.CACHE_CONTROL in present, reload=reload)
 
-    if has_matching_etag(if_none_match, etag):
+    if has_matching_etag(client_etags, etag):
         return Response(
             HTTPStatus.NOT_MODIFIED, [(name, value) for name, value in full if name.lower() not in _BODY_HEADERS], b""
         )
     return Response(status, full, body)
 
 
-def honors_no_cache[R](
-    allow: Callable[[R], bool] | None,
+def reloads[R](
+    honor_no_cache: Callable[[R], bool] | None,
     request: R,
     *,
     cache_control: str | None,
     pragma: str | None,
 ) -> bool:
-    """Whether a request asks past every stored result, and allow lets it.
+    """Whether a request asks past every stored result, and honor_no_cache lets it.
 
     Cache-Control: no-cache or the Pragma of HTTP/1.0 asks; max-age=0, which a browser
     sends on a plain reload, does not.
     """
-    if allow is None:
+    if honor_no_cache is None:
         return False
     asked = _directives(cache_control) | _directives(pragma)
-    return CacheControl.NO_CACHE in asked and allow(request)
+    return CacheControl.NO_CACHE in asked and honor_no_cache(request)
 
 
 def is_cacheable(status: int) -> bool:
@@ -119,12 +110,35 @@ def parse_cache_control(cache_control: object) -> Directive:
     return cache_control  # type: ignore[return-value]  # one of _DIRECTIVES: just checked
 
 
-def has_matching_etag(if_none_match: str | None, tag: str) -> bool:
+def parse_if_none_match(if_none_match: str | None) -> frozenset[str]:
+    """The ETags of If-None-Match, without W/: the weak comparison of RFC 9110 counts none."""
     if if_none_match is None:
-        return False
-    # the weak comparison of RFC 9110: a W/ on either side does not count
-    named = {name.strip().removeprefix(_WEAK) for name in if_none_match.split(",")}
-    return _ANY in named or tag.removeprefix(_WEAK) in named
+        return frozenset()
+    return frozenset(name.strip().removeprefix(_WEAK) for name in if_none_match.split(","))
+
+
+def has_matching_etag(client_etags: frozenset[str], tag: str) -> bool:
+    """``client_etags`` as parse_if_none_match gave them."""
+    return _ANY in client_etags or tag.removeprefix(_WEAK) in client_etags
+
+
+def rate_limit_headers(state: RateLimitState) -> dict[str, str]:
+    return {
+        Header.RATELIMIT_LIMIT.value: str(state.calls),  # .value: str, as a WSGI server takes it
+        Header.RATELIMIT_REMAINING.value: str(state.remaining),
+        Header.RATELIMIT_RESET.value: str(math.ceil(state.reset_after)),
+    }
+
+
+type Headers = list[tuple[str, str]]
+
+
+@final
+class Response(NamedTuple):
+    # a response with the headers of caching added, or turned into a 304
+    status: int
+    headers: Headers
+    body: bytes
 
 
 def _freshness(
@@ -132,7 +146,7 @@ def _freshness(
     cache_control: Directive,
     *,
     has_cache_control: bool,
-    no_cache: bool,
+    reload: bool,
 ) -> Headers:
     """A response is as fresh as its shortest-lived result; one that was not stored is not fresh."""
     shortest = min(call.fresh_seconds or 0 for call in calls)
@@ -143,7 +157,7 @@ def _freshness(
 
     hit = all(call.status is not CacheStatus.MISS for call in calls)
     forwarded = _HIT if hit else _MISS
-    status = [_CACHE_NAME, _BY_REQUEST if no_cache else forwarded]
+    status = [_CACHE_NAME, _BY_REQUEST if reload else forwarded]
     if all(call.fresh_seconds is not None for call in calls):
         status.append(f"ttl={int(shortest)}")
     added.append((Header.CACHE_STATUS.value, "; ".join(status)))

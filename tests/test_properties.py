@@ -10,10 +10,10 @@ import pytest
 from hypothesis import assume, given, strategies
 
 from pashe import RateLimiter
+from pashe._internal.backoff import Backoff, Retries
 from pashe._internal.cache.entry import Entry, pack, unpack
-from pashe._internal.cache.keys import canonical
-from pashe._internal.redis.listening import ReconnectBackoff
-from pashe._internal.web.headers import has_matching_etag
+from pashe._internal.keys import canonical
+from pashe._internal.web.headers import has_matching_etag, parse_if_none_match
 from pashe.backends import MemoryBackend
 from pashe.errors import CodecError, RateLimitedError
 from pashe.ratelimit import RateLimitState, SlidingWindow
@@ -135,9 +135,9 @@ def test_a_call_made_after_its_retry_after_passes(
 )
 def test_if_none_match_names_the_tag_it_was_given(digest: str) -> None:
     tag = f'"{digest}"'
-    assert has_matching_etag(tag, tag)
-    assert has_matching_etag(f"W/{tag}", tag)  # compared weakly, as RFC 9110 says
-    assert has_matching_etag(f'"other", {tag}', tag)
+    assert has_matching_etag(parse_if_none_match(tag), tag)
+    assert has_matching_etag(parse_if_none_match(f"W/{tag}"), tag)  # compared weakly, as RFC 9110 says
+    assert has_matching_etag(parse_if_none_match(f'"other", {tag}'), tag)
 
 
 @given(
@@ -159,7 +159,7 @@ def test_a_cut_or_older_entry_is_a_codec_error(raw: bytes) -> None:
 
 def test_a_bus_waits_longer_while_redis_keeps_failing_and_starts_over_after_a_calm() -> None:
     clock = Clock()
-    backoff = ReconnectBackoff(clock)
+    backoff = Retries(Backoff(), clock)
 
     waits = []
     for _ in range(8):

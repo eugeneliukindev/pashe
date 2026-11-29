@@ -30,16 +30,13 @@ class AsyncPrefixedBackend(AsyncBackend):
     def shared_by_processes(self) -> bool:
         return self._backend.shared_by_processes
 
-    def full_key(self, key: str) -> str:
-        return self._prefix + key
-
     @override
     async def get(self, key: str, /) -> bytes | None:
-        return await self._backend.get(self.full_key(key))
+        return await self._backend.get(self._full_key(key))
 
     @override
     async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
-        return await self._backend.get_many([self.full_key(key) for key in keys])
+        return await self._backend.get_many([self._full_key(key) for key in keys])
 
     @override
     async def set(
@@ -50,11 +47,11 @@ class AsyncPrefixedBackend(AsyncBackend):
         *,
         ttl: float | None = None,
     ) -> None:
-        await self._backend.set(self.full_key(key), value, ttl=ttl)
+        await self._backend.set(self._full_key(key), value, ttl=ttl)
 
     @override
     async def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
-        await self._backend.set_many({self.full_key(key): value for key, value in values.items()}, ttl=ttl)
+        await self._backend.set_many({self._full_key(key): value for key, value in values.items()}, ttl=ttl)
 
     @override
     async def set_if_absent(
@@ -65,11 +62,11 @@ class AsyncPrefixedBackend(AsyncBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        return await self._backend.set_if_absent(self.full_key(key), value, ttl=ttl)
+        return await self._backend.set_if_absent(self._full_key(key), value, ttl=ttl)
 
     @override
     async def delete(self, key: str, /) -> bool:
-        return await self._backend.delete(self.full_key(key))
+        return await self._backend.delete(self._full_key(key))
 
     @override
     async def incr(
@@ -80,19 +77,19 @@ class AsyncPrefixedBackend(AsyncBackend):
         *,
         ttl: float | None = None,
     ) -> int:
-        return await self._backend.incr(self.full_key(key), by, ttl=ttl)
+        return await self._backend.incr(self._full_key(key), by, ttl=ttl)
 
     @override
     async def expire(self, key: str, ttl: float, /) -> bool:
-        return await self._backend.expire(self.full_key(key), ttl)
+        return await self._backend.expire(self._full_key(key), ttl)
 
     @override
     async def ttl(self, key: str, /) -> float | None:
-        return await self._backend.ttl(self.full_key(key))
+        return await self._backend.ttl(self._full_key(key))
 
     @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return await self._backend.delete_if_equals(self.full_key(key), value)
+        return await self._backend.delete_if_equals(self._full_key(key), value)
 
     @override
     async def expire_if_equals(
@@ -102,7 +99,7 @@ class AsyncPrefixedBackend(AsyncBackend):
         ttl: float,
         /,
     ) -> bool:
-        return await self._backend.expire_if_equals(self.full_key(key), value, ttl)
+        return await self._backend.expire_if_equals(self._full_key(key), value, ttl)
 
     @override
     async def ping(self) -> None:
@@ -111,3 +108,6 @@ class AsyncPrefixedBackend(AsyncBackend):
     @override
     async def aclose(self) -> None:
         await self._backend.aclose()
+
+    def _full_key(self, key: str) -> str:
+        return self._prefix + key

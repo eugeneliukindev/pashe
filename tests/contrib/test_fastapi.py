@@ -11,11 +11,10 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from pashe import AsyncCache, AsyncRateLimiter, Cache
-from pashe.asgi import CacheHeadersMiddleware
+from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
 from pashe.backends import AsyncMemoryBackend, MemoryBackend
 from pashe.contrib.fastapi import rate_limit
 from pashe.errors import InvalidOptionsError, OverloadedError, RateLimitedError
-from pashe.hooks import CacheHeadersHook
 from pashe.ratelimit import FixedWindow
 from tests.harness.helpers import Source
 

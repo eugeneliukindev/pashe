@@ -13,10 +13,6 @@ _MINUTE: Final = 60.0
 _HOUR: Final = 3600.0
 
 
-type Limit = SlidingWindow | FixedWindow
-"""A limit: a SlidingWindow or a FixedWindow."""
-
-
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SlidingWindow:
@@ -220,13 +216,17 @@ class FixedWindow:
         return cls(calls=calls, per=_HOUR, ban_for=ban_for)
 
 
+type Limit = SlidingWindow | FixedWindow
+"""A limit: a SlidingWindow or a FixedWindow."""
+
+
 @final
 @dataclass(frozen=True, slots=True)
 class RateLimitState:
     """What is left of a limit after a counted call, for headers such as ``RateLimit``.
 
     Attributes:
-        limit: how many calls the limit allows per window.
+        calls: how many calls the limit allows per window.
         remaining: how many more calls of cost 1 pass now.
         reset_after: seconds until the current window ends: of a FixedWindow, its counter; of
             a SlidingWindow, the fixed window it counts in.
@@ -236,10 +236,10 @@ class RateLimitState:
         >>> from pashe.backends import MemoryBackend
         >>> from pashe.ratelimit import FixedWindow
         >>> state = RateLimiter(MemoryBackend()).count("login:ada", FixedWindow(calls=5, per=60))
-        >>> state.limit, state.remaining
+        >>> state.calls, state.remaining
         (5, 4)
     """
 
-    limit: int
+    calls: int
     remaining: int
     reset_after: float

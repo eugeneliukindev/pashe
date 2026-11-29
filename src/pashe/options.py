@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Final, final
 from pashe._internal.checks import (
     FUNCTION,
     duration_seconds,
+    parse_positive_seconds,
     parse_seconds,
     validate_error_classes,
     validate_type,
@@ -59,11 +60,15 @@ class Stale:
             goes on in the background.
         slow_after: how long a call waits for the function before the stale result answers it, in
             seconds; more than 0 once if_slow is.
+        reload_for: the longest a reload in the background runs, in seconds: a slower one is
+            cancelled on the async side and goes to on_error, while the result stays stale; a thread
+            cannot be cancelled, so the sync side lets it run out. As long, the reloads of its key by
+            other processes wait, should the process that reloads it die.
 
     Examples:
         >>> from pashe.options import Stale
         >>> Stale(while_revalidate=30, if_error=600, if_error_on=(ConnectionError,))
-        Stale(while_revalidate=30.0, if_error=600.0, if_error_on=(<class 'ConnectionError'>,), if_slow=0.0, slow_after=0.0)
+        Stale(while_revalidate=30.0, if_error=600.0, if_error_on=(<class 'ConnectionError'>,), if_slow=0.0, slow_after=0.0, reload_for=60.0)
         >>> Stale(if_slow=30, slow_after=0.5).slow_after
         0.5
     """
@@ -73,6 +78,7 @@ class Stale:
     if_error_on: tuple[type[Exception], ...]
     if_slow: float
     slow_after: float
+    reload_for: float
 
     def __init__(
         self,
@@ -82,6 +88,7 @@ class Stale:
         if_error_on: tuple[type[Exception], ...] = (Exception,),
         if_slow: Duration = 0,
         slow_after: Duration = 0,
+        reload_for: Duration = 60,
     ) -> None:
         """Check the windows and keep them in seconds.
 
@@ -91,6 +98,7 @@ class Stale:
             if_error_on: the errors of the function it answers; every Exception by default.
             if_slow: seconds or a timedelta.
             slow_after: seconds or a timedelta.
+            reload_for: seconds or a timedelta, more than 0.
 
         Raises:
             TypeError: an option is not of the type its annotation names.
@@ -116,6 +124,9 @@ class Stale:
         object.__setattr__(self, "if_error_on", if_error_on)
         object.__setattr__(self, "if_slow", if_slow)
         object.__setattr__(self, "slow_after", slow_after)
+        object.__setattr__(
+            self, "reload_for", parse_positive_seconds("Stale.reload_for", reload_for, "the longest a reload runs")
+        )
 
 
 @final
@@ -316,5 +327,5 @@ class Fallback[B: Backend | AsyncBackend]:
         """
         object.__setattr__(self, "backend", backend)
         object.__setattr__(
-            self, "ttl", parse_seconds("Fallback.ttl", ttl, "the longest a result stays in the fallback", positive=True)
+            self, "ttl", parse_positive_seconds("Fallback.ttl", ttl, "the longest a result stays in the fallback")
         )

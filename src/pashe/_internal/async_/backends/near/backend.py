@@ -4,12 +4,13 @@ import contextlib
 import functools
 import threading
 import warnings
-from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Final, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.memory import AsyncMemoryBackend
-from pashe._internal.checks import parse_seconds, validate_type
+from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus, AsyncNoOpBus
+from pashe._internal.async_.tasks import AsyncFollower
+from pashe._internal.checks import parse_positive_seconds, validate_type
 from pashe._internal.hooks import Hooks
 from pashe.errors import BackendError, OneProcessWarning, ValueTooLargeError
 from pashe.hooks import Failure, Hook, NearRead, Operation
@@ -22,153 +23,40 @@ if TYPE_CHECKING:
 
 _STRIPES: Final = 256
 
-type AsyncInvalidationHandler = Callable[[list[str] | None], Awaitable[None]]
-"""What a bus calls with the keys others changed; None means every key."""
-
-
-class AsyncInvalidationBus[B: AsyncBackend](ABC):
-    """Carries "these keys changed" between near caches; only key names travel.
-
-    B is the shared backend the bus can listen to: AsyncBackend for one that carries its own
-    messages, such as over pub/sub, or a narrower one, such as AsyncRedisBackend for Redis tracking.
-
-    Examples:
-        A bus of your own implements publish and listen:
-
-        >>> from pashe.backends import AsyncBackend
-        >>> from pashe.invalidation import AsyncInvalidationBus
-        >>> class Quiet(AsyncInvalidationBus[AsyncBackend]):  # it listens over any shared backend
-        ...     async def publish(self, keys, /):
-        ...         pass
-        ...
-        ...     def listen(self, shared, on_invalidate, /):
-        ...         async def stop():
-        ...             pass
-        ...
-        ...         return stop
-    """
-
-    __slots__ = ()
-
-    def validate(self, shared: B, /) -> None:
-        """Refuse a shared backend the bus can't listen to; any one by default.
-
-        A near cache calls it as it is created, so a bus that hears the writes of shared itself,
-        as Redis tracking does, refuses one it can't hear before the first read.
-
-        Args:
-            shared: the backend the near cache keeps its entries in.
-
-        Raises:
-            InvalidOptionsError: the bus can't listen to shared.
-        """
-
-    @abstractmethod
-    async def publish(self, keys: Sequence[str] | None, /) -> None:
-        """Tell the other near caches that keys changed.
-
-        Args:
-            keys: the keys that changed; None means every key.
-
-        Raises:
-            BackendError: the message could not be sent.
-        """
-        raise NotImplementedError
-
-    @abstractmethod
-    def listen(
-        self,
-        shared: B,
-        on_invalidate: AsyncInvalidationHandler,
-        /,
-    ) -> Callable[[], Awaitable[None]]:
-        """Call on_invalidate with the keys others changed, until the returned function is called.
-
-        The sync side listens in a thread of its own, the async side in a task of the running loop.
-
-        Args:
-            shared: the backend the near cache keeps its entries in, which validate took; a bus that
-                carries its own messages leaves it.
-            on_invalidate: receives the keys others changed; None whenever messages may have been lost,
-                such as after a reconnect, so every copy goes.
-
-        Returns:
-            A function that stops listening.
-        """
-        raise NotImplementedError
-
 
 @final
-class AsyncNoOpBus(AsyncInvalidationBus[AsyncBackend]):
-    """Tells no one: what a near cache has unless it is given a bus.
-
-    The copies of the other near caches then live out their local_ttl after a write.
-
-    Examples:
-        >>> from pashe.invalidation import AsyncNoOpBus
-        >>> await AsyncNoOpBus().publish(["user:1"])
-    """
-
-    __slots__ = ()
-
-    @override
-    async def publish(self, keys: Sequence[str] | None, /) -> None:
-        """Send nothing.
-
-        Args:
-            keys: the keys that changed; no one hears of them.
-        """
-
-    @override
-    def listen(
-        self,
-        shared: AsyncBackend,
-        on_invalidate: AsyncInvalidationHandler,
-        /,
-    ) -> Callable[[], Awaitable[None]]:
-        """Hear nothing: on_invalidate is never called.
-
-        Args:
-            shared: the backend of the near cache, which nothing tells about.
-            on_invalidate: what would receive the keys others changed.
-
-        Returns:
-            A function that stops listening, which has nothing to stop.
-        """
-        return _stop_nothing
-
-
-@final
-class AsyncNearCacheBackend[B: AsyncBackend](AsyncBackend):
+class AsyncNearCacheBackend(AsyncBackend):
     """Reads through local, then shared: a small cache in memory in front of a shared one.
 
     Another near cache keeps answering with its copy of a key this one changed for up to local_ttl,
-    unless a bus tells it at once. The near cache starts listening to the bus on its first read,
-    the async side in the running loop. Closing it stops listening and closes both backends.
+    unless a bus tells it at once. The near cache follows its bus from the first copy it keeps, in
+    a task of the running loop, so it serves the loop of that first copy; the sync side follows
+    in a thread of its own. Closing it stops following and closes both backends.
 
     pashe.contrib.redis shows one in front of Redis, with a bus.
     """
 
     __slots__ = (
         "_bus",
+        "_closed",
         "_drops",
+        "_follow_lock",
+        "_follower",
         "_hooks",
-        "_listen_lock",
         "_local",
         "_local_ttl",
         "_publish_failed",
         "_shared",
-        "_stop",
     )
 
     def __init__(
         self,
         local: AsyncMemoryBackend,
-        shared: B,
+        shared: AsyncBackend,
         /,
         *,
         local_ttl: Duration = 5,
-        bus: AsyncInvalidationBus[B] = AsyncNoOpBus(),
+        bus: AsyncInvalidationBus = AsyncNoOpBus(),
         hooks: list[Hook] | tuple[Hook, ...] = (),
     ) -> None:
         """Create a near cache.
@@ -184,13 +72,12 @@ class AsyncNearCacheBackend[B: AsyncBackend](AsyncBackend):
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
-            InvalidOptionsError: local_ttl is not positive, or bus can't listen to shared.
+            InvalidOptionsError: local_ttl is not positive.
         """
         validate_type("local", local, AsyncMemoryBackend)
         validate_type("shared", shared, AsyncBackend)
-        local_ttl = parse_seconds("local_ttl", local_ttl, "how long a copy is kept", positive=True)
+        local_ttl = parse_positive_seconds("local_ttl", local_ttl, "how long a copy is kept")
         validate_type("bus", bus, AsyncInvalidationBus)
-        bus.validate(shared)
         if not shared.shared_by_processes:
             msg = (
                 f"a near cache keeps copies of shared in this process, but {type(shared).__name__} lives "
@@ -205,8 +92,9 @@ class AsyncNearCacheBackend[B: AsyncBackend](AsyncBackend):
         self._hooks = Hooks(hooks)
 
         self._drops = _DropVersions()
-        self._listen_lock = threading.Lock()  # one listener, also when threads read at once
-        self._stop: Callable[[], Awaitable[None]] | None = None
+        self._follow_lock = threading.Lock()  # one follower, also when threads read at once
+        self._follower: AsyncFollower[list[str] | None] | None = None
+        self._closed = False  # a read after aclose starts no follower that nothing would stop
         self._publish_failed = False  # a drop did not reach the other near caches
 
     @property
@@ -216,7 +104,6 @@ class AsyncNearCacheBackend[B: AsyncBackend](AsyncBackend):
 
     @override
     async def get(self, key: str, /) -> bytes | None:
-        self._listen()
         copy = await self._local.get(key)
         self._hooks.on_near_read(
             NearRead(from_local=0, from_shared=1) if copy is None else NearRead(from_local=1, from_shared=0)
@@ -231,7 +118,6 @@ class AsyncNearCacheBackend[B: AsyncBackend](AsyncBackend):
 
     @override
     async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
-        self._listen()
         found = await self._local.get_many(keys)
         indexes = [index for index, value in enumerate(found) if value is None]
         self._hooks.on_near_read(NearRead(from_local=len(keys) - len(indexes), from_shared=len(indexes)))
@@ -324,24 +210,34 @@ class AsyncNearCacheBackend[B: AsyncBackend](AsyncBackend):
 
     @override
     async def aclose(self) -> None:
-        """Stop listening to the bus, and close both backends; the bus shares a client, so it stays open.
+        """Stop following the bus, and close both backends; the bus shares a client, so it stays open.
 
         Each is closed even when one before it fails; the error of the last one that failed is raised.
         """
-        stop = self._stop
-        self._stop = None
+        with self._follow_lock:
+            self._closed = True
+            follower = self._follower
+            self._follower = None
         async with contextlib.AsyncExitStack() as closing:  # run in reverse: the bus, local, shared
             closing.push_async_callback(self._shared.aclose)
             closing.push_async_callback(self._local.aclose)
-            if stop is not None:
-                closing.push_async_callback(stop)
+            if follower is not None:
+                closing.push_async_callback(follower.stop)
 
-    def _listen(self) -> None:
-        if self._stop is not None:
-            return  # listening already, as on every read but the first
-        with self._listen_lock:
-            if self._stop is None:
-                self._stop = self._bus.listen(self._shared, self._on_invalidation)
+    def _follow_bus(self) -> None:
+        """Start following the bus with the first copy: before it, there is nothing it could drop.
+
+        A copy kept before the bus subscribes is safe: once subscribed, the bus drops every copy.
+        """
+        if self._follower is not None:
+            return
+        with self._follow_lock:
+            if self._closed:
+                return
+            if self._follower is None:
+                follower = AsyncFollower(self._bus.subscribe, self._on_invalidation, self._on_bus_failure)
+                follower.start()
+                self._follower = follower
 
     async def _keep_copy(
         self,
@@ -352,6 +248,7 @@ class AsyncNearCacheBackend[B: AsyncBackend](AsyncBackend):
         """A copy of what the shared backend answered, unless key was dropped since version was read."""
         if value is None or self._drops.version(key) != version:
             return
+        self._follow_bus()
         try:
             await self._local.set(key, value, ttl=self._local_ttl)
         except ValueTooLargeError:
@@ -383,13 +280,22 @@ class AsyncNearCacheBackend[B: AsyncBackend](AsyncBackend):
             self._publish_failed = True  # until a publish goes through, the others keep their copies up to local_ttl
             self._hooks.on_error(Failure(Operation.PUBLISH, keys[0] if len(keys) == 1 else "", error))
 
+    async def _on_bus_failure(self, error: Exception) -> None:
+        """A failure of the bus, or of dropping what it told: every copy goes, as one may be stale."""
+        self._hooks.on_error(Failure(Operation.LISTEN, "", error))  # first: told even when clear fails
+        await self._drop_every_copy()
+
     async def _on_invalidation(self, keys: list[str] | None) -> None:
-        self._drops.drop(keys)
         if keys is None:
-            await self._local.clear()
-            self._hooks.on_near_flush()
-        else:
+            await self._drop_every_copy()
+        elif keys:  # an empty list is a heartbeat of the sync side: nothing changed
+            self._drops.drop(keys)
             await self._local.delete_many(keys)
+
+    async def _drop_every_copy(self) -> None:
+        self._drops.drop(None)
+        await self._local.clear()
+        self._hooks.on_near_flush()
 
 
 @final
@@ -411,6 +317,3 @@ class _DropVersions:
                 return
             for key in keys:
                 self._stripes[hash(key) % _STRIPES] += 1
-
-
-async def _stop_nothing() -> None: ...  # what listen of AsyncNoOpBus returns: it listens to nothing

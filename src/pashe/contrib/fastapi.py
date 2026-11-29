@@ -1,6 +1,6 @@
 """FastAPI: rate limits of routes; the fastapi extra.
 
-The headers of caching come from pashe.asgi, with the CacheHeadersHook of pashe.hooks::
+The headers of caching come from pashe.asgi, with its CacheHeadersHook::
 
     headers = CacheHeadersHook()
     cache = AsyncCache(backend, hooks=[headers])
@@ -19,7 +19,8 @@ from typing import TYPE_CHECKING, final
 
 from pashe import AsyncRateLimiter
 from pashe._internal.checks import FUNCTION, validate_type
-from pashe._internal.limits import LIMIT, parse_cost, rate_limit_headers
+from pashe._internal.limits import LIMIT, parse_cost
+from pashe._internal.web.headers import rate_limit_headers
 from pashe.errors import MissingExtraError
 from pashe.ratelimit import RateLimitState  # noqa: TC001 - FastAPI reads the annotations of a dependency at runtime
 

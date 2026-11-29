@@ -9,6 +9,8 @@ import functools
 import importlib.util
 import inspect
 import pathlib
+import queue
+import threading
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, overload, override
 
@@ -40,12 +42,11 @@ from pashe.locks import AsyncLock, Lock
 from pashe.options import Stale
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping, Sequence
+    from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 
     from pashe import AsyncCachedBatchFunction, AsyncCachedFunction, CachedBatchFunction, CachedFunction
     from pashe.codecs import Codec
     from pashe.hooks import Failure, Outcome
-    from pashe.invalidation import InvalidationHandler
 
 
 type EitherCache = Cache | AsyncCache
@@ -91,21 +92,54 @@ class RecordingHook(Hook):
         self.failures.append(failure)
 
 
-class MemoryBus(InvalidationBus[Backend]):
-    """A bus in memory: every listener of the wire hears every message, the sender too, as with Redis."""
+class MemoryBus(InvalidationBus):
+    """A bus in memory: every reader of the wire hears every message, the sender too, as with Redis.
+
+    A reader is on the wire from the call of changes. publish returns once every reader handled the
+    message, so a test reads what the drop left at once, as it did when a bus called back.
+    """
 
     def __init__(self) -> None:
-        self.listeners: list[InvalidationHandler] = []
+        self._readers: list[queue.Queue[tuple[list[str] | None, threading.Event]]] = []
+
+    @property
+    def readers(self) -> int:
+        """How many readers are on the wire: a near cache that closed is not."""
+        return len(self._readers)
 
     @override
     def publish(self, keys: Sequence[str] | None, /) -> None:
-        for on_invalidate in self.listeners:
-            on_invalidate(None if keys is None else list(keys))
+        handled = []
+        for reader in list(self._readers):
+            done = threading.Event()
+            reader.put((None if keys is None else list(keys), done))
+            handled.append(done)
+        for done in handled:
+            done.wait(timeout=5)
 
     @override
-    def listen(self, shared: Backend, on_invalidate: InvalidationHandler, /) -> Callable[[], None]:
-        self.listeners.append(on_invalidate)
-        return lambda: self.listeners.remove(on_invalidate)
+    def subscribe(self) -> Generator[list[str] | None]:
+        reader: queue.Queue[tuple[list[str] | None, threading.Event]] = queue.Queue()
+        self._readers.append(reader)
+        return self._read(reader)
+
+    def _read(self, reader: queue.Queue[tuple[list[str] | None, threading.Event]]) -> Generator[list[str] | None]:
+        try:
+            while True:
+                try:
+                    message = reader.get(timeout=0.05)
+                except queue.Empty:
+                    yield []  # quiet: the thread that reads may stop
+                    continue
+                keys, done = message
+                try:
+                    yield keys
+                finally:
+                    done.set()  # handled: the reader asked for the next one, or stopped reading
+        finally:
+            self._readers.remove(reader)
+            while not reader.empty():
+                reader.get_nowait()[1].set()
 
 
 class FailingMemoryBackend(MemoryBackend):
@@ -270,7 +304,7 @@ class Side:
             return AsyncMemcachedBackend(host, port=port)
         return MemcachedBackend(host, port=port)
 
-    def near(self) -> NearCacheBackend[MemoryBackend] | AsyncNearCacheBackend[AsyncMemoryBackend]:
+    def near(self) -> NearCacheBackend | AsyncNearCacheBackend:
         """Return a near cache of the side, with a memory backend as the near store and another as the shared one."""
         if self.is_async:
             return AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncMemoryBackend())

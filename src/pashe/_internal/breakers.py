@@ -6,7 +6,7 @@ import time
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.checks import FUNCTION, parse_int, parse_seconds, validate_type
+from pashe._internal.checks import FUNCTION, parse_int, parse_positive_seconds, validate_type
 from pashe._internal.hooks import Hooks
 from pashe.errors import BackendError, CircuitOpenError
 from pashe.hooks import Circuit, Hook
@@ -105,9 +105,8 @@ class CircuitBreaker(Breaker):
     """Skips a backend for a while after it failed several times in a row, instead of waiting on it for every call.
 
     While the server of a backend is down, every call waits for the timeout of its connection
-    before the cache answers from the fallback or the source. Once failures calls in a row
-    failed, the breaker opens: every call raises CircuitOpenError at once, a BackendError, which
-    the cache handles as any failure of its backend. After open_for seconds one call tries the
+    before it fails. Once failures calls in a row failed, the breaker opens: every call raises
+    CircuitOpenError at once, a BackendError, as any failure of the backend. After open_for seconds one call tries the
     backend: it closes the breaker if the backend answers, and opens it again if not. Give one
     breaker to the backend and the bus over the same server, so both skip it together.
 
@@ -155,9 +154,7 @@ class CircuitBreaker(Breaker):
             low=1,
             meaning="the failures in a row that open it, 1 or more",
         )
-        self._open_for = parse_seconds(
-            "CircuitBreaker.open_for", open_for, "how long it skips the backend", positive=True
-        )
+        self._open_for = parse_positive_seconds("CircuitBreaker.open_for", open_for, "how long it skips the backend")
 
         validate_type("clock", clock, FUNCTION)
 

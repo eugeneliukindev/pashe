@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pashe.asgi import CacheHeadersMiddleware
-from pashe.hooks import CacheHeadersHook
+from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
 
 if TYPE_CHECKING:
     from pashe.asgi import Message, Receive, Scope, Send

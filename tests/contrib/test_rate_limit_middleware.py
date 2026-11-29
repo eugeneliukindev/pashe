@@ -14,9 +14,8 @@ from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
 from pashe import AsyncCache, AsyncRateLimiter
-from pashe.asgi import CacheHeadersMiddleware, RateLimitMiddleware
+from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware, RateLimitMiddleware
 from pashe.backends import AsyncMemoryBackend
-from pashe.hooks import CacheHeadersHook
 from pashe.ratelimit import FixedWindow
 from tests.harness.helpers import AsyncFailingMemoryBackend
 

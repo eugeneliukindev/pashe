@@ -2,17 +2,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final, override
 
-from pashe._internal.checks import parse_int, parse_seconds, parse_timeout
+from pashe._internal.checks import parse_int, parse_positive_seconds, parse_timeout
 
 if TYPE_CHECKING:
-    from pashe.errors import BackendError, LockLostError
+    from pashe.errors import LockLostError
     from pashe.hooks import Hook
 
 _EXTENDS_PER_TTL: Final = 3  # a held lock is extended this many times within one ttl
 
 
 class BaseLock:
-    """What both locks share: the key, the ttl, the places in the backend and what a lost lock raises."""
+    """What both locks share: the key, the ttl, the slots in the backend and what a lost lock raises."""
 
     __slots__ = ("_hooks", "_key", "_lost", "_slots", "_timeout", "_ttl")
 
@@ -32,11 +32,11 @@ class BaseLock:
         self._slots = lock_slots(key, holders)
         self._hooks = hooks
 
-        self._lost: BackendError | LockLostError | None = None  # the cause of the LockLostError the block raises
+        self._lost: LockLostError | None = None  # what the block raises when it raised nothing of its own
 
     @property
     def key(self) -> str:
-        """The key of the lock, without the prefix of the cache."""
+        """The key of the lock, without the prefix of its locks."""
         return self._key
 
     @override
@@ -60,7 +60,7 @@ def parse_lock_holders(holders: object) -> int:
 
 
 def parse_lock_ttl(ttl: object) -> float:
-    return parse_seconds("ttl", ttl, "how long a lock lives without an extension", positive=True)
+    return parse_positive_seconds("ttl", ttl, "how long a lock lives without an extension")
 
 
 def parse_lock_timeout(timeout: object) -> float | None:
