@@ -44,6 +44,18 @@ pashe comes with ready hooks: [`LoggingHook`](logging.md) for errors,
 [OpenTelemetry](opentelemetry.md) and [`PrometheusMetricsHook`](prometheus.md) for metrics, and the
 `CacheHeadersHook` of [`CacheHeadersMiddleware`](../web/headers.md).
 
+Want a hit ratio with no metrics server, in development or in a test?
+[`StatsHook`][pashe.hooks.StatsHook] counts how the calls of each function were answered, in this
+process:
+
+```python
+stats = StatsHook()
+cache = Cache(backend, hooks=[stats])
+...
+for function, calls in stats.stats().items():
+    print(function, calls.calls, f"{calls.hit_ratio:.0%}")
+```
+
 ## The hooks of a near cache
 
 A near cache answers some reads from memory and sends the rest to the shared backend. Its hooks

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import collections
 import enum
 import logging
+import threading
 from dataclasses import dataclass
 from typing import Literal, final, override
 
@@ -11,6 +13,7 @@ from pashe._internal.checks import validate_type
 
 __all__ = [
     "CacheStatus",
+    "CallStats",
     "Circuit",
     "Failure",
     "Hook",
@@ -19,6 +22,7 @@ __all__ = [
     "Operation",
     "Outcome",
     "RateLimitDecision",
+    "StatsHook",
 ]
 
 
@@ -146,6 +150,77 @@ class LoggingHook(Hook):
             self._logger.warning("pashe: the backend failed %d times in a row: skipped for a while", circuit.failures)
         else:
             self._logger.info("pashe: the backend answers again")
+
+
+@final
+class StatsHook(Hook):
+    """A hook that counts how the calls of each cached function were answered, in this process.
+
+    For a hit ratio in development and in tests, with no metrics server: read ``stats()``.
+
+    Examples:
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
+        >>> from pashe.hooks import CacheStatus, StatsHook
+        >>> stats = StatsHook()
+        >>> cache = Cache(MemoryBackend(), hooks=[stats])
+        >>> @cache(ttl=60)
+        ... def get_user(user_id: int) -> int:
+        ...     return user_id
+        >>> get_user(1), get_user(1), get_user(1)
+        (1, 1, 1)
+        >>> [(name.rpartition(".")[2], round(calls.hit_ratio, 2)) for name, calls in stats.stats().items()]
+        [('get_user', 0.67)]
+    """
+
+    __slots__ = ("_counts", "_lock")
+
+    def __init__(self) -> None:
+        """Create the hook, with nothing counted."""
+        self._counts: dict[str, collections.Counter[CacheStatus]] = {}
+        self._lock = threading.Lock()  # the calls of every thread count here
+
+    @override
+    def on_call(self, outcome: Outcome, /) -> None:
+        with self._lock:
+            self._counts.setdefault(outcome.function, collections.Counter())[outcome.status] += 1
+
+    def stats(self) -> dict[str, CallStats]:
+        """Return what was counted so far, by the name of each function, as Outcome.function names it.
+
+        Returns:
+            A copy: the counts after it do not change it.
+        """
+        with self._lock:
+            return {function: CallStats(dict(counts)) for function, counts in self._counts.items()}
+
+    def clear(self) -> None:
+        """Forget every count, as between two tests."""
+        with self._lock:
+            self._counts.clear()
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class CallStats:
+    """How the calls of one cached function were answered, as StatsHook counted them.
+
+    Attributes:
+        statuses: how many calls each status answered; a status no call had is absent.
+    """
+
+    statuses: dict[CacheStatus, int]
+
+    @property
+    def calls(self) -> int:
+        """Every call counted."""
+        return sum(self.statuses.values())
+
+    @property
+    def hit_ratio(self) -> float:
+        """The share of the calls answered without a load of the function, stale ones too; 0 with no call."""
+        loads = self.statuses.get(CacheStatus.MISS, 0)
+        return (self.calls - loads) / self.calls if self.calls else 0
 
 
 @final
