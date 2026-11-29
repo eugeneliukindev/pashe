@@ -114,6 +114,9 @@ class EntryFormat:
             packed = self._compressor.compress(data)
             if len(packed) < len(data):  # kept only if that makes it smaller
                 payload = packed
+        max_bytes = self._policy.store.max_bytes
+        if max_bytes is not None and len(payload) > max_bytes:
+            return None
         entry = Entry(
             self._policy.clock() + fresh_seconds,
             negative=False,

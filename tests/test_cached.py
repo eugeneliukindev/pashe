@@ -1171,6 +1171,18 @@ async def test_store_when_skips_the_results_it_refuses(new_process_cache: NewCac
     assert source.calls == 2
 
 
+@pytest.mark.parametrize(("max_bytes", "loads"), [(8, 2), (1024, 1)], ids=["over it", "under it"])
+async def test_store_max_bytes_skips_a_larger_result(side: Side, max_bytes: int, loads: int) -> None:
+    cache = side.new_cache(side.memory())
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, store=Store(max_bytes=max_bytes))  # {"id":1,"version":1}
+
+    await call(get_user, 1)
+    await call(get_user, 1)
+
+    assert source.calls == loads
+
+
 @dataclass
 class User:
     id: int
@@ -1691,6 +1703,7 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: Negative(ttl=30), r"Negative\.on is empty"),
         (lambda: Negative(on=(ValueError,)), r"Negative\.ttl is 0"),
         (lambda: Store(slower_than=-1), r"Store\.slower_than is -1"),
+        (lambda: Store(max_bytes=0), r"Store\.max_bytes is 0"),
         (lambda: Fallback(MemoryBackend(), ttl=0), r"Fallback\.ttl is 0"),
         (lambda: Stale(revalidate_for=0), r"Stale\.revalidate_for is 0"),
         (lambda: Backoff(first=0), r"Backoff\.first is 0"),

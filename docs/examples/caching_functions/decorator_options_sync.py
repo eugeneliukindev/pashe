@@ -45,6 +45,7 @@ negative = Negative(
 store = Store(
     when=worth_keeping,  # store only what it is true of
     slower_than=0,  # store only loads this slow
+    max_bytes=None,  # store only payloads this small
 )
 
 

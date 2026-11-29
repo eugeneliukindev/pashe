@@ -263,28 +263,42 @@ class Store:
     Attributes:
         when: stores a result only if it returns true, such as ``lambda user: user.active``.
         slower_than: stores only results whose load took at least this many seconds.
+        max_bytes: stores only results whose payload, encoded and compressed, takes at most this
+            many bytes, so one huge result evicts no others; None stores any size.
 
     Examples:
         >>> from pashe.options import Store
-        >>> Store(slower_than=0.05)
-        Store(when=None, slower_than=0.05)
+        >>> Store(slower_than=0.05, max_bytes=512 * 1024)
+        Store(when=None, slower_than=0.05, max_bytes=524288)
     """
 
     when: Callable[[Any], bool] | None
     slower_than: float
+    max_bytes: int | None
 
-    def __init__(self, *, when: Callable[[Any], bool] | None = None, slower_than: Duration = 0) -> None:
+    def __init__(
+        self,
+        *,
+        when: Callable[[Any], bool] | None = None,
+        slower_than: Duration = 0,
+        max_bytes: int | None = None,
+    ) -> None:
         """Check the options and keep slower_than in seconds.
 
         Args:
             when: a function of the result, or None to store every one.
             slower_than: seconds or a timedelta.
+            max_bytes: 1 or more, or None.
 
         Raises:
             TypeError: an option is not of the type its annotation names.
-            InvalidOptionsError: slower_than is negative.
+            InvalidOptionsError: slower_than is negative, or max_bytes is under 1.
         """
         validate_type("Store.when", when, FUNCTION | None)
+        validate_type("Store.max_bytes", max_bytes, int | None)
+        if max_bytes is not None and max_bytes < 1:
+            msg = f"Store.max_bytes is {max_bytes}: the largest payload stored, 1 byte or more"
+            raise InvalidOptionsError(msg)
 
         object.__setattr__(self, "when", when)
         object.__setattr__(
@@ -292,6 +306,7 @@ class Store:
             "slower_than",
             parse_seconds("Store.slower_than", slower_than, "0 stores every result, more stores slow loads only"),
         )
+        object.__setattr__(self, "max_bytes", max_bytes)
 
 
 @final
