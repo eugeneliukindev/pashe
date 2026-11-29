@@ -1,7 +1,7 @@
 # --8<-- [start:imports]
 from datetime import timedelta
 
-from pashe.options import Stale, Stampede
+from pashe.options import Load, Stale, Stampede
 
 # --8<-- [end:imports]
 from examples.shop.data_async import db, start
@@ -15,10 +15,8 @@ SALES = "SELECT count(*), coalesce(sum(total_cents), 0) FROM orders WHERE day = 
     ttl=60,
     key="report:sales:{day}",
     stale=Stale(while_revalidate=timedelta(minutes=10)),  # the old report answers at once while a new one is built
-    stampede=Stampede(
-        lock_for=30,  # one process of the service builds it, the others wait for it
-        max_loads=2,  # at most two reports build at once in a process
-    ),
+    stampede=Stampede(lock_for=30),  # one process of the service builds it, the others wait for it
+    load=Load(max_at_once=2),  # at most two reports build at once in a process
 )
 async def sales_report(day: str) -> dict[str, int]:
     cursor = await db.execute(SALES, (day,))

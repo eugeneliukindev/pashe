@@ -15,7 +15,7 @@ class InvalidationBus(ABC):
     Examples:
         A bus of your own implements publish and subscribe:
 
-        >>> from pashe.invalidation import InvalidationBus
+        >>> from pashe.buses import InvalidationBus
         >>> class Quiet(InvalidationBus):
         ...     def publish(self, keys, /):
         ...         pass
@@ -61,7 +61,7 @@ class NoOpBus(InvalidationBus):
     The copies of the other near caches then live out their local_ttl after a write.
 
     Examples:
-        >>> from pashe.invalidation import NoOpBus
+        >>> from pashe.buses import NoOpBus
         >>> NoOpBus().publish(["user:1"])
     """
 

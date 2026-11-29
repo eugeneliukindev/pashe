@@ -22,10 +22,9 @@ from pashe._internal.cache.call import no_cache
 from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.limits import LIMIT, parse_cost
 from pashe._internal.web.headers import (  # noqa: WPS235 - the headers of caching are one module, read whole
-    Cacheability,
     Header,
     HeaderPolicy,
-    SharedCache,
+    Sharing,
     TagHeader,
     add_cache_headers,
     is_cacheable,
@@ -44,7 +43,7 @@ if TYPE_CHECKING:
     from pashe.hooks import Outcome
     from pashe.ratelimit import Limit
 
-__all__ = ["CacheHeadersHook", "CacheHeadersMiddleware", "RateLimitMiddleware", "SharedCache", "TagHeader"]
+__all__ = ["CacheHeadersHook", "CacheHeadersMiddleware", "RateLimitMiddleware", "Sharing", "TagHeader"]
 
 _START: Final = "http.response.start"
 _BODY: Final = "http.response.body"
@@ -63,9 +62,9 @@ class CacheHeadersMiddleware:
 
     Examples:
         >>> from fastapi import FastAPI
-        >>> from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
+        >>> from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware, Sharing
         >>> app = FastAPI()
-        >>> app.add_middleware(CacheHeadersMiddleware, hook=CacheHeadersHook(), cacheability="public")
+        >>> app.add_middleware(CacheHeadersMiddleware, hook=CacheHeadersHook(), sharing=Sharing.PUBLIC)
     """
 
     __slots__ = ("_app", "_header_policy", "_honor_no_cache", "_hook")
@@ -75,8 +74,7 @@ class CacheHeadersMiddleware:
         app: ASGIApp,  # by name too: frameworks make a middleware as cls(app=app, ...)
         *,
         hook: CacheHeadersHook,
-        cacheability: Cacheability = "private",
-        shared_cache: SharedCache = SharedCache.CACHE_CONTROL,
+        sharing: Sharing = Sharing.PRIVATE,
         tag_header: TagHeader | None = None,
         honor_no_cache: Callable[[Scope], bool] | None = None,
     ) -> None:
@@ -85,10 +83,9 @@ class CacheHeadersMiddleware:
         Args:
             app: the ASGI application.
             hook: the hook of the caches the application calls, which records their calls.
-            cacheability: who may keep a response: "private", the client only, as cached data may
-                belong to one user; "public" lets shared caches keep it too.
-            shared_cache: which header tells a shared cache how long to keep a response; a CDN
-                header needs cacheability "public", and the client then asks again each time.
+            sharing: who may keep a response: PRIVATE, the client only, as cached data may belong
+                to one user; PUBLIC, shared caches too; CDN or SURROGATE, a CDN by its own header,
+                and the client asks again each time.
             tag_header: the header that names the tags of the cached calls, so a CDN purges
                 the responses of a tag; None names none. A response whose tags it cannot name,
                 such as a tag with a space, is kept by no shared cache.
@@ -98,16 +95,14 @@ class CacheHeadersMiddleware:
                 such request loads from the source: let only those you trust, such as staff.
 
         Raises:
-            TypeError: app is not an application, or hook not a CacheHeadersHook.
-            InvalidOptionsError: cacheability is neither "private" nor "public", or a CDN header
-                is asked with "private".
+            TypeError: app is not an application, hook not a CacheHeadersHook, or sharing not a Sharing.
         """
         validate_type("app", app, FUNCTION)
         validate_type("hook", hook, CacheHeadersHook)
         validate_type("honor_no_cache", honor_no_cache, FUNCTION | None)
 
         self._app = app
-        self._header_policy = parse_header_policy(cacheability, shared_cache, tag_header)
+        self._header_policy = parse_header_policy(sharing, tag_header)
         self._hook = hook
         self._honor_no_cache = honor_no_cache
 
@@ -229,9 +224,9 @@ class RateLimitMiddleware:
             await self._app(scope, receive, send)
             return
         try:
-            state = await self._limiter.count(self._key(scope), self._limit, cost=self._cost, fail_open=self._fail_open)
+            state = await self._limiter.count(self._limit, self._key(scope), cost=self._cost, fail_open=self._fail_open)
         except RateLimitedError as error:
-            await _refuse(send, error.retry_after)
+            await _refuse(send, error.retry_after_seconds)
             return
         if state is None:  # the backend failed and the request goes through uncounted
             await self._app(scope, receive, send)

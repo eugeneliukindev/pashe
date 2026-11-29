@@ -12,7 +12,7 @@ logins = FixedWindow(calls=5, per=900, ban_for=3600)  # 5 failures in 15 minutes
 
 
 async def failed_login(email: str) -> None:
-    await limiter.count(f"login:{email}", logins, fail_open=False)  # a failing backend raises BackendError
+    await limiter.count(logins, f"login:{email}", fail_open=False)  # a failing backend raises BackendError
 
 
 # --8<-- [end:show]

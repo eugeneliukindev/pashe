@@ -182,23 +182,7 @@ def parse_int(
 
 
 def duration_seconds(duration: Duration, /) -> float:
-    """Return a duration as the options take it, seconds or a timedelta, in seconds.
-
-    Args:
-        duration: seconds, or a timedelta.
-
-    Returns:
-        The seconds.
-
-    Raises:
-        TypeError: an argument is not of the type its annotation names.
-
-    Examples:
-        >>> from datetime import timedelta
-        >>> from pashe.options import duration_seconds
-        >>> duration_seconds(timedelta(minutes=1)), duration_seconds(30)
-        (60.0, 30.0)
-    """
+    """A duration as the options take it, seconds or a timedelta, in seconds; TypeError for anything else."""
     seconds = _seconds(duration)
     if seconds is None:
         raise type_error("duration", duration, DURATION)  # noqa: EM101 - the name of the argument, not a message

@@ -88,9 +88,9 @@ whatever else the response holds.
 
 !!! warning "Responses are private by default"
 
-    The default [`cacheability`][pashe.asgi.CacheHeadersMiddleware(cacheability)], `"private"`,
+    The default [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)], `Sharing.PRIVATE`,
     lets only the client keep a response, since cached data may belong to one user. Set
-    `cacheability="public"` only when responses are the same for everyone. Then shared caches
+    `sharing=Sharing.PUBLIC` only when responses are the same for everyone. Then shared caches
     and proxies keep them too.
 
 ## Stale windows
@@ -110,8 +110,7 @@ once:
 app.add_middleware(
     CacheHeadersMiddleware,
     hook=hook,
-    cacheability="public",
-    shared_cache=SharedCache.CDN_CACHE_CONTROL,
+    sharing=Sharing.CDN,
     tag_header=TagHeader.CACHE_TAG,
 )
 ```
@@ -123,11 +122,12 @@ cache-tag: product:1,products
 cache-status: pashe; hit; ttl=59
 ```
 
-| [`shared_cache`][pashe.asgi.CacheHeadersMiddleware(shared_cache)] | Who reads it |
+| [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] | Who keeps a response, and by which header |
 | --- | --- |
-| `SharedCache.CACHE_CONTROL`, the default | one `Cache-Control` for the client and every shared cache |
-| `SharedCache.CDN_CACHE_CONTROL` | `CDN-Cache-Control` of RFC 9213: Cloudflare, Akamai |
-| `SharedCache.SURROGATE_CONTROL` | `Surrogate-Control`: Fastly, Varnish |
+| `Sharing.PRIVATE`, the default | the client alone: `Cache-Control: private` |
+| `Sharing.PUBLIC` | the client and every shared cache: `Cache-Control: public` |
+| `Sharing.CDN` | a CDN, by `CDN-Cache-Control` of RFC 9213: Cloudflare, Akamai |
+| `Sharing.SURROGATE` | a CDN, by `Surrogate-Control`: Fastly, Varnish |
 
 | [`tag_header`][pashe.asgi.CacheHeadersMiddleware(tag_header)] | Header | Tags apart by |
 | --- | --- | --- |

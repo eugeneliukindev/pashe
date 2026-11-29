@@ -20,7 +20,7 @@ app.add_middleware(CacheHeadersMiddleware, hook=headers)  # ETag, Cache-Control 
 
 @app.exception_handler(RateLimitedError)
 async def rate_limited(request: Request, error: RateLimitedError) -> JSONResponse:
-    retry_after = str(math.ceil(error.retry_after))
+    retry_after = str(math.ceil(error.retry_after_seconds))
     headers = {"Retry-After": retry_after}
     return JSONResponse({"detail": str(error)}, status_code=429, headers=headers)
 
@@ -28,7 +28,7 @@ async def rate_limited(request: Request, error: RateLimitedError) -> JSONRespons
 @app.get("/products/{product_id}")
 async def product_page(product_id: int, request: Request) -> Product:
     client = request.client.host if request.client else "unknown"
-    await limiter.count(f"client:{client}", SlidingWindow.per_minute(600))
+    await limiter.count(SlidingWindow.per_minute(600), f"client:{client}")
     return await get_product(product_id)
 
 

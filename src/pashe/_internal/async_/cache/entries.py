@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.keys import OwnTag, parse_raw_key, parse_raw_tags
+from pashe._internal.keys import OwnTag, parse_entry_key, parse_entry_tags
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import Awaitable, Callable
 
     from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
+    from pashe.options import Tags
 
 
 @final
@@ -47,7 +48,7 @@ class AsyncEntries[R]:
         load: Callable[[], Awaitable[R]],
         /,
         *,
-        tags: Sequence[str] = (),
+        tags: Tags = (),
     ) -> R:
         """Return the cached value of key, or call load and cache what it returns, as a cached function does.
 
@@ -63,9 +64,9 @@ class AsyncEntries[R]:
             NotFoundError: load raised one of Negative.on, now or when it was cached.
             InvalidOptionsError: key or a tag starts with ``"__"``, as those of the cache's own do.
         """
-        return await self._function_cache.get_or_load(parse_raw_key(key), self._tags(tags), load)
+        return await self._function_cache.get_or_load(parse_entry_key(key), self._tags(tags), load)
 
-    async def get(self, key: str, /, *, tags: Sequence[str] = ()) -> R | None:
+    async def get(self, key: str, /, *, tags: Tags = ()) -> R | None:
         """Return the fresh value of key, loading nothing; None if none is fresh.
 
         Args:
@@ -78,7 +79,7 @@ class AsyncEntries[R]:
         Raises:
             BackendError: the backend failed: there is no load to answer with.
         """
-        return await self._function_cache.get(parse_raw_key(key), self._tags(tags))
+        return await self._function_cache.get(parse_entry_key(key), self._tags(tags))
 
     async def set(
         self,
@@ -86,7 +87,7 @@ class AsyncEntries[R]:
         value: R,
         /,
         *,
-        tags: Sequence[str] = (),
+        tags: Tags = (),
     ) -> None:
         """Store value under key, with the TTL of the entries.
 
@@ -98,7 +99,7 @@ class AsyncEntries[R]:
         Raises:
             BackendError: the backend failed, and nothing is stored.
         """
-        await self._function_cache.set(parse_raw_key(key), self._tags(tags), value)
+        await self._function_cache.set(parse_entry_key(key), self._tags(tags), value)
 
     async def delete(self, key: str, /) -> bool:
         """Delete the value of key from the backend.
@@ -112,7 +113,7 @@ class AsyncEntries[R]:
         Raises:
             BackendError: the backend failed.
         """
-        return await self._function_cache.delete(parse_raw_key(key))
+        return await self._function_cache.delete(parse_entry_key(key))
 
     async def invalidate_all(self) -> None:
         """Make every value of these entries a miss at once, whatever its key; no scan.
@@ -127,5 +128,5 @@ class AsyncEntries[R]:
         """Show the entries by their name."""
         return f"{type(self).__name__}({self._name!r})"
 
-    def _tags(self, tags: Sequence[str]) -> tuple[str, ...]:
-        return (*parse_raw_tags(tags), *self._own_tags)
+    def _tags(self, tags: Tags) -> tuple[str, ...]:
+        return (*parse_entry_tags(tags), *self._own_tags)

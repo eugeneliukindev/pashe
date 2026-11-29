@@ -91,7 +91,7 @@ has no stale result, the call raises, since the items are one call.
     ```
 
 A batch waits for its load and never loads in the background. So it refuses `while_revalidate`,
-`if_slow`, `lock_for` and `revalidate_before`.
+`if_slow`, `lock_for` and `revalidate_early`.
 
 !!! tip "A circuit breaker composes with it"
 
@@ -126,18 +126,18 @@ background for the calls after it. You need to set both: pashe refuses one witho
 ## A load that hangs
 
 `if_slow` answers a slow call, but the load still runs to its end. A source that hangs holds a
-task, and a slot of `max_loads`, for as long as it hangs. Give the load a hard limit with
-[`load_timeout`][pashe.AsyncCache.__call__(load_timeout)]:
+task, and a place of `Load(max_at_once=...)`, for as long as it hangs. Give the call a hard limit
+with [`Load(timeout=...)`][pashe.options.Load(timeout)]: its wait for a place, and the load.
 
 ```python
-@cache(ttl=60, load_timeout=2, stale=Stale(if_error=600))
+@cache(ttl=60, stale=Stale(if_error=600), load=Load(timeout=2))
 async def get_quote(symbol: str) -> Quote: ...
 ```
 
-A load past it is cancelled and raises [`LoadTimeoutError`][pashe.errors.LoadTimeoutError], with
-the `key` and the `load_timeout` as its fields. `Stale(if_error=...)` answers it as any other error
-of the load. Only `AsyncCache` takes it: a `def` load can't be stopped from outside its thread, so
-`Cache` refuses a `load_timeout`.
+A call past it has its load cancelled and raises
+[`LoadTimeoutError`][pashe.errors.LoadTimeoutError], with the `key` and the `timeout_seconds` as
+its fields. `Stale(if_error=...)` answers it as any other error of the load. Only `AsyncCache`
+takes it: a `def` load can't be stopped from outside its thread, so `Cache` refuses a `timeout`.
 
 ## How long the backend keeps a result
 

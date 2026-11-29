@@ -13,7 +13,7 @@ LOGINS = FixedWindow(calls=5, per=900, ban_for=3_600)  # 5 failures in 15 minute
 
 
 def failed_login(email: str) -> None:
-    limiter.count(f"login:{email}", LOGINS, fail_open=False)  # raises RateLimitedError
+    limiter.count(LOGINS, f"login:{email}", fail_open=False)  # raises RateLimitedError
 
 
 @limiter.limited(SlidingWindow.per_minute(100), key="partner:{partner_id}")

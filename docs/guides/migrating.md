@@ -13,7 +13,7 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `@cache(ttl=...)` | [`@cache(ttl=...)`][pashe.Cache.__call__] | [Caching a function](caching/decorator.md) |
 | `key="user:{user_id}"` | [`key`][pashe.Cache.__call__(key)], the same braces | [Keys](caching/keys.md) |
 | `prefix=` on each decorator | [`prefix`][pashe.Cache(prefix)], once for the whole cache | [Keys](caching/keys.md) |
-| `@cache.early(early_ttl=...)` | [`revalidate_before`][pashe.options.Stampede(revalidate_before)] | [Reload before the TTL](stampedes.md#reload-before-the-ttl) |
+| `@cache.early(early_ttl=...)` | [`revalidate_early`][pashe.options.Stampede(revalidate_early)] | [Reload before the TTL](stampedes.md#reload-before-the-ttl) |
 | `@cache.soft(soft_ttl=...)`, `@cache.failover(exceptions=...)` | [`if_error`][pashe.options.Stale(if_error)] with [`if_error_on`][pashe.options.Stale(if_error_on)] | [Stale if error](stale.md#stale-if-error) |
 | `@cache(lock=True)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [Locking a load across processes](stampedes.md#locking-a-load-across-processes) |
 | concurrent calls of one key share a task | [`share_loads`][pashe.options.Stampede(share_loads)], on by default | [Sharing a load within a process](stampedes.md#sharing-a-load-within-a-process) |

@@ -31,7 +31,7 @@ class Backoff:
 
     Examples:
         >>> from datetime import timedelta
-        >>> from pashe.invalidation import Backoff
+        >>> from pashe.buses import Backoff
         >>> Backoff(first=0.5, longest=timedelta(minutes=1))
         Backoff(first=0.5, longest=60.0)
     """

@@ -24,9 +24,9 @@ def export(user_id: int) -> Export:
 
 
 def main() -> None:
-    state = limiter.count(f"ip:{ip}", SlidingWindow.per_minute(100))  # raises RateLimitedError over it
+    state = limiter.count(SlidingWindow.per_minute(100), f"ip:{ip}")  # raises RateLimitedError over it
     if state is not None:  # None when the backend fails and the call went through uncounted
-        left, resets_in = state.remaining, state.reset_after
+        left, resets_in = state.remaining, state.reset_after_seconds
 
 
 # --8<-- [end:show]

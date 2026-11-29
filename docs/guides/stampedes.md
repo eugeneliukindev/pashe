@@ -6,13 +6,13 @@ from getting all those calls at once. You can:
 
 - [share a load](#sharing-a-load-within-a-process) inside a process;
 - [lock it](#locking-a-load-across-processes) across processes;
-- [limit how many loads](#limiting-loads-at-once) run at once;
+- [limit how many loads](#limiting-loads-at-once) run at once, with `Load`;
 - [reload a key](#reload-before-the-ttl) before its TTL ends, in a window you pick or as
   [XFetch](#reload-early-by-chance) says;
 - [spread out when entries expire](#spreading-out-when-entries-expire) if they were stored together.
 
-A [batch](caching/batches.md) takes `jitter` and `max_loads`, but it refuses `lock_for`,
-`revalidate_before` and `revalidate_early`. Why? A batch waits for its own load and never loads in the background.
+A [batch](caching/batches.md) takes `jitter` and `Load`, but it refuses `lock_for` and
+`revalidate_early`. Why? A batch waits for its own load and never loads in the background.
 
 Some options work in the memory of one process. Others hold a lock in the backend, so they cover
 every process that uses it: see [Where each feature works](choosing.md#where-each-feature-works).
@@ -97,19 +97,21 @@ lock frees itself after that time. Set it higher than your slowest load.
 
 ## Limiting loads at once
 
-Some sources can only handle so many requests at once. [`max_loads`][pashe.options.Stampede(max_loads)]
-limits how many loads one function runs at the same time in one process, whatever their keys.
+Some sources can only handle so many requests at once. [`Load`][pashe.options.Load] sets how much
+a load may cost the source, apart from `Stampede`: its
+[`max_at_once`][pashe.options.Load(max_at_once)] limits how many loads one function runs at the
+same time in one process, whatever their keys.
 
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/max_loads_sync.py:show"
+    --8<-- "stampedes/max_at_once_sync.py:show"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/max_loads_async.py:show"
+    --8<-- "stampedes/max_at_once_async.py:show"
     ```
 
 ```mermaid
@@ -125,26 +127,28 @@ sequenceDiagram
     C->>DB: load 3, in the freed slot
 ```
 
-A call over `max_loads` waits for a free slot. If there's a stale result for it, the call returns
-that result right away instead, and your hooks get an `OverloadedError`.
+A call over `max_at_once` waits for a free place. If there's a stale result for it, the call returns
+that result right away instead, and your hooks get an `OverloadedError`. On `AsyncCache`,
+[`timeout`][pashe.options.Load(timeout)] bounds that wait and the load together: see
+[A load that hangs](stale.md#a-load-that-hangs).
 
 ## Reload before the TTL
 
 Even a key you read all the time expires, and the calls right after that miss or get a stale
-result. With [`revalidate_before`][pashe.options.Stampede(revalidate_before)], pashe reloads the
+result. With [`revalidate_early`][pashe.options.Stampede(revalidate_early)], pashe reloads the
 result while it's still fresh. Here, calls in its last 10 seconds get it right away, as a HIT, and
 one caller reloads it in the background.
 
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/revalidate_before_sync.py:show"
+    --8<-- "stampedes/revalidate_early_sync.py:show"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/revalidate_before_async.py:show"
+    --8<-- "stampedes/revalidate_early_async.py:show"
     ```
 
 <div class="pashe-timeline">
@@ -163,30 +167,31 @@ little more often.
 
 ## Reload early by chance
 
-Which window fits `revalidate_before`? It depends on how long the load takes, and you pick it for
-each function. [`revalidate_early`][pashe.options.Stampede(revalidate_early)] picks it for you, as
-XFetch does (Vattani et al., VLDB 2015). Each entry keeps how long its load took. A call reloads
-it in the background with a chance that grows as the TTL comes close, sooner for a slow load:
+Which window fits `revalidate_early`? It depends on how long the load takes, and you pick it for
+each function. Give it [`XFetch`][pashe.options.XFetch] instead of a number, and it picks the
+moment for you, as the paper says (Vattani et al., VLDB 2015). Each entry keeps how long its load
+took. A call reloads it in the background with a chance that grows as the TTL comes close, sooner
+for a slow load:
 
 ```text
-reload when  now - load_seconds * revalidate_early * ln(random())  >=  the end of the TTL
+reload when  now - load_seconds * beta * ln(random())  >=  the end of the TTL
 ```
 
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/revalidate_early_sync.py:show"
+    --8<-- "stampedes/xfetch_sync.py:show"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/revalidate_early_async.py:show"
+    --8<-- "stampedes/xfetch_async.py:show"
     ```
 
-`1` is the paper's choice, and more reloads earlier. One of the calls in the last moments reloads,
-and the processes don't all pick the same moment. It takes the place of `revalidate_before`: set
-one of them. A result set by hand took no load, so it reloads at the TTL.
+A `beta` of `1` is the paper's choice, and more reloads earlier. One of the calls in the last
+moments reloads, and the processes don't all pick the same moment. A result set by hand took no
+load, so it reloads at the TTL.
 
 ## Spreading out when entries expire
 

@@ -14,7 +14,7 @@ same = FixedWindow.per_minute(5, ban_for=300)  # also per_second and per_hour
 
 
 async def main() -> None:
-    await limiter.count("login:ada@example.com", logins)  # RateLimitedError over the limit, or banned
+    await limiter.count(logins, "login:ada@example.com")  # RateLimitedError over the limit, or banned
 
 
 # --8<-- [end:show]

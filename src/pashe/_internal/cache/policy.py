@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, NamedTuple, Self, final
 
 from pashe._internal.cache.call import Answer
-from pashe._internal.checks import duration_seconds, parse_seconds, parse_ttl, validate_type
+from pashe._internal.checks import duration_seconds, parse_ttl, validate_type
 from pashe.errors import InvalidOptionsError, NotFoundError, OverloadedError
 from pashe.hooks import CacheStatus
-from pashe.options import Negative, Stale, Stampede, Store
+from pashe.options import Load, Negative, Stale, Stampede, Store, XFetch
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -28,9 +28,9 @@ class Policy:
     ttl: Callable[[Any], Duration]  # of the result: a fixed ttl is a function that returns it
     stale: Stale
     stampede: Stampede
-    negative: Negative
+    load: Load
     store: Store
-    load_timeout: float  # seconds a load may run; 0 for no limit
+    negative: Negative
 
     clock: Callable[[], float]
 
@@ -41,25 +41,26 @@ class Policy:
         ttl: TTL,
         stale: Stale,
         stampede: Stampede,
-        negative: Negative,
+        load: Load,
         store: Store,
+        negative: Negative,
         clock: Callable[[], float],
-        load_timeout: Duration = 0,
     ) -> Self:
         """The options a user gave a cached function, with the names of its arguments."""
         ttl = parse_ttl("ttl", ttl, _TTL_MEANING)
         validate_type("stale", stale, Stale)
         validate_type("stampede", stampede, Stampede)
-        validate_type("negative", negative, Negative)
+        validate_type("load", load, Load)
         validate_type("store", store, Store)
+        validate_type("negative", negative, Negative)
 
         policy = cls(
             ttl=ttl if callable(ttl) else lambda _result: ttl,
             stale=stale,
             stampede=stampede,
-            negative=negative,
+            load=load,
             store=store,
-            load_timeout=parse_seconds("load_timeout", load_timeout, "0 is no limit, more cancels a load past it"),
+            negative=negative,
             clock=clock,
         )
         if ttl == 0 and policy.stale_seconds == 0:  # a function as ttl is never 0
@@ -67,9 +68,10 @@ class Policy:
             raise InvalidOptionsError(msg)
 
         shortest = 0 if callable(ttl) else ttl * (1 - stampede.jitter)  # as jitter may spread it
-        if 0 < shortest <= stampede.revalidate_before:
+        window = stampede.revalidate_early
+        if not isinstance(window, XFetch) and 0 < shortest <= window:
             msg = (
-                f"Stampede.revalidate_before is {stampede.revalidate_before:g} and ttl is {ttl:g}: "
+                f"Stampede.revalidate_early is {window:g} and ttl is {ttl:g}: "
                 "it reloads in the last seconds of the TTL, so it must be shorter, jitter counted"
             )
             raise InvalidOptionsError(msg)
@@ -82,9 +84,9 @@ class Policy:
         ttl: TTL,
         stale: Stale,
         stampede: Stampede,
+        load: Load,
         store: Store,
         clock: Callable[[], float],
-        load_timeout: Duration = 0,
     ) -> Self:
         """The options of a batch function.
 
@@ -94,16 +96,15 @@ class Policy:
             ttl=ttl,
             stale=stale,
             stampede=stampede,
-            negative=Negative(),
+            load=load,
             store=store,
+            negative=Negative(),
             clock=clock,
-            load_timeout=load_timeout,
         )
         refused = [
             name
             for name, given in (
                 ("Stampede.lock_for", policy.stampede.lock_for),
-                ("Stampede.revalidate_before", policy.stampede.revalidate_before),
                 ("Stampede.revalidate_early", policy.stampede.revalidate_early),
                 ("Stale.while_revalidate", policy.stale.while_revalidate),
                 ("Stale.if_slow", policy.stale.if_slow),
@@ -178,14 +179,14 @@ class Policy:
     def should_revalidate(self, answer: Answer) -> bool:
         """Whether the answer is reloaded in the background.
 
-        Stale while revalidate, fresh in the last seconds of Stampede.revalidate_before, or due by
-        XFetch: ``now - load_seconds * beta * ln(random()) >= stale_at`` (Vattani et al., VLDB 2015).
+        Stale while revalidate, or fresh and due by Stampede.revalidate_early: in its last
+        seconds, or by XFetch, ``now - load_seconds * beta * ln(random()) >= stale_at``.
         """
         if answer.status is CacheStatus.STALE_WHILE_REVALIDATE:
             return True
-        ahead = self.stampede.revalidate_before
-        if self.stampede.revalidate_early:
-            ahead = -answer.stored_load_seconds * self.stampede.revalidate_early * math.log(1 - random.random())  # noqa: S311 - a spread, not a secret
+        ahead = self.stampede.revalidate_early
+        if isinstance(ahead, XFetch):
+            ahead = -answer.stored_load_seconds * ahead.beta * math.log(1 - random.random())  # noqa: S311 - a spread, not a secret
         due = answer.stale_at is not None and answer.stale_at - self.clock() < ahead
         return answer.status is CacheStatus.HIT and due
 

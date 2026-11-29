@@ -26,15 +26,15 @@ from pashe._internal.keys import (
     OWN,
     CallKeys,
     KeyFormat,
-    KeyTemplate,
     OwnTag,
+    Template,
     qualified_name,
 )
 from pashe.codecs import Codec, JsonCodec
 from pashe.compressors import Compressor, NoOpCompressor
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
 from pashe.hooks import Failure, Operation
-from pashe.options import Fallback, Invalidation, Negative, Stale, Stampede, Store
+from pashe.options import Fallback, Invalidation, Load, Negative, Stale, Stampede, Store
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Hashable
@@ -45,7 +45,7 @@ if TYPE_CHECKING:
     from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunctionDecorator
     from pashe._internal.async_.tasks import AsyncDecorator
     from pashe.hooks import Hook
-    from pashe.options import TTL, Duration
+    from pashe.options import TTL, Tags
 
 
 @final
@@ -166,12 +166,12 @@ class AsyncCache:
         *,
         ttl: TTL,
         key: str | None = None,
-        tags: list[str] | tuple[str, ...] = (),
+        tags: Tags = (),
         stale: Stale = Stale(),
         stampede: Stampede = Stampede(),
-        negative: Negative = Negative(),
+        load: Load = Load(),
         store: Store = Store(),
-        load_timeout: Duration = 0,
+        negative: Negative = Negative(),
     ) -> AsyncCachedFunctionDecorator:
         """Cache the results of a function, as ``@cache(ttl=60)``.
 
@@ -193,14 +193,12 @@ class AsyncCache:
             tags: templates like key; invalidate_tags of any of them makes the result a miss. A list
                 or a tuple; a str is refused, as it would split into letters.
             stale: how long after the TTL a stale result still answers, and in which cases.
-            stampede: how the loads of a key are shared and spread: revalidate_before, jitter,
-                share_loads, lock_for, max_loads.
+            stampede: how the callers of a key share its loads, and when they come:
+                share_loads, lock_for, revalidate_early, jitter.
+            load: how much a load may cost the source: how many run at once, and its timeout.
+            store: which loaded results are stored; by default every one.
             negative: errors of the function that mean "there is no such data", kept as the answer for a
                 while; by default Negative() keeps none.
-            store: which loaded results are stored; by default every one.
-            load_timeout: the longest a load may run, seconds or a timedelta; past it the load is
-                cancelled and raises LoadTimeoutError, which Stale.if_error may answer. 0 sets no
-                limit. Cache refuses one: a def load cannot be stopped in its thread.
 
         Returns:
             A decorator for a function of the side of the cache; it returns the cached function.
@@ -223,12 +221,12 @@ class AsyncCache:
             ttl=ttl,
             stale=stale,
             stampede=stampede,
-            negative=negative,
+            load=load,
             store=store,
+            negative=negative,
             clock=self._clock,
-            load_timeout=load_timeout,
         )
-        acheck_load_timeout(policy.load_timeout)
+        acheck_load_timeout(policy.load.timeout)
         if stampede.lock_for and not self._backend.shared_by_processes:
             msg = (
                 "Stampede.lock_for locks a load across processes, but the backend lives in this process "
@@ -252,7 +250,7 @@ class AsyncCache:
         *,
         ttl: TTL,
         key: str | None = None,
-        tags: list[str] | tuple[str, ...] = (),
+        tags: Tags = (),
     ) -> AsyncCachedSlotDecorator:
         """Keep values of yours that no function loads, as ``@cache.slot(ttl=600)``.
 
@@ -284,7 +282,13 @@ class AsyncCache:
         """
         # a value is stored as a cached result is, with no load
         policy = Policy.of(
-            ttl=ttl, stale=Stale(), stampede=Stampede(), negative=Negative(), store=Store(), clock=self._clock
+            ttl=ttl,
+            stale=Stale(),
+            stampede=Stampede(),
+            load=Load(),
+            store=Store(),
+            negative=Negative(),
+            clock=self._clock,
         )
 
         key_template = self._key_format.parse_key(key)
@@ -303,11 +307,11 @@ class AsyncCache:
         *,
         ttl: TTL,
         key: str | None = None,
-        tags: list[str] | tuple[str, ...] = (),
+        tags: Tags = (),
         stale: Stale = Stale(),
         stampede: Stampede = Stampede(),
+        load: Load = Load(),
         store: Store = Store(),
-        load_timeout: Duration = 0,
     ) -> AsyncCachedBatchFunctionDecorator:
         """Cache the results of a batch function ``f(items: list[K]) -> dict[K, R]`` per item.
 
@@ -323,11 +327,10 @@ class AsyncCache:
             stale: its if_error: when the batch function raises, the stale results of its items
                 answer, if each item has one, and the error goes to on_error. A batch waits for its
                 load and reloads nothing in the background: while_revalidate and if_slow are refused.
-            stampede: its jitter, and max_loads: how many batches may load at once in
-                this cache. A batch shares no loads and reloads nothing in the background: lock_for and
-                revalidate_before are refused, share_loads unused.
+            stampede: its jitter. A batch shares no loads and reloads nothing in the background:
+                lock_for and revalidate_early are refused, share_loads unused.
+            load: as in ``@cache(...)``; a batch is one load.
             store: as in ``@cache(...)``; slower_than is of the load of the whole batch.
-            load_timeout: as in ``@cache(...)``, for the load of the whole batch.
 
         Returns:
             A decorator for a batch function of the side of the cache; it returns the cached batch
@@ -351,11 +354,11 @@ class AsyncCache:
             ttl=ttl,
             stale=stale,
             stampede=stampede,
+            load=load,
             store=store,
             clock=self._clock,
-            load_timeout=load_timeout,
         )
-        acheck_load_timeout(policy.load_timeout)
+        acheck_load_timeout(policy.load.timeout)
 
         key_template = self._key_format.parse_key(key)
         tag_templates = self._key_format.parse_tags(tags)
@@ -386,9 +389,9 @@ class AsyncCache:
         ttl: TTL,
         stale: Stale = Stale(),
         stampede: Stampede = Stampede(),
-        negative: Negative = Negative(),
+        load: Load = Load(),
         store: Store = Store(),
-        load_timeout: Duration = 0,
+        negative: Negative = Negative(),
     ) -> AsyncEntries[R]:
         """Keep values found by keys of yours, as ``users = cache.entries("users", User, ttl=60)``.
 
@@ -403,9 +406,9 @@ class AsyncCache:
             ttl: how long a value is fresh, as in ``@cache(...)``.
             stale: as in ``@cache(...)``.
             stampede: as in ``@cache(...)``.
-            negative: as in ``@cache(...)``.
+            load: as in ``@cache(...)``.
             store: as in ``@cache(...)``.
-            load_timeout: as in ``@cache(...)``.
+            negative: as in ``@cache(...)``.
 
         Returns:
             The entries.
@@ -428,12 +431,12 @@ class AsyncCache:
             ttl=ttl,
             stale=stale,
             stampede=stampede,
-            negative=negative,
+            load=load,
             store=store,
+            negative=negative,
             clock=self._clock,
-            load_timeout=load_timeout,
         )
-        acheck_load_timeout(policy.load_timeout)
+        acheck_load_timeout(policy.load.timeout)
         entry_format, reporter = self._format_and_reporter(name, policy, value_type)
         function_cache = AsyncFunctionCache[R](
             policy,
@@ -443,6 +446,7 @@ class AsyncCache:
             background=self._background,
             reporter=reporter,
             hooks=self._hooks,
+            key_prefix=self._backend.prefix,
         )
         return AsyncEntries(name, function_cache)
 
@@ -569,7 +573,7 @@ class AsyncCache:
             raise InvalidOptionsError(msg)
         return await backend.delete_starting_with(prefix + starting_with, sparing=prefix + OWN)
 
-    def invalidates(self, *, tags: list[str] | tuple[str, ...]) -> AsyncDecorator:
+    def invalidates(self, *, tags: Tags) -> AsyncDecorator:
         """Invalidate tags after every call of a function that writes, as invalidate_tags would.
 
         The tags are filled from the arguments of each call, as those of ``@cache(...)``, and
@@ -674,8 +678,8 @@ class AsyncCache:
         function: Callable[..., Awaitable[R]],
         policy: Policy,
         *,
-        key_template: KeyTemplate | None,
-        tag_templates: tuple[KeyTemplate, ...],
+        key_template: Template | None,
+        tag_templates: tuple[Template, ...],
     ) -> tuple[CallKeys, AsyncFunctionCache[R]]:
         """What a cached function or a value of function finds and keeps its results with."""
         validate_async(function, "cache", self)
@@ -689,6 +693,7 @@ class AsyncCache:
             background=self._background,
             reporter=reporter,
             hooks=self._hooks,
+            key_prefix=self._backend.prefix,
         )
         return keys, function_cache
 

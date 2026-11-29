@@ -73,7 +73,7 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     A batch loads its missing items in one call, and that call waits for the load. So a batch
     refuses anything that waits for another load or reloads in the background:
     `Stale(while_revalidate=...)`, `Stale(if_slow=...)`, `Stampede(lock_for=...)` and
-    `Stampede(revalidate_before=...)`. The error names the ones you gave it.
+    `Stampede(revalidate_early=...)`. The error names the ones you gave it.
     `Stale(if_error=...)` works.
 
 ??? question "InvalidOptionsError: redis: a backend needs a client without decode_responses"
@@ -98,7 +98,7 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
 
 ??? question "OverloadedError"
 
-    `Stampede.max_loads` is reached, and a stale result could answer the call instead. With a
+    `Load.max_at_once` is reached, and a stale result could answer the call instead. With a
     stale window, the cache answers with that result. Without one, the call waits for a slot
     instead of raising.
 

@@ -1,20 +1,20 @@
 # Invalidation buses
 
-::: pashe.invalidation
+::: pashe.buses
     options:
       members: false
       show_root_heading: false
 
-::: pashe.invalidation.InvalidationBus
+::: pashe.buses.InvalidationBus
 
-::: pashe.invalidation.AsyncInvalidationBus
+::: pashe.buses.AsyncInvalidationBus
 
-::: pashe.invalidation.NoOpBus
+::: pashe.buses.NoOpBus
     options:
       filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^publish$", "!^subscribe$"]  # its base tells the contract; the library calls the rest
 
-::: pashe.invalidation.AsyncNoOpBus
+::: pashe.buses.AsyncNoOpBus
     options:
       filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^publish$", "!^subscribe$"]  # its base tells the contract; the library calls the rest
 
-::: pashe.invalidation.Backoff
+::: pashe.buses.Backoff

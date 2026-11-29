@@ -31,7 +31,7 @@ class Result:
 
 @app.exception_handler(RateLimitedError)
 async def rate_limited(request: Request, error: RateLimitedError) -> JSONResponse:
-    retry_after = str(math.ceil(error.retry_after))  # whole seconds, rounded up: not back too early
+    retry_after = str(math.ceil(error.retry_after_seconds))  # whole seconds, rounded up: not back too early
     headers = {"Retry-After": retry_after}
     return JSONResponse({"detail": str(error)}, status_code=429, headers=headers)
 

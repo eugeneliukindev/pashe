@@ -105,9 +105,9 @@ class PrometheusMetricsHook(Hook):
 
     @override
     def on_call(self, outcome: Outcome, /) -> None:
-        self._calls.labels(outcome.function, outcome.status.value).inc()
+        self._calls.labels(outcome.name, outcome.status.value).inc()
         if outcome.load_seconds > 0:
-            self._loads.labels(outcome.function).observe(outcome.load_seconds)
+            self._loads.labels(outcome.name).observe(outcome.load_seconds)
 
     @override
     def on_error(self, failure: Failure, /) -> None:

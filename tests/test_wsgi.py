@@ -13,9 +13,8 @@ import pytest
 import pashe
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.errors import InvalidOptionsError
 from pashe.options import Stale
-from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware, SharedCache, TagHeader
+from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware, Sharing, TagHeader
 from tests.harness.helpers import Source
 
 if TYPE_CHECKING:
@@ -248,7 +247,8 @@ def _tagged_client(
         start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
         return [body]
 
-    middleware = CacheHeadersMiddleware(application, hook=headers, cacheability="public", **options)
+    options.setdefault("sharing", Sharing.PUBLIC)
+    middleware = CacheHeadersMiddleware(application, hook=headers, **options)
     return httpx.Client(transport=httpx.WSGITransport(app=middleware), base_url="http://test")
 
 
@@ -260,11 +260,11 @@ def test_a_response_tells_the_stale_windows_of_its_results(clock: Clock) -> None
 
 
 @pytest.mark.parametrize(
-    ("shared_cache", "header"),
-    [(SharedCache.CDN_CACHE_CONTROL, "cdn-cache-control"), (SharedCache.SURROGATE_CONTROL, "surrogate-control")],
+    ("sharing", "header"),
+    [(Sharing.CDN, "cdn-cache-control"), (Sharing.SURROGATE, "surrogate-control")],
 )
-def test_a_cdn_header_keeps_the_freshness_from_the_client(clock: Clock, shared_cache: SharedCache, header: str) -> None:
-    with _tagged_client(clock, "user:1", shared_cache=shared_cache, tag_header=TagHeader.CACHE_TAG) as client:
+def test_a_cdn_header_keeps_the_freshness_from_the_client(clock: Clock, sharing: Sharing, header: str) -> None:
+    with _tagged_client(clock, "user:1", sharing=sharing, tag_header=TagHeader.CACHE_TAG) as client:
         response = client.get("/")
 
     assert response.headers["cache-control"] == "no-cache"
@@ -278,8 +278,3 @@ def test_a_tag_the_header_cannot_name_keeps_the_response_from_shared_caches(cloc
 
     assert response.headers["cache-control"].startswith("private, ")
     assert "surrogate-key" not in response.headers
-
-
-def test_a_cdn_header_of_a_private_response_is_refused() -> None:
-    with pytest.raises(InvalidOptionsError, match='cacheability must be "public"'):
-        CacheHeadersMiddleware(lambda *_: [], hook=CacheHeadersHook(), shared_cache=SharedCache.CDN_CACHE_CONTROL)

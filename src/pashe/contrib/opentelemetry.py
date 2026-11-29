@@ -101,9 +101,9 @@ class OtelMetricsHook(Hook):
 
     @override
     def on_call(self, outcome: Outcome, /) -> None:
-        self._calls.add(1, {"pashe.function": outcome.function, "pashe.status": outcome.status.value})
+        self._calls.add(1, {"pashe.function": outcome.name, "pashe.status": outcome.status.value})
         if outcome.load_seconds > 0:
-            self._loads.record(outcome.load_seconds, {"pashe.function": outcome.function})
+            self._loads.record(outcome.load_seconds, {"pashe.function": outcome.name})
 
     @override
     def on_error(self, failure: Failure, /) -> None:
@@ -152,7 +152,7 @@ class OtelSpanEventsHook(Hook):
         if not span.is_recording():
             return
         attributes: dict[str, str | float] = {
-            "pashe.function": outcome.function,
+            "pashe.function": outcome.name,
             "pashe.key": outcome.key,
             "pashe.status": outcome.status.value,
         }

@@ -18,6 +18,8 @@ from pashe.errors import InvalidOptionsError
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
+    from pashe.options import Tags
+
 _PARSER: Final = string.Formatter()  # the parser of str.format, as a class we can call
 _DIGEST_BYTES: Final = 16  # 128 bits: no two values of a cache collide in practice
 _COMPACT: Final = (",", ":")
@@ -40,20 +42,20 @@ class KeyFormat:
         self._key_secret = b"" if key_secret is None else parse_secret("key_secret", key_secret)
         self._owner = owner
 
-    def parse_key(self, key: str | None) -> KeyTemplate | None:
+    def parse_key(self, key: str | None) -> Template | None:
         """The key= of a decorator: a template, or None for the name of the function and its arguments."""
         validate_type("key", key, str | None)
         return None if key is None else self.parse_template(key)
 
-    def parse_tags(self, tags: list[str] | tuple[str, ...]) -> tuple[KeyTemplate, ...]:
+    def parse_tags(self, tags: Tags) -> tuple[Template, ...]:
         """The tags= of a decorator: not a str, which would split into one tag per letter."""
-        return tuple(self.parse_template(tag) for tag in parse_raw_tags(tags))
+        return tuple(self.parse_template(tag) for tag in parse_entry_tags(tags))
 
     def call_keys(
         self,
         function: Callable[..., object],
-        key_template: KeyTemplate | None,
-        tag_templates: tuple[KeyTemplate, ...],
+        key_template: Template | None,
+        tag_templates: tuple[Template, ...],
     ) -> CallKeys:
         """The key and the tags of a call of function; with no key_template, its name and every argument but self.
 
@@ -66,24 +68,24 @@ class KeyFormat:
     def item_keys(
         self,
         function: Callable[..., object],
-        key_template: KeyTemplate | None,
-        tag_templates: tuple[KeyTemplate, ...],
+        key_template: Template | None,
+        tag_templates: tuple[Template, ...],
     ) -> CallKeys:
         """The key and the tags of an item of a batch function, which a template names {}; by default its repr."""
         if key_template is None:
             key_template = self.parse_template(f"{key_name(function)}:{{!r}}")
         return CallKeys(key_template, tag_templates, arguments=None, own_tags=(function_tag(function), OwnTag.ALL))
 
-    def tag_keys(self, function: Callable[..., object], tag_templates: tuple[KeyTemplate, ...]) -> CallKeys:
+    def tag_keys(self, function: Callable[..., object], tag_templates: tuple[Template, ...]) -> CallKeys:
         """The tags of a call of function, for invalidates; its key, which nothing reads, is the name of function."""
         return self._call_keys(function, self.parse_template(qualified_name(function)), tag_templates, own_tags=())
 
-    def shared_keys(self, function: Callable[..., object], key_template: KeyTemplate | None) -> CallKeys:
+    def shared_keys(self, function: Callable[..., object], key_template: Template | None) -> CallKeys:
         """The keys of a lock or a limit of function: one for every call, its name, unless key_template names more."""
         return self._call_keys(function, key_template or self.parse_template(key_name(function)), (), own_tags=())
 
-    def parse_template(self, text: str) -> KeyTemplate:
-        return KeyTemplate(text, self)
+    def parse_template(self, text: str) -> Template:
+        return Template(text, self)
 
     def field_text(self, value: object, field: _Field) -> str:
         """The text of the value of a field: {x!r} as a key of arguments writes it, a digest, or by the spec."""
@@ -120,8 +122,8 @@ class KeyFormat:
     def _call_keys(
         self,
         function: Callable[..., object],
-        key_template: KeyTemplate | None,
-        tag_templates: tuple[KeyTemplate, ...],
+        key_template: Template | None,
+        tag_templates: tuple[Template, ...],
         *,
         own_tags: tuple[str, ...],
     ) -> CallKeys:
@@ -168,7 +170,7 @@ class KeyFormat:
 
 
 @final
-class KeyTemplate:
+class Template:
     # A str.format template of a key or a tag. It is read into its fields once, when it is made,
     # and checked there; rendering then fills each field, as str.format would, in plain Python.
     __slots__ = ("_fields", "_key_format", "_tail", "_text", "names")
@@ -229,8 +231,8 @@ class CallKeys:
 
     def __init__(
         self,
-        key_template: KeyTemplate,
-        tag_templates: Sequence[KeyTemplate],
+        key_template: Template,
+        tag_templates: Sequence[Template],
         *,
         arguments: _Arguments | None,
         own_tags: tuple[str, ...],
@@ -294,7 +296,7 @@ class OwnTag(enum.StrEnum):
 OWN: Final = "__"  # what every KeyPrefix and OwnTag starts with, and no key or tag of yours may
 
 
-def parse_raw_key(key: str) -> str:
+def parse_entry_key(key: str) -> str:
     """A key of yours, as you give it: a str, not one of the keys of the cache's own."""
     validate_type("key", key, str)
     if key.startswith(OWN):
@@ -303,7 +305,7 @@ def parse_raw_key(key: str) -> str:
     return key
 
 
-def parse_raw_tags(tags: Sequence[str]) -> tuple[str, ...]:
+def parse_entry_tags(tags: Tags) -> tuple[str, ...]:
     """Tags of yours, or their templates: a list or a tuple of str, none like a tag of pashe's own."""
     validate_type("tags", tags, list | tuple)  # pyrefly: ignore[implicit-any-type-argument] - isinstance takes it bare
     validate_item_types("tags", tags, str)
@@ -347,7 +349,7 @@ def canonical(value: object) -> bytes:
 
 @final
 class _Field(NamedTuple):
-    # one {field} of a template, as KeyTemplate read it
+    # one {field} of a template, as Template read it
     literal: str  # the text before it
     field_name: str  # as str.format names it, such as user.id; a bare {} gets its position
     name: str  # the argument it reads, such as user of user.id; "0" for {0}, "" for {}

@@ -42,9 +42,9 @@ def _scenario(hook: Hook) -> None:
     get_rate()
     limiter = RateLimiter(backend, hooks=[hook])
     limit = FixedWindow(calls=1, per=60, ban_for=60)
-    limiter.count("ip", limit)
+    limiter.count(limit, "ip")
     with contextlib.suppress(RateLimitedError):
-        limiter.count("ip", limit)
+        limiter.count(limit, "ip")
     backend.down = True
     get_rate()
 

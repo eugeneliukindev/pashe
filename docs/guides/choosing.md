@@ -17,9 +17,9 @@ processes share the feature.
 | `Locks`: `lock`, `try_lock` and `@locked` | the backend | all machines | one machine | one process |
 | `RateLimiter`: `count` and `@limited` | the backend | all machines | one machine | one process |
 | `Stampede.lock_for` | the backend | all machines | one machine | one process, `share_loads` is cheaper |
-| `Stampede.revalidate_before` | the backend | all machines | one machine | one process |
+| `Stampede.revalidate_early` | the backend | all machines | one machine | one process |
 | `Stampede.share_loads` | the cache | one process | one process | one process |
-| `Stampede.max_loads` | the cache | one process | one process | one process |
+| `Load.max_at_once` | the cache | one process | one process | one process |
 | the copies of a near cache | the cache | one process | one process | one process |
 | a `Fallback` | its own backend | one process | one process | one process |
 
@@ -78,7 +78,7 @@ answers costs no round trip, but a copy may be up to `local_ttl` old.
 | a result that may be a little old, and calls that must be fast | `Stale(while_revalidate=...)`: calls get the old result at once while one call reloads | [Stale while revalidate](stale.md#stale-while-revalidate) |
 | a source that fails now and then | `Stale(if_error=...)`: calls get the old result instead of its errors | [Stale if error](stale.md#stale-if-error) |
 | a source that's sometimes slow, and a deadline | `Stale(if_slow=..., slow_after=...)`: calls get the old result while the slow load goes on | [Stale if slow](stale.md#stale-if-slow) |
-| a hot key that nobody should ever see stale | `Stampede(revalidate_before=...)`: it reloads in the last seconds of its TTL | [Reload before the TTL](stampedes.md#reload-before-the-ttl) |
+| a hot key that nobody should ever see stale | `Stampede(revalidate_early=...)`: it reloads in the last seconds of its TTL | [Reload before the TTL](stampedes.md#reload-before-the-ttl) |
 | a TTL that depends on the result, such as a token | `ttl=` a function of the result | [TTL from the result](caching/ttl.md#ttl-from-the-result) |
 | results not worth keeping, such as an order not done yet | `Store(when=...)` or `Store(slower_than=...)` | [Storing only some results](store.md) |
 | a write that changes what a result shows | tags, and `@cache.invalidates` or `invalidate_tags` | [Tags](tags.md) |
@@ -92,7 +92,7 @@ answers costs no round trip, but a copy may be up to `local_ttl` old.
 | --- | --- | --- | --- |
 | calls of the same key at once, in one process | nothing: `Stampede(share_loads=True)` is the default | one process | [Sharing a load within a process](stampedes.md#sharing-a-load-within-a-process) |
 | an expensive load, and many processes that miss the key at once | `Stampede(lock_for=...)`: one process loads, the others wait and take its result | every process | [Locking a load across processes](stampedes.md#locking-a-load-across-processes) |
-| a source that takes only so many loads at once | `Stampede(max_loads=...)` | one process | [Limiting loads at once](stampedes.md#limiting-loads-at-once) |
+| a source that takes only so many loads at once | `Load(max_at_once=...)` | one process | [Limiting loads at once](stampedes.md#limiting-loads-at-once) |
 | many entries stored at once, such as after a deploy | `Stampede(jitter=0.1)`, so they don't expire together | every process | [Spreading out when entries expire](stampedes.md#spreading-out-when-entries-expire) |
 | the same "not found" asked for again and again, such as for unknown ids | `Negative(on=(UserNotFoundError,), ttl=...)` | every process | [Negative caching](negative.md) |
 

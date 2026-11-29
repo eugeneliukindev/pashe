@@ -22,7 +22,9 @@ app = FastAPI()
 
 @app.exception_handler(RateLimitedError)
 async def rate_limited(request: Request, error: RateLimitedError) -> JSONResponse:
-    headers = {"Retry-After": str(math.ceil(error.retry_after))}  # whole seconds, rounded up: not back too early
+    headers = {
+        "Retry-After": str(math.ceil(error.retry_after_seconds))
+    }  # whole seconds, rounded up: not back too early
     return JSONResponse({"detail": str(error)}, status_code=429, headers=headers)
 
 

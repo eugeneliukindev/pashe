@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, Self, final
+from typing import TYPE_CHECKING, Final, Self, final
 
-from pashe._internal.checks import parse_int, validate_positive
+from pashe._internal.checks import parse_int, parse_seconds, validate_positive
+
+if TYPE_CHECKING:
+    from pashe.options import Duration
 
 __all__ = ["FixedWindow", "Limit", "RateLimitState", "SlidingWindow"]
 
@@ -14,7 +17,7 @@ _HOUR: Final = 3600.0
 
 
 @final
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclass(frozen=True, slots=True, init=False)
 class SlidingWindow:
     """Allows about ``calls`` calls in any span of ``per`` seconds, counted in the backend.
 
@@ -28,21 +31,28 @@ class SlidingWindow:
     Examples:
         >>> from pashe.ratelimit import SlidingWindow
         >>> SlidingWindow(calls=100, per=60)
-        SlidingWindow(calls=100, per=60)
+        SlidingWindow(calls=100, per=60.0)
     """
 
     calls: int
     per: float
 
-    def __post_init__(self) -> None:
-        """Check the limit.
+    def __init__(self, *, calls: int, per: Duration) -> None:
+        """Check the limit and keep per in seconds.
+
+        Args:
+            calls: how many calls the window allows, 1 or more.
+            per: seconds or a timedelta, more than 0.
 
         Raises:
             TypeError: an option is not of the type its annotation names.
             InvalidOptionsError: calls or per is not positive.
         """
-        parse_int("SlidingWindow.calls", self.calls, low=1, meaning="how many calls the window allows, 1 or more")
-        validate_positive("SlidingWindow.per", self.per, "the span of the window, more than 0 seconds")
+        parse_int("SlidingWindow.calls", calls, low=1, meaning="how many calls the window allows, 1 or more")
+        seconds = parse_seconds("SlidingWindow.per", per, "the span of the window")
+        validate_positive("SlidingWindow.per", seconds, "the span of the window, more than 0 seconds")
+        object.__setattr__(self, "calls", calls)
+        object.__setattr__(self, "per", seconds)
 
     @classmethod
     def per_second(cls, calls: int, /) -> Self:
@@ -61,7 +71,7 @@ class SlidingWindow:
         Examples:
             >>> from pashe.ratelimit import SlidingWindow
             >>> SlidingWindow.per_second(100)
-            SlidingWindow(calls=100, per=1)
+            SlidingWindow(calls=100, per=1.0)
         """
         return cls(calls=calls, per=1)
 
@@ -109,7 +119,7 @@ class SlidingWindow:
 
 
 @final
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclass(frozen=True, slots=True, init=False)
 class FixedWindow:
     """Allows ``calls`` calls per window of ``per`` seconds that starts with the first call.
 
@@ -123,26 +133,43 @@ class FixedWindow:
     Examples:
         >>> from pashe.ratelimit import FixedWindow
         >>> FixedWindow(calls=5, per=60, ban_for=300)
-        FixedWindow(calls=5, per=60, ban_for=300)
+        FixedWindow(calls=5, per=60.0, ban_for=300.0)
     """
 
     calls: int
     per: float
-    ban_for: float | None = None
+    ban_for: float | None
 
-    def __post_init__(self) -> None:
-        """Check the limit.
+    def __init__(
+        self,
+        *,
+        calls: int,
+        per: Duration,
+        ban_for: Duration | None = None,
+    ) -> None:
+        """Check the limit and keep per and ban_for in seconds.
+
+        Args:
+            calls: how many calls the window allows, 1 or more.
+            per: seconds or a timedelta, more than 0.
+            ban_for: seconds or a timedelta, more than 0, or None.
 
         Raises:
             TypeError: an option is not of the type its annotation names.
             InvalidOptionsError: calls, per or ban_for is not positive.
         """
-        parse_int("FixedWindow.calls", self.calls, low=1, meaning="how many calls the window allows, 1 or more")
-        validate_positive("FixedWindow.per", self.per, "the length of the window, more than 0 seconds")
-        if self.ban_for is not None:
+        parse_int("FixedWindow.calls", calls, low=1, meaning="how many calls the window allows, 1 or more")
+        per_seconds = parse_seconds("FixedWindow.per", per, "the length of the window")
+        validate_positive("FixedWindow.per", per_seconds, "the length of the window, more than 0 seconds")
+        ban_seconds = None
+        if ban_for is not None:
+            ban_seconds = parse_seconds("FixedWindow.ban_for", ban_for, "how long a key is blocked")
             validate_positive(
-                "FixedWindow.ban_for", self.ban_for, "more than 0 seconds, or None for the length of the window"
+                "FixedWindow.ban_for", ban_seconds, "more than 0 seconds, or None for the length of the window"
             )
+        object.__setattr__(self, "calls", calls)
+        object.__setattr__(self, "per", per_seconds)
+        object.__setattr__(self, "ban_for", ban_seconds)
 
     @property
     def ban_seconds(self) -> float:
@@ -150,7 +177,7 @@ class FixedWindow:
         return self.ban_for or self.per  # ban_for is positive, or None
 
     @classmethod
-    def per_second(cls, calls: int, /, *, ban_for: float | None = None) -> Self:
+    def per_second(cls, calls: int, /, *, ban_for: Duration | None = None) -> Self:
         """Allow ``calls`` calls per window of one second.
 
         Args:
@@ -167,12 +194,12 @@ class FixedWindow:
         Examples:
             >>> from pashe.ratelimit import FixedWindow
             >>> FixedWindow.per_second(5, ban_for=300)
-            FixedWindow(calls=5, per=1, ban_for=300)
+            FixedWindow(calls=5, per=1.0, ban_for=300.0)
         """
         return cls(calls=calls, per=1, ban_for=ban_for)
 
     @classmethod
-    def per_minute(cls, calls: int, /, *, ban_for: float | None = None) -> Self:
+    def per_minute(cls, calls: int, /, *, ban_for: Duration | None = None) -> Self:
         """Allow ``calls`` calls per window of one minute.
 
         Args:
@@ -189,12 +216,12 @@ class FixedWindow:
         Examples:
             >>> from pashe.ratelimit import FixedWindow
             >>> FixedWindow.per_minute(5, ban_for=300)
-            FixedWindow(calls=5, per=60.0, ban_for=300)
+            FixedWindow(calls=5, per=60.0, ban_for=300.0)
         """
         return cls(calls=calls, per=_MINUTE, ban_for=ban_for)
 
     @classmethod
-    def per_hour(cls, calls: int, /, *, ban_for: float | None = None) -> Self:
+    def per_hour(cls, calls: int, /, *, ban_for: Duration | None = None) -> Self:
         """Allow ``calls`` calls per window of one hour.
 
         Args:
@@ -211,7 +238,7 @@ class FixedWindow:
         Examples:
             >>> from pashe.ratelimit import FixedWindow
             >>> FixedWindow.per_hour(5, ban_for=300)
-            FixedWindow(calls=5, per=3600.0, ban_for=300)
+            FixedWindow(calls=5, per=3600.0, ban_for=300.0)
         """
         return cls(calls=calls, per=_HOUR, ban_for=ban_for)
 
@@ -228,18 +255,18 @@ class RateLimitState:
     Attributes:
         calls: how many calls the limit allows per window.
         remaining: how many more calls of cost 1 pass now.
-        reset_after: seconds until the current window ends: of a FixedWindow, its counter; of
+        reset_after_seconds: seconds until the current window ends: of a FixedWindow, its counter; of
             a SlidingWindow, the fixed window it counts in.
 
     Examples:
         >>> from pashe import RateLimiter
         >>> from pashe.backends import MemoryBackend
         >>> from pashe.ratelimit import FixedWindow
-        >>> state = RateLimiter(MemoryBackend()).count("login:ada", FixedWindow(calls=5, per=60))
+        >>> state = RateLimiter(MemoryBackend()).count(FixedWindow(calls=5, per=60), "login:ada")
         >>> state.calls, state.remaining
         (5, 4)
     """
 
     calls: int
     remaining: int
-    reset_after: float
+    reset_after_seconds: float

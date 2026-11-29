@@ -239,7 +239,7 @@ name = "Integrations over the facades over the engine over the public types"
 type = "layers"
 layers = [
     "pashe.contrib",
-    "pashe.asgi | pashe.backends | pashe.invalidation | pashe.locks | pashe.wsgi",
+    "pashe.asgi | pashe.backends | pashe.buses | pashe.locks | pashe.wsgi",
     "pashe._internal.sqlite",  # both sides of one backend: the async one runs the sync one in threads
     # the engine, apart from its checks, which the public types below take too
     "pashe._internal.async_ : pashe._internal.sync : pashe._internal.backoff : pashe._internal.breakers : pashe._internal.cache : pashe._internal.counters : pashe._internal.keys : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.memcached : pashe._internal.redis : pashe._internal.web",
@@ -284,7 +284,7 @@ source_modules = [
     "pashe.compressors",
     "pashe.errors",
     "pashe.hooks",
-    "pashe.invalidation",
+    "pashe.buses",
     "pashe.locks",
     "pashe.options",
     "pashe.ratelimit",
@@ -453,6 +453,7 @@ extend-immutable-calls = [
     "pashe.codecs.JsonCodec",
     "pashe.compressors.NoOpCompressor",
     "pashe._internal.backoff.Backoff",
+    "pashe.options.Load",
     "pashe.options.Negative",
     "pashe.options.Stale",
     "pashe.options.Stampede",

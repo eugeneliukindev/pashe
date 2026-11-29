@@ -60,11 +60,11 @@ def test_what_is_left_of_a_sliding_limit_stays_within_it(
     states: list[RateLimitState | None] = []
     for _ in range(made):
         with contextlib.suppress(RateLimitedError):
-            states.append(limiter.count("api", limit))
+            states.append(limiter.count(limit, "api"))
 
     assert states  # the first call always passes
     assert all(state is not None and 0 <= state.remaining <= calls for state in states)
-    assert all(state is not None and 0 < state.reset_after <= per for state in states)
+    assert all(state is not None and 0 < state.reset_after_seconds <= per for state in states)
 
 
 @given(
@@ -88,15 +88,15 @@ def test_a_refused_call_waits_a_finite_time_that_is_not_negative(
     limit = SlidingWindow(calls=calls, per=per)
     for _ in range(before):  # the last window, which the sliding one still overlaps
         with contextlib.suppress(RateLimitedError):
-            limiter.count("api", limit)
+            limiter.count(limit, "api")
     clock.now += per
 
     waits = []
     for cost in costs:  # calls of different costs: one may not fit in the window the others left
         try:
-            limiter.count("api", limit, cost=cost)
+            limiter.count(limit, "api", cost=cost)
         except RateLimitedError as refused:
-            waits.append(refused.retry_after)
+            waits.append(refused.retry_after_seconds)
 
     assert all(wait >= 0 for wait in waits)
     assert all(math.isfinite(wait) for wait in waits)
@@ -120,11 +120,11 @@ def test_a_call_made_after_its_retry_after_passes(
     waits = []
     for cost in costs:
         try:
-            limiter.count("api", limit, cost=cost)
+            limiter.count(limit, "api", cost=cost)
         except RateLimitedError as refused:
-            waits.append(refused.retry_after)
-            clock.now += refused.retry_after
-            limiter.count("api", limit, cost=cost)  # raises if the wait was not enough
+            waits.append(refused.retry_after_seconds)
+            clock.now += refused.retry_after_seconds
+            limiter.count(limit, "api", cost=cost)  # raises if the wait was not enough
 
     assert all(wait > 0 for wait in waits)
 

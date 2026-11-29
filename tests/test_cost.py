@@ -147,8 +147,8 @@ def test_a_cached_call_makes_the_calls_the_page_tells(
     ("operation", "calls"),
     [
         (lambda backend: Cache(backend).invalidate_tags("user:1", "team:7"), {"set_if_absent": 2, "incr": 2}),
-        (lambda backend: RateLimiter(backend).count("ip", SlidingWindow(calls=10, per=60)), {"incr": 1, "get": 1}),
-        (lambda backend: RateLimiter(backend).count("ip", FixedWindow(calls=10, per=60)), {"incr": 1, "ttl": 1}),
+        (lambda backend: RateLimiter(backend).count(SlidingWindow(calls=10, per=60), "ip"), {"incr": 1, "get": 1}),
+        (lambda backend: RateLimiter(backend).count(FixedWindow(calls=10, per=60), "ip"), {"incr": 1, "ttl": 1}),
         (lambda backend: Locks(backend).try_lock("job", ttl=30), {"set_if_absent": 1}),
     ],
     ids=["invalidate 2 tags", "sliding window", "fixed window", "try_lock"],

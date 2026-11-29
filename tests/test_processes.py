@@ -201,19 +201,19 @@ async def test_a_lock_released_by_one_process_is_free_for_another(new_process_lo
 
 async def test_a_rate_limit_counts_the_calls_of_every_process(new_process_limiter: NewLimiter) -> None:
     first, second = new_process_limiter(), new_process_limiter()
-    await call(first.count, "ip", SlidingWindow.per_minute(2))
-    await call(second.count, "ip", SlidingWindow.per_minute(2))
+    await call(first.count, SlidingWindow.per_minute(2), "ip")
+    await call(second.count, SlidingWindow.per_minute(2), "ip")
 
     with pytest.raises(RateLimitedError):
-        await call(first.count, "ip", SlidingWindow.per_minute(2))
+        await call(first.count, SlidingWindow.per_minute(2), "ip")
 
 
 async def test_a_fixed_window_bans_the_calls_of_every_process(new_process_limiter: NewLimiter) -> None:
     first, second = new_process_limiter(), new_process_limiter()
     limit = FixedWindow(calls=1, per=60, ban_for=120)
-    await call(first.count, "ip", limit)
+    await call(first.count, limit, "ip")
 
     with pytest.raises(RateLimitedError) as refused:
-        await call(second.count, "ip", limit)
+        await call(second.count, limit, "ip")
 
-    assert refused.value.retry_after == 120
+    assert refused.value.retry_after_seconds == 120

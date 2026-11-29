@@ -24,9 +24,9 @@ async def export(user_id: int) -> Export:
 
 
 async def main() -> None:
-    state = await limiter.count(f"ip:{ip}", SlidingWindow.per_minute(100))  # raises RateLimitedError over it
+    state = await limiter.count(SlidingWindow.per_minute(100), f"ip:{ip}")  # raises RateLimitedError over it
     if state is not None:  # None when the backend fails and the call went through uncounted
-        left, resets_in = state.remaining, state.reset_after
+        left, resets_in = state.remaining, state.reset_after_seconds
 
 
 # --8<-- [end:show]

@@ -41,7 +41,7 @@ class BatchCache[K: Hashable, R]:
         self._reporter = reporter
         self._hooks = hooks
 
-        self._load_limit = LoadLimit(policy.stampede.max_loads)
+        self._load_limit = LoadLimit(policy.load.max_at_once)
 
     def get_or_load_many(  # noqa: WPS231 - the read of every item, then one load of the missing ones
         self, keys_and_tags: Mapping[K, KeyAndTags], load: BatchFunction[K, R]
@@ -83,10 +83,9 @@ class BatchCache[K: Hashable, R]:
             return []
 
         stopwatch = Stopwatch()
+        in_slot = functools.partial(self._load_in_place, [pending.item for pending in missing], load, stopwatch)
         try:
-            with self._load_limit.slot(wait=True), stopwatch:
-                items = [pending.item for pending in missing]
-                loaded = load_within(self._policy.load_timeout, functools.partial(load, items), "")
+            loaded = load_within(self._policy.load.timeout, in_slot, "")  # Load.timeout counts the wait too
         except Exception as error:
             if not self._answer_stale(missing, error, load_seconds=stopwatch.seconds):
                 raise
@@ -111,6 +110,15 @@ class BatchCache[K: Hashable, R]:
             if stored is not None:
                 to_store.append((pending.lookup, stored))
         return to_store
+
+    def _load_in_place(
+        self,
+        items: list[K],
+        load: BatchFunction[K, R],
+        stopwatch: Stopwatch,
+    ) -> Mapping[K, R]:
+        with self._load_limit.slot(wait=True), stopwatch:
+            return load(items)
 
     def _answer_stale(
         self,

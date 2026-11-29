@@ -102,4 +102,4 @@ def check() -> None:
     charge("1")  # type: ignore[arg-type]  # the arguments of the function, checked
     assert_type(locks.lock("order:1", ttl=10), Lock)
     assert_type(locks.try_lock("order:1", ttl=10), Lock | None)
-    assert_type(limiter.count("login:1", FixedWindow(calls=5, per=60)), RateLimitState | None)
+    assert_type(limiter.count(FixedWindow(calls=5, per=60), "login:1"), RateLimitState | None)

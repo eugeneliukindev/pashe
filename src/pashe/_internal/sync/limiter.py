@@ -42,7 +42,7 @@ class RateLimiter:
         >>> from pashe.backends import MemoryBackend
         >>> from pashe.ratelimit import SlidingWindow
         >>> limiter = RateLimiter(MemoryBackend(), prefix="app:")
-        >>> state = limiter.count("ip:203.0.113.7", SlidingWindow.per_minute(100))
+        >>> state = limiter.count(SlidingWindow.per_minute(100), "ip:203.0.113.7")
         >>> state.remaining
         99
     """
@@ -90,8 +90,8 @@ class RateLimiter:
 
     def count(
         self,
-        key: str,
         limit: Limit,
+        key: str,
         /,
         *,
         cost: int = 1,
@@ -103,8 +103,8 @@ class RateLimiter:
         returns None and goes to on_error.
 
         Args:
-            key: what the limit counts, such as ``f"ip:{ip}"``.
             limit: the limit, such as ``SlidingWindow.per_minute(100)``.
+            key: what the limit counts, such as ``f"ip:{ip}"``.
             cost: how many calls this one counts as, such as 5 for a heavy request.
             fail_open: let a call through when the backend fails; off, raise BackendError instead,
                 for limits that guard against abuse.
@@ -125,12 +125,12 @@ class RateLimiter:
             >>> from pashe.backends import MemoryBackend
             >>> from pashe.ratelimit import FixedWindow
             >>> limiter = RateLimiter(MemoryBackend())
-            >>> state = limiter.count("login:ada@example.com", FixedWindow(calls=5, per=60), cost=2)
+            >>> state = limiter.count(FixedWindow(calls=5, per=60), "login:ada@example.com", cost=2)
             >>> state.remaining
             3
         """
-        validate_type("key", key, str)
         validate_type("limit", limit, LIMIT)
+        validate_type("key", key, str)
         cost = parse_cost(limit, cost)
         validate_type("fail_open", fail_open, bool)
 
@@ -189,7 +189,7 @@ class RateLimiter:
 
             @functools.wraps(function)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-                self.count(keys.key(args, kwargs), limit)  # over the limit it raises RateLimitedError
+                self.count(limit, keys.key(args, kwargs))  # over the limit it raises RateLimitedError
                 return function(*args, **kwargs)
 
             return wrapper

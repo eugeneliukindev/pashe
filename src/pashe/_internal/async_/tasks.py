@@ -191,22 +191,22 @@ def validate_async(
         raise TypeError(msg)
 
 
-def acheck_load_timeout(load_timeout: float) -> None:
-    """Every load_timeout works on this side: a task past it is cancelled."""
+def acheck_load_timeout(timeout_seconds: float) -> None:
+    """Every Load.timeout works on this side: a task past it is cancelled."""
 
 
-async def aload_within[T](load_timeout: float, load: Callable[[], Awaitable[T]], key: str) -> T:
-    """The result of load, cancelled past load_timeout seconds, 0 for none, as LoadTimeoutError of key."""
-    if not load_timeout:
+async def aload_within[T](timeout_seconds: float, load: Callable[[], Awaitable[T]], key: str) -> T:
+    """The result of load, cancelled past timeout_seconds, 0 for none, as LoadTimeoutError of key."""
+    if not timeout_seconds:
         return await load()
-    deadline = asyncio.timeout(load_timeout)
+    deadline = asyncio.timeout(timeout_seconds)
     try:
         async with deadline:
             return await load()
     except TimeoutError as error:
         if not deadline.expired():  # a TimeoutError of load itself
             raise
-        raise LoadTimeoutError(key, load_timeout) from error
+        raise LoadTimeoutError(key, timeout_seconds) from error
 
 
 class _LeaderLeft(Exception):  # noqa: N818 - not an error: tells a waiter to load itself

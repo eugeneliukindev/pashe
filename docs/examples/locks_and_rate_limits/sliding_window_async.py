@@ -14,7 +14,7 @@ same = SlidingWindow.per_minute(100)  # also per_second and per_hour
 
 
 async def main() -> None:
-    await limiter.count("ip:203.0.113.7", api)  # RateLimitedError over the limit
+    await limiter.count(api, "ip:203.0.113.7")  # RateLimitedError over the limit
 
 
 # --8<-- [end:show]

@@ -4,10 +4,9 @@ import enum
 import hashlib
 import math
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Final, Literal, NamedTuple, assert_never, final, get_args
+from typing import TYPE_CHECKING, Final, NamedTuple, assert_never, final
 
 from pashe._internal.checks import validate_type
-from pashe.errors import InvalidOptionsError
 from pashe.hooks import CacheStatus
 
 if TYPE_CHECKING:
@@ -48,19 +47,21 @@ class CacheControl(enum.StrEnum):
 
 @final
 @enum.unique
-class SharedCache(enum.Enum):
-    """Which header tells a shared cache, such as a CDN, how long to keep a response.
+class Sharing(enum.Enum):
+    """Who may keep a response, and which header tells a shared cache, such as a CDN, how long.
 
-    The CDN headers keep the freshness for the CDN alone: the client gets ``Cache-Control:
+    The CDN members keep the freshness for the CDN alone: the client gets ``Cache-Control:
     no-cache`` and asks again each time, so a purge of the CDN reaches it at once.
     """
 
-    CACHE_CONTROL = Header.CACHE_CONTROL
-    """One Cache-Control for the client and every shared cache."""
-    CDN_CACHE_CONTROL = Header.CDN_CACHE_CONTROL
-    """CDN-Cache-Control of RFC 9213, as Cloudflare and Akamai read it."""
-    SURROGATE_CONTROL = Header.SURROGATE_CONTROL
-    """Surrogate-Control, as Fastly and Varnish read it."""
+    PRIVATE = "private"
+    """The client alone, as cached data may belong to one user: ``Cache-Control: private``."""
+    PUBLIC = "public"
+    """The client and every shared cache, for a response the same for everyone: ``Cache-Control: public``."""
+    CDN = "cdn"
+    """A CDN, by CDN-Cache-Control of RFC 9213, as Cloudflare and Akamai read it."""
+    SURROGATE = "surrogate"
+    """A CDN, by Surrogate-Control, as Fastly and Varnish read it."""
 
 
 @final
@@ -81,8 +82,7 @@ class TagHeader(enum.Enum):
 @final
 class HeaderPolicy(NamedTuple):
     # what a middleware was told of the headers of caching it adds
-    cacheability: Cacheability
-    shared_cache: SharedCache
+    sharing: Sharing
     tag_header: TagHeader | None
 
 
@@ -96,9 +96,6 @@ _MISS: Final = "fwd=miss"
 _BY_REQUEST: Final = "fwd=request"  # the request asked past the stored results, with no-cache
 _MAX_TAG_BYTES: Final = 16_384  # what Fastly and Cloudflare take in one header
 _BODY_HEADERS: Final = frozenset((Header.CONTENT_LENGTH, Header.CONTENT_TYPE))  # a 304 has no body they describe
-type Cacheability = Literal["private", "public"]
-"""Who may keep a response: "private", the client only, or "public", shared caches too."""
-_CACHEABILITIES: Final = frozenset(get_args(Cacheability.__value__))
 
 
 def add_cache_headers(
@@ -150,20 +147,10 @@ def is_cacheable(status: int) -> bool:
     return status == HTTPStatus.OK
 
 
-def parse_header_policy(
-    cacheability: object,
-    shared_cache: object,
-    tag_header: object,
-) -> HeaderPolicy:
-    if cacheability not in _CACHEABILITIES:
-        msg = f'cacheability is {cacheability!r}: "private", the client only, or "public"'
-        raise InvalidOptionsError(msg)
-    validate_type("shared_cache", shared_cache, SharedCache)
+def parse_header_policy(sharing: object, tag_header: object) -> HeaderPolicy:
+    validate_type("sharing", sharing, Sharing)
     validate_type("tag_header", tag_header, TagHeader | None)
-    if shared_cache is not SharedCache.CACHE_CONTROL and cacheability != "public":
-        msg = f'shared_cache is {shared_cache}, which a CDN keeps the response by: cacheability must be "public"'
-        raise InvalidOptionsError(msg)
-    return HeaderPolicy(cacheability, shared_cache, tag_header)  # type: ignore[arg-type]  # all of them just checked
+    return HeaderPolicy(sharing, tag_header)  # type: ignore[arg-type]  # both just checked
 
 
 def parse_if_none_match(if_none_match: str | None) -> frozenset[str]:
@@ -182,7 +169,7 @@ def rate_limit_headers(state: RateLimitState) -> dict[str, str]:
     return {
         Header.RATELIMIT_LIMIT.value: str(state.calls),  # .value: str, as a WSGI server takes it
         Header.RATELIMIT_REMAINING.value: str(state.remaining),
-        Header.RATELIMIT_RESET.value: str(math.ceil(state.reset_after)),
+        Header.RATELIMIT_RESET.value: str(math.ceil(state.reset_after_seconds)),
     }
 
 
@@ -233,15 +220,17 @@ def _cache_control(
 ) -> Headers:
     """Cache-Control, and the header of a CDN that keeps its freshness from the client."""
     fresh = _fresh_directives(outcomes, shortest)
-    match header_policy.shared_cache:
-        case SharedCache.CACHE_CONTROL:
-            cacheability = header_policy.cacheability if named else "private"
-            return [(Header.CACHE_CONTROL.value, f"{cacheability}, {fresh}")]
-        case SharedCache.CDN_CACHE_CONTROL | SharedCache.SURROGATE_CONTROL:
-            shared = (header_policy.shared_cache.value.value, fresh if named else CacheControl.NO_STORE.value)
+    sharing = header_policy.sharing
+    match sharing:
+        case Sharing.PRIVATE | Sharing.PUBLIC:
+            who = sharing.value if named else Sharing.PRIVATE.value
+            return [(Header.CACHE_CONTROL.value, f"{who}, {fresh}")]
+        case Sharing.CDN | Sharing.SURROGATE:
+            header = Header.CDN_CACHE_CONTROL if sharing is Sharing.CDN else Header.SURROGATE_CONTROL
+            shared = (header.value, fresh if named else CacheControl.NO_STORE.value)
             return [(Header.CACHE_CONTROL.value, CacheControl.NO_CACHE.value), shared]
         case _:
-            assert_never(header_policy.shared_cache)
+            assert_never(sharing)
 
 
 def _cache_status(

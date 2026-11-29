@@ -39,7 +39,7 @@ class AsyncBatchCache[K: Hashable, R]:
         self._reporter = reporter
         self._hooks = hooks
 
-        self._load_limit = AsyncLoadLimit(policy.stampede.max_loads)
+        self._load_limit = AsyncLoadLimit(policy.load.max_at_once)
 
     async def get_or_load_many(  # noqa: WPS231 - the read of every item, then one load of the missing ones
         self, keys_and_tags: Mapping[K, KeyAndTags], load: AsyncBatchFunction[K, R]
@@ -81,11 +81,9 @@ class AsyncBatchCache[K: Hashable, R]:
             return []
 
         stopwatch = Stopwatch()
+        in_slot = functools.partial(self._load_in_place, [pending.item for pending in missing], load, stopwatch)
         try:
-            async with self._load_limit.slot(wait=True):
-                with stopwatch:
-                    items = [pending.item for pending in missing]
-                    loaded = await aload_within(self._policy.load_timeout, functools.partial(load, items), "")
+            loaded = await aload_within(self._policy.load.timeout, in_slot, "")  # Load.timeout counts the wait too
         except Exception as error:
             if not self._answer_stale(missing, error, load_seconds=stopwatch.seconds):
                 raise
@@ -110,6 +108,16 @@ class AsyncBatchCache[K: Hashable, R]:
             if stored is not None:
                 to_store.append((pending.lookup, stored))
         return to_store
+
+    async def _load_in_place(
+        self,
+        items: list[K],
+        load: AsyncBatchFunction[K, R],
+        stopwatch: Stopwatch,
+    ) -> Mapping[K, R]:
+        async with self._load_limit.slot(wait=True):
+            with stopwatch:
+                return await load(items)
 
     def _answer_stale(
         self,

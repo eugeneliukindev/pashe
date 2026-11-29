@@ -62,7 +62,7 @@ process, but not two machines.
 
 | In the memory of each process | In Redis, shared by every process |
 | --- | --- |
-| `Stampede(share_loads=..., max_loads=...)`, the copies of a near cache, the fallback | the entries, the tag counters, the locks of `Stampede(lock_for=...)`, locks, the counters of rate limits |
+| `Stampede(share_loads=...)`, `Load(max_at_once=...)`, the copies of a near cache, the fallback | the entries, the tag counters, the locks of `Stampede(lock_for=...)`, locks, the counters of rate limits |
 
 In the diagrams of these docs, a box shows where something lives. Blue and green boxes are
 processes, each with its own memory. The yellow box is Redis, which every process shares.

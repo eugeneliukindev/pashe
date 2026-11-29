@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from pashe import AsyncCache
-from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
+from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware, Sharing
 from pashe.backends import AsyncMemoryBackend
 from pashe.contrib.pydantic import PydanticCodec
 from pashe.options import Stale
@@ -18,7 +18,7 @@ class Product(BaseModel):
 headers = CacheHeadersHook()
 cache = AsyncCache(AsyncMemoryBackend(), codec=PydanticCodec(), hooks=[headers])
 app = FastAPI()
-app.add_middleware(CacheHeadersMiddleware, hook=headers, cacheability="public")  # the same for every user
+app.add_middleware(CacheHeadersMiddleware, hook=headers, sharing=Sharing.PUBLIC)  # the same for every user
 
 
 @app.get("/products/{product_id}")

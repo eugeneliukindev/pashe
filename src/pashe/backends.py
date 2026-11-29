@@ -3,7 +3,7 @@
 The near cache puts a small cache in memory in front of a shared backend such as Redis:
 hot keys are read from memory, and reads go on for a while when the shared backend is slow.
 Writes and deletes go to the shared backend and drop the local copy; counters, locks and TTLs
-always use the shared backend. A bus of pashe.invalidation tells the other near caches which keys
+always use the shared backend. A bus of pashe.buses tells the other near caches which keys
 changed.
 
 SQLiteBackend keeps entries in a file: they outlive a restart, and every process on the machine

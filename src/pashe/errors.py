@@ -73,7 +73,7 @@ class NotFoundError(PasheError, LookupError):
     not raise it: ``get`` returns None on a miss.
 
     Attributes:
-        key: the key of the call, without the prefix of the cache.
+        key: the key of the call, with the prefix of the cache, as the backend keeps it.
 
     Examples:
         >>> from pashe.errors import NotFoundError
@@ -87,7 +87,7 @@ class NotFoundError(PasheError, LookupError):
         """Create the error.
 
         Args:
-            key: the key of the call, without the prefix of the cache.
+            key: the key of the call, with the prefix of the cache, as the backend keeps it.
         """
         super().__init__(key)  # the arguments, not the message: pickle calls it again with them
 
@@ -150,7 +150,7 @@ class LockTimeoutError(PasheError, TimeoutError):
 
     Attributes:
         key: the name of the lock.
-        timeout: the seconds the wait took; only a wait with a timeout ends with this error.
+        timeout_seconds: the seconds the wait took; only a wait with a timeout ends with this error.
 
     Examples:
         >>> from pashe.errors import LockTimeoutError
@@ -159,56 +159,56 @@ class LockTimeoutError(PasheError, TimeoutError):
     """
 
     key: str
-    timeout: float | None
+    timeout_seconds: float | None
 
-    def __init__(self, key: str, timeout: float | None) -> None:
+    def __init__(self, key: str, timeout_seconds: float | None) -> None:
         """Create the error.
 
         Args:
             key: the name of the lock.
-            timeout: the seconds the wait took.
+            timeout_seconds: the seconds the wait took.
         """
-        super().__init__(key, timeout)  # the arguments, not the message: pickle calls it again with them
+        super().__init__(key, timeout_seconds)  # the arguments, not the message: pickle calls it again with them
 
         self.key = key
-        self.timeout = timeout
+        self.timeout_seconds = timeout_seconds
 
     @override
     def __str__(self) -> str:
-        return f"the lock {self.key!r} stayed busy for {self.timeout}s"
+        return f"the lock {self.key!r} stayed busy for {self.timeout_seconds}s"
 
 
 class LoadTimeoutError(PasheError, TimeoutError):
-    """A load of a cached function ran past its load_timeout, and was cancelled.
+    """A load of a cached function ran past its Load.timeout, and was cancelled.
 
     Attributes:
-        key: the key of the call, without the prefix of the cache; "" for a batch.
-        load_timeout: the seconds the load could run.
+        key: the key of the call, with the prefix of the cache, as the backend keeps it; "" for a batch.
+        timeout_seconds: the seconds the call could wait for its load.
 
     Examples:
         >>> from pashe.errors import LoadTimeoutError
         >>> print(LoadTimeoutError("user:1", 2.0))
-        the load of 'user:1' ran past its load_timeout of 2.0s
+        the load of 'user:1' ran past its timeout of 2.0s
     """
 
     key: str
-    load_timeout: float
+    timeout_seconds: float
 
-    def __init__(self, key: str, load_timeout: float) -> None:
+    def __init__(self, key: str, timeout_seconds: float) -> None:
         """Create the error.
 
         Args:
             key: the key of the call.
-            load_timeout: the seconds the load could run.
+            timeout_seconds: the seconds the call could wait for its load.
         """
-        super().__init__(key, load_timeout)  # the arguments, as in LockTimeoutError
+        super().__init__(key, timeout_seconds)  # the arguments, as in LockTimeoutError
 
         self.key = key
-        self.load_timeout = load_timeout
+        self.timeout_seconds = timeout_seconds
 
     @override
     def __str__(self) -> str:
-        return f"the load of {self.key!r} ran past its load_timeout of {self.load_timeout}s"
+        return f"the load of {self.key!r} ran past its timeout of {self.timeout_seconds}s"
 
 
 class LockLoss(enum.StrEnum):
@@ -257,35 +257,35 @@ class RateLimitedError(PasheError):
     """A call over its rate limit.
 
     Attributes:
-        retry_after: seconds until a call would pass again if no other calls come, for a
+        retry_after_seconds: seconds until a call would pass again if no other calls come, for a
             ``Retry-After`` header.
 
     Examples:
         >>> from pashe.errors import RateLimitedError
-        >>> RateLimitedError(1.5).retry_after
+        >>> RateLimitedError(1.5).retry_after_seconds
         1.5
     """
 
-    retry_after: float
+    retry_after_seconds: float
 
-    def __init__(self, retry_after: float) -> None:
+    def __init__(self, retry_after_seconds: float) -> None:
         """Create the error.
 
         Args:
-            retry_after: seconds until a call would pass again if no other calls come, for a
+            retry_after_seconds: seconds until a call would pass again if no other calls come, for a
                 ``Retry-After`` header.
         """
-        super().__init__(retry_after)  # the arguments, not the message: pickle calls it again with them
+        super().__init__(retry_after_seconds)  # the arguments, not the message: pickle calls it again with them
 
-        self.retry_after = retry_after
+        self.retry_after_seconds = retry_after_seconds
 
     @override
     def __str__(self) -> str:
-        return f"rate limited, retry after {self.retry_after:.3f}s"
+        return f"rate limited, retry after {self.retry_after_seconds:.3f}s"
 
 
 class OverloadedError(PasheError):
-    """A load refused by ``Stampede.max_loads``: every slot was taken and an old result can answer."""
+    """A load refused by ``Load.max_at_once``: every slot was taken and an old result can answer."""
 
     @override
     def __str__(self) -> str:

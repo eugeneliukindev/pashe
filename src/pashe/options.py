@@ -1,5 +1,8 @@
-"""Groups of options: of ``@cache(...)``, stale results, stampedes, "not found" and what is stored; of a cache, its fallback.
+"""What the decorators and a cache take: the groups of their options, and the values those take.
 
+The groups of ``@cache(...)`` are Stale, Stampede, Load, Store and Negative, and Fallback is of a
+cache. The values are what an option takes beyond a number or a str: XFetch for
+Stampede.revalidate_early, Invalidation for invalidate_tags, and the types Duration, TTL and Tags.
 A group left out takes its defaults; a duration is seconds, or a timedelta. A group checks its
 options when it is made and raises InvalidOptionsError for options that cannot work together.
 """
@@ -13,7 +16,6 @@ from typing import TYPE_CHECKING, Any, Final, final
 
 from pashe._internal.checks import (
     FUNCTION,
-    duration_seconds,
     parse_positive_seconds,
     parse_seconds,
     validate_error_classes,
@@ -31,11 +33,13 @@ __all__ = [
     "Duration",
     "Fallback",
     "Invalidation",
+    "Load",
     "Negative",
     "Stale",
     "Stampede",
     "Store",
-    "duration_seconds",
+    "Tags",
+    "XFetch",
 ]
 
 
@@ -46,6 +50,10 @@ type Duration = float | timedelta
 
 type TTL = Duration | Callable[[Any], Duration]
 """How long a result is fresh: a Duration, or a function of the result that returns one."""
+
+type Tags = list[str] | tuple[str, ...]
+"""Tags, or their templates in a decorator, such as ``["users", "user:{user_id}"]``: a list or a
+tuple, as a str would split into one tag per letter."""
 
 
 @final
@@ -148,98 +156,152 @@ class Invalidation(enum.Enum):
 
 @final
 @dataclass(frozen=True, slots=True, init=False)
-class Stampede:
-    """How the loads of a key are shared and spread, so the source is not asked by every caller at once.
+class XFetch:
+    """Probabilistic early expiration (Vattani et al., VLDB 2015): when a fresh result reloads.
+
+    A call reloads it in the background with a chance that grows as its TTL comes close, sooner
+    the longer its load took, so a key read often reloads once, at a moment no two processes share.
 
     Attributes:
-        revalidate_before: in the last seconds of its TTL, a fresh result answers at once while
-            one caller reloads it in the background, so a key read often never goes stale; 0
-            turns it off. It must be shorter than a fixed ttl less its jitter; a ttl from a function shorter
-            than it reloads on every call.
-        revalidate_early: the beta of XFetch, probabilistic early expiration: a fresh result
-            reloads in the background a little before its TTL, the earlier the longer its load
-            took and the larger beta, so a key read often reloads once, spread across processes;
-            1 is as the paper says, 0 turns it off. A choice to revalidate_before, which needs a
-            window picked for each function.
+        beta: how early: 1 is as the paper says, more reloads earlier.
+
+    Examples:
+        >>> from pashe.options import Stampede, XFetch
+        >>> Stampede(revalidate_early=XFetch(beta=1))
+        Stampede(share_loads=True, lock_for=0.0, revalidate_early=XFetch(beta=1.0), jitter=0.0)
+    """
+
+    beta: float
+
+    def __init__(self, *, beta: float = 1) -> None:
+        """Check beta.
+
+        Args:
+            beta: more than 0.
+
+        Raises:
+            TypeError: beta is not a number.
+            InvalidOptionsError: beta is not positive.
+        """
+        validate_type("XFetch.beta", beta, int | float)
+        if beta <= 0:
+            msg = f"XFetch.beta is {beta!r}: more than 0, 1 as the paper says"
+            raise InvalidOptionsError(msg)
+        object.__setattr__(self, "beta", float(beta))
+
+
+@final
+@dataclass(frozen=True, slots=True, init=False)
+class Stampede:
+    """How the callers of a key share its loads, and when its loads come, so they do not all ask the source at once.
+
+    The options go from the nearest protection to the widest: the calls of one process, every
+    process, the time before a TTL ends, and the TTLs of many keys.
+
+    Attributes:
+        share_loads: concurrent calls of one key in this process share one lookup and one
+            load. They then get the same object: copy a result before you change it.
         lock_for: when positive, a missing key loads under a lock in the backend: one caller
             loads, the others wait and take its result. It is the longest the lock is held, in
             seconds, so a holder that dies frees it.
+        revalidate_early: when a fresh result reloads in the background, so a key read often never
+            goes stale: seconds before its TTL ends, or XFetch, which picks the moment from how
+            long the load took; 0 turns it off. A number must be shorter than a fixed ttl less
+            its jitter; a ttl from a function shorter than it reloads on every call.
         jitter: spreads TTLs randomly by up to this share, from 0 to less than 1, so entries
             stored together do not expire together: 0.1 means +-10%; the TTL of Negative too.
-        max_loads: how many loads of the function may run at once in this process; 0 means no
-            limit. A call over it waits for a slot; when a stale result can answer it, that result
-            answers at once instead, and the hooks hear an OverloadedError.
-        share_loads: concurrent calls of one key in this process share one lookup and one
-            load. They then get the same object: copy a result before you change it.
 
     Examples:
         >>> from pashe.options import Stampede
-        >>> Stampede(revalidate_before=10, jitter=0.1, lock_for=5)
-        Stampede(revalidate_before=10.0, revalidate_early=0.0, lock_for=5.0, jitter=0.1, max_loads=0, share_loads=True)
+        >>> Stampede(lock_for=5, revalidate_early=10, jitter=0.1)
+        Stampede(share_loads=True, lock_for=5.0, revalidate_early=10.0, jitter=0.1)
     """
 
-    revalidate_before: float
-    revalidate_early: float
-    lock_for: float
-    jitter: float
-    max_loads: int
     share_loads: bool
+    lock_for: float
+    revalidate_early: float | XFetch
+    jitter: float
 
-    def __init__(  # noqa: WPS213, WPS238 - each option checked where it is given
+    def __init__(
         self,
         *,
-        revalidate_before: Duration = 0,
-        revalidate_early: float = 0,
-        lock_for: Duration = 0,
-        jitter: float = 0,
-        max_loads: int = 0,
         share_loads: bool = True,
+        lock_for: Duration = 0,
+        revalidate_early: Duration | XFetch = 0,
+        jitter: float = 0,
     ) -> None:
         """Check the options and keep the durations in seconds.
 
         Args:
-            revalidate_before: seconds or a timedelta.
-            revalidate_early: 0 or more.
-            lock_for: seconds or a timedelta.
-            jitter: a share from 0 to less than 1.
-            max_loads: 0 or more.
             share_loads: whether concurrent calls of a key share one load.
+            lock_for: seconds or a timedelta.
+            revalidate_early: seconds or a timedelta, or XFetch.
+            jitter: a share from 0 to less than 1.
 
         Raises:
             TypeError: an option is not of the type its annotation names.
-            InvalidOptionsError: jitter is not from 0 to less than 1, revalidate_before, revalidate_early,
-                lock_for or max_loads is negative, or both revalidate_before and revalidate_early are on.
+            InvalidOptionsError: lock_for or revalidate_early is negative, or jitter is not from 0
+                to less than 1.
         """
-        validate_type("Stampede.jitter", jitter, int | float)
-        validate_type("Stampede.revalidate_early", revalidate_early, int | float)
-        if revalidate_early < 0:
-            msg = f"Stampede.revalidate_early is {revalidate_early!r}: 0 turns it off, 1 is XFetch as its paper says"
-            raise InvalidOptionsError(msg)
-        validate_type("Stampede.max_loads", max_loads, int)
         validate_type("Stampede.share_loads", share_loads, bool)
+        lock_for = parse_seconds("Stampede.lock_for", lock_for, "0 turns the lock off, more holds it that long")
+        if not isinstance(revalidate_early, XFetch):
+            revalidate_early = parse_seconds(
+                "Stampede.revalidate_early", revalidate_early, "0 turns it off, more reloads that long before the TTL"
+            )
+        validate_type("Stampede.jitter", jitter, int | float)
         if not 0 <= jitter < 1:
             msg = f"Stampede.jitter is {jitter!r}: a share from 0 to less than 1, such as 0.1 for +-10%"
             raise InvalidOptionsError(msg)
-        if max_loads < 0:
-            msg = f"Stampede.max_loads is {max_loads}: 0 means no limit, more is the limit"
-            raise InvalidOptionsError(msg)
 
-        revalidate_before = parse_seconds(
-            "Stampede.revalidate_before", revalidate_before, "0 turns it off, more reloads that long before the TTL"
-        )
-        lock_for = parse_seconds("Stampede.lock_for", lock_for, "0 turns the lock off, more holds it that long")
-        if revalidate_before and revalidate_early:
-            msg = (
-                f"Stampede.revalidate_before is {revalidate_before:g} and Stampede.revalidate_early is "
-                f"{revalidate_early:g}: each picks when a fresh result reloads, take one"
-            )
-            raise InvalidOptionsError(msg)
-        object.__setattr__(self, "revalidate_before", revalidate_before)
-        object.__setattr__(self, "revalidate_early", float(revalidate_early))
-        object.__setattr__(self, "lock_for", lock_for)
-        object.__setattr__(self, "jitter", float(jitter))
-        object.__setattr__(self, "max_loads", max_loads)
         object.__setattr__(self, "share_loads", share_loads)
+        object.__setattr__(self, "lock_for", lock_for)
+        object.__setattr__(self, "revalidate_early", revalidate_early)
+        object.__setattr__(self, "jitter", float(jitter))
+
+
+@final
+@dataclass(frozen=True, slots=True, init=False)
+class Load:
+    """How much a load may cost the source: how many run at once, and how long a call waits for one.
+
+    Attributes:
+        max_at_once: how many loads of the function may run at once in this process, for every
+            key; 0 means no limit. A call over it waits for a place; when a stale result can
+            answer it, that result answers at once instead, and the hooks hear an OverloadedError.
+        timeout: the longest a call waits for its load, in seconds, its wait for a place under
+            max_at_once counted; past it the load is cancelled and raises LoadTimeoutError, which
+            Stale.if_error may answer. 0 sets no limit. Cache refuses one: a def load cannot be
+            stopped in its thread.
+
+    Examples:
+        >>> from pashe.options import Load
+        >>> Load(max_at_once=10, timeout=2)
+        Load(max_at_once=10, timeout=2.0)
+    """
+
+    max_at_once: int
+    timeout: float
+
+    def __init__(self, *, max_at_once: int = 0, timeout: Duration = 0) -> None:
+        """Check the options and keep timeout in seconds.
+
+        Args:
+            max_at_once: 0 or more.
+            timeout: seconds or a timedelta, 0 or more.
+
+        Raises:
+            TypeError: an option is not of the type its annotation names.
+            InvalidOptionsError: max_at_once or timeout is negative.
+        """
+        validate_type("Load.max_at_once", max_at_once, int)
+        if max_at_once < 0:
+            msg = f"Load.max_at_once is {max_at_once}: 0 means no limit, more is the limit"
+            raise InvalidOptionsError(msg)
+        timeout = parse_seconds("Load.timeout", timeout, "0 is no limit, more cancels a load past it")
+
+        object.__setattr__(self, "max_at_once", max_at_once)
+        object.__setattr__(self, "timeout", timeout)
 
 
 @final

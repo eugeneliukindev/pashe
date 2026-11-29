@@ -102,7 +102,7 @@ async def check() -> None:
     await charge("1")  # type: ignore[arg-type]  # the arguments of the function, checked
     assert_type(locks.lock("order:1", ttl=10), AsyncLock)
     assert_type(await locks.try_lock("order:1", ttl=10), AsyncLock | None)
-    assert_type(await limiter.count("login:1", FixedWindow(calls=5, per=60)), RateLimitState | None)
+    assert_type(await limiter.count(FixedWindow(calls=5, per=60), "login:1"), RateLimitState | None)
 
 
 @cache(ttl=60)  # type: ignore[arg-type]  # the async cache refuses a sync function

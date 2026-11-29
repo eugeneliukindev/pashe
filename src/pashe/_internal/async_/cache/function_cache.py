@@ -29,6 +29,7 @@ class AsyncFunctionCache[R]:
         "_changes",
         "_entry_format",
         "_hooks",
+        "_key_prefix",
         "_load_limit",
         "_load_locks",
         "_policy",
@@ -48,13 +49,16 @@ class AsyncFunctionCache[R]:
         background: AsyncBackgroundTasks,
         reporter: CallReporter,
         hooks: Hook,
+        key_prefix: str,
     ) -> None:
+        """``key_prefix``: of the cache, which the keys of the errors it raises start with, as in the backend."""
         self._policy = policy
         self._storage = storage
         self._entry_format = entry_format
         self._load_locks = load_locks
         self._reporter = reporter
         self._hooks = hooks
+        self._key_prefix = key_prefix
 
         # the sets and deletes by hand in this process: a load that started before one stores
         # nothing, and is shared with no call after it
@@ -67,7 +71,7 @@ class AsyncFunctionCache[R]:
             revalidate_for=policy.stale.revalidate_for,
             hooks=hooks,
         )
-        self._load_limit = AsyncLoadLimit(policy.stampede.max_loads)
+        self._load_limit = AsyncLoadLimit(policy.load.max_at_once)
 
     async def get_or_load(
         self,
@@ -159,7 +163,7 @@ class AsyncFunctionCache[R]:
     ) -> R:
         self._reporter.report(key, tags, answer.status, load_seconds=answer.load_seconds, stale_at=answer.stale_at)
         if answer.status is CacheStatus.NOT_FOUND:
-            raise NotFoundError(key)  # kept by an earlier call, as Negative says
+            raise NotFoundError(self._key_prefix + key)  # kept by an earlier call, as Negative says
         return answer.result  # type: ignore[return-value]  # decoded as the return type
 
     async def _serve(self, call: Call, load: AsyncLoad[R]) -> Answer:
@@ -187,10 +191,20 @@ class AsyncFunctionCache[R]:
         *,
         has_stale_answer: bool,
     ) -> R:
-        """A stale result that can answer skips a full limit of loads."""
-        async with self._load_limit.slot(wait=not has_stale_answer):
+        """A stale result that can answer skips a full limit of loads; Load.timeout counts the wait for a place too."""
+        in_slot = functools.partial(self._load_in_place, call, load, wait=not has_stale_answer)
+        return await aload_within(self._policy.load.timeout, in_slot, self._key_prefix + call.key)
+
+    async def _load_in_place(
+        self,
+        call: Call,
+        load: AsyncLoad[R],
+        *,
+        wait: bool,
+    ) -> R:
+        async with self._load_limit.slot(wait=wait):
             with call.stopwatch:
-                return await aload_within(self._policy.load_timeout, load, call.key)
+                return await load()
 
     async def _load_and_store(
         self,
@@ -208,7 +222,7 @@ class AsyncFunctionCache[R]:
             await self._store_unless_changed(
                 call, lookup, self._entry_format.encode_not_found()
             )  # the answer of the calls after it
-            raise NotFoundError(call.key) from error
+            raise NotFoundError(self._key_prefix + call.key) from error
 
         stored = self._entry_format.encode_loaded(result, load_seconds=call.stopwatch.seconds, key=call.key)
         kept = await self._store_unless_changed(call, lookup, stored)

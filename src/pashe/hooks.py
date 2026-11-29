@@ -183,10 +183,10 @@ class StatsHook(Hook):
     @override
     def on_call(self, outcome: Outcome, /) -> None:
         with self._lock:
-            self._counts.setdefault(outcome.function, collections.Counter())[outcome.status] += 1
+            self._counts.setdefault(outcome.name, collections.Counter())[outcome.status] += 1
 
     def stats(self) -> dict[str, CallStats]:
-        """Return what was counted so far, by the name of each function, as Outcome.function names it.
+        """Return what was counted so far, by the name of each function, as Outcome.name names it.
 
         Returns:
             A copy: the counts after it do not change it.
@@ -229,8 +229,9 @@ class Outcome:
     """How one call of a cached function, or one key of a batch, was answered.
 
     Attributes:
-        function: the module and the qualified name of the cached function, such as
-            ``app.users.get_user``: a label for metrics, the same for every call of it.
+        name: the module and the qualified name of the cached function, such as
+            ``app.users.get_user``, or the name of cache.entries: a label for metrics, the same
+            for every call of it.
         key: the key of the call with the prefix of the cache, as the backend keeps it.
         status: how the call was answered.
         load_seconds: seconds the function ran for this call; 0 when it did not run.
@@ -256,11 +257,11 @@ class Outcome:
         ...     return user_id
         >>> get_user(1), get_user(1)
         (1, 1)
-        >>> [(outcome.function.rpartition(".")[2], outcome.key, outcome.status.value) for outcome in outcomes]
+        >>> [(outcome.name.rpartition(".")[2], outcome.key, outcome.status.value) for outcome in outcomes]
         [('get_user', 'app:user:1', 'miss'), ('get_user', 'app:user:1', 'hit')]
     """
 
-    function: str
+    name: str
     key: str
     status: CacheStatus
     load_seconds: float

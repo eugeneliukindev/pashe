@@ -18,6 +18,7 @@ import pytest
 import pashe
 from pashe import AsyncCache, AsyncRateLimiter, Cache, Locks, RateLimiter
 from pashe.backends import AsyncMemoryBackend, MemoryBackend, SQLiteBackend
+from pashe.buses import Backoff
 from pashe.compressors import Compressor, GzipCompressor
 from pashe.contrib.msgspec import MsgspecJsonCodec
 from pashe.errors import (
@@ -29,8 +30,7 @@ from pashe.errors import (
     ValueTooLargeError,
 )
 from pashe.hooks import CacheStatus, LoggingHook, Operation
-from pashe.invalidation import Backoff
-from pashe.options import Fallback, Invalidation, Negative, Stale, Stampede, Store
+from pashe.options import Fallback, Invalidation, Load, Negative, Stale, Stampede, Store, XFetch
 from pashe.ratelimit import SlidingWindow
 from tests.harness.helpers import (
     LOOP_BLOCK_SECONDS,
@@ -784,13 +784,13 @@ async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: C
 # Stampedes
 
 
-async def test_revalidate_before_reloads_a_fresh_result_in_its_last_seconds(
+async def test_revalidate_early_reloads_a_fresh_result_in_its_last_seconds(
     new_process_cache: NewCache, clock: Clock
 ) -> None:
     outcomes: list[Outcome] = []
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])
     source = Source()
-    options: dict[str, object] = {"ttl": 60, "stampede": Stampede(revalidate_before=10)}
+    options: dict[str, object] = {"ttl": 60, "stampede": Stampede(revalidate_early=10)}
     get_user = cached_function(cache, source, **options)
     await call(get_user, 1)
     source.version = 2
@@ -809,10 +809,11 @@ async def test_revalidate_before_reloads_a_fresh_result_in_its_last_seconds(
 
 
 @pytest.mark.parametrize(("beta", "reloads"), [(1e12, 1), (0, 0)], ids=["xfetch", "off"])
-async def test_revalidate_early_reloads_a_fresh_result_as_xfetch_says(side: Side, beta: float, reloads: int) -> None:
+async def test_xfetch_reloads_a_fresh_result_as_its_paper_says(side: Side, beta: float, reloads: int) -> None:
     cache = side.new_cache(side.memory())
     source = Source()
-    get_user = cached_function(cache, source, ttl=60, stampede=Stampede(revalidate_early=beta))
+    stampede = Stampede(revalidate_early=XFetch(beta=beta) if beta else 0)
+    get_user = cached_function(cache, source, ttl=60, stampede=stampede)
     await call(get_user, 1)  # a load of a few microseconds: a beta this large reloads at once
 
     user = await call(get_user, 1)
@@ -825,11 +826,11 @@ async def test_revalidate_early_reloads_a_fresh_result_as_xfetch_says(side: Side
 # A hard limit of a load
 
 
-async def test_a_load_past_its_load_timeout_is_cancelled() -> None:
+async def test_a_load_past_its_timeout_is_cancelled() -> None:
     cache = AsyncCache(AsyncMemoryBackend())
     cancelled = asyncio.Event()
 
-    @cache(ttl=60, load_timeout=0.01)
+    @cache(ttl=60, load=Load(timeout=0.01))
     async def get_user(user_id: int) -> int:
         try:
             await asyncio.sleep(10)
@@ -842,15 +843,15 @@ async def test_a_load_past_its_load_timeout_is_cancelled() -> None:
         await get_user(1)
 
     assert cancelled.is_set()
-    assert raised.value.load_timeout == 0.01
+    assert raised.value.timeout_seconds == 0.01
     await cache.aclose()
 
 
-async def test_a_load_past_its_load_timeout_answers_stale_if_error(clock: Clock) -> None:
+async def test_a_load_past_its_timeout_answers_stale_if_error(clock: Clock) -> None:
     cache = AsyncCache(AsyncMemoryBackend(), clock=clock)
     slow = False
 
-    @cache(ttl=60, load_timeout=0.01, stale=Stale(if_error=600))
+    @cache(ttl=60, stale=Stale(if_error=600), load=Load(timeout=0.01))
     async def get_user(user_id: int) -> int:
         if slow:
             await asyncio.sleep(10)
@@ -867,7 +868,7 @@ async def test_a_load_past_its_load_timeout_answers_stale_if_error(clock: Clock)
 async def test_a_timeout_error_of_the_load_itself_passes_as_it_is() -> None:
     cache = AsyncCache(AsyncMemoryBackend())
 
-    @cache(ttl=60, load_timeout=10)
+    @cache(ttl=60, load=Load(timeout=10))
     async def get_user(user_id: int) -> int:
         raise TimeoutError(user_id)
 
@@ -878,9 +879,43 @@ async def test_a_timeout_error_of_the_load_itself_passes_as_it_is() -> None:
     await cache.aclose()
 
 
-def test_a_sync_cache_refuses_a_load_timeout() -> None:
+async def test_a_timeout_counts_the_wait_for_a_place_too() -> None:
+    cache = AsyncCache(AsyncMemoryBackend())
+    release = asyncio.Event()
+
+    @cache(ttl=60, load=Load(max_at_once=1, timeout=0.05))
+    async def get_user(user_id: int) -> int:
+        await release.wait()
+        return user_id
+
+    holder = asyncio.create_task(get_user(1))  # holds the one place until released
+    await asyncio.sleep(0)
+    with pytest.raises(LoadTimeoutError):
+        await get_user(2)  # waits for the place past the timeout
+
+    release.set()
+    with pytest.raises(LoadTimeoutError):
+        await holder  # its own load ran past the timeout too
+    await cache.aclose()
+
+
+async def test_the_key_of_a_not_found_starts_with_the_prefix_of_the_cache(side: Side) -> None:
+    cache = side.new_cache(side.memory(), prefix="shop:")
+    source = Source()
+    source.error = UserNotFoundError()
+    get_user = cached_function(
+        cache, source, ttl=60, key="user:{user_id}", negative=Negative(on=(UserNotFoundError,), ttl=30)
+    )
+
+    with pytest.raises(NotFoundError) as raised:
+        await call(get_user, 1)
+
+    assert raised.value.key == "shop:user:1"
+
+
+def test_a_sync_cache_refuses_a_timeout_of_its_loads() -> None:
     with pytest.raises(InvalidOptionsError, match="cannot be stopped in its thread"):
-        Cache(MemoryBackend())(ttl=60, load_timeout=1)
+        Cache(MemoryBackend())(ttl=60, load=Load(timeout=1))
 
 
 @pytest.mark.no_leaks(threads=False, blocking_threshold=LOOP_BLOCK_SECONDS)
@@ -1069,12 +1104,12 @@ async def test_a_load_that_started_before_invalidate_is_neither_shared_nor_store
 
 
 @pytest.mark.parametrize("side", ["async"], indirect=True)
-async def test_max_loads_limits_the_loads_at_once(new_process_cache: NewCache) -> None:
+async def test_max_at_once_limits_the_loads_at_once(new_process_cache: NewCache) -> None:
     cache = new_process_cache()
     assert isinstance(cache, AsyncCache)
     running = peak = 0
 
-    @cache(ttl=60, stampede=Stampede(max_loads=1))
+    @cache(ttl=60, load=Load(max_at_once=1))
     async def get_user(user_id: int) -> int:
         nonlocal running, peak
         running += 1
@@ -1090,12 +1125,12 @@ async def test_max_loads_limits_the_loads_at_once(new_process_cache: NewCache) -
 
 
 async def test_a_function_that_calls_itself_loads_within_its_one_slot(side: Side) -> None:
-    stampede = Stampede(max_loads=1)
+    load = Load(max_at_once=1)
     depth: CachedFunction[[int], int] | AsyncCachedFunction[[int], int]
     if side is SYNC:
         sync_cache = Cache(MemoryBackend())
 
-        @sync_cache(ttl=60, stampede=stampede)
+        @sync_cache(ttl=60, load=load)
         def load_depth(node: int) -> int:
             return 0 if node == 0 else 1 + load_depth(node - 1)
 
@@ -1103,7 +1138,7 @@ async def test_a_function_that_calls_itself_loads_within_its_one_slot(side: Side
     else:
         async_cache = AsyncCache(AsyncMemoryBackend())
 
-        @async_cache(ttl=60, stampede=stampede)
+        @async_cache(ttl=60, load=load)
         async def aload_depth(node: int) -> int:
             return 0 if node == 0 else 1 + await aload_depth(node - 1)
 
@@ -1425,7 +1460,7 @@ async def test_tags_and_rate_limits_work_beside_a_compressor() -> None:
     await answer()
     await cache.invalidate_tags("answers")
     await answer()
-    state = await limiter.count("api", SlidingWindow.per_second(5))
+    state = await limiter.count(SlidingWindow.per_second(5), "api")
 
     assert loads == 2
     assert state is not None
@@ -1818,17 +1853,16 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: Stale(if_slow=600), r"Stale\.if_slow is 600 and Stale\.slow_after is 0"),
         (lambda: Stale(if_error=-1), r"Stale\.if_error is -1"),
         (lambda: Stale(if_error_on=(KeyError,)), r"Stale\.if_error_on names errors and Stale\.if_error is 0"),
-        (lambda: Stampede(revalidate_before=-1), r"Stampede\.revalidate_before is -1"),
         (lambda: Stampede(revalidate_early=-1), r"Stampede\.revalidate_early is -1"),
-        (lambda: Stampede(revalidate_before=10, revalidate_early=1), "take one"),
-        (lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(revalidate_early=1)), "revalidate_early"),
-        (lambda: Cache(MemoryBackend())(ttl=10, stampede=Stampede(revalidate_before=10)), "must be shorter"),
+        (lambda: XFetch(beta=0), r"XFetch\.beta is 0"),
+        (lambda: Cache(MemoryBackend())(ttl=10, stampede=Stampede(revalidate_early=10)), "must be shorter"),
         (
-            lambda: Cache(MemoryBackend())(ttl=60, stampede=Stampede(revalidate_before=40, jitter=0.5)),
+            lambda: Cache(MemoryBackend())(ttl=60, stampede=Stampede(revalidate_early=40, jitter=0.5)),
             "jitter counted",
         ),
         (lambda: Stampede(jitter=1.5), r"Stampede\.jitter is 1\.5"),
-        (lambda: Stampede(max_loads=-1), r"Stampede\.max_loads is -1"),
+        (lambda: Load(max_at_once=-1), r"Load\.max_at_once is -1"),
+        (lambda: Load(timeout=-1), r"Load\.timeout is -1"),
         (lambda: Negative(ttl=30), r"Negative\.on is empty"),
         (lambda: Negative(on=(ValueError,)), r"Negative\.ttl is 0"),
         (lambda: Store(slower_than=-1), r"Store\.slower_than is -1"),
@@ -1840,8 +1874,8 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: SQLiteBackend(":memory:", busy_timeout=-1), "busy_timeout is -1"),
         (lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(lock_for=5)), "lock_for"),
         (
-            lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(revalidate_before=5)),
-            "revalidate_before",
+            lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(revalidate_early=5)),
+            "revalidate_early",
         ),
     ],
 )

@@ -127,17 +127,17 @@ class Answer(NamedTuple):
 @final
 class CallReporter:
     # tells the hooks how every call of one cached function was answered
-    __slots__ = ("_clock", "_function_name", "_hooks", "_stale")
+    __slots__ = ("_clock", "_hooks", "_name", "_stale")
 
     def __init__(
         self,
-        function_name: str,
+        name: str,
         stale: Stale,
         *,
         hooks: Hook,
         clock: Callable[[], float],
     ) -> None:
-        self._function_name = function_name  # qualified
+        self._name = name  # qualified, of a function
         self._stale = stale
         self._hooks = hooks
         self._clock = clock
@@ -154,7 +154,7 @@ class CallReporter:
         """``tags``: as stored, with the own tags of pashe, which an Outcome leaves out."""
         left = None if stale_at is None else stale_at - self._clock()
         outcome = Outcome(
-            self._function_name,
+            self._name,
             key,
             status,
             load_seconds,

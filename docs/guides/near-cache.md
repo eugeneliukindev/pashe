@@ -171,13 +171,13 @@ listening again on its own.
 
 How long it waits before it listens again is
 [`reconnect`][pashe.contrib.redis.RedisPubSubBus(reconnect)], a
-[`Backoff`][pashe.invalidation.Backoff] from `pashe.invalidation`: 1 second at first, twice as long
+[`Backoff`][pashe.buses.Backoff] from `pashe.buses`: 1 second at first, twice as long
 after each failure in a row, up to 30 seconds. While it waits, the near cache hears nothing, so it
 reads Redis past its copies. A shorter wait gets it back sooner; a longer one spares a Redis that is
 down from every process at once.
 
 ```python
-from pashe.invalidation import Backoff
+from pashe.buses import Backoff
 
 bus = RedisPubSubBus(client, reconnect=Backoff(first=0.5, longest=10))
 ```
@@ -188,11 +188,11 @@ their copies within `local_ttl` at the latest.
 ## Writing your own bus
 
 Using another transport, such as NATS or Kafka? Subclass
-[`InvalidationBus`][pashe.invalidation.InvalidationBus], or `AsyncInvalidationBus`, from
-`pashe.invalidation`, and pass it as `bus=`. It reaches wherever your transport does.
+[`InvalidationBus`][pashe.buses.InvalidationBus], or `AsyncInvalidationBus`, from
+`pashe.buses`, and pass it as `bus=`. It reaches wherever your transport does.
 
-You write two methods. [`publish`][pashe.invalidation.InvalidationBus.publish] sends the keys that
-changed. [`subscribe`][pashe.invalidation.InvalidationBus.subscribe] is a generator of the keys
+You write two methods. [`publish`][pashe.buses.InvalidationBus.publish] sends the keys that
+changed. [`subscribe`][pashe.buses.InvalidationBus.subscribe] is a generator of the keys
 others changed: yield `None` whenever messages may have been lost, such as after a reconnect, and
 reconnect on your own. The near cache reads it in a task or a thread of its own, so an error of
 your bus, or of its hooks, never mixes with the other's. On the sync side, yield an empty list at

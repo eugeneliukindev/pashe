@@ -4,7 +4,7 @@ Decorate the endpoint itself with `@cache(...)`, under its route decorator. The 
 routes, validates and serializes, and the endpoint's body runs once per key and TTL.
 
 Add [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] from `pashe.asgi`, or from
-`pashe.wsgi`, with [`cacheability`][pashe.asgi.CacheHeadersMiddleware(cacheability)] set to
+`pashe.wsgi`, with [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] set to
 `"public"`. It uses the cached call's TTL to tell clients, proxies and CDNs how long the response
 stays fresh.
 
@@ -24,7 +24,7 @@ stays fresh.
 
 !!! warning "Public only when it's the same for every user"
 
-    `cacheability="public"` lets shared caches keep the response. If a response depends on who
+    `sharing=Sharing.PUBLIC` lets shared caches keep the response. If a response depends on who
     asks, leave the default `"private"`. Also put who asks into the key, or the endpoint gives
     everyone one user's result.
 

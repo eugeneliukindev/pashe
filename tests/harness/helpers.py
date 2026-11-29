@@ -33,11 +33,11 @@ from pashe.backends import (
     NearCacheBackend,
     SQLiteBackend,
 )
+from pashe.buses import InvalidationBus
 from pashe.codecs import JsonCodec
 from pashe.contrib.redis import AsyncRedisBackend, RedisBackend
 from pashe.errors import BackendError
 from pashe.hooks import Hook
-from pashe.invalidation import InvalidationBus
 from pashe.locks import AsyncLock, Lock
 from pashe.options import Stale
 

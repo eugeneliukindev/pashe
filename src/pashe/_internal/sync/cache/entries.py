@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.keys import OwnTag, parse_raw_key, parse_raw_tags
+from pashe._internal.keys import OwnTag, parse_entry_key, parse_entry_tags
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable
 
     from pashe._internal.sync.cache.function_cache import FunctionCache
+    from pashe.options import Tags
 
 
 @final
@@ -49,7 +50,7 @@ class Entries[R]:
         load: Callable[[], R],
         /,
         *,
-        tags: Sequence[str] = (),
+        tags: Tags = (),
     ) -> R:
         """Return the cached value of key, or call load and cache what it returns, as a cached function does.
 
@@ -65,9 +66,9 @@ class Entries[R]:
             NotFoundError: load raised one of Negative.on, now or when it was cached.
             InvalidOptionsError: key or a tag starts with ``"__"``, as those of the cache's own do.
         """
-        return self._function_cache.get_or_load(parse_raw_key(key), self._tags(tags), load)
+        return self._function_cache.get_or_load(parse_entry_key(key), self._tags(tags), load)
 
-    def get(self, key: str, /, *, tags: Sequence[str] = ()) -> R | None:
+    def get(self, key: str, /, *, tags: Tags = ()) -> R | None:
         """Return the fresh value of key, loading nothing; None if none is fresh.
 
         Args:
@@ -80,7 +81,7 @@ class Entries[R]:
         Raises:
             BackendError: the backend failed: there is no load to answer with.
         """
-        return self._function_cache.get(parse_raw_key(key), self._tags(tags))
+        return self._function_cache.get(parse_entry_key(key), self._tags(tags))
 
     def set(
         self,
@@ -88,7 +89,7 @@ class Entries[R]:
         value: R,
         /,
         *,
-        tags: Sequence[str] = (),
+        tags: Tags = (),
     ) -> None:
         """Store value under key, with the TTL of the entries.
 
@@ -100,7 +101,7 @@ class Entries[R]:
         Raises:
             BackendError: the backend failed, and nothing is stored.
         """
-        self._function_cache.set(parse_raw_key(key), self._tags(tags), value)
+        self._function_cache.set(parse_entry_key(key), self._tags(tags), value)
 
     def delete(self, key: str, /) -> bool:
         """Delete the value of key from the backend.
@@ -114,7 +115,7 @@ class Entries[R]:
         Raises:
             BackendError: the backend failed.
         """
-        return self._function_cache.delete(parse_raw_key(key))
+        return self._function_cache.delete(parse_entry_key(key))
 
     def invalidate_all(self) -> None:
         """Make every value of these entries a miss at once, whatever its key; no scan.
@@ -129,5 +130,5 @@ class Entries[R]:
         """Show the entries by their name."""
         return f"{type(self).__name__}({self._name!r})"
 
-    def _tags(self, tags: Sequence[str]) -> tuple[str, ...]:
-        return (*parse_raw_tags(tags), *self._own_tags)
+    def _tags(self, tags: Tags) -> tuple[str, ...]:
+        return (*parse_entry_tags(tags), *self._own_tags)

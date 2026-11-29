@@ -113,7 +113,7 @@ class rate_limit:  # noqa: N801 - a dependency is named as what it does, as Depe
         Raises:
             RateLimitedError: the request is over the limit.
         """
-        state = await self._limiter.count(self._key(request), self._limit, cost=self._cost, fail_open=self._fail_open)
+        state = await self._limiter.count(self._limit, self._key(request), cost=self._cost, fail_open=self._fail_open)
         if state is not None:
             response.headers.update(rate_limit_headers(state))
         return state

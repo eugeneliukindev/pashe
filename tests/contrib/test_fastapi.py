@@ -35,7 +35,7 @@ def _app(clock: Clock) -> FastAPI:  # noqa: C901 - one endpoint per case under t
 
     @app.exception_handler(RateLimitedError)
     async def rate_limited(_: Request, error: RateLimitedError) -> JSONResponse:  # as the web guide shows
-        retry_after = str(math.ceil(error.retry_after))
+        retry_after = str(math.ceil(error.retry_after_seconds))
         return JSONResponse({"detail": str(error)}, status_code=429, headers={"Retry-After": retry_after})
 
     @app.exception_handler(OverloadedError)

@@ -12,7 +12,7 @@ extra, is a dependency. It counts a route's requests with an
 `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. Over the limit, it raises
 [`RateLimitedError`][pashe.errors.RateLimitedError].
 [`OverloadedError`][pashe.errors.OverloadedError] comes from
-[`Stampede.max_loads`][pashe.options.Stampede(max_loads)].
+[`Load.max_at_once`][pashe.options.Load(max_at_once)].
 
 Answer both with your own handlers, in the error format your API already uses. Above, they're a
 `429` with `Retry-After`, and a `503`.

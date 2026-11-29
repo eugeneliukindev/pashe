@@ -28,7 +28,7 @@ from pashe.hooks import Failure, Hook
 class Metrics(Hook):
     @override
     def on_call(self, outcome: Outcome, /) -> None:
-        record_outcome(outcome)  # such as a counter by outcome.function and outcome.status
+        record_outcome(outcome)  # such as a counter by outcome.name and outcome.status
 
     @override
     def on_error(self, failure: Failure, /) -> None:

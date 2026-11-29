@@ -24,6 +24,7 @@ from pashe.backends import (
     NearCacheBackend,
     SQLiteBackend,
 )
+from pashe.buses import Backoff, InvalidationBus
 from pashe.contrib.redis import (
     AsyncRedisBackend,
     AsyncRedisPubSubBus,
@@ -33,7 +34,6 @@ from pashe.contrib.redis import (
 )
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
 from pashe.hooks import Hook, Operation
-from pashe.invalidation import Backoff, InvalidationBus
 from pashe.options import Fallback
 from tests.harness.helpers import MemoryBus, RecordingHook
 

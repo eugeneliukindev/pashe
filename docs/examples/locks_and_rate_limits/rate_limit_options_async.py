@@ -30,14 +30,14 @@ async def export(user_id: int) -> None: ...
 
 async def main() -> None:
     state = await limiter.count(
-        "login:ada@example.com",  # what the limit counts
         logins,  # the limit
+        "login:ada@example.com",  # what the limit counts
         cost=1,  # how many calls this one counts as
         fail_open=True,  # let calls through a failing backend
     )  # RateLimitedError over the limit
     if state is not None:  # None: the backend failed
         # what is left of the limit, for RateLimit headers
-        calls, left, resets_in = state.calls, state.remaining, state.reset_after
+        calls, left, resets_in = state.calls, state.remaining, state.reset_after_seconds
     await export(1)
 
 

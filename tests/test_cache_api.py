@@ -516,25 +516,25 @@ def test_a_lock_keeps_apart_from_a_cached_function_of_the_same_key() -> None:
 async def test_a_fixed_window_refuses_calls_over_it_for_its_ban(new_process_limiter: NewLimiter) -> None:
     limiter = new_process_limiter()
     limit = FixedWindow(calls=2, per=60, ban_for=120)
-    await call(limiter.count, "api", limit)
-    await call(limiter.count, "api", limit)
+    await call(limiter.count, limit, "api")
+    await call(limiter.count, limit, "api")
 
     with pytest.raises(RateLimitedError) as refused:
-        await call(limiter.count, "api", limit)
+        await call(limiter.count, limit, "api")
 
-    assert refused.value.retry_after == 120
+    assert refused.value.retry_after_seconds == 120
 
 
 async def test_a_sliding_window_refuses_calls_over_it(new_process_limiter: NewLimiter, clock: Clock) -> None:
     clock.now = 1000.0  # the start of a window of one second
     limiter = new_process_limiter(clock=clock)
     for _ in range(3):
-        await call(limiter.count, "api", SlidingWindow.per_second(3))
+        await call(limiter.count, SlidingWindow.per_second(3), "api")
 
     with pytest.raises(RateLimitedError) as refused:
-        await call(limiter.count, "api", SlidingWindow.per_second(3))
+        await call(limiter.count, SlidingWindow.per_second(3), "api")
 
-    assert 0 < refused.value.retry_after <= 2
+    assert 0 < refused.value.retry_after_seconds <= 2
 
 
 async def test_a_sliding_window_lets_calls_through_once_it_passed(
@@ -543,10 +543,10 @@ async def test_a_sliding_window_lets_calls_through_once_it_passed(
     clock.now = 1000.0  # the start of a window of one second
     limiter = new_process_limiter(clock=clock)
     for _ in range(3):
-        await call(limiter.count, "api", SlidingWindow.per_second(3))
+        await call(limiter.count, SlidingWindow.per_second(3), "api")
 
     clock.now += 2  # both windows are past
-    state = await call(limiter.count, "api", SlidingWindow.per_second(3))
+    state = await call(limiter.count, SlidingWindow.per_second(3), "api")
 
     assert state is not None
     assert state.remaining == 2
@@ -556,11 +556,11 @@ async def test_limits_on_one_key_count_apart(new_process_limiter: NewLimiter, cl
     clock.now = 1_000_000.0  # at the start of a window, so the last one does not weigh
     limiter = new_process_limiter(clock=clock)
     for _ in range(3):
-        await call(limiter.count, "ip:1", SlidingWindow(calls=100, per=60))
-        await call(limiter.count, "user:1", FixedWindow(calls=100, per=60))
+        await call(limiter.count, SlidingWindow(calls=100, per=60), "ip:1")
+        await call(limiter.count, FixedWindow(calls=100, per=60), "user:1")
 
-    sliding = await call(limiter.count, "ip:1", SlidingWindow(calls=5, per=60))
-    fixed = await call(limiter.count, "user:1", FixedWindow(calls=3, per=3600))
+    sliding = await call(limiter.count, SlidingWindow(calls=5, per=60), "ip:1")
+    fixed = await call(limiter.count, FixedWindow(calls=3, per=3600), "user:1")
 
     assert sliding is not None
     assert fixed is not None
@@ -571,31 +571,31 @@ async def test_the_state_of_a_sliding_window(new_process_limiter: NewLimiter, cl
     clock.now = 1_000_000.0  # at the start of a window, so the last one does not weigh
     limiter = new_process_limiter(clock=clock)
 
-    first = await call(limiter.count, "api", SlidingWindow.per_second(3))
-    second = await call(limiter.count, "api", SlidingWindow.per_second(3), cost=2)
+    first = await call(limiter.count, SlidingWindow.per_second(3), "api")
+    second = await call(limiter.count, SlidingWindow.per_second(3), "api", cost=2)
 
     assert first is not None
     assert second is not None
     assert (first.calls, first.remaining) == (3, 2)
     assert second.remaining == 0
-    assert 0 < second.reset_after <= 1
+    assert 0 < second.reset_after_seconds <= 1
 
 
 async def test_the_state_of_a_fixed_window(new_process_limiter: NewLimiter) -> None:
     limiter = new_process_limiter()
 
-    state = await call(limiter.count, "login", FixedWindow(calls=5, per=60), cost=3)
+    state = await call(limiter.count, FixedWindow(calls=5, per=60), "login", cost=3)
 
     assert state is not None
     assert state.remaining == 2
-    assert 59 < state.reset_after <= 60
+    assert 59 < state.reset_after_seconds <= 60
 
 
 async def test_a_cost_over_the_limit_is_refused(new_process_limiter: NewLimiter) -> None:
     limiter = new_process_limiter()
 
     with pytest.raises(InvalidOptionsError):
-        await call(limiter.count, "api", SlidingWindow.per_second(3), cost=4)
+        await call(limiter.count, SlidingWindow.per_second(3), "api", cost=4)
 
 
 class _CloseFails(MemoryBackend):
@@ -654,10 +654,10 @@ def test_a_call_over_the_limit_is_refused_when_taking_back_its_count_fails() -> 
     hook = RecordingHook()
     limiter = RateLimiter(_UndoFails(), hooks=[hook])
     limit = SlidingWindow(calls=1, per=60)
-    limiter.count("api", limit)
+    limiter.count(limit, "api")
 
     with pytest.raises(RateLimitedError):
-        limiter.count("api", limit)
+        limiter.count(limit, "api")
 
     assert [(failure.operation, type(failure.error)) for failure in hook.failures] == [
         (Operation.RATE_LIMIT_REFUSAL, BackendError)
@@ -678,10 +678,10 @@ def test_a_call_over_a_fixed_window_is_refused_when_starting_its_ban_fails() -> 
     hook = RecordingHook()
     limiter = RateLimiter(_BanFails(), hooks=[hook])
     limit = FixedWindow(calls=1, per=60, ban_for=600)
-    limiter.count("api", limit, fail_open=True)
+    limiter.count(limit, "api", fail_open=True)
 
     with pytest.raises(RateLimitedError):
-        limiter.count("api", limit, fail_open=True)
+        limiter.count(limit, "api", fail_open=True)
 
     assert [(failure.operation, type(failure.error)) for failure in hook.failures] == [
         (Operation.RATE_LIMIT_REFUSAL, BackendError)
@@ -692,7 +692,7 @@ def test_a_hook_of_on_call_and_on_error_alone_hears_rate_limits_and_near_reads()
     hook = RecordingHook()  # leaves on_rate_limit, on_near_read and on_near_flush as Hook has them
     limiter = RateLimiter(NearCacheBackend(MemoryBackend(), MemoryBackend(), hooks=[hook]), hooks=[hook])
 
-    state = limiter.count("ip", FixedWindow(calls=2, per=60, ban_for=60))
+    state = limiter.count(FixedWindow(calls=2, per=60, ban_for=60), "ip")
 
     assert state is not None
     assert state.remaining == 1

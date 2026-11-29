@@ -27,7 +27,7 @@ Called at the moment `1764000000`, `get_user(1)` stores 69 bytes under `shop:use
 | ---: | --- | --- | --- |
 | 1 | version | `4` | the entry's format; an entry with another version is a miss |
 | 8 | `stale_at` | `1764000300.0` | when the result stops being fresh: the moment of the call plus `ttl` |
-| 4 | `load_seconds` | `0.0` | how long the load took, a 32-bit float; `Stampede(revalidate_early=...)` reloads that much earlier |
+| 4 | `load_seconds` | `0.0` | how long the load took, a 32-bit float; `Stampede(revalidate_early=XFetch())` reloads that much earlier |
 | 1 | flags | `0` | bit 0: a "not found" kept by `Negative`; bit 1: the payload went through the compressor |
 | 8 | `type_fingerprint` | `0x9687dfb8c0ce3423` | a hash of the return type and its fields; when a deploy changes it, the entry is a miss |
 | 2 | tags | `3` | how many tag generations follow: of `users`, then of the function and of the cache |

@@ -6,7 +6,7 @@ from typing import TypedDict
 
 from pashe import AsyncCache
 from pashe.backends import AsyncSQLiteBackend
-from pashe.options import Negative, Stale, Stampede, Store
+from pashe.options import Load, Negative, Stale, Stampede, Store
 
 cache = AsyncCache(
     AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")
@@ -34,21 +34,23 @@ stale = Stale(
     revalidate_for=120,  # the longest a reload behind runs
 )
 stampede = Stampede(
-    revalidate_before=10,  # reload before the ttl ends
-    revalidate_early=0,  # or XFetch picks when, as 1
-    lock_for=5,  # one load in every process
-    jitter=0.1,  # spread every ttl by +-10%
-    max_loads=10,  # loads at once in this process
     share_loads=True,  # one load per key in this process
+    lock_for=5,  # one load in every process
+    revalidate_early=10,  # reload before the ttl ends; or XFetch()
+    jitter=0.1,  # spread every ttl by +-10%
 )
-negative = Negative(
-    on=(UserNotFoundError,),  # errors that mean not found
-    ttl=30,  # how long one is kept
+load = Load(
+    max_at_once=10,  # loads at once in this process
+    timeout=5,  # cancel a load past it, the wait counted
 )
 store = Store(
     when=worth_keeping,  # store only what it is true of
     slower_than=0,  # store only loads this slow
     max_bytes=None,  # store only payloads this small
+)
+negative = Negative(
+    on=(UserNotFoundError,),  # errors that mean not found
+    ttl=30,  # how long one is kept
 )
 
 
@@ -58,9 +60,9 @@ store = Store(
     tags=["users", "user:{user_id}"],  # what invalidate_tags drops it by
     stale=stale,  # when an old result answers
     stampede=stampede,  # how the loads of a key are shared
-    negative=negative,  # which errors are kept as answers
+    load=load,  # how much a load may cost the source
     store=store,  # which results are stored
-    load_timeout=5,  # cancel a load past it
+    negative=negative,  # which errors are kept as answers
 )
 async def get_user(user_id: int) -> User:
     return User(id=user_id, active=True)  # your query to the database

@@ -12,7 +12,7 @@ searches = SlidingWindow.per_minute(100)
 
 
 def search(user_id: int, query: str, *, exact: bool) -> list[str]:
-    limiter.count(f"user:{user_id}", searches, cost=5 if exact else 1)  # exact: five calls
+    limiter.count(searches, f"user:{user_id}", cost=5 if exact else 1)  # exact: five calls
     return [query]  # the search of yours
 
 

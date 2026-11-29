@@ -12,11 +12,19 @@ The groups of options of `@cache(...)` and of a cache. What `Cache(...)`, `@cach
 
 ::: pashe.options.Stampede
 
+::: pashe.options.XFetch
+
+::: pashe.options.Load
+
 ::: pashe.options.Negative
 
 ::: pashe.options.Store
 
 ::: pashe.options.Fallback
+
+::: pashe.options.Invalidation
+
+::: pashe.options.Tags
 
 ::: pashe.options.TTL
 
