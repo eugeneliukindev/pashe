@@ -109,7 +109,9 @@ class Cluster:
 
 def _join(nodes: list[redis.Redis], inside: list[Address]) -> None:
     for index, node in enumerate(nodes):
-        node.execute_command("CLUSTER ADDSLOTS", *range(index, _SLOTS, len(nodes)))  # type: ignore[no-untyped-call]
+        # one run of slots each: scattered ones make a reply to CLUSTER SLOTS that redis-py parses for a second
+        mine = range(index * _SLOTS // len(nodes), (index + 1) * _SLOTS // len(nodes))
+        node.execute_command("CLUSTER ADDSLOTS", *mine)  # type: ignore[no-untyped-call]
         node.execute_command("CLUSTER SET-CONFIG-EPOCH", index + 1)  # type: ignore[no-untyped-call]
     for address in inside[1:]:
         nodes[0].execute_command("CLUSTER MEET", *address)  # type: ignore[no-untyped-call]

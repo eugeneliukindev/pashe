@@ -1,6 +1,6 @@
 """Caches that stand for processes of their own over one store: memory, a Redis and a cluster.
 
-The few scenarios every part of a cache meets its store in: entries, tag counters, batches, locks and
+The few scenarios every part of a cache meets its store in: entries, versions of tags, batches, locks and
 counters of rate limits. On a cluster their keys fall on several nodes, so one call reads from more
 than one of them.
 """
@@ -112,7 +112,7 @@ async def test_a_compressed_result_answers_in_another_process(new_process_cache:
 
 async def test_an_invalidation_reaches_every_process(new_process_cache: NewCache) -> None:
     source = Source()
-    # counters on more than one node of a cluster
+    # versions on more than one node of a cluster
     tags = ["users", "user:{user_id}", "team:admins", "region:eu"]
     get_user = cached_function(new_process_cache(), source, ttl=60, key="user:{user_id}", tags=tags)
     await call(get_user, 1)
@@ -150,7 +150,6 @@ async def test_a_load_stores_nothing_over_an_invalidation_of_another_process(new
 
 
 async def test_every_invalidation_of_a_tag_takes_effect(new_process_cache: NewCache) -> None:
-    # A counter starts at a random 62-bit integer: past those a float, or Lua, keeps exactly.
     cache = new_process_cache()
     source = Source()
     get_user = cached_function(cache, source, ttl=60, tags=["users"])
