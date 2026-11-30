@@ -11,7 +11,7 @@ import pashe
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 from pashe.options import Stale, Stampede
-from tests.harness.helpers import close
+from tests.harness.helpers import close, keys_apart
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -35,6 +35,54 @@ async def test_a_load_stores_nothing_over_a_write_that_came_while_it_ran(write: 
 
     assert loaded == _LOADED
     assert await get_user.get(1) == (_WRITTEN if write == "set" else None)
+
+
+@pytest.mark.parametrize("write", ["set", "delete"])
+async def test_a_load_stores_nothing_over_a_write_of_a_batch_that_shares_its_key(write: str) -> None:
+    cache = AsyncCache(AsyncMemoryBackend())
+    get_user, started, go = await _loads_meanwhile(cache)
+
+    @cache.batch(ttl=60, key="user:{}")
+    async def get_users(user_ids: list[int]) -> dict[int, dict[str, int]]:
+        return {user_id: {"id": user_id, "version": 1} for user_id in user_ids}
+
+    loading = asyncio.create_task(get_user(1))
+    await started.wait()
+    await (get_users.set({1: _WRITTEN}) if write == "set" else get_users.delete([1]))
+    go.set()
+    await loading
+
+    # each reads its own results alone, by its own tags
+    if write == "set":
+        assert await get_users.get([1]) == {1: _WRITTEN}
+    assert await get_user.get(1) is None
+
+
+async def test_a_load_stores_nothing_over_a_write_of_values_that_share_its_key() -> None:
+    cache = AsyncCache(AsyncMemoryBackend())
+    get_user, started, go = await _loads_meanwhile(cache)
+    users = cache.values("user", dict[str, int], ttl=60)
+
+    loading = asyncio.create_task(get_user(1))
+    await started.wait()
+    await users.set("1", _WRITTEN)
+    go.set()
+    await loading
+
+    assert await users.get("1") == _WRITTEN
+
+
+async def test_a_load_is_stored_when_the_write_that_came_was_of_another_key() -> None:
+    get_user, started, go = await _loads_meanwhile(AsyncCache(AsyncMemoryBackend()))
+    user_id, other = keys_apart("user:{}")
+
+    loading = asyncio.create_task(get_user(user_id))
+    await started.wait()
+    await get_user.set(_WRITTEN, other)
+    go.set()
+    await loading
+
+    assert await get_user.get(user_id) == _LOADED
 
 
 async def test_a_load_stores_nothing_over_a_write_that_came_while_it_read() -> None:

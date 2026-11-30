@@ -75,6 +75,7 @@ class Cache:
     __slots__ = (
         "_backend",
         "_background",
+        "_changes",
         "_clock",
         "_codec",
         "_compressor",
@@ -162,6 +163,7 @@ class Cache:
 
         self._background = BackgroundTasks()
         self._storage = Storage(self._backend, fallback=self._fallback, hooks=self._hooks)
+        self._changes = Changes(self._storage, clock=self._clock)
         self._leases = Leases(self._backend, hooks=self._hooks)
 
     def __call__(
@@ -663,13 +665,12 @@ class Cache:
         entry_format = EntryFormat(policy, result_codec, hooks=self._hooks, key_prefix=self._backend.prefix)
         reporter = CallReporter(name, policy.stale, hooks=self._hooks, key_prefix=self._backend.prefix)
 
-        changes = Changes(self._storage, clock=self._clock)
-        cached_results = CachedResults(entry_format, storage=self._storage, changes=changes, clock=self._clock)
+        cached_results = CachedResults(entry_format, storage=self._storage, changes=self._changes, clock=self._clock)
         manual_results = ManualResults(
             entry_format,
             cached_results=cached_results,
             storage=self._storage,
-            changes=changes,
+            changes=self._changes,
             reporter=reporter,
             clock=self._clock,
         )

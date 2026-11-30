@@ -39,27 +39,27 @@ class EntryFormat[R]:
     def decode(
         self,
         stored: StoredEntry,
-        writes: int,
+        last_write: object,
         *,
         now: float,
     ) -> CachedResult[R]:
-        """What stored says of a call now. ``writes``: kept in what it returns, as given."""
+        """What stored says of a call now. ``last_write``: kept in what it returns, as given."""
         entry = stored.entry
         if entry is None or not self._result_codec.matches(entry):
-            return CachedResult(None, None, stored, writes)
+            return CachedResult(None, None, stored, last_write)
         if entry.not_found:
             not_found = NotFound(key=self._key_prefix + stored.key) if now < entry.stale_at else None
-            return CachedResult(not_found, None, stored, writes)
+            return CachedResult(not_found, None, stored, last_write)
 
         try:
             result = self._result_codec.decode(entry)
         except CodecError as error:
             self._hooks.on_error(Failure(Operation.DECODE, stored.key, error))
-            return CachedResult(None, None, stored, writes)
+            return CachedResult(None, None, stored, last_write)
 
         answer = self._policy.answer_for(result, entry, now, from_fallback=stored.from_fallback)
         stale = self._policy.stale_result(result, entry, now) if answer is None else None
-        return CachedResult(answer, stale, stored, writes)
+        return CachedResult(answer, stale, stored, last_write)
 
     def encode_loaded(
         self,

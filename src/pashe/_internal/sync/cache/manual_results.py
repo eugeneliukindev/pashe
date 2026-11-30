@@ -115,7 +115,7 @@ class ManualResults[R]:
             entry_key,
             new,
             now=now,
-            is_live=lambda stored: self._format.decode(stored, self._changes.writes, now=now).answer is not None,
+            is_live=lambda stored: self._format.decode(stored, None, now=now).answer is not None,
         )
 
     def touch(self, entry_key: EntryKey, *, ttl: float | None = None) -> bool:

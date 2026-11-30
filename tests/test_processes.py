@@ -8,7 +8,7 @@ than one of them.
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -123,6 +123,30 @@ async def test_an_invalidation_reaches_every_process(new_process_cache: NewCache
     await call(get_user, 2)
 
     assert source.calls == 3
+
+
+@pytest.mark.parametrize("side", ["async"], indirect=True)
+async def test_a_load_stores_nothing_over_an_invalidation_of_another_process(new_process_cache: NewCache) -> None:
+    started, go = asyncio.Event(), asyncio.Event()
+
+    async def load(user_id: int) -> int:
+        started.set()
+        await go.wait()
+        return user_id
+
+    options: dict[str, Any] = {"ttl": 60, "key": "user:{user_id}", "tags": ["users"]}
+    loads_here: Any = new_process_cache()(**options)(load)
+    elsewhere: Any = new_process_cache()
+    reads_elsewhere: Any = elsewhere(**options)(load)
+
+    loading = asyncio.create_task(loads_here(1))
+    await started.wait()
+    await elsewhere.invalidate_tags("users")
+    go.set()
+    await loading
+
+    assert await reads_elsewhere.get(1) is None
+    assert await loads_here.get(1) is None
 
 
 async def test_every_invalidation_of_a_tag_takes_effect(new_process_cache: NewCache) -> None:

@@ -73,6 +73,7 @@ class AsyncCache:
     __slots__ = (
         "_backend",
         "_background",
+        "_changes",
         "_clock",
         "_codec",
         "_compressor",
@@ -160,6 +161,7 @@ class AsyncCache:
 
         self._background = AsyncBackgroundTasks()
         self._storage = AsyncStorage(self._backend, fallback=self._fallback, hooks=self._hooks)
+        self._changes = AsyncChanges(self._storage, clock=self._clock)
         self._leases = AsyncLeases(self._backend, hooks=self._hooks)
 
     def __call__(
@@ -661,13 +663,14 @@ class AsyncCache:
         entry_format = EntryFormat(policy, result_codec, hooks=self._hooks, key_prefix=self._backend.prefix)
         reporter = CallReporter(name, policy.stale, hooks=self._hooks, key_prefix=self._backend.prefix)
 
-        changes = AsyncChanges(self._storage, clock=self._clock)
-        cached_results = AsyncCachedResults(entry_format, storage=self._storage, changes=changes, clock=self._clock)
+        cached_results = AsyncCachedResults(
+            entry_format, storage=self._storage, changes=self._changes, clock=self._clock
+        )
         manual_results = AsyncManualResults(
             entry_format,
             cached_results=cached_results,
             storage=self._storage,
-            changes=changes,
+            changes=self._changes,
             reporter=reporter,
             clock=self._clock,
         )

@@ -102,17 +102,20 @@ class FunctionCalls[R]:
         if in_no_cache():
             return self._load(call, self._cached_results.get_uncached(entry_key))
 
-        remembered = self._cached_results.changes.get_remembered(entry_key)
+        changes = self._cached_results.changes
+        remembers = changes.remembers
+        remembered = changes.get_remembered(entry_key) if remembers else None
         if remembered is not None:
             return remembered
 
-        state = self._cached_results.changes.state
+        state = changes.get_state(entry_key.key)
         if self._policy.stampede.share_loads:
             # a load that started before a write by hand or an invalidation is shared with no call after it
             answer = self._shared_loads.share((entry_key.key, state), self._serve, call)
         else:
             answer = self._serve(call)
-        self._cached_results.changes.remember(entry_key, answer, state=state)
+        if remembers:
+            changes.remember(entry_key, answer, state=state)
         return answer
 
     def _load(

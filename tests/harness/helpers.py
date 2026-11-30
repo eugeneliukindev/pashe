@@ -354,6 +354,15 @@ class Source:
         return {"id": user_id, "version": self.version}
 
 
+def keys_apart(template: str) -> tuple[int, int]:
+    """Return two numbers whose keys a cache tells apart as it watches for writes: its slots are few, and keys may share one."""
+    slots = 1024
+    other = next(
+        number for number in range(2, slots) if (hash(template.format(number)) - hash(template.format(1))) % slots
+    )
+    return 1, other
+
+
 @overload
 async def call[**P, R](
     function: Callable[P, Awaitable[R]],

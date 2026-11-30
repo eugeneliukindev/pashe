@@ -78,7 +78,7 @@ class CachedResult[R](NamedTuple):
     answer: Answer[R] | NotFound | None  # fresh, "not found", or stale while it refreshes
     stale: StaleResult[R] | None  # None when answer is set, when nothing is stored, or for a "not found"
     stored: StoredEntry  # what a load after it is set by
-    writes: int  # by hand, before the read: one more since, and a load after it is old
+    last_write: object  # of the key by hand, before the read: another one since, and a load after it is old
 
 
 @final

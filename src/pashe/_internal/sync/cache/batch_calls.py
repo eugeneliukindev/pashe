@@ -49,20 +49,12 @@ class BatchCalls[K: Hashable, R]:
         self._load_limit = LoadLimit(policy.load)
 
     def get_or_load(self, entry_keys: Mapping[K, EntryKey], load: BatchFunction[K, R]) -> dict[K, R]:
-        state = self._cached_results.changes.state
-        answers, missing = self._get(entry_keys)
-        for answered in answers:
-            self._reporter.report(entry_keys[answered], answers[answered])
-
-        if missing:
-            stopwatch = Stopwatch()
-            loaded = self._load(missing, load, stopwatch)
-            for missed in missing:
-                self._reporter.report(entry_keys[missed], loaded.get(missed, Miss(load_seconds=stopwatch.seconds)))
-            answers.update(loaded)
-
-        for to_remember, answer in answers.items():
-            self._cached_results.changes.remember(entry_keys[to_remember], answer, state=state)
+        changes = self._cached_results.changes
+        remembers = changes.remembers
+        states = {item: changes.get_state(entry_key.key) for item, entry_key in entry_keys.items() if remembers}
+        answers = self._answer(entry_keys, load)
+        for answered in answers.keys() & states.keys():
+            changes.remember(entry_keys[answered], answers[answered], state=states[answered])
         return {item: answers[item].result for item in entry_keys if item in answers}
 
     def refresh(self, entry_keys: Mapping[K, EntryKey], load: BatchFunction[K, R]) -> dict[K, R]:
@@ -82,23 +74,39 @@ class BatchCalls[K: Hashable, R]:
         )
         return {item: loaded[item] for item in entry_keys if item in loaded}
 
+    def _answer(self, entry_keys: Mapping[K, EntryKey], load: BatchFunction[K, R]) -> _Answers[K, R]:
+        """The answers of the items that have one, reported: cached, or loaded in one call."""
+        answers, missing = self._get(entry_keys)
+        for answered in answers:
+            self._reporter.report(entry_keys[answered], answers[answered])
+        if not missing:
+            return answers
+
+        stopwatch = Stopwatch()
+        loaded = self._load(missing, load, stopwatch)
+        for missed in missing:
+            self._reporter.report(entry_keys[missed], loaded.get(missed, Miss(load_seconds=stopwatch.seconds)))
+        return answers | loaded
+
     def _get(self, entry_keys: Mapping[K, EntryKey]) -> tuple[_Answers[K, R], _Cached[K, R]]:
         """The answers of the items that have one, and what the others have instead, such as a stale result."""
-        remembered = {
-            item: self._cached_results.changes.get_remembered(entry_key) for item, entry_key in entry_keys.items()
-        }
-        answers = {item: answer for item, answer in remembered.items() if isinstance(answer, Answer)}
-        asked = {item: entry_key for item, entry_key in entry_keys.items() if item not in answers}
+        answers: dict[K, Answer[R]] = {}
+        if self._cached_results.changes.remembers:
+            for item, entry_key in entry_keys.items():
+                remembered = self._cached_results.changes.get_remembered(entry_key)
+                if isinstance(remembered, Answer):
+                    answers[item] = remembered
+        asked = {unknown: entry_keys[unknown] for unknown in entry_keys if unknown not in answers}
         if not asked:
             return answers, {}
 
         missing: dict[K, CachedResult[R]] = {}
         every = self._cached_results.get_many(list(asked.values()), on_error=OnError.IGNORE)
-        for item, cached in zip(asked, every, strict=True):
+        for asked_item, cached in zip(asked, every, strict=True):
             if isinstance(cached.answer, Answer):
-                answers[item] = cached.answer
+                answers[asked_item] = cached.answer
             else:
-                missing[item] = cached
+                missing[asked_item] = cached
         return answers, missing
 
     def _load(

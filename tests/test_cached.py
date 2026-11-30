@@ -45,6 +45,7 @@ from tests.harness.helpers import (
     call,
     close,
     json_codecs,
+    keys_apart,
 )
 
 if TYPE_CHECKING:
@@ -1671,6 +1672,7 @@ async def test_a_batch_loads_every_item_in_no_cache(new_process_cache: NewCache)
 async def test_a_batch_does_not_keep_what_it_loaded_while_an_item_was_deleted(side: Side) -> None:
     cache = side.new_cache()
     asked: list[list[int]] = []
+    deleted, other = keys_apart("item:{}")
     get_items: Any = None
 
     def load(ids: list[int]) -> dict[int, int]:
@@ -1679,23 +1681,23 @@ async def test_a_batch_does_not_keep_what_it_loaded_while_an_item_was_deleted(si
 
     async def aload(ids: list[int]) -> dict[int, int]:
         if not asked:
-            await get_items.delete([1])
+            await get_items.delete([deleted])
         return load(ids)
 
     def load_while_deleted(ids: list[int]) -> dict[int, int]:
         if not asked:
-            get_items.delete([1])
+            get_items.delete([deleted])
         return load(ids)
 
     batch: Any = cache.batch(ttl=60, key="item:{}")
     get_items = batch(aload if side.is_async else load_while_deleted)
 
-    first = await call(get_items, [1, 2])
-    await call(get_items, [1, 2])
-    await call(get_items, [1, 2])
+    first = await call(get_items, [deleted, other])
+    await call(get_items, [deleted, other])
+    await call(get_items, [deleted, other])
 
-    assert first == {1: 10, 2: 20}
-    assert asked == [[1, 2], [1, 2]]
+    assert first == {deleted: deleted * 10, other: other * 10}
+    assert asked == [[deleted, other], [deleted]]
 
 
 async def test_a_batch_loads_only_the_missing_items(new_process_cache: NewCache) -> None:
