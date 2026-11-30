@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import enum
 import functools
 from typing import TYPE_CHECKING, final
 
@@ -39,18 +40,15 @@ class AsyncRevalidation[R]:
 
     async def start(self, key: str, load: AsyncLoadAndKeep[R]) -> None:
         """Revalidate in the background, unless another call does already; the call answers at once."""
-        # held as long as a load in the background may take, not the window: a slow load still stores
-        try:
-            lease = await self._load_locks.try_take_revalidation(key, self._revalidate_for)
-        except BackendError as error:
-            self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, key, error))
-            return
-        if lease is None:
+        lease = await self._take(key)
+        if isinstance(lease, _NotTaken):
             return
 
-        task = self._background.add_task(self._load, key, load, lease=lease, timeout_seconds=self._revalidate_for)
+        task = self._background.add_task(self._run, load, lease, timeout_seconds=self._revalidate_for)
         if task is None:
             await lease.release()
+        else:
+            self._leave(key, task)
 
     async def wait_at_most_slow_after(
         self,
@@ -65,28 +63,15 @@ class AsyncRevalidation[R]:
         answers. A slower load goes on in the background. ``within``: the load when there is no
         background to run apart in.
         """
-        lease: AsyncLease | None
-        try:
-            lease = await self._load_locks.try_take_revalidation(key, self._revalidate_for)
-        except BackendError as error:
-            self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, key, error))
-            lease = None
-        else:
-            if lease is None:
-                return None
+        taken = await self._take(key)
+        if taken is _NotTaken.BUSY:
+            return None
+        # with no lock to take, the call still needs its load
+        lease = None if isinstance(taken, _NotTaken) else taken
 
-        answered = asyncio.Event()
-        task = self._background.add_task(
-            self._load,
-            key,
-            apart,
-            lease=lease,
-            timeout_seconds=self._revalidate_for,
-            answered=answered,
-        )
-
+        task = self._background.add_task(self._run, apart, lease, timeout_seconds=self._revalidate_for)
         if task is None:
-            return await self._load(key, within, lease=lease, timeout_seconds=None, answered=answered)
+            return await self._run(within, lease, timeout_seconds=None)
 
         read = False
         try:
@@ -94,34 +79,38 @@ class AsyncRevalidation[R]:
             read = task.done()
         finally:
             if not read:
-                answered.set()
-                # a load that fails as the caller stops waiting may raise into the task: nobody reads it there
-                task.add_done_callback(functools.partial(self._report_unread, key))
+                self._leave(key, task)
         return task.result() if read else None
 
-    async def _load(
+    async def _take(self, key: str) -> AsyncLease | _NotTaken:
+        """The lock of the revalidation of key: held as long as a load apart may take, so a slow load still stores."""
+        try:
+            lease = await self._load_locks.try_take_revalidation(key, self._revalidate_for)
+        except BackendError as error:
+            self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, key, error))
+            return _NotTaken.UNAVAILABLE
+        return _NotTaken.BUSY if lease is None else lease
+
+    async def _run(
         self,
-        key: str,
         load: AsyncLoadAndKeep[R],
-        *,
         lease: AsyncLease | None,
+        *,
         timeout_seconds: float | None,
-        answered: asyncio.Event | None = None,
-    ) -> Answer[R] | None:
+    ) -> Answer[R]:
         try:
             # A background load must not outlive its lock; a thread cannot be interrupted, so the sync side waits.
             async with asyncio.timeout(timeout_seconds):
                 return await load()
-        except Exception as error:
-            if answered is not None and not answered.is_set():
-                raise
-            self._hooks.on_error(Failure(Operation.REVALIDATION, key, error))
-            return None
         finally:
             if lease is not None:
                 await lease.release()
 
-    def _report_unread(self, key: str, task: asyncio.Task[Answer[R] | None]) -> None:
+    def _leave(self, key: str, task: asyncio.Task[Answer[R]]) -> None:
+        """Let task go on with nobody to wait for it: the hooks hear of its error, which no call gets."""
+        task.add_done_callback(functools.partial(self._report_unread, key))
+
+    def _report_unread(self, key: str, task: asyncio.Task[Answer[R]]) -> None:
         if task.cancelled():
             return
         error = task.exception()
@@ -130,3 +119,10 @@ class AsyncRevalidation[R]:
 
 
 type AsyncLoadAndKeep[R] = Callable[[], Awaitable[Answer[R]]]
+
+
+@final
+class _NotTaken(enum.Enum):
+    # why the lock of a revalidation is not held; UNAVAILABLE: the backend failed
+    BUSY = enum.auto()
+    UNAVAILABLE = enum.auto()
