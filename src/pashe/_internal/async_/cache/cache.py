@@ -16,7 +16,7 @@ from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
 from pashe._internal.async_.cache.loads import AsyncBackgroundTasks
 from pashe._internal.async_.cache.storage import AsyncStorage
 from pashe._internal.async_.cache.values import AsyncValues
-from pashe._internal.async_.locks.locking import AsyncLoadLocks
+from pashe._internal.async_.locks.leases import AsyncLeases
 from pashe._internal.async_.side import acheck_load_timeout, validate_async
 from pashe._internal.cache.answer import CallReporter
 from pashe._internal.cache.context import forget_every_answer
@@ -75,7 +75,7 @@ class AsyncCache:
         "_fallback",
         "_hooks",
         "_key_format",
-        "_load_locks",
+        "_leases",
         "_storage",
     )
 
@@ -156,7 +156,7 @@ class AsyncCache:
 
         self._background = AsyncBackgroundTasks()
         self._storage = AsyncStorage(self._backend, fallback=self._fallback, hooks=self._hooks)
-        self._load_locks = AsyncLoadLocks(self._backend, hooks=self._hooks)
+        self._leases = AsyncLeases(self._backend, hooks=self._hooks)
 
     def __call__(
         self,
@@ -652,7 +652,7 @@ class AsyncCache:
         return AsyncFunctionCache(
             policy,
             entries=self._entries(policy, value_type),
-            load_locks=self._load_locks,
+            leases=self._leases,
             background=self._background,
             reporter=self._reporter(name, policy),
             hooks=self._hooks,

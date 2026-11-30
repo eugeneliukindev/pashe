@@ -218,7 +218,6 @@ per-file-ignores = [
     "src/pashe/_internal/sync/backends/memcached/connections.py: WPS231",
     "src/pashe/errors.py: WPS202",
     "src/pashe/_internal/checks.py: WPS202",
-    "src/pashe/_internal/async_/cache/values.py: WPS204",
     "src/pashe/options.py: WPS204",
     "src/pashe/_internal/sqlite.py: WPS201",
     "src/pashe/_internal/web/headers.py: WPS202",
@@ -536,7 +535,7 @@ ruff_format = true
 "src/pashe/_internal/async_/limiter.py" = "src/pashe/_internal/sync/limiter.py"
 "src/pashe/_internal/async_/cache/function_cache.py" = "src/pashe/_internal/sync/cache/function_cache.py"
 "src/pashe/_internal/async_/cache/revalidation.py" = "src/pashe/_internal/sync/cache/revalidation.py"
-"src/pashe/_internal/async_/locks/locking.py" = "src/pashe/_internal/sync/locks/locking.py"
+"src/pashe/_internal/async_/locks/leases.py" = "src/pashe/_internal/sync/locks/leases.py"
 "src/pashe/_internal/async_/locks/locks.py" = "src/pashe/_internal/sync/locks/locks.py"
 "src/pashe/_internal/async_/backends/memory.py" = "src/pashe/_internal/sync/backends/memory.py"
 "src/pashe/_internal/async_/backends/near/__init__.py" = "src/pashe/_internal/sync/backends/near/__init__.py"
@@ -568,13 +567,9 @@ AsyncEntries = "Entries"
 AsyncStorage = "Storage"
 "pashe._internal.async_.cache.storage.AsyncStorage" = "pashe._internal.sync.cache.storage.Storage"
 AsyncLease = "Lease"
-"pashe._internal.async_.locks.locking.AsyncLease" = "pashe._internal.sync.locks.locking.Lease"
+"pashe._internal.async_.locks.leases.AsyncLease" = "pashe._internal.sync.locks.leases.Lease"
 adisconnect_cluster_pools = "disconnect_cluster_pools"
 "pashe._internal.redis.clients.adisconnect_cluster_pools" = "pashe._internal.redis.clients.disconnect_cluster_pools"
-atake = "take"
-"pashe._internal.async_.locks.locking.atake" = "pashe._internal.sync.locks.locking.take"
-atry_take = "try_take"
-"pashe._internal.async_.locks.locking.atry_take" = "pashe._internal.sync.locks.locking.try_take"
 AsyncFallbackStore = "FallbackStore"
 "pashe._internal.async_.cache.fallback_store.AsyncFallbackStore" = "pashe._internal.sync.cache.fallback_store.FallbackStore"
 AsyncTagCounters = "TagCounters"
@@ -591,12 +586,12 @@ asharded_changes = "sharded_changes"
 "pashe._internal.async_.backends.redis.listeners.asharded_changes" = "pashe._internal.sync.backends.redis.listeners.sharded_changes"
 AsyncFollower = "Follower"
 "pashe._internal.async_.backends.near.follower.AsyncFollower" = "pashe._internal.sync.backends.near.follower.Follower"
-AsyncLoadLocks = "LoadLocks"
+AsyncLeases = "Leases"
 AsyncLocks = "Locks"
 "pashe._internal.async_.locks.locks.AsyncLocks" = "pashe._internal.sync.locks.locks.Locks"
 AsyncDecorator = "Decorator"
 "pashe._internal.async_.side.AsyncDecorator" = "pashe._internal.sync.side.Decorator"
-"pashe._internal.async_.locks.locking.AsyncLoadLocks" = "pashe._internal.sync.locks.locking.LoadLocks"
+"pashe._internal.async_.locks.leases.AsyncLeases" = "pashe._internal.sync.locks.leases.Leases"
 AsyncBackgroundTasks = "BackgroundTasks"
 "pashe._internal.async_.cache.loads.AsyncBackgroundTasks" = "pashe._internal.sync.cache.loads.BackgroundTasks"
 AsyncSharedLoads = "SharedLoads"

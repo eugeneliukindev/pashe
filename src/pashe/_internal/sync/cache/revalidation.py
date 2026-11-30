@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
     from pashe._internal.cache.answer import Answer
     from pashe._internal.sync.cache.loads import BackgroundTasks
-    from pashe._internal.sync.locks.locking import Lease, LoadLocks
+    from pashe._internal.sync.locks.leases import Lease, Leases
     from pashe.hooks import Hook
 
 
@@ -24,18 +24,18 @@ if TYPE_CHECKING:
 class Revalidation[R]:
     # The loads of an entry that run apart from the call it answers: one per key across processes,
     # under a lock in the backend, in the background tasks of the cache.
-    __slots__ = ("_background", "_hooks", "_load_locks", "_revalidate_for", "_slow_after")
+    __slots__ = ("_background", "_hooks", "_leases", "_revalidate_for", "_slow_after")
 
     def __init__(
         self,
         *,
-        load_locks: LoadLocks,
+        leases: Leases,
         background: BackgroundTasks,
         slow_after: float,
         revalidate_for: float,
         hooks: Hook,
     ) -> None:
-        self._load_locks = load_locks
+        self._leases = leases
         self._background = background
         self._slow_after = slow_after
         self._revalidate_for = revalidate_for
@@ -88,7 +88,7 @@ class Revalidation[R]:
     def _take(self, key: str) -> Lease | _NotTaken:
         """The lock of the revalidation of key: held as long as a load apart may take, so a slow load still stores."""
         try:
-            lease = self._load_locks.try_take_revalidation(key, self._revalidate_for)
+            lease = self._leases.try_take_revalidation(key, self._revalidate_for)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, key, error))
             return _NotTaken.UNAVAILABLE

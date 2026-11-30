@@ -27,7 +27,7 @@ from pashe._internal.sync.cache.function_cache import FunctionCache
 from pashe._internal.sync.cache.loads import BackgroundTasks
 from pashe._internal.sync.cache.storage import Storage
 from pashe._internal.sync.cache.values import Values
-from pashe._internal.sync.locks.locking import LoadLocks
+from pashe._internal.sync.locks.leases import Leases
 from pashe._internal.sync.side import check_load_timeout, validate_sync
 from pashe.codecs import Codec, JsonCodec
 from pashe.compressors import Compressor, NoOpCompressor
@@ -77,7 +77,7 @@ class Cache:
         "_fallback",
         "_hooks",
         "_key_format",
-        "_load_locks",
+        "_leases",
         "_storage",
     )
 
@@ -158,7 +158,7 @@ class Cache:
 
         self._background = BackgroundTasks()
         self._storage = Storage(self._backend, fallback=self._fallback, hooks=self._hooks)
-        self._load_locks = LoadLocks(self._backend, hooks=self._hooks)
+        self._leases = Leases(self._backend, hooks=self._hooks)
 
     def __call__(
         self,
@@ -654,7 +654,7 @@ class Cache:
         return FunctionCache(
             policy,
             entries=self._entries(policy, value_type),
-            load_locks=self._load_locks,
+            leases=self._leases,
             background=self._background,
             reporter=self._reporter(name, policy),
             hooks=self._hooks,

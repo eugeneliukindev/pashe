@@ -6,7 +6,6 @@ from pashe._internal.checks import parse_int, parse_positive_seconds, parse_time
 
 if TYPE_CHECKING:
     from pashe.errors import LockLostError
-    from pashe.hooks import Hook
 
 _EXTENDS_PER_TTL: Final = 3  # a held lock is extended this many times within one ttl
 
@@ -14,7 +13,7 @@ _EXTENDS_PER_TTL: Final = 3  # a held lock is extended this many times within on
 class BaseLock:
     """What both locks share: the key, the ttl, the slots in the backend and what a lost lock raises."""
 
-    __slots__ = ("_hooks", "_key", "_lost", "_slots", "_timeout", "_ttl")
+    __slots__ = ("_key", "_lost", "_slots", "_timeout", "_ttl")
 
     def __init__(
         self,
@@ -23,14 +22,12 @@ class BaseLock:
         ttl: float,
         timeout: float | None,
         max_holders: int,
-        hooks: Hook,
     ) -> None:
         """``ttl`` and timeout in seconds, as parse_lock_ttl and parse_lock_timeout gave them."""
         self._key = key
         self._ttl = ttl
         self._timeout = timeout
         self._slots = lock_slots(key, max_holders)
-        self._hooks = hooks
 
         self._lost: LockLostError | None = None
 

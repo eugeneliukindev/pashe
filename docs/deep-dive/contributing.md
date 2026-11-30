@@ -59,7 +59,7 @@ In `async_`:
 - every import is absolute and names the object, such as
   `from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend`;
 - an async name differs from its sync twin, the way the public `AsyncCache` and `Cache` do:
-  `AsyncPrefixedBackend` and `PrefixedBackend`, `atry_take` and `try_take`, `AsyncSharedLoads`
+  `AsyncPrefixedBackend` and `PrefixedBackend`, `ashield` and `shield`, `AsyncSharedLoads`
   and `SharedLoads`. List it in `[tool.unasyncd.add_replacements]` in `pyproject.toml`, both bare
   and by its full name.
 

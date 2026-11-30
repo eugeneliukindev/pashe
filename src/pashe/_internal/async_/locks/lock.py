@@ -3,16 +3,13 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING, Self, final
 
-from pashe._internal.async_.locks.locking import atake
 from pashe._internal.locks.lock import BaseLock
 from pashe.errors import BackendError, LockLoss, LockLostError, LockTimeoutError
 
 if TYPE_CHECKING:
     from types import TracebackType
 
-    from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
-    from pashe._internal.async_.locks.locking import AsyncLease
-    from pashe.hooks import Hook
+    from pashe._internal.async_.locks.leases import AsyncLease, AsyncLeases
 
 
 @final
@@ -34,33 +31,31 @@ class AsyncLock(BaseLock):
         'report'
     """
 
-    __slots__ = ("_backend", "_cancelled", "_exiting", "_extender", "_lease", "_task")
+    __slots__ = ("_cancelled", "_exiting", "_extender", "_lease", "_leases", "_task")
 
     def __init__(
         self,
-        backend: AsyncPrefixedBackend,
+        leases: AsyncLeases,
         *,
         key: str,
         ttl: float,
         timeout: float | None = None,
         max_holders: int = 1,
         lease: AsyncLease | None = None,
-        hooks: Hook,
     ) -> None:
         """Made by the lock methods of Locks and AsyncLocks, not by hand.
 
         Args:
-            backend: the backend of the locks, seen through their prefix.
+            leases: takes the slots of the lock in the backend of the locks.
             key: the name of the lock.
             ttl: how long the lock lives without an extension, in seconds, more than 0.
             timeout: the most entering waits, in seconds, 0 or more; None waits as long as it takes.
             max_holders: how many may hold the lock at once, 1 or more.
             lease: the slot try_lock already took; None takes one on entering.
-            hooks: the hooks of the locks: a failed release of the lock goes to their on_error.
         """
-        super().__init__(key=key, ttl=ttl, timeout=timeout, max_holders=max_holders, hooks=hooks)
+        super().__init__(key=key, ttl=ttl, timeout=timeout, max_holders=max_holders)
 
-        self._backend = backend
+        self._leases = leases
         self._lease = lease
 
         self._task: asyncio.Task[object] | None = None
@@ -83,9 +78,7 @@ class AsyncLock(BaseLock):
             raise RuntimeError(msg)
 
         if self._lease is None:
-            self._lease = await atake(
-                self._backend, self._slots, self._ttl, timeout=self._timeout, key=self._key, hooks=self._hooks
-            )
+            self._lease = await self._leases.take(self._slots, self._ttl, timeout=self._timeout, key=self._key)
             if self._lease is None:
                 raise LockTimeoutError(self._key, self._timeout)
 

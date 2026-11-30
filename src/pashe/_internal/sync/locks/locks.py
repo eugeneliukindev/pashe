@@ -13,8 +13,8 @@ from pashe._internal.layout import KeyPrefix
 from pashe._internal.locks.lock import lock_slots, parse_lock_max_holders, parse_lock_timeout, parse_lock_ttl
 from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.prefixed import PrefixedBackend
+from pashe._internal.sync.locks.leases import Leases
 from pashe._internal.sync.locks.lock import Lock
-from pashe._internal.sync.locks.locking import try_take
 from pashe._internal.sync.side import validate_sync
 from pashe.errors import OneProcessWarning
 
@@ -41,7 +41,7 @@ class Locks:
         ...     pass
     """
 
-    __slots__ = ("_backend", "_hooks", "_key_format", "_prefix")
+    __slots__ = ("_backend", "_key_format", "_leases", "_prefix")
 
     def __init__(
         self,
@@ -73,9 +73,9 @@ class Locks:
             )
             warnings.warn(msg, OneProcessWarning, stacklevel=2)
 
-        self._backend = PrefixedBackend(backend, prefix + KeyPrefix.LOCK)
+        self._backend = backend
+        self._leases = Leases(PrefixedBackend(backend, prefix + KeyPrefix.LOCK), hooks=Hooks(hooks))
         self._prefix = prefix
-        self._hooks = Hooks(hooks)
         self._key_format = KeyFormat(key_secret, owner=type(self).__name__)
 
     def lock(
@@ -121,12 +121,11 @@ class Locks:
         """
         validate_type("key", key, str)
         return Lock(
-            self._backend,
+            self._leases,
             key=key,
             ttl=parse_lock_ttl(ttl),
             timeout=parse_lock_timeout(timeout),
             max_holders=parse_lock_max_holders(max_holders),
-            hooks=self._hooks,
         )
 
     def try_lock(
@@ -167,10 +166,10 @@ class Locks:
         ttl = parse_lock_ttl(ttl)
         max_holders = parse_lock_max_holders(max_holders)
 
-        lease = try_take(self._backend, lock_slots(key, max_holders), ttl, key=key, hooks=self._hooks)
+        lease = self._leases.try_take(lock_slots(key, max_holders), ttl, key=key)
         if lease is None:
             return None
-        return Lock(self._backend, key=key, ttl=ttl, max_holders=max_holders, lease=lease, hooks=self._hooks)
+        return Lock(self._leases, key=key, ttl=ttl, max_holders=max_holders, lease=lease)
 
     def locked(
         self,
@@ -219,12 +218,11 @@ class Locks:
             @functools.wraps(function)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
                 lock = Lock(
-                    self._backend,
+                    self._leases,
                     key=keys.key(args, kwargs),
                     ttl=ttl_seconds,
                     timeout=timeout_seconds,
                     max_holders=max_holders,
-                    hooks=self._hooks,
                 )
                 with lock:
                     return function(*args, **kwargs)
@@ -236,5 +234,4 @@ class Locks:
     @override
     def __repr__(self) -> str:
         """Show the backend and the prefix of the locks."""
-        backend = self._backend.backend
-        return f"{type(self).__name__}({backend!r}, prefix={self._prefix!r})"
+        return f"{type(self).__name__}({self._backend!r}, prefix={self._prefix!r})"

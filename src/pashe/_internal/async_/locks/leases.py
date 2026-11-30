@@ -24,42 +24,61 @@ _PAUSES_PER_TTL: Final = 10
 _JITTER: Final = 0.5  # a pause is cut by up to this share, so waiters do not check together
 
 
-async def atake(
-    backend: AsyncBackend,
-    slots: Sequence[str],
-    ttl: float,
-    *,
-    timeout: float | None = None,  # noqa: ASYNC109 - bounds the wait, not the block that holds the lock
-    key: str,
-    hooks: Hook,
-) -> AsyncLease | None:
-    """A slot of the lock, waiting while each is taken; None after timeout."""
-    backoff = _Backoff(ttl, timeout)
-    lease = await atry_take(backend, slots, ttl, key=key, hooks=hooks)
-    while lease is None:
-        pause = backoff.next_pause()
-        if pause is None:
-            return None
-        await asyncio.sleep(pause)
-        lease = await atry_take(backend, slots, ttl, key=key, hooks=hooks)
-    return lease
+@final
+class AsyncLeases:
+    # The locks one owner takes in its backend. A cache takes its own around its loads, apart from the keys of
+    # results: one load of a key at a time, as Stampede.lock_for asks, and one reload of a key at a time.
+    # A failing backend raises: what to do without the lock is the caller's to say.
+    __slots__ = ("_backend", "_hooks")
 
+    def __init__(self, backend: AsyncBackend, *, hooks: Hook) -> None:
+        """``hooks``: hear of a release that fails."""
+        self._backend = backend
+        self._hooks = hooks
 
-async def atry_take(
-    backend: AsyncBackend,
-    slots: Sequence[str],
-    ttl: float,
-    *,
-    key: str,
-    hooks: Hook,
-) -> AsyncLease | None:
-    """A slot of the lock if one is free now."""
-    first = random.randrange(len(slots))  # noqa: S311 - spreads the holders over the slots, not a secret
-    for slot in (*slots[first:], *slots[:first]):
-        lease = AsyncLease(backend, slot, secrets.token_hex(_OWNER_BYTES).encode(), key=key, hooks=hooks)
-        if await lease.take(ttl):  # noqa: WPS476 - the next slot only if this one is taken
-            return lease
-    return None
+    async def take(
+        self,
+        slots: Sequence[str],
+        ttl: float,
+        *,
+        timeout: float | None = None,  # noqa: ASYNC109 - bounds the wait, not the block that holds the lock
+        key: str,
+    ) -> AsyncLease | None:
+        """A slot of the lock, waiting while each is taken; None after timeout."""
+        backoff = _Backoff(ttl, timeout)
+        lease = await self.try_take(slots, ttl, key=key)
+        while lease is None:
+            pause = backoff.next_pause()
+            if pause is None:
+                return None
+            await asyncio.sleep(pause)
+            lease = await self.try_take(slots, ttl, key=key)
+        return lease
+
+    async def try_take(
+        self,
+        slots: Sequence[str],
+        ttl: float,
+        *,
+        key: str,
+    ) -> AsyncLease | None:
+        """A slot of the lock if one is free now."""
+        first = random.randrange(len(slots))  # noqa: S311 - spreads the holders over the slots, not a secret
+        for slot in (*slots[first:], *slots[:first]):
+            lease = AsyncLease(
+                self._backend, slot, secrets.token_hex(_OWNER_BYTES).encode(), key=key, hooks=self._hooks
+            )
+            if await lease.take(ttl):  # noqa: WPS476 - the next slot only if this one is taken
+                return lease
+        return None
+
+    async def take_load(self, key: str, ttl: float) -> AsyncLease | None:
+        """Waits while another load of key holds it: None only for a timeout, which it has none of."""
+        return await self.take((KeyPrefix.STAMPEDE_LOCK + key,), ttl, key=key)
+
+    async def try_take_revalidation(self, key: str, ttl: float) -> AsyncLease | None:
+        """None while another reload of key holds it."""
+        return await self.try_take((KeyPrefix.REVALIDATION_LOCK + key,), ttl, key=key)
 
 
 @final
@@ -103,28 +122,6 @@ class AsyncLease:
             await ashield(self._backend.delete_if_equals(self._slot, self._owner))
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.RELEASE_LOCK, self._key, error))
-
-
-@final
-class AsyncLoadLocks:
-    # The locks a cache takes in its backend around its own loads, apart from the keys of results:
-    # one load of a key at a time, as Stampede.lock_for asks, and one reload of a key at a time. A
-    # failing backend raises: the caller loads all the same and tells its hooks.
-    __slots__ = ("_backend", "_hooks")
-
-    def __init__(self, backend: AsyncBackend, *, hooks: Hook) -> None:
-        self._backend = backend
-        self._hooks = hooks
-
-    async def take_load(self, key: str, ttl: float) -> AsyncLease | None:
-        """Waits while another load of key holds it: None only for a timeout, which it has none of."""
-        lock_key = KeyPrefix.STAMPEDE_LOCK + key
-        return await atake(self._backend, (lock_key,), ttl, key=key, hooks=self._hooks)
-
-    async def try_take_revalidation(self, key: str, ttl: float) -> AsyncLease | None:
-        """None while another reload of key holds it."""
-        lock_key = KeyPrefix.REVALIDATION_LOCK + key
-        return await atry_take(self._backend, (lock_key,), ttl, key=key, hooks=self._hooks)
 
 
 @final

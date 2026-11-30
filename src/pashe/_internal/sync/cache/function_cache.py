@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys.function import KeyAndTags
     from pashe._internal.sync.cache.entries import Entries
-    from pashe._internal.sync.locks.locking import LoadLocks
+    from pashe._internal.sync.locks.leases import Leases
 
 
 @final
@@ -32,8 +32,8 @@ class FunctionCache[R]:
         "_entries",
         "_hooks",
         "_key_prefix",
+        "_leases",
         "_load_limit",
-        "_load_locks",
         "_policy",
         "_reporter",
         "_revalidation",
@@ -45,7 +45,7 @@ class FunctionCache[R]:
         policy: Policy,
         *,
         entries: Entries[R],
-        load_locks: LoadLocks,
+        leases: Leases,
         background: BackgroundTasks,
         reporter: CallReporter,
         hooks: Hook,
@@ -55,7 +55,7 @@ class FunctionCache[R]:
         """``key_prefix``: of the cache, which the keys of the errors it raises start with, as in the backend."""
         self._policy = policy
         self._entries = entries
-        self._load_locks = load_locks
+        self._leases = leases
         self._reporter = reporter
         self._hooks = hooks
         self._key_prefix = key_prefix
@@ -63,7 +63,7 @@ class FunctionCache[R]:
 
         self._shared_loads = SharedLoads()
         self._revalidation = Revalidation[R](
-            load_locks=load_locks,
+            leases=leases,
             background=background,
             slow_after=policy.stale.slow_after,
             revalidate_for=policy.stale.revalidate_for,
@@ -286,34 +286,37 @@ class FunctionCache[R]:
         """Whether a set or a delete by hand came while call loaded: what it loaded is old then."""
         return call.writes_at_start != self._entries.writes
 
-    def _load_under_lock(  # noqa: WPS231 - the lock, the read after it and the load in one place
+    def _load_under_lock(
         self,
         call: _Call,
         found: Found[R],
         load: Load[R],
     ) -> Answer[R] | NotFound:
         try:
-            lease = self._load_locks.take_load(call.key, self._policy.stampede.lock_for)
+            lease = self._leases.take_load(call.key, self._policy.stampede.lock_for)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.STAMPEDE_LOCK, call.key, error))
             return self._load_and_keep(call, found, load)
         try:
-            # The load before this one may have stored it. A load after this read stores with its
-            # generations; with the backend failing, with those of the read before the lock.
-            try:  # noqa: WPS505 - a read that fails loads all the same, and the lock is released either way
-                now = self._clock()  # again: taking the lock may have waited for long
-                found = self._entries.find(call.key, call.tags, now, on_outage=OnOutage.RAISE)
-            except BackendError as error:
-                self._hooks.on_error(Failure(Operation.GET, call.key, error))
-            else:
-                if isinstance(found.answer, Answer):
-                    return found.answer._replace(status=CacheStatus.HIT)
-                if found.answer is not None:
-                    return found.answer
-            return self._load_and_keep(call, found, load)
+            found = self._find_again(call, found)
+            return self._load_and_keep(call, found, load) if found.answer is None else found.answer
         finally:
             if lease is not None:
                 lease.release()
+
+    def _find_again(self, call: _Call, found: Found[R]) -> Found[R]:
+        """What the load this call waited for left, a result as a hit; found itself if the backend fails now.
+
+        A load after it stores with the generations of this read.
+        """
+        try:
+            again = self._entries.find(call.key, call.tags, self._clock(), on_outage=OnOutage.RAISE)
+        except BackendError as error:
+            self._hooks.on_error(Failure(Operation.GET, call.key, error))
+            return found
+        if isinstance(again.answer, Answer):
+            return again._replace(answer=again.answer._replace(status=CacheStatus.HIT))
+        return again
 
     def _serve_expired_or_load(
         self,
