@@ -6,17 +6,16 @@ import uuid
 from typing import TYPE_CHECKING, Final, TypedDict
 
 import pytest
-from tests.harness.helpers import ASYNC, SYNC, RecordingHook
+from tests.harness.helpers import SYNC, RecordingHook
 from tests.harness.stores import STORE_PARAMS, STORES
 
 from pashe import AsyncCache, Cache
+from pashe.backends import AsyncMemoryBackend, MemoryBackend
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from pytest_benchmark.fixture import BenchmarkFixture
-
-    from pashe.hooks import Outcome
 
 _ITEMS: Final = 100  # of a batch
 _ASYNC_CALLS: Final = 100  # in one run of the loop, so entering it is not what is measured
@@ -43,17 +42,17 @@ def loop() -> Iterator[asyncio.Runner]:
         yield runner
 
 
-@pytest.fixture(params=STORE_PARAMS)
-def async_cache(request: pytest.FixtureRequest, loop: asyncio.Runner) -> Iterator[AsyncCache]:
-    """As cache, of the async side, in loop."""
-    connect = STORES[request.param](request, ASYNC)
+@pytest.fixture
+def memory_cache() -> Iterator[Cache]:
+    """A cache with nothing behind it to wait for: what is measured is pashe alone."""
+    with Cache(MemoryBackend()) as opened:
+        yield opened
 
-    async def open_cache() -> AsyncCache:
-        opened = ASYNC.new_cache(connect(), prefix=f"{uuid.uuid4().hex}:")
-        assert isinstance(opened, AsyncCache)
-        return opened
 
-    opened = loop.run(open_cache())
+@pytest.fixture
+def async_memory_cache(loop: asyncio.Runner) -> Iterator[AsyncCache]:
+    """As memory_cache, of the async side, in loop."""
+    opened = AsyncCache(AsyncMemoryBackend())
     yield opened
     loop.run(opened.aclose())
 
@@ -84,8 +83,8 @@ def test_a_miss(cache: Cache, benchmark: BenchmarkFixture) -> None:
     assert answered["name"] == "Ann"
 
 
-def test_async_hits(async_cache: AsyncCache, loop: asyncio.Runner, benchmark: BenchmarkFixture) -> None:
-    @async_cache(ttl=300)
+def test_async_hits(async_memory_cache: AsyncCache, loop: asyncio.Runner, benchmark: BenchmarkFixture) -> None:
+    @async_memory_cache(ttl=300)
     async def get_user(user_id: int) -> User:
         return User(id=user_id, name="Ann")
 
@@ -100,8 +99,8 @@ def test_async_hits(async_cache: AsyncCache, loop: asyncio.Runner, benchmark: Be
     assert answered == User(id=1, name="Ann")
 
 
-def test_async_misses(async_cache: AsyncCache, loop: asyncio.Runner, benchmark: BenchmarkFixture) -> None:
-    @async_cache(ttl=300)
+def test_async_misses(async_memory_cache: AsyncCache, loop: asyncio.Runner, benchmark: BenchmarkFixture) -> None:
+    @async_memory_cache(ttl=300)
     async def get_user(user_id: int) -> User:
         return User(id=user_id, name="Ann")
 
@@ -117,19 +116,10 @@ def test_async_misses(async_cache: AsyncCache, loop: asyncio.Runner, benchmark: 
     assert answered["name"] == "Ann"
 
 
-@pytest.fixture(params=STORE_PARAMS)
-def hooked_cache(request: pytest.FixtureRequest) -> Iterator[Cache]:
-    """A cache with a prefix and one hook, which takes the outcome of every call."""
-    outcomes: list[Outcome] = []
-    connect = STORES[request.param](request, SYNC)
-    opened = SYNC.new_cache(connect(), prefix=f"{uuid.uuid4().hex}:", hooks=[RecordingHook(outcomes=outcomes)])
-    assert isinstance(opened, Cache)
-    yield opened
-    opened.close()
+def test_a_hit_with_tags_and_a_hook(benchmark: BenchmarkFixture) -> None:
+    cache = Cache(MemoryBackend(), prefix="app:", hooks=[RecordingHook()])
 
-
-def test_a_hit_with_tags_and_a_hook(hooked_cache: Cache, benchmark: BenchmarkFixture) -> None:
-    @hooked_cache(ttl=300, key="user:{user_id}", tags=["users", "user:{user_id}"])
+    @cache(ttl=300, key="user:{user_id}", tags=["users", "user:{user_id}"])
     def get_user(user_id: int) -> User:
         return User(id=user_id, name="Ann")
 
@@ -141,8 +131,8 @@ def test_a_hit_with_tags_and_a_hook(hooked_cache: Cache, benchmark: BenchmarkFix
     assert answered == User(id=1, name="Ann")
 
 
-def test_a_batch_of_hits(cache: Cache, benchmark: BenchmarkFixture) -> None:
-    @cache.batch(ttl=300)
+def test_a_batch_of_hits(memory_cache: Cache, benchmark: BenchmarkFixture) -> None:
+    @memory_cache.batch(ttl=300)
     def get_users(user_ids: list[int]) -> dict[int, User]:
         return {user_id: User(id=user_id, name="Ann") for user_id in user_ids}
 
@@ -155,8 +145,8 @@ def test_a_batch_of_hits(cache: Cache, benchmark: BenchmarkFixture) -> None:
     assert list(answered) == asked
 
 
-def test_a_batch_of_misses(cache: Cache, benchmark: BenchmarkFixture) -> None:
-    @cache.batch(ttl=300)
+def test_a_batch_of_misses(memory_cache: Cache, benchmark: BenchmarkFixture) -> None:
+    @memory_cache.batch(ttl=300)
     def get_users(user_ids: list[int]) -> dict[int, User]:
         return {user_id: User(id=user_id, name="Ann") for user_id in user_ids}
 
@@ -166,22 +156,3 @@ def test_a_batch_of_misses(cache: Cache, benchmark: BenchmarkFixture) -> None:
     answered = benchmark(lambda: get_users(range(start := next(starts), start + _ITEMS)))
 
     assert len(answered) == _ITEMS
-
-
-def test_a_value_is_read(cache: Cache, benchmark: BenchmarkFixture) -> None:
-    users = cache.values("users", User, ttl=300)
-    users.set("1", User(id=1, name="Ann"))
-    benchmark.group = "caches: get of values"
-
-    read = benchmark(users.get, "1")
-
-    assert read == User(id=1, name="Ann")
-
-
-def test_a_value_is_set(cache: Cache, benchmark: BenchmarkFixture) -> None:
-    users = cache.values("users", User, ttl=300)
-    benchmark.group = "caches: set of values"
-
-    benchmark(users.set, "1", User(id=1, name="Ann"))
-
-    assert users.get("1") == User(id=1, name="Ann")
