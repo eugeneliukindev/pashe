@@ -268,6 +268,7 @@ layers = ["cache", "locks | limiter", "backends", "(tasks)", "(threads)"]  # tas
 name = "Each extra stands alone"
 type = "independence"
 modules = [
+    "pashe.contrib.cdn",
     "pashe.contrib.django",
     "pashe.contrib.fastapi",
     "pashe.contrib.msgspec",
@@ -280,6 +281,11 @@ modules = [
     "pashe.contrib.sqlalchemy",
     "pashe.contrib.zstd",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Each CDN stands alone"
+type = "independence"
+modules = ["pashe.contrib.cdn.cloudflare", "pashe.contrib.cdn.fastly"]
 
 [[tool.importlinter.contracts]]
 name = "The core needs no extra"

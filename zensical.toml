@@ -102,6 +102,7 @@ nav = [
             { "pydantic" = "reference/contrib/pydantic.md" },
             { "orjson" = "reference/contrib/orjson.md" },
             { "zstd" = "reference/contrib/zstd.md" },
+            { "cdn" = "reference/contrib/cdn.md" },
             { "django" = "reference/contrib/django.md" },
             { "fastapi" = "reference/contrib/fastapi.md" },
             { "opentelemetry" = "reference/contrib/opentelemetry.md" },
