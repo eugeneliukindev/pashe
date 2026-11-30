@@ -1,28 +1,31 @@
-import dataclasses
+# region imports and a database
+import sqlite3
 
 from pashe import Cache
 from pashe.backends import MemoryBackend
 
-cache = Cache(MemoryBackend(), key_secret="a secret of sixteen bytes or more")
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, email TEXT, total INTEGER, status TEXT);
+    INSERT OR REPLACE INTO orders VALUES (1, 'ada@example.com', 40, 'done'), (2, 'bob@example.com', 25, 'pending');
+""")
 
 
-@dataclasses.dataclass
-class Filters:
-    category: str
-    colors: set[str]
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
 
 
-@cache(ttl=60, key="search:{filters:blake2b}")
-def search(filters: Filters) -> list[int]:
-    return [1, 2, 3]
+# endregion
+
+cache = Cache(MemoryBackend(), key_secret="a secret of sixteen bytes or more")  # this process alone
 
 
-@cache(ttl=300, key="user:{email:hmac}")
-def get_user(email: str) -> dict[str, str]:
-    return {"email": email}
+@cache(ttl=300, key="orders:{email:hmac}", tags=["orders:{email:hmac}"])
+def list_orders(email: str) -> list[int]:
+    return [order["id"] for order in fetch("SELECT id FROM orders WHERE email = ?", email)]
 
 
-def main() -> None:
-    search(Filters("coffee", {"red", "blue"}))
-    get_user("ada@example.com")
-    cache.fill("user:{email:hmac}", email="ada@example.com")  # the key of that call, to find it
+def key_of(email: str) -> str:
+    return cache.fill("orders:{email:hmac}", email=email)  # the key of that call, to find it

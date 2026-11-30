@@ -1,16 +1,24 @@
-from typing import TypedDict
+# region imports and a partner
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 
-cache = AsyncCache(AsyncMemoryBackend())
+rates = {"EUR": 0.92, "GBP": 0.79}
 
 
-class Token(TypedDict):
-    value: str
-    expires_in: int
+async def ask_partner(path):
+    if not rates:
+        raise ConnectionError("the partner is down")
+    if path == "/token":
+        return {"value": "secret", "expires_in": 3600}
+    return rates.get(path.removeprefix("/rates/"))
 
 
-@cache(ttl=lambda token: token["expires_in"] - 60)
-async def get_token() -> Token:
-    return Token(value="secret", expires_in=3600)  # what the auth server gives
+# endregion
+
+cache = AsyncCache(AsyncMemoryBackend())  # this process alone
+
+
+@cache(ttl=lambda token: token["expires_in"] - 60, key="token")
+async def get_token() -> dict:
+    return await ask_partner("/token")

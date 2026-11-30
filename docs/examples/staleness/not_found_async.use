@@ -1,0 +1,5 @@
+await get_name(404)  # raises NotFoundError, MISS: asks the database, keeps that it is not there for 30 s
+await get_name(404)  # raises NotFoundError, NOT_FOUND: kept, so nobody is asked
+
+# 31 seconds later
+await get_name(404)  # raises NotFoundError, MISS: asks the database, keeps that it is not there for 30 s

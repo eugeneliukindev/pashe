@@ -1,0 +1,6 @@
+# process 1
+warm_up()                         # MISS 2: asks the database
+
+# process 2
+warm_up()                         # HIT 2: nobody is asked
+assert get_price("Kettle") == 40  # HIT: from the cache

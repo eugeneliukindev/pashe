@@ -1,0 +1,2 @@
+assert len(list_products()) == 300  # MISS: asks the database, keeps it for 60 s, 97 bytes
+assert len(list_products()) == 300  # HIT: from the cache

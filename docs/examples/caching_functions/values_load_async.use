@@ -1,0 +1,4 @@
+assert await show_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it for 60 s
+assert await show_user(1) == {"id": 1, "name": "Ada"}  # HIT: from the cache
+await cache.invalidate_tags("user:1")                  # drops everything tagged user:1
+assert await show_user(1) == {"id": 1, "name": "Ada"}  # MISS: invalidated, asks the database, keeps it for 60 s

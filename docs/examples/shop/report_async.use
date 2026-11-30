@@ -1,0 +1,3 @@
+# two processes at once
+assert await get_report("done") == 40  # MISS: takes the lock, asks the database, keeps it for 60 s
+assert await get_report("done") == 40  # HIT: waits, reads what the other one stored

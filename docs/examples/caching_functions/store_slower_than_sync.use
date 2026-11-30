@@ -1,0 +1,4 @@
+assert count_orders("done") == 1     # MISS: asks the database, keeps it for 300 s
+assert count_orders("done") == 1     # HIT: from the cache
+assert count_orders("pending") == 1  # MISS: asks the database, keeps nothing
+assert count_orders("pending") == 1  # MISS: asks the database, keeps nothing

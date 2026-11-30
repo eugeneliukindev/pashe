@@ -1,45 +1,51 @@
-from dataclasses import dataclass, replace
+# region imports and a database
+import sqlite3
+
+import aiosqlite
+import redis.asyncio
 
 from pashe import AsyncCache
-from pashe.backends import AsyncMemoryBackend
-from pashe.contrib.msgspec import MsgspecJsonCodec
+from pashe.contrib.redis import AsyncRedisBackend
 
-cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:", codec=MsgspecJsonCodec())
-
-
-@dataclass
-class Product:
-    id: int
-    name: str
-    category: str
-    price_cents: int
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
 
 
-products = {1: Product(1, "Coffee beans", "coffee", 1290)}  # your database
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
 
 
-async def save_price(product_id: int, price_cents: int) -> None:  # a transaction of your database
-    products[product_id] = replace(products[product_id], price_cents=price_cents)
+async def fetch_one(sql, *args):
+    rows = await fetch(sql, *args)
+    return rows[0] if rows else None
 
 
-@cache(ttl=300, key="product:{product_id}")
-async def get_product(product_id: int) -> Product:
-    return products[product_id]
+# endregion
+
+cache = AsyncCache(
+    AsyncRedisBackend(redis.asyncio.Redis.from_url("redis://localhost:6379"))
+)  # every process of every machine
+
+
+@cache(ttl=300, key="price:{name}")
+async def get_price(name: str) -> int:
+    product = await fetch_one("SELECT price FROM products WHERE name = ?", name)
+    return product["price"]
 
 
 @cache(ttl=600, key="category:{category}", tags=["category:{category}"])
-async def list_category(category: str) -> list[Product]:
-    return [product for product in products.values() if product.category == category]
+async def list_category(category: str) -> dict[str, int]:
+    products = await fetch("SELECT name, price FROM products WHERE category = ?", category)
+    return {product["name"]: product["price"] for product in products}
 
 
-async def change_price(product: Product, price_cents: int) -> None:
-    await save_price(product.id, price_cents)  # commits first: a read before it would store the old price
-    await get_product.set(replace(product, price_cents=price_cents), product.id)
-    await cache.invalidate_tags(f"category:{product.category}")
-
-
-async def main() -> None:
-    await list_category("coffee")
-    await change_price(await get_product(1), 990)
-    assert (await get_product(1)).price_cents == 990
-    assert (await list_category("coffee"))[0].price_cents == 990
+async def change_price(name: str, price: int) -> None:
+    product = await fetch_one("UPDATE products SET price = ? WHERE name = ? RETURNING category", price, name)
+    await get_price.set(price, name)  # the new price is known: no query for it
+    await cache.invalidate_tags(f"category:{product['category']}")

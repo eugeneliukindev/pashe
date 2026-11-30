@@ -76,7 +76,7 @@ ASGI application.
     The default `JsonCodec` stores what JSON can hold, as it is: dicts, lists, strings, numbers
     and `TypedDict`s. If a function returns a dataclass or a model, the decorator refuses it. Do
     your functions return those? Install `msgspec` or `pydantic` and give the cache their codec, as
-    [Recommended setup](guides/setup/recommended.md) shows.
+    [Recommended setup](guides/operations/recommended.md) shows.
 
 ## Missing extras
 

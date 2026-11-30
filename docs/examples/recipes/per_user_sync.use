@@ -1,0 +1,3 @@
+assert list_orders("ada@example.com") == [40]     # MISS: asks the database, keeps it for 300 s
+place_order("ada@example.com", 8)                 # changes the database, drops everything tagged with that hash
+assert list_orders("ada@example.com") == [40, 8]  # MISS: invalidated, asks the database, keeps it for 300 s

@@ -1,30 +1,39 @@
-import os
-from typing import TypedDict
+# region imports and a database
+import sqlite3
 
-from redis.asyncio import Redis
+import aiosqlite
+import redis.asyncio
 
 from pashe import AsyncCache
 from pashe.contrib.redis import AsyncRedisBackend
 from pashe.options import Stale
 
-cache = AsyncCache(AsyncRedisBackend(Redis.from_url(os.environ["REDIS_URL"])), prefix="users:")
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, team INTEGER);
+    INSERT OR REPLACE INTO users VALUES (1, 'Ada', 'ada@example.com', 7), (2, 'Bob', 'bob@example.com', 7);
+""")
 
 
-class User(TypedDict):
-    id: int
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
 
 
-async def load_user_from_the_database(user_id: int) -> User:
-    return User(id=user_id)  # your query to the database
+async def fetch_one(sql, *args):
+    rows = await fetch(sql, *args)
+    return rows[0] if rows else None
 
 
-@cache(ttl=300, tags=["users"], stale=Stale(while_revalidate=30))
-async def get_user(user_id: int) -> User:
-    return await load_user_from_the_database(user_id)
+# endregion
+
+cache = AsyncCache(
+    AsyncRedisBackend(redis.asyncio.Redis.from_url("redis://localhost:6379"))
+)  # every process of every machine
 
 
-async def main() -> None:
-    await get_user(1)  # loads and stores
-    await get_user(1)  # answered from Redis
-    await cache.invalidate_tags("users")  # every entry tagged "users" is a miss now
-    assert await get_user(1) == User(id=1)
+@cache(ttl=300, key="user:{user_id}", tags=["users"], stale=Stale(while_revalidate=30))
+async def get_user(user_id: int) -> dict:
+    return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)

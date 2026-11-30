@@ -1,28 +1,44 @@
+# region imports and a database
+import sqlite3
+
+import aiosqlite
+
 from pashe import AsyncCache
-from pashe.backends import AsyncMemoryBackend
+from pashe.backends import AsyncSQLiteBackend
 
-cache = AsyncCache(AsyncMemoryBackend())
-names = {1: "Ann", 2: "Bob"}  # your database
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, team INTEGER);
+    INSERT OR REPLACE INTO users VALUES (1, 'Ada', 'ada@example.com', 7), (2, 'Bob', 'bob@example.com', 7);
+""")
 
 
-@cache(ttl=60, key="user:{user_id}", tags=["users"])
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
+
+
+async def fetch_one(sql, *args):
+    rows = await fetch(sql, *args)
+    return rows[0] if rows else None
+
+
+async def execute(sql, *args):
+    await fetch(sql, *args)
+
+
+# endregion
+
+cache = AsyncCache(AsyncSQLiteBackend("cache.db"))  # every process of this machine
+
+
+@cache(ttl=60, key="name:{user_id}", tags=["users"])
 async def get_name(user_id: int) -> str:
-    return names[user_id]
+    user = await fetch_one("SELECT name FROM users WHERE id = ?", user_id)
+    return user["name"]
 
 
-async def main() -> None:
-    assert await get_name.get(1) is None  # nothing stored yet, and get loads nothing
-    assert await get_name(1) == "Ann"  # loaded and stored
-
-    await get_name.set("Ada", 1)  # you know the new result: it replaces the stored one
-    assert await get_name(1) == "Ada"
-
-    assert await get_name.refresh(1) == "Ann"  # loaded now, and stored
-
-    assert await get_name.delete(1)  # one result: its entry is removed, True if there was one
-    assert await get_name.get(1) is None
-
-    await get_name(1)
-    names[1] = "Grace"
-    await cache.invalidate_tags("users")  # old, and answers no more
-    assert await get_name(1) == "Grace"  # loaded
+async def rename(user_id: int, name: str) -> None:
+    await execute("UPDATE users SET name = ? WHERE id = ?", name, user_id)

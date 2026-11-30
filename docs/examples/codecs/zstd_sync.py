@@ -1,17 +1,28 @@
+# region imports and a database
+import sqlite3
+
 from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.contrib.zstd import ZstdCompressor
 
-cache = Cache(
-    MemoryBackend(), compressor=ZstdCompressor(level=3, min_bytes=1024)
-)  # the defaults: faster than gzip for the same size
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
 
 
-@cache(ttl=60)
-def list_products(category: str) -> list[dict[str, str]]:
-    return [{"category": category, "name": f"product {n}"} for n in range(100)]  # kilobytes of JSON
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
 
 
-def main() -> None:
-    stored = list_products("coffee")
-    assert list_products("coffee") == stored
+# endregion
+
+cache = Cache(MemoryBackend(), compressor=ZstdCompressor(level=3, min_bytes=1024))  # this process alone
+
+
+@cache(ttl=60, key="catalogue")
+def list_products() -> list:
+    return fetch("SELECT name, category, price FROM products") * 100

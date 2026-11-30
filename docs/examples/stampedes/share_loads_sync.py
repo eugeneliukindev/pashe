@@ -1,29 +1,43 @@
-import os
-from typing import TypedDict
-
-from redis import Redis
+# region imports and a database
+import sqlite3
+import time
 
 from pashe import Cache
-from pashe.contrib.redis import RedisBackend
+from pashe.backends import MemoryBackend
 from pashe.options import Stampede
 
-cache = Cache(RedisBackend(Redis.from_url(os.environ["REDIS_URL"])))
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
 
 
-class Product(TypedDict):
-    id: int
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
 
 
-@cache(ttl=60)  # share_loads is on by default
-def get_product(product_id: int) -> Product:
-    return Product(id=product_id)  # your query
+def fetch_one(sql, *args):
+    rows = fetch(sql, *args)
+    return rows[0] if rows else None
 
 
-@cache(ttl=60, stampede=Stampede(share_loads=False))  # every call loads on its own
-def get_quote(product_id: int) -> Product:
-    return Product(id=product_id)  # a result each caller changes
+# endregion
+
+cache = Cache(MemoryBackend())  # this process alone
 
 
-def main() -> None:
-    get_product(1)
-    get_quote(1)
+@cache(ttl=60, key="price:{product}")
+def get_price(product: str) -> int:
+    time.sleep(0.2)  # a slow query
+    row = fetch_one("SELECT price FROM products WHERE name = ?", product)
+    return row["price"]
+
+
+@cache(ttl=60, key="own:{product}", stampede=Stampede(share_loads=False))  # every call loads on its own
+def get_price_alone(product: str) -> int:
+    time.sleep(0.2)  # a slow query
+    row = fetch_one("SELECT price FROM products WHERE name = ?", product)
+    return row["price"]

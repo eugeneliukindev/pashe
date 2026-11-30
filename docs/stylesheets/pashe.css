@@ -14,13 +14,6 @@
   /* Secondary text, such as the table of contents, darker than the theme for contrast */
   --md-default-fg-color--light: #000000b3;
 
-
-  /* Diagrams in the brand blue: yellow text on a pale background reads badly */
-  --md-mermaid-node-bg-color: #2b5b841a;
-  --md-mermaid-node-fg-color: #1f4466;
-  --md-mermaid-edge-color: #3d74a6;
-  --md-mermaid-label-fg-color: #1f2937;
-
   --pashe-glow-blue: rgba(43, 91, 132, 0.1);
   --pashe-glow-yellow: rgba(247, 181, 0, 0.08);
   --pashe-table-head: #2b5b8414;
@@ -36,12 +29,6 @@
   --md-accent-fg-color--transparent: #f7b5001a;
 
   --md-default-fg-color--light: #ffffffc2;
-
-
-  --md-mermaid-node-bg-color: #6fa8dc26;
-  --md-mermaid-node-fg-color: #cfe3f5;
-  --md-mermaid-edge-color: #93bfe6;
-  --md-mermaid-label-fg-color: #e5e7eb;
 
   --pashe-glow-blue: rgba(111, 168, 220, 0.1);
   --pashe-glow-yellow: rgba(247, 181, 0, 0.06);
@@ -114,7 +101,6 @@ body {
   --md-code-hl-comment-color: #9aa5b1;  /* lighter than One Dark: 5.6:1 on the code, as a comment explains an option */
   --md-code-hl-generic-color: #abb2bf;
 }
-
 
 /* A decorator in the yellow One Dark gives it */
 .md-typeset code .nd { /* codespell:ignore - nd is the class Pygments gives a decorator */
@@ -362,8 +348,6 @@ body {
   color: var(--md-primary-fg-color);
 }
 
-
-
 /* Code in a table stays on one line: a call or a default split in the middle reads as two; the
    text around it wraps instead, and a table too wide for the page scrolls */
 .md-typeset table:not([class]) code {
@@ -398,81 +382,6 @@ body {
 .md-typeset .md-code__button:hover,
 .md-typeset .md-clipboard:hover {
   color: var(--md-accent-fg-color);
-}
-
-/* A timeline of the windows of a result: an axis of time with an arrow, a tick and its time under
-   each boundary, and over each stretch, as wide as its seconds, a bar in the colors of the diagrams
-   and what happens in it */
-.md-typeset .pashe-timeline {
-  --pashe-axis: var(--md-default-fg-color--light);
-  position: relative;
-  display: flex;
-  align-items: flex-end;  /* every stretch stands on the axis, however many lines it says */
-  margin: 1.2em 0 2.6em;
-  padding-right: 1.4rem;  /* room for the arrow past the last stretch */
-  font-size: 0.7rem;
-  line-height: 1.4;
-}
-
-.md-typeset .pashe-timeline::before {  /* the axis */
-  position: absolute;
-  right: 0.3rem;
-  bottom: 0;
-  left: 0;
-  border-bottom: 1px solid var(--pashe-axis);
-  content: "";
-}
-
-.md-typeset .pashe-timeline::after {  /* its arrow */
-  position: absolute;
-  right: 0;
-  bottom: -0.3rem;
-  border-top: 0.3rem solid transparent;
-  border-bottom: 0.3rem solid transparent;
-  border-left: 0.55rem solid var(--pashe-axis);
-  content: "";
-}
-
-.md-typeset .pashe-timeline > div {
-  position: relative;
-  min-width: 6rem;  /* a short stretch keeps room for its words; the long ones keep their share */
-  padding: 0 0.6em 0.5em;
-  text-align: center;  /* what happens stands over the middle of its stretch */
-  border-bottom: 0.35rem solid;
-  overflow-wrap: anywhere;
-}
-
-.md-typeset .pashe-timeline > div::before {  /* the tick at its start */
-  position: absolute;
-  bottom: -0.45rem;
-  left: 0;
-  height: 0.9rem;
-  border-left: 1px solid var(--md-default-fg-color);
-  content: "";
-}
-
-.md-typeset .pashe-timeline > div::after {  /* the time of the tick */
-  position: absolute;
-  top: 100%;
-  left: 0;
-  margin-top: 0.55rem;
-  color: var(--md-default-fg-color--light);
-  white-space: nowrap;
-  transform: translateX(-50%);
-  content: attr(data-start);
-}
-
-.md-typeset .pashe-timeline > .pashe-timeline__fresh {
-  border-bottom-color: #f7b500;
-}
-
-.md-typeset .pashe-timeline > .pashe-timeline__stale {
-  border-bottom-color: #f7b50066;
-}
-
-.md-typeset .pashe-timeline > .pashe-timeline__source {
-  flex: 0 0 auto;
-  border-bottom-color: #2b5b84;
 }
 
 /* The best, the second and the worst of a column of the benchmarks: green, yellow and red that read on
@@ -514,4 +423,44 @@ body {
    one or two lines, and a line of text stays short enough to read */
 .md-grid {
   max-width: 72rem;
+}
+
+/* A folded region of an example, made by javascripts/fold.js: its lines are out of sight and not gone, so
+   they are copied, and found by a search of the page */
+.md-typeset pre .pashe-folded {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.md-typeset pre .pashe-fold {
+  display: block;
+  width: 100%;
+  color: var(--md-code-hl-comment-color);
+  font-family: inherit;
+  text-align: left;
+  font-size: inherit;
+  font-style: italic;
+  cursor: pointer;
+}
+
+/* the words are not text of the block, or they would be copied with it */
+.md-typeset pre .pashe-fold::before {
+  content: "+ " attr(data-title);
+}
+
+.md-typeset pre .pashe-fold[aria-expanded="true"]::before {
+  content: "- " attr(data-title);
+}
+
+.md-typeset pre .pashe-fold:hover,
+.md-typeset pre .pashe-fold:focus-visible {
+  color: #f7b500;
+}
+
+/* The title of a block: the code is dark in both schemes, so the title is light in both */
+.md-typeset .highlight span.filename {
+  color: var(--md-code-fg-color);
 }

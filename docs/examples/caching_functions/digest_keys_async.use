@@ -1,0 +1,2 @@
+assert await search(Filters("kitchen", {"Kettle", "Teapot"})) == [1, 2]  # MISS, under shop:search:kitchen:d8075d566703054187388162e75646f0
+assert await search(Filters("kitchen", {"Teapot", "Kettle"})) == [1, 2]  # HIT, under shop:search:kitchen:d8075d566703054187388162e75646f0

@@ -1,0 +1,3 @@
+assert await get_price("Kettle") == 40  # MISS: asks the database, keeps it here for 30 s
+assert await get_price("Kettle") == 40  # FALLBACK: Redis is down, from the memory of this process
+assert await get_price("Kettle") == 40  # FALLBACK: Redis is down, from the memory of this process

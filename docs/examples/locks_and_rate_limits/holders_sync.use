@@ -1,0 +1,3 @@
+# two processes at once
+assert export("done") == 1  # takes the first place
+assert export("done") == 1  # takes the second place

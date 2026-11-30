@@ -1,0 +1,7 @@
+# process 1
+assert await search("ada", "pot") == ["Teapot"]     # 2 of 3 left
+assert await search("ada", "lamp") == ["Lamp"]      # 1 of 3 left
+
+# process 2
+assert await search("ada", "kettle") == ["Kettle"]  # 0 of 3 left
+await search("ada", "pot")                          # raises RateLimitedError: over the limit, free in 77 s

@@ -1,5 +1,5 @@
-import os
-from typing import TypedDict
+# region imports and a database
+import sqlite3
 
 from redis import Redis
 
@@ -7,24 +7,29 @@ from pashe import Cache
 from pashe.contrib.redis import RedisBackend
 from pashe.options import Stale
 
-cache = Cache(RedisBackend(Redis.from_url(os.environ["REDIS_URL"])), prefix="users:")
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, team INTEGER);
+    INSERT OR REPLACE INTO users VALUES (1, 'Ada', 'ada@example.com', 7), (2, 'Bob', 'bob@example.com', 7);
+""")
 
 
-class User(TypedDict):
-    id: int
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
 
 
-def load_user_from_the_database(user_id: int) -> User:
-    return User(id=user_id)  # your query to the database
+def fetch_one(sql, *args):
+    rows = fetch(sql, *args)
+    return rows[0] if rows else None
 
 
-@cache(ttl=300, tags=["users"], stale=Stale(while_revalidate=30))
-def get_user(user_id: int) -> User:
-    return load_user_from_the_database(user_id)
+# endregion
+
+cache = Cache(RedisBackend(Redis.from_url("redis://localhost:6379")))  # every process of every machine
 
 
-def main() -> None:
-    get_user(1)  # loads and stores
-    get_user(1)  # answered from Redis
-    cache.invalidate_tags("users")  # every entry tagged "users" is a miss now
-    assert get_user(1) == User(id=1)
+@cache(ttl=300, key="user:{user_id}", tags=["users"], stale=Stale(while_revalidate=30))
+def get_user(user_id: int) -> dict:
+    return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)

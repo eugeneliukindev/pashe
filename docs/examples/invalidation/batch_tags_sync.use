@@ -1,0 +1,5 @@
+assert get_name(1) == "Ada"                       # MISS: asks the database, keeps it for 600 s
+assert get_names([1, 2]) == {1: "Ada", 2: "Bob"}  # MISS 2: asks the database for 1, 2
+cache.invalidate_tags("user:1")                   # drops everything tagged user:1
+assert get_name(1) == "Ada"                       # MISS: invalidated, asks the database, keeps it for 600 s
+assert get_names([1, 2]) == {1: "Ada", 2: "Bob"}  # HIT 1, MISS 1: asks the database for 1 alone

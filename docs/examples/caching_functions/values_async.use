@@ -1,0 +1,8 @@
+# process 1
+await send_code("ada@example.com")                        # kept for 600 s
+
+# process 2
+assert await check_code("ada@example.com", "482913")      # HIT: from the cache
+
+# process 1
+assert not await check_code("ada@example.com", "482913")  # MISS: nothing is stored

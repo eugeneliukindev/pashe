@@ -1,44 +1,41 @@
-import contextlib
-from datetime import timedelta
-
-import httpx
+# region imports and a partner
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-from pashe.errors import NotFoundError
 from pashe.options import Negative, Stale
 
-cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:")
+rates = {"EUR": 0.92, "GBP": 0.79}
+
+
+async def ask_partner(path):
+    if not rates:
+        raise ConnectionError("the partner is down")
+    if path == "/token":
+        return {"value": "secret", "expires_in": 3600}
+    return rates.get(path.removeprefix("/rates/"))
+
+
+# endregion
+
+cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
 class UnknownCurrencyError(LookupError):
     pass
 
 
-def answer(request: httpx.Request) -> httpx.Response:  # the partner; leave transport= out for yours
-    rates = {"/rates/EUR": 0.92}
-    if request.url.path not in rates:
-        return httpx.Response(404)
-    return httpx.Response(200, json={"rate": rates[request.url.path]})
-
-
-partner = httpx.AsyncClient(base_url="https://partner.example", transport=httpx.MockTransport(answer))
-
-
 @cache(
     ttl=600,
-    stale=Stale(if_error=timedelta(hours=1), if_error_on=(httpx.HTTPError,)),
-    negative=Negative(on=(UnknownCurrencyError,), ttl=timedelta(minutes=10)),
+    key="rate:{currency}",
+    stale=Stale(if_error=3600, if_error_on=(ConnectionError,)),
+    negative=Negative(on=(UnknownCurrencyError,), ttl=600),
 )
 async def get_rate(currency: str) -> float:
-    response = await partner.get(f"/rates/{currency}")
-    if response.status_code == httpx.codes.NOT_FOUND:
+    answer = await ask_partner(f"/rates/{currency}")
+    if answer is None:
         raise UnknownCurrencyError(currency)
-    response.raise_for_status()
-    return float(response.json()["rate"])
+    return answer
 
 
-async def main() -> None:
-    assert await get_rate("EUR") == 0.92
-    with contextlib.suppress(NotFoundError):  # the cache remembers it for 10 minutes
-        await get_rate("XXX")
+def take_partner_down() -> None:
+    rates.clear()

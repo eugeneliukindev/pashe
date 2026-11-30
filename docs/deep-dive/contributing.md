@@ -284,15 +284,24 @@ the pages before it, and it links the API reference where it first names an obje
 
 ### Pages
 
+The site has five tabs: **Learn** takes a reader by the hand, **Guides** explain one thing each,
+**Recipes** solve one problem with a program to copy, **Reference** looks up, **About** tells the rest.
+
 - The first line says what the thing is. A pitfall stands in a box next to what it spoils.
-- "On this page" tells what's on the page: three headings or more, each a topic of one to four words.
-  An option or a class is named as in the code.
-- Two levels: `##` is a topic, `###` one option or one case of it.
-- The order is: choose, use, the options, failures, batches, every option, testing. A page has the
-  ones it needs, under the same words: `Choosing`, `Usage`, `Failures`, `Batches`, `Every option`.
+- The guides mirror the code: a page is a class, a method or a group of options, what is given to one object
+  alone is under it, such as a bus under the near cache, what several take is apart, and a heading is a
+  parameter by its name, in the order of the signature. So what you change in the
+  code has one place here, under the same word. What has no name there is a noun phrase, such as `Eviction`.
+- Under the name of a parameter stands a link to it in the reference: the build fails once it's renamed or gone.
+- Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
+- Two levels: `##` is an option or a topic, `###` a part of it.
+- A page goes from what to take to how to use it, then to the options, the failures and every option.
 - What happens step by step is a numbered list.
-- A page ends with a link to the next one in the navigation, `Next: ...`, and has no recap.
-- Troubleshooting alone is made of questions, under topics.
+- A diagram is text, a row per call: the time, the status, how far the call went, what it gets. It stands under an
+  example where it matters who is asked and when. Core concepts explain its signs.
+- A guide has no recap and no link to the next page: the footer has it. A recipe ends
+  with the guides that explain it.
+- Troubleshooting has the text of an error as a heading, so a search finds it.
 
 ### Examples
 
@@ -324,11 +333,22 @@ def main() -> None:
     get_prices()
 ```
 
-The examples are code. ruff, mypy and pyright check them, and `just examples` runs each file: it is
+`just examples` runs each file: it is
 imported, and its `main()` is called. The examples vary their backends, so a reader sees each: one over
 a server reads its address from the environment, `REDIS_URL`, or `MEMCACHED_HOST` and
 `MEMCACHED_PORT`, and the test gives it the Redis and the memcached of the tests in Docker.
 A missing file fails the build.
+
+An example is for a reader first: short, plain and whole, so one block is copied and runs. It's formatted and
+`just examples` imports it, and no linter and no type checker reads it. It asks a real source, such as the
+database in `shop.db`. What isn't its point, the imports and the database, stands between `# region title` and
+`# endregion`, and the page folds it.
+
+At its end stand the calls, in `topic/name_sync.use`, which the page shows in the same block: each with what it
+returns in an `assert`, its status, and what happened, such as `# HIT: from the cache`. `# process 2` and `#
+70 seconds later`
+tell where and when. Nothing checks them: read them again when you change the example. An example speaks
+of another process only over a backend that processes share.
 
 ## CI
 

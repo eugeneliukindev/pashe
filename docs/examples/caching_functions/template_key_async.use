@@ -1,0 +1,4 @@
+assert await get_user(1) == {"name": "Ada"}     # MISS, under shop:user:1
+assert await list_users(7) == ["Ada", "Bob"]    # MISS, under shop:team:7:name
+assert await Team().size() == 2                 # MISS, under shop:team:7:size
+assert await dearer_than(39.9, {"id": 7}) == 2  # MISS, under shop:dearer:39.90:7

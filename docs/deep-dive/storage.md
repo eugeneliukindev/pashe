@@ -7,14 +7,20 @@ Every key starts with the cache's `prefix`; the examples use `prefix="shop:"`.
 
 === "Sync"
 
-    ```python hl_lines="16"
+    ```python hl_lines="30 33"
     --8<-- "storage/cached_result_sync.py"
+
+
+    --8<-- "storage/cached_result_sync.use"
     ```
 
 === "Async"
 
-    ```python hl_lines="16"
+    ```python hl_lines="37"
     --8<-- "storage/cached_result_async.py"
+
+
+    --8<-- "storage/cached_result_async.use"
     ```
 
 Called at the moment `1764000000`, `get_user(1)` stores a line of text, then the value:

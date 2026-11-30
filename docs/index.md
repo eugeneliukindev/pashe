@@ -30,7 +30,7 @@ pip install "pashe[redis]"
 </div>
 
 pashe caches the results of your functions in Redis, Memcached, SQLite or memory. Redis here also means the
-[servers that speak its protocol](guides/setup/backends/index.md#supported-servers): Valkey,
+[servers that speak its protocol](guides/backends/index.md#supported-servers): Valkey,
 Dragonfly, KeyDB, Garnet and Redis Cluster. Every process of your service sees the same entries,
 tags, locks and rate limits.
 
@@ -40,14 +40,20 @@ is down.
 
 === "Async"
 
-    ```python
+    ```python hl_lines="37"
     --8<-- "index/quick_start_async.py"
+
+
+    --8<-- "index/quick_start_async.use"
     ```
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="33"
     --8<-- "index/quick_start_sync.py"
+
+
+    --8<-- "index/quick_start_sync.use"
     ```
 
 <div class="grid cards" markdown>

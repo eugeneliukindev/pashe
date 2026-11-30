@@ -1,0 +1,2 @@
+assert get_prices(["Kettle", "Teapot"]) == {"Kettle": 40, "Teapot": 25}  # MISS 2: asks the database for 'Kettle', 'Teapot'
+assert get_prices(["Kettle", "Teapot", "Lamp"]) == {"Kettle": 40, "Teapot": 25, "Lamp": 60}  # HIT 2, MISS 1: asks the database for 'Lamp' alone

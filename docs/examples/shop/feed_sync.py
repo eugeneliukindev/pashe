@@ -1,21 +1,31 @@
+# region imports and a database
+import sqlite3
+
+from redis import Redis
+
 from pashe import Cache
-from pashe.backends import MemoryBackend
+from pashe.contrib.redis import RedisBackend
 
-cache = Cache(MemoryBackend(), prefix="shop:")
-queries: list[list[int]] = []  # what the database was asked
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
 
 
-def query_prices(product_ids: list[int]) -> dict[int, int]:  # your database: one query for all of them
-    queries.append(product_ids)
-    return {product_id: 100 * product_id for product_id in product_ids}
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
+
+
+# endregion
+
+cache = Cache(RedisBackend(Redis.from_url("redis://localhost:6379")))  # every process of every machine
 
 
 @cache.batch(ttl=300, key="price:{}")
-def get_prices(product_ids: list[int]) -> dict[int, int]:
-    return query_prices(product_ids)
-
-
-def main() -> None:
-    get_prices([1, 2])  # one query for both
-    get_prices([1, 2, 3])  # a query only for 3
-    assert queries == [[1, 2], [3]]
+def get_prices(names: list[str]) -> dict[str, int]:
+    marks = ", ".join("?" * len(names))
+    products = fetch(f"SELECT name, price FROM products WHERE name IN ({marks})", *names)
+    return {product["name"]: product["price"] for product in products}

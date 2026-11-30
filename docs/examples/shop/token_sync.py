@@ -1,26 +1,26 @@
-from dataclasses import dataclass
+# region imports and a partner
+
+from redis import Redis
 
 from pashe import Cache
-from pashe.backends import MemoryBackend
-from pashe.contrib.msgspec import MsgspecJsonCodec
+from pashe.contrib.redis import RedisBackend
 
-cache = Cache(MemoryBackend(), prefix="shop:", codec=MsgspecJsonCodec())
-
-
-@dataclass
-class Token:
-    access_token: str
-    expires_in: int  # seconds
+rates = {"EUR": 0.92, "GBP": 0.79}
 
 
-def ask_for_token() -> Token:  # your payment provider
-    return Token("a token", expires_in=3600)
+def ask_partner(path):
+    if not rates:
+        raise ConnectionError("the partner is down")
+    if path == "/token":
+        return {"value": "secret", "expires_in": 3600}
+    return rates.get(path.removeprefix("/rates/"))
 
 
-@cache(ttl=lambda token: token.expires_in - 60, key="payments:token")
-def get_token() -> Token:
-    return ask_for_token()
+# endregion
+
+cache = Cache(RedisBackend(Redis.from_url("redis://localhost:6379")))  # every process of every machine
 
 
-def main() -> None:
-    assert get_token() == Token("a token", expires_in=3600)
+@cache(ttl=lambda token: token["expires_in"] - 60, key="payments:token")
+def get_token() -> dict:
+    return ask_partner("/token")

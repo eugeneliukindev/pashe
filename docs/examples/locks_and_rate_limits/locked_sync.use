@@ -1,0 +1,3 @@
+# two processes at once
+assert build_report("done") == 40  # takes the lock
+assert build_report("done") == 40  # waits, then does it too

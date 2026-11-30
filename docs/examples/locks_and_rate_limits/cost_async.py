@@ -1,19 +1,42 @@
-import tempfile
-from pathlib import Path
+# region imports and a database
+import sqlite3
+
+import aiosqlite
+import redis.asyncio
 
 from pashe import AsyncRateLimiter
-from pashe.backends import AsyncSQLiteBackend
+from pashe.contrib.redis import AsyncRedisBackend
 from pashe.ratelimit import SlidingWindow
 
-backend = AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")  # every process of the machine
-limiter = AsyncRateLimiter(backend)
-searches = SlidingWindow.per_minute(100)
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
 
 
-async def search(user_id: int, query: str, *, exact: bool) -> list[str]:
-    await limiter.count(searches, f"user:{user_id}", cost=5 if exact else 1)  # exact: five calls
-    return [query]  # the search of yours
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
 
 
-async def main() -> None:
-    await search(1, "kettle", exact=True)
+async def fetch_one(sql, *args):
+    rows = await fetch(sql, *args)
+    return rows[0] if rows else None
+
+
+# endregion
+
+limiter = AsyncRateLimiter(
+    AsyncRedisBackend(redis.asyncio.Redis.from_url("redis://localhost:6379"))
+)  # every process of every machine
+
+searches = SlidingWindow.per_minute(8)
+
+
+async def search(user: str, text: str, *, everywhere: bool) -> int:
+    await limiter.count(searches, f"user:{user}", cost=5 if everywhere else 1)  # everywhere: five calls
+    row = await fetch_one("SELECT count(*) AS found FROM products WHERE name LIKE ?", f"%{text}%")
+    return row["found"]

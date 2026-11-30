@@ -1,0 +1,3 @@
+assert await get_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it for 300 s
+assert await get_user(1) == {"id": 1, "name": "Ada"}  # HIT: from the cache
+assert await get_user(2) == {"id": 2, "name": "Bob"}  # MISS: asks the database, keeps it for 300 s

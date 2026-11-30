@@ -5,6 +5,10 @@
       members: false
       show_root_heading: false
 
+::: pashe.RateLimiter
+
+::: pashe.AsyncRateLimiter
+
 ::: pashe.ratelimit.SlidingWindow
 
 ::: pashe.ratelimit.FixedWindow

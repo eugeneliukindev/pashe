@@ -1,28 +1,46 @@
-import os
+# region imports and a database
+import sqlite3
 
-from redis.asyncio import Redis
+import aiosqlite
+import redis.asyncio
 
 from pashe import AsyncCache
 from pashe.contrib.redis import AsyncRedisBackend
 
-cache = AsyncCache(AsyncRedisBackend(Redis.from_url(os.environ["REDIS_URL"])))
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, team INTEGER);
+    INSERT OR REPLACE INTO users VALUES (1, 'Ada', 'ada@example.com', 7), (2, 'Bob', 'bob@example.com', 7);
+""")
 
 
-@cache(ttl=600, tags=["user:{user_id}"])
-async def get_user(user_id: int) -> dict[str, int]:
-    return {"id": user_id}
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
 
 
-@cache.batch(ttl=600, key="user:{}", tags=["user:{}"])  # the tag of each item, as of get_user
-async def get_users(user_ids: list[int]) -> dict[int, dict[str, int]]:
-    return {user_id: {"id": user_id} for user_id in user_ids}
+async def fetch_one(sql, *args):
+    rows = await fetch(sql, *args)
+    return rows[0] if rows else None
 
 
-async def on_user_changed(user_id: int) -> None:
-    await cache.invalidate_tags(f"user:{user_id}")  # get_user(3) and item 3 of get_users([...]) refresh
+# endregion
+
+cache = AsyncCache(
+    AsyncRedisBackend(redis.asyncio.Redis.from_url("redis://localhost:6379"))
+)  # every process of every machine
 
 
-async def main() -> None:
-    await get_user(3)
-    await get_users([3, 4])
-    await on_user_changed(3)
+@cache(ttl=600, key="user:{user_id}", tags=["user:{user_id}"])
+async def get_name(user_id: int) -> str:
+    user = await fetch_one("SELECT name FROM users WHERE id = ?", user_id)
+    return user["name"]
+
+
+@cache.batch(ttl=600, key="name:{}", tags=["user:{}"])  # the tag of each item, as of get_name
+async def get_names(user_ids: list[int]) -> dict[int, str]:
+    marks = ", ".join("?" * len(user_ids))
+    users = await fetch(f"SELECT id, name FROM users WHERE id IN ({marks})", *user_ids)
+    return {user["id"]: user["name"] for user in users}

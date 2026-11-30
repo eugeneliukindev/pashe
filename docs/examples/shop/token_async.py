@@ -1,26 +1,28 @@
-from dataclasses import dataclass
+# region imports and a partner
+
+import redis.asyncio
 
 from pashe import AsyncCache
-from pashe.backends import AsyncMemoryBackend
-from pashe.contrib.msgspec import MsgspecJsonCodec
+from pashe.contrib.redis import AsyncRedisBackend
 
-cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:", codec=MsgspecJsonCodec())
-
-
-@dataclass
-class Token:
-    access_token: str
-    expires_in: int  # seconds
+rates = {"EUR": 0.92, "GBP": 0.79}
 
 
-async def ask_for_token() -> Token:  # your payment provider
-    return Token("a token", expires_in=3600)
+async def ask_partner(path):
+    if not rates:
+        raise ConnectionError("the partner is down")
+    if path == "/token":
+        return {"value": "secret", "expires_in": 3600}
+    return rates.get(path.removeprefix("/rates/"))
 
 
-@cache(ttl=lambda token: token.expires_in - 60, key="payments:token")
-async def get_token() -> Token:
-    return await ask_for_token()
+# endregion
+
+cache = AsyncCache(
+    AsyncRedisBackend(redis.asyncio.Redis.from_url("redis://localhost:6379"))
+)  # every process of every machine
 
 
-async def main() -> None:
-    assert await get_token() == Token("a token", expires_in=3600)
+@cache(ttl=lambda token: token["expires_in"] - 60, key="payments:token")
+async def get_token() -> dict:
+    return await ask_partner("/token")

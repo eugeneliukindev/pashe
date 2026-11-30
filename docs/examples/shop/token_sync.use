@@ -1,0 +1,5 @@
+# process 1
+assert get_token() == {"value": "secret", "expires_in": 3600}  # MISS: asks the partner, keeps it for 3540 s
+
+# process 2
+assert get_token() == {"value": "secret", "expires_in": 3600}  # HIT: from the cache

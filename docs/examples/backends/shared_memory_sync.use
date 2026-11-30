@@ -1,0 +1,9 @@
+# process 1
+assert get_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it for 300 s
+assert get_user(1) == {"id": 1, "name": "Ada"}  # HIT: from the cache
+
+# process 2
+assert get_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it for 300 s
+
+# after a restart
+assert get_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it for 300 s

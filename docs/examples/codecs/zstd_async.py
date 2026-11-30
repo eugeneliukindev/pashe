@@ -1,17 +1,31 @@
+# region imports and a database
+import sqlite3
+
+import aiosqlite
+
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 from pashe.contrib.zstd import ZstdCompressor
 
-cache = AsyncCache(
-    AsyncMemoryBackend(), compressor=ZstdCompressor(level=3, min_bytes=1024)
-)  # the defaults: faster than gzip for the same size
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
 
 
-@cache(ttl=60)
-async def list_products(category: str) -> list[dict[str, str]]:
-    return [{"category": category, "name": f"product {n}"} for n in range(100)]  # kilobytes of JSON
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
 
 
-async def main() -> None:
-    stored = await list_products("coffee")
-    assert await list_products("coffee") == stored
+# endregion
+
+cache = AsyncCache(AsyncMemoryBackend(), compressor=ZstdCompressor(level=3, min_bytes=1024))  # this process alone
+
+
+@cache(ttl=60, key="catalogue")
+async def list_products() -> list:
+    return await fetch("SELECT name, category, price FROM products") * 100

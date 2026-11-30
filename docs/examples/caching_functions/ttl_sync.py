@@ -1,21 +1,33 @@
-import os
-from typing import TypedDict
+# region imports and a database
+import sqlite3
 
 from pashe import Cache
-from pashe.backends import MemcachedBackend
+from pashe.backends import MemoryBackend
 
-backend = MemcachedBackend(os.environ["MEMCACHED_HOST"], port=int(os.environ["MEMCACHED_PORT"]))
-cache = Cache(backend)
-
-
-class Rates(TypedDict):
-    id: int
-
-
-@cache(ttl=60)  # fresh for 60 seconds, then the next call refreshes it
-def get_rates() -> Rates:
-    return Rates(id=1)  # what the partner answers
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
 
 
-def main() -> None:
-    assert get_rates() == Rates(id=1)
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
+
+
+def fetch_one(sql, *args):
+    rows = fetch(sql, *args)
+    return rows[0] if rows else None
+
+
+# endregion
+
+cache = Cache(MemoryBackend())  # this process alone
+
+
+@cache(ttl=60, key="price:{product}")
+def get_price(product: str) -> int:
+    row = fetch_one("SELECT price FROM products WHERE name = ?", product)
+    return row["price"]

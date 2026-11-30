@@ -1,45 +1,47 @@
-from dataclasses import dataclass, replace
+# region imports and a database
+import sqlite3
+
+from redis import Redis
 
 from pashe import Cache
-from pashe.backends import MemoryBackend
-from pashe.contrib.msgspec import MsgspecJsonCodec
+from pashe.contrib.redis import RedisBackend
 
-cache = Cache(MemoryBackend(), prefix="shop:", codec=MsgspecJsonCodec())
-
-
-@dataclass
-class Product:
-    id: int
-    name: str
-    category: str
-    price_cents: int
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
 
 
-products = {1: Product(1, "Coffee beans", "coffee", 1290)}  # your database
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
 
 
-def save_price(product_id: int, price_cents: int) -> None:  # a transaction of your database
-    products[product_id] = replace(products[product_id], price_cents=price_cents)
+def fetch_one(sql, *args):
+    rows = fetch(sql, *args)
+    return rows[0] if rows else None
 
 
-@cache(ttl=300, key="product:{product_id}")
-def get_product(product_id: int) -> Product:
-    return products[product_id]
+# endregion
+
+cache = Cache(RedisBackend(Redis.from_url("redis://localhost:6379")))  # every process of every machine
+
+
+@cache(ttl=300, key="price:{name}")
+def get_price(name: str) -> int:
+    product = fetch_one("SELECT price FROM products WHERE name = ?", name)
+    return product["price"]
 
 
 @cache(ttl=600, key="category:{category}", tags=["category:{category}"])
-def list_category(category: str) -> list[Product]:
-    return [product for product in products.values() if product.category == category]
+def list_category(category: str) -> dict[str, int]:
+    products = fetch("SELECT name, price FROM products WHERE category = ?", category)
+    return {product["name"]: product["price"] for product in products}
 
 
-def change_price(product: Product, price_cents: int) -> None:
-    save_price(product.id, price_cents)  # commits first: a read before it would store the old price
-    get_product.set(replace(product, price_cents=price_cents), product.id)
-    cache.invalidate_tags(f"category:{product.category}")
-
-
-def main() -> None:
-    list_category("coffee")
-    change_price(get_product(1), 990)
-    assert get_product(1).price_cents == 990
-    assert list_category("coffee")[0].price_cents == 990
+def change_price(name: str, price: int) -> None:
+    product = fetch_one("UPDATE products SET price = ? WHERE name = ? RETURNING category", price, name)
+    get_price.set(price, name)  # the new price is known: no query for it
+    cache.invalidate_tags(f"category:{product['category']}")

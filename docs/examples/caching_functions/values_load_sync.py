@@ -1,27 +1,37 @@
-import functools
-from typing import TypedDict
+# region imports and a database
+import sqlite3
 
 from pashe import Cache
 from pashe.backends import MemoryBackend
 
-cache = Cache(MemoryBackend())
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, team INTEGER);
+    INSERT OR REPLACE INTO users VALUES (1, 'Ada', 'ada@example.com', 7), (2, 'Bob', 'bob@example.com', 7);
+""")
 
 
-class User(TypedDict):
-    id: int
-    name: str
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
 
 
-users = cache.values("users", User, ttl=60, tags=["users", "user:{key}"])  # once: its calls share their loads
+def fetch_one(sql, *args):
+    rows = fetch(sql, *args)
+    return rows[0] if rows else None
 
 
-def load_user(user_id: int) -> User:
-    return User(id=user_id, name="Ada")  # your database
+# endregion
+
+cache = Cache(MemoryBackend())  # this process alone
 
 
-def show_user(user_id: int) -> User:
-    return users.get_or_load(str(user_id), functools.partial(load_user, user_id))
+users = cache.values("users", dict, ttl=60, tags=["user:{key}"])  # once: its calls share their loads
 
 
-def main() -> None:
-    assert show_user(1) == User(id=1, name="Ada")
+def show_user(user_id: int) -> dict:
+    def load():
+        return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
+
+    return users.get_or_load(str(user_id), load)

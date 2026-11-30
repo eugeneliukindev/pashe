@@ -1,0 +1,7 @@
+assert get_rate("EUR") == 0.92  # MISS: asks the partner, keeps it for 600 s
+get_rate("XXX")                 # raises NotFoundError, MISS: asks the partner, keeps that it is not there for 600 s
+get_rate("XXX")                 # raises NotFoundError, NOT_FOUND: kept, so nobody is asked
+take_partner_down()             # from here on, the partner fails
+
+# 1200 seconds later
+assert get_rate("EUR") == 0.92  # STALE_IF_ERROR: the source failed, the old one

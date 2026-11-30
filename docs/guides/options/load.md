@@ -5,7 +5,7 @@ in loads of different keys, or hang on one of them. Let's say how much a load ma
 [`Load`][pashe.options.Load] takes two options: how many loads run at once, and how long a call
 waits for one.
 
-## Limit
+## `max_at_once`
 
 Some sources can only handle so many requests at once, such as a database with a pool of ten
 connections. [`max_at_once`][pashe.options.Load(max_at_once)] limits how many loads one function
@@ -13,28 +13,21 @@ runs at the same time in one process, whatever their keys:
 
 === "Sync"
 
-    ```python hl_lines="14"
+    ```python hl_lines="32"
     --8<-- "stampedes/max_at_once_sync.py"
+
+
+    --8<-- "stampedes/max_at_once_sync.use"
     ```
 
 === "Async"
 
-    ```python hl_lines="14"
+    ```python hl_lines="35"
     --8<-- "stampedes/max_at_once_async.py"
-    ```
 
-```mermaid
-sequenceDiagram
-    box rgba(43,91,132,0.14) Process 1
-        participant C as get_report(1), (2), (3)
-    end
-    participant DB as Source
-    C->>DB: load 1
-    C->>DB: load 2
-    Note over C: 3 waits for a place, or a stale result answers it
-    DB-->>C: report 1
-    C->>DB: load 3, in the freed place
-```
+
+    --8<-- "stampedes/max_at_once_async.use"
+    ```
 
 ### Over the limit
 
@@ -46,7 +39,7 @@ load.
 
 The limit is per process: eight workers with `max_at_once=10` send up to 80 loads at once.
 
-## Timeout
+## `timeout`
 
 `Stale(if_slow=...)` answers a slow call, but the load still runs to its end. A source that hangs
 holds a task, and a place of `max_at_once`, for as long as it hangs. Give the call a hard limit
@@ -64,5 +57,3 @@ cancelled and raises [`LoadTimeoutError`][pashe.errors.LoadTimeoutError], with t
 
     A `def` load can't be stopped from outside its thread, so `Cache` refuses a `timeout` when you
     decorate the function.
-
-Next: [Store](store.md).

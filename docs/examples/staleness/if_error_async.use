@@ -1,0 +1,8 @@
+assert await get_rate("EUR") == 0.92  # MISS: asks the partner, keeps it for 60 s
+take_partner_down()                   # from here on, the partner fails
+
+# 120 seconds later
+assert await get_rate("EUR") == 0.92  # STALE_IF_ERROR: the source failed, the old one
+
+# 600 seconds later
+await get_rate("EUR")                 # raises ConnectionError: the window is over

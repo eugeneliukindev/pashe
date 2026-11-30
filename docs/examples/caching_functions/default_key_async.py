@@ -1,59 +1,51 @@
-import enum
-from datetime import date
-from typing import TypedDict
+# region imports and a database
+import sqlite3
+
+import aiosqlite
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 
-
-class User(TypedDict):
-    id: int
-
-
-class Page(TypedDict):
-    id: int
-
-
-class Report(TypedDict):
-    id: int
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, team INTEGER);
+    INSERT OR REPLACE INTO users VALUES (1, 'Ada', 'ada@example.com', 7), (2, 'Bob', 'bob@example.com', 7);
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
 
 
-class Price(TypedDict):
-    cents: int
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
 
 
-class Plan(enum.Enum):
-    FREE = "free"
+async def fetch_one(sql, *args):
+    rows = await fetch(sql, *args)
+    return rows[0] if rows else None
 
+
+# endregion
 
 cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:")  # every key starts with the prefix
 
 
 @cache(ttl=60)
-async def get_user(user_id: int) -> User:
-    return User(id=user_id)  # your query to the database
+async def get_user(user_id: int) -> dict:
+    user = await fetch_one("SELECT name FROM users WHERE id = ?", user_id)
+    return {"name": user["name"]}
 
 
 @cache(ttl=60)
-async def get_page(team_id: int, lang: str = "ru") -> Page:
-    return Page(id=team_id)
+async def list_users(team_id: int, order: str = "name") -> list[str]:
+    users = await fetch("SELECT * FROM users WHERE team = ?", team_id)
+    return sorted(user[order] for user in users)
 
 
-class Users:
+class Products:
     @cache(ttl=60)
-    async def get(self, user_id: int) -> User:
-        return User(id=user_id)
-
-
-@cache(ttl=60)
-async def report(day: date, plan: Plan) -> Report:
-    return Report(id=day.toordinal())
-
-
-async def main() -> None:
-    await get_user(1)  # shop:app.users.get_user:user_id=1
-    await get_user(user_id=1)  # shop:app.users.get_user:user_id=1
-    await get_page(1)  # shop:app.users.get_page:team_id=1:lang='ru'
-    await get_page(1, "en")  # shop:app.users.get_page:team_id=1:lang='en'
-    await Users().get(1)  # shop:app.users.Users.get:user_id=1
-    await report(date(2026, 1, 2), Plan.FREE)  # shop:app.users.report:day=datetime.date(2026, 1, 2):plan=Plan.FREE
+    async def get(self, name: str) -> int:
+        product = await fetch_one("SELECT price FROM products WHERE name = ?", name)
+        return product["price"]

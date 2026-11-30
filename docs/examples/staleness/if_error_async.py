@@ -1,23 +1,29 @@
-import os
-from datetime import timedelta
-from typing import TypedDict
+# region imports and a partner
 
 from pashe import AsyncCache
-from pashe.backends import AsyncMemcachedBackend
+from pashe.backends import AsyncMemoryBackend
 from pashe.options import Stale
 
-backend = AsyncMemcachedBackend(os.environ["MEMCACHED_HOST"], port=int(os.environ["MEMCACHED_PORT"]))
-cache = AsyncCache(backend)
+rates = {"EUR": 0.92, "GBP": 0.79}
 
 
-class Rates(TypedDict):
-    id: int
+async def ask_partner(path):
+    if not rates:
+        raise ConnectionError("the partner is down")
+    if path == "/token":
+        return {"value": "secret", "expires_in": 3600}
+    return rates.get(path.removeprefix("/rates/"))
 
 
-@cache(ttl=60, stale=Stale(if_error=timedelta(minutes=10), if_error_on=(ConnectionError, TimeoutError)))
-async def get_rates() -> Rates:
-    return Rates(id=1)  # what the partner answers
+# endregion
+
+cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
-async def main() -> None:
-    assert await get_rates() == Rates(id=1)
+@cache(ttl=60, key="rate:{currency}", stale=Stale(if_error=600, if_error_on=(ConnectionError,)))
+async def get_rate(currency: str) -> float:
+    return await ask_partner(f"/rates/{currency}")
+
+
+def take_partner_down() -> None:
+    rates.clear()

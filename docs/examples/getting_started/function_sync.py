@@ -1,24 +1,32 @@
+# region imports and a database
+import sqlite3
+
 from pashe import Cache
 from pashe.backends import MemoryBackend
 
-cache = Cache(MemoryBackend(), prefix="app:")  # or over Redis, as in A cache above
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, team INTEGER);
+    INSERT OR REPLACE INTO users VALUES (1, 'Ada', 'ada@example.com', 7), (2, 'Bob', 'bob@example.com', 7);
+""")
 
 
-def load_user(user_id: int) -> dict[str, str]:
-    return {"id": str(user_id), "name": "Ann"}  # your query to the database
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
+
+
+def fetch_one(sql, *args):
+    rows = fetch(sql, *args)
+    return rows[0] if rows else None
+
+
+# endregion
+
+cache = Cache(MemoryBackend())  # this process alone
 
 
 @cache(ttl=300, key="user:{user_id}")
-def get_user(user_id: int) -> dict[str, str]:
-    return load_user(user_id)
-
-
-def main() -> None:
-    get_user(1)  # loads, stores and returns
-    get_user(1)  # returns the stored result
-
-    user = {"id": "1", "name": "Ada"}
-    get_user.refresh(1)  # refresh and store, whatever is stored
-    get_user.set(user, 1)  # store a value as the result of get_user(1), as right after saving it
-    get_user.delete(1)  # drop the stored result
-    assert get_user.get(1) is None
+def get_user(user_id: int) -> dict:
+    return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)

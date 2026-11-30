@@ -382,7 +382,7 @@ allow-init-docstring = true  # the Args of a constructor are in __init__
 [tool.pyright]
 venvPath = "."
 venv = ".venv"
-include = ["src", "tests", "benchmarks", "docs/examples", "noxfile.py"]
+include = ["src", "tests", "benchmarks", "noxfile.py"]
 # The tests in standard mode: mypy checks them strictly, and strict here flags every value of the
 # untyped redis-py and every lambda.
 typeCheckingMode = "standard"
@@ -429,6 +429,8 @@ docstring-code-format = true
 exclude = ["docs/**/*.md"]
 
 [tool.ruff.lint]
+# an example is for a reader first, short and plain, and for no linter; it is formatted and it runs
+exclude = ["docs/examples/**"]
 select = ["ALL"]
 ignore = [
     "COM812",
@@ -452,8 +454,6 @@ typing-extensions = false
 "tests/**" = ["ANN401", "PLR0917", "PLR2004", "S101", "S105", "S106"]
 # The benchmarks, which run once as tests: they check what they measured.
 "benchmarks/**" = ["PLR0917", "S101", "S106"]
-# A page shows the whole file, as a reader would write it: no TYPE_CHECKING block, no noqa.
-"docs/examples/**/*.py" = ["ARG001", "F841", "PLR2004", "RET504", "S101", "S106", "S608", "TC002", "TC003"]
 
 [tool.ruff.lint.flake8-bugbear]
 # The groups of options are frozen: one made as a default is safe to share.

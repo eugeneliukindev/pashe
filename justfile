@@ -137,7 +137,7 @@ types: mypy pyright
 [doc('Check the types with mypy, strict')]
 [group('types')]
 mypy:
-    uv run mypy src tests benchmarks docs/examples noxfile.py
+    uv run mypy src tests benchmarks noxfile.py
 
 [doc('Check the types with pyright')]
 [group('types')]

@@ -1,0 +1,7 @@
+# process 1
+assert log_in("ada@example.com", "Eve") == "wrong"            # 2 of 3 left
+assert log_in("ada@example.com", "Bob") == "wrong"            # 1 of 3 left
+
+# process 2
+assert log_in("ada@example.com", "Tom") == "wrong"            # 0 of 3 left
+assert log_in("ada@example.com", "Ada") == "try again later"  # banned for 3600 s

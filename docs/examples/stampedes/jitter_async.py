@@ -1,20 +1,37 @@
-from typing import TypedDict
+# region imports and a database
+import sqlite3
+
+import aiosqlite
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 from pashe.options import Stampede
 
-cache = AsyncCache(AsyncMemoryBackend())
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
 
 
-class Product(TypedDict):
-    id: int
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
 
 
-@cache(ttl=60, stampede=Stampede(jitter=0.1))  # an entry lives 54 to 66 s
-async def list_products(category_id: int) -> Product:
-    return Product(id=category_id)  # many entries stored together, as after a deploy
+async def fetch_one(sql, *args):
+    rows = await fetch(sql, *args)
+    return rows[0] if rows else None
 
 
-async def main() -> None:
-    await list_products(1)
+# endregion
+
+cache = AsyncCache(AsyncMemoryBackend())  # this process alone
+
+
+@cache(ttl=60, key="price:{product}", stampede=Stampede(jitter=0.1))
+async def get_price(product: str) -> int:
+    row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
+    return row["price"]

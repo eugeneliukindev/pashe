@@ -1,6 +1,9 @@
+# region imports and a database
 import math
+import sqlite3
 from dataclasses import dataclass
 
+import aiosqlite
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -10,6 +13,27 @@ from pashe.backends import AsyncMemoryBackend
 from pashe.contrib.msgspec import MsgspecJsonCodec
 from pashe.errors import RateLimitedError
 from pashe.ratelimit import SlidingWindow
+
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
+
+
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
+
+
+async def fetch_one(sql, *args):
+    rows = await fetch(sql, *args)
+    return rows[0] if rows else None
+
+
+# endregion
 
 headers = CacheHeadersHook()
 backend = AsyncMemoryBackend()  # Redis, once the service has several processes
@@ -25,12 +49,13 @@ class Product:
     id: int
     name: str
     category: str
-    price_cents: int
+    price: int
 
 
 @cache(ttl=300, key="product:{product_id}")
 async def get_product(product_id: int) -> Product:
-    return Product(product_id, "Coffee beans", "coffee", 990)  # your database
+    product = await fetch_one("SELECT * FROM products WHERE id = ?", product_id)
+    return Product(product["id"], product["name"], product["category"], product["price"])
 
 
 @app.exception_handler(RateLimitedError)

@@ -1,0 +1,5 @@
+assert get_price("Kettle") == 40  # MISS: asks the database, keeps it for 60 s
+
+# 70 seconds later
+assert get_price("Kettle") == 40  # STALE_IF_SLOW: the old one, as the database is slow; the load goes on
+assert get_price("Kettle") == 40  # HIT: from the cache

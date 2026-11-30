@@ -1,29 +1,38 @@
+# region imports and a database
+import sqlite3
 from dataclasses import dataclass
+
+import aiosqlite
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
+
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER);
+    INSERT OR REPLACE INTO products VALUES (1, 'Kettle', 'kitchen', 40), (2, 'Teapot', 'kitchen', 25), (3, 'Lamp', 'home', 60);
+""")
+
+
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
+
+
+# endregion
+
+cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:")  # every key starts with the prefix
 
 
 @dataclass
 class Filters:
     category: str
-    colors: set[str]
-
-
-cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:")  # every key starts with the prefix
-
-
-@cache(ttl=60, key="search:{filters:blake2b}")
-async def search(filters: Filters) -> list[int]:
-    return [1, 2, 3]  # the ids your search finds
+    names: set[str]
 
 
 @cache(ttl=60, key="search:{filters.category}:{filters:blake2b}")
-async def find(filters: Filters) -> list[int]:
-    return [1, 2, 3]
-
-
-async def main() -> None:
-    await search(Filters("coffee", {"red", "blue"}))  # shop:search:30f829b6221268747b477111a6a07725
-    await search(Filters("coffee", {"blue", "red"}))  # shop:search:30f829b6221268747b477111a6a07725
-    await find(Filters("coffee", {"red", "blue"}))  # shop:search:coffee:30f829b6221268747b477111a6a07725
+async def search(filters: Filters) -> list[int]:
+    products = await fetch("SELECT id, name FROM products WHERE category = ?", filters.category)
+    return [product["id"] for product in products if product["name"] in filters.names]

@@ -1,0 +1,7 @@
+assert await get_price("Kettle") == 40  # asks the database
+assert await get_price("Kettle") == 40  # asks the database
+
+# at once
+await get_price("Kettle")
+await get_price("Kettle")
+await get_price("Kettle")               # 3 queries for the 3 of them

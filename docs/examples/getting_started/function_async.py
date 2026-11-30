@@ -1,24 +1,35 @@
+# region imports and a database
+import sqlite3
+
+import aiosqlite
+
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 
-cache = AsyncCache(AsyncMemoryBackend(), prefix="app:")  # or over Redis, as in A cache above
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, team INTEGER);
+    INSERT OR REPLACE INTO users VALUES (1, 'Ada', 'ada@example.com', 7), (2, 'Bob', 'bob@example.com', 7);
+""")
 
 
-async def load_user(user_id: int) -> dict[str, str]:
-    return {"id": str(user_id), "name": "Ann"}  # your query to the database
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
+
+
+async def fetch_one(sql, *args):
+    rows = await fetch(sql, *args)
+    return rows[0] if rows else None
+
+
+# endregion
+
+cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
 @cache(ttl=300, key="user:{user_id}")
-async def get_user(user_id: int) -> dict[str, str]:
-    return await load_user(user_id)
-
-
-async def main() -> None:
-    await get_user(1)
-    await get_user(1)
-
-    user = {"id": "1", "name": "Ada"}
-    await get_user.refresh(1)  # refresh and store, whatever is stored
-    await get_user.set(user, 1)  # store a value as the result of get_user(1), as right after saving it
-    await get_user.delete(1)  # drop the stored result
-    assert await get_user.get(1) is None
+async def get_user(user_id: int) -> dict:
+    return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)

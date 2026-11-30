@@ -1,0 +1,12 @@
+# process 1
+assert await get_name(1) == "Ada"              # MISS: asks the database, keeps it for 600 s
+assert await get_name(2) == "Bob"              # MISS: asks the database, keeps it for 600 s
+assert await list_team(7) == ["Ada", "Bob"]    # MISS: asks the database, keeps it for 600 s
+
+# process 2
+await rename(1, "Grace")                       # changes the database, drops everything tagged user:1 and team:7
+
+# process 1
+assert await get_name(1) == "Grace"            # MISS: invalidated, asks the database, keeps it for 600 s
+assert await list_team(7) == ["Grace", "Bob"]  # MISS: invalidated, asks the database, keeps it for 600 s
+assert await get_name(2) == "Bob"              # HIT: from the cache

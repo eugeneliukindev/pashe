@@ -1,0 +1,3 @@
+assert await get_price("Kettle") == 40  # MISS: asks the database, keeps it for 60 s
+await set_price("Kettle", 45)           # changes the database, drops everything tagged price:Kettle
+assert await get_price("Kettle") == 45  # MISS: invalidated, asks the database, keeps it for 60 s

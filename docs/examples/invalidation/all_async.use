@@ -1,0 +1,4 @@
+assert await get_report("done") == 40  # MISS: asks the database, keeps it for 3600 s
+await after_a_fix_of_the_report()      # drops every result of get_report
+assert await get_report("done") == 40  # MISS: invalidated, asks the database, keeps it for 3600 s
+assert await free_the_space() == 1     # 1 deleted from Redis

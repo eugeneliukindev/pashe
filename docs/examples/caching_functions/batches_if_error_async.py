@@ -1,20 +1,29 @@
-from typing import TypedDict
+# region imports and a partner
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 from pashe.options import Stale
 
-cache = AsyncCache(AsyncMemoryBackend())
+rates = {"EUR": 0.92, "GBP": 0.79}
 
 
-class Price(TypedDict):
-    cents: int
+async def ask_partner(path):
+    if not rates:
+        raise ConnectionError("the partner is down")
+    if path == "/token":
+        return {"value": "secret", "expires_in": 3600}
+    return rates.get(path.removeprefix("/rates/"))
 
 
-@cache.batch(ttl=60, key="price:{}", stale=Stale(if_error=600, if_error_on=(ConnectionError,)))
-async def get_prices(product_ids: list[int]) -> dict[int, Price]:
-    return {product_id: Price(cents=100) for product_id in product_ids}  # your price service
+# endregion
+
+cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
-async def main() -> None:
-    await get_prices([1, 2])
+@cache.batch(ttl=60, key="rate:{}", stale=Stale(if_error=600, if_error_on=(ConnectionError,)))
+async def get_rates(currencies: list[str]) -> dict[str, float]:
+    return {currency: await ask_partner(f"/rates/{currency}") for currency in currencies}
+
+
+def take_partner_down() -> None:
+    rates.clear()

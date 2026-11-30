@@ -11,150 +11,187 @@ anything either: the backend belongs to whoever created it.
 
     In the backend. Over Redis that's every process on every machine, over SQLite every process
     on one machine, and over memory one process. See
-    [Where each feature works](choosing.md#where-each-feature-works).
+    [Where each feature works](operations/choosing.md#where-each-feature-works).
 
-## Choosing
+## Which lock to take
 
 | You have | Take | See |
 | --- | --- | --- |
-| a block that only one process at a time may run | `with locks.lock(...)` | [Lock](#lock) |
-| a job that should skip when another process is already running it | `locks.try_lock(...)` | [Without waiting](#without-waiting) |
-| a function that one process at a time may run, where each call does its own work | `@locks.locked(...)` | [Locked function](#locked-function) |
-| a function that a few may run at once, such as three exports | `@locks.locked(..., max_holders=3)` | [Several holders](#several-holders) |
-| a cached function whose load only one process should run, while the others take its result | `Stampede(lock_for=...)`, not `@locks.locked` | [Locking a load](options/stampede.md#locking-a-load) |
+| a block that only one process at a time may run | `with locks.lock(...)` | [`lock`](#lock) |
+| a job that should skip when another process is already running it | `locks.try_lock(...)` | [`try_lock`](#try_lock) |
+| a function that one process at a time may run, where each call does its own work | `@locks.locked(...)` | [`locked`](#locked) |
+| a function that a few may run at once, such as three exports | `@locks.locked(..., max_holders=3)` | [`max_holders`](#max_holders) |
+| a cached function whose load only one process should run, while the others take its result | `Stampede(lock_for=...)`, not `@locks.locked` | [`lock_for`](options/stampede.md#lock_for) |
 
-## Lock
+The same report, and two processes that build it at once. They differ in what the second one does:
+
+=== "lock"
+
+    It waits, then builds the report too.
+
+    === "Sync"
+
+        ```python hl_lines="32"
+        --8<-- "locks_and_rate_limits/lock_sync.py"
+
+
+        --8<-- "locks_and_rate_limits/lock_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="35"
+        --8<-- "locks_and_rate_limits/lock_async.py"
+
+
+        --8<-- "locks_and_rate_limits/lock_async.use"
+        ```
+
+=== "lock with a timeout"
+
+    It waits for a while, then gives up.
+
+    === "Sync"
+
+        ```python hl_lines="34"
+        --8<-- "locks_and_rate_limits/timeout_sync.py"
+
+
+        --8<-- "locks_and_rate_limits/timeout_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="37"
+        --8<-- "locks_and_rate_limits/timeout_async.py"
+
+
+        --8<-- "locks_and_rate_limits/timeout_async.use"
+        ```
+
+=== "try_lock"
+
+    It doesn't wait.
+
+    === "Sync"
+
+        ```python hl_lines="32"
+        --8<-- "locks_and_rate_limits/try_lock_sync.py"
+
+
+        --8<-- "locks_and_rate_limits/try_lock_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="35"
+        --8<-- "locks_and_rate_limits/try_lock_async.py"
+
+
+        --8<-- "locks_and_rate_limits/try_lock_async.use"
+        ```
+
+=== "locked"
+
+    As `lock`, for every call of a function.
+
+    === "Sync"
+
+        ```python hl_lines="31"
+        --8<-- "locks_and_rate_limits/locked_sync.py"
+
+
+        --8<-- "locks_and_rate_limits/locked_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="34"
+        --8<-- "locks_and_rate_limits/locked_async.py"
+
+
+        --8<-- "locks_and_rate_limits/locked_async.use"
+        ```
+
+=== "max_holders"
+
+    Two may build at once, so it builds too.
+
+    === "Sync"
+
+        ```python hl_lines="31 39"
+        --8<-- "locks_and_rate_limits/holders_sync.py"
+
+
+        --8<-- "locks_and_rate_limits/holders_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="34 42"
+        --8<-- "locks_and_rate_limits/holders_async.py"
+
+
+        --8<-- "locks_and_rate_limits/holders_async.use"
+        ```
+
+## `lock`
 
 Say only one process at a time should build a report. Wrap that block in
 [`locks.lock`][pashe.Locks.lock]: it gives you a [`Lock`][pashe.locks.Lock], held for
 [`ttl`][pashe.Locks.lock(ttl)].
 
-=== "Sync"
+1. The first process takes the lock for 30 seconds, and runs the block.
+2. Another process waits at its `with`.
+3. Every 10 seconds the lock is extended to 30 again, while the block runs.
+4. The block ends, the lock is released, and the other process takes it.
 
-    ```python hl_lines="14"
-    --8<-- "locks_and_rate_limits/lock_sync.py"
-    ```
+### `ttl`
 
-=== "Async"
-
-    ```python hl_lines="15"
-    --8<-- "locks_and_rate_limits/lock_async.py"
-    ```
-
-```mermaid
-sequenceDiagram
-    box rgba(43,91,132,0.14) Process 1
-        participant A as with locks.lock
-    end
-    box rgba(0,150,136,0.14) Process 2
-        participant B as with locks.lock
-    end
-    box rgba(247,181,0,0.18) Redis: every process
-        participant R as Redis
-    end
-    A->>R: take "report" for 30 s
-    B->>R: take "report": held, wait
-    loop every 10 s while the block runs
-        A->>R: extend to 30 s
-    end
-    A->>R: release
-    R-->>B: taken
-    Note over R: a process that dies frees the lock after 30 s
-```
-
-### Extension
-
-The lock is extended every third of its `ttl` while the block runs, every 10 seconds here, so the
-block can run longer than `ttl`. The `ttl` only matters when a process dies: then its lock frees
+The lock is extended every third of its [`ttl`][pashe.Locks.lock(ttl)] while the block runs, so the
+block can run longer than
+`ttl`. The `ttl` only matters when a process dies: then its lock frees
 itself.
 
-### Lost lock
+### `LockLostError`
 
 The lock can expire while the block runs, for example when Redis was unreachable for longer
 than `ttl`. Then someone else may hold it now, and you get
 [`LockLostError`][pashe.errors.LockLostError]. A sync block runs to its end first, since a
 thread can't be interrupted. An async block is cancelled right away.
 
-### Wait limit
+### `timeout`
 
 By default, entering a lock waits as long as someone else holds it, with no limit. Set
 [`timeout`][pashe.Locks.lock(timeout)] to cap the wait: when it runs out, you get
 [`LockTimeoutError`][pashe.errors.LockTimeoutError].
 
-=== "Sync"
-
-    ```python hl_lines="17"
-    --8<-- "locks_and_rate_limits/timeout_sync.py"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="17"
-    --8<-- "locks_and_rate_limits/timeout_async.py"
-    ```
-
-## Locked function
+## `locked`
 
 [`@locks.locked`][pashe.Locks.locked] runs every call of a function under a lock, as if you put
 `with locks.lock(...)` around it. Its [`key`][pashe.Locks.locked(key)] is a template over the
 arguments, the same as for `@cache`. Without a key, all calls of the function share one lock.
-
-=== "Sync"
-
-    ```python hl_lines="11"
-    --8<-- "locks_and_rate_limits/locked_sync.py"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="11"
-    --8<-- "locks_and_rate_limits/locked_async.py"
-    ```
 
 ### Cached functions
 
 With `@locks.locked`, each waiter runs the function itself once the lock is free. Do you want
 one load for the whole service, with the waiters getting its result? Then give the cached
 function `stampede=Stampede(lock_for=...)` instead: see
-[Locking a load](options/stampede.md#locking-a-load).
+[`lock_for`](options/stampede.md#lock_for).
 
-## Without waiting
+## `try_lock`
 
 If another process is already building the report, there's no need to wait for it.
 [`try_lock`][pashe.Locks.try_lock] takes the lock only if it's free right now, and gives you
 `None` when someone holds it.
 
-=== "Sync"
-
-    ```python hl_lines="14"
-    --8<-- "locks_and_rate_limits/try_lock_sync.py"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="15"
-    --8<-- "locks_and_rate_limits/try_lock_async.py"
-    ```
-
 It never waits, so it doesn't take a `timeout`.
 
-## Several holders
+## `max_holders`
 
 Sometimes a few at once is fine, but not more. [`max_holders`][pashe.Locks.lock(max_holders)] lets that
 many hold a lock at the same time, like a semaphore across processes. With `max_holders=3`, a fourth
 waits while three hold it.
-
-=== "Sync"
-
-    ```python hl_lines="11 16"
-    --8<-- "locks_and_rate_limits/holders_sync.py"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="11 16"
-    --8<-- "locks_and_rate_limits/holders_async.py"
-    ```
 
 Each holder is extended and released on its own.
 
@@ -163,6 +200,21 @@ Each holder is extended and released on its own.
     Use the same `max_holders` everywhere you lock a key. Each holder takes one of that many keys in
     the backend, and the first one is the key itself. A lock on the key with fewer holders checks
     fewer of them, and lets in more than either number says.
+
+## `Lock`
+
+`lock` and `try_lock` give you a [`Lock`][pashe.locks.Lock]: an object for a `with` block, or `async with` for
+[`AsyncLock`][pashe.locks.AsyncLock]. Entering the block takes the lock, unless `try_lock` already has.
+Leaving it releases it.
+
+## Parameters of `Locks`
+
+| Parameter | What it is |
+| --- | --- |
+| [`backend`][pashe.Locks(backend)] | where the locks live, so which processes share them |
+| [`prefix`][pashe.Locks(prefix)] | goes before every lock, as a cache puts its own before its keys |
+| [`hooks`][pashe.Locks(hooks)] | hear of a release that failed |
+| [`key_secret`][pashe.Locks(key_secret)] | the secret of `{name:hmac}` in the keys of `locked` |
 
 ## Every option
 
@@ -177,5 +229,3 @@ Each holder is extended and released on its own.
     ```python
     --8<-- "locks_and_rate_limits/lock_options_async.py"
     ```
-
-Next: [Rate limits](rate-limits.md).

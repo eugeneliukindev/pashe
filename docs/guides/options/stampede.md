@@ -2,12 +2,12 @@
 
 When a popular key expires, every caller misses at the same moment, and they all ask the source.
 That's a stampede. [`Stampede`][pashe.options.Stampede], from `pashe.options`, keeps your source
-from getting all those calls at once. How many loads run at once, and for how long, is the next page: [Load](load.md).
+from getting all those calls at once. How many loads run at once, and for how long, is [Load](load.md).
 
 Some options work in the memory of one process. Others hold a lock in the backend, so they cover
-every process that uses it: see [Where each feature works](../choosing.md#where-each-feature-works).
+every process that uses it: see [Where each feature works](../operations/choosing.md#where-each-feature-works).
 
-## Sharing a load
+## `share_loads`
 
 When several calls in one process miss the same key at the same time, they share one load. The
 first call loads, and the others wait for it and get its result. This is on by default. Set
@@ -15,28 +15,26 @@ first call loads, and the others wait for it and get its result. This is on by d
 
 === "Sync"
 
-    ```python hl_lines="17 22"
+    ```python hl_lines="32 39"
     --8<-- "stampedes/share_loads_sync.py"
+
+
+    --8<-- "stampedes/share_loads_sync.use"
     ```
 
 === "Async"
 
-    ```python hl_lines="17 22"
+    ```python hl_lines="35 42"
     --8<-- "stampedes/share_loads_async.py"
+
+
+    --8<-- "stampedes/share_loads_async.use"
     ```
 
-```mermaid
-sequenceDiagram
-    box rgba(43,91,132,0.14) Process 1
-        participant A as Call 1
-        participant B as Call 2
-    end
-    participant DB as Source
-    A->>DB: miss, load
-    B->>A: miss, wait for its load
-    DB-->>A: result
-    A-->>B: the same result
-    Note over DB: one load
+```text
+call 1 ---+
+call 2 ---+---> cache ---> database    one query, 40 for all three
+call 3 ---+
 ```
 
 ### Shared objects
@@ -44,7 +42,7 @@ sequenceDiagram
 Everyone who waited for the same load gets the same object. Copy a result before you change
 it. If your callers change what the function returns, turn `share_loads` off for it.
 
-## Locking a load
+## `lock_for`
 
 `share_loads` still leaves one load per process. With ten processes, that's ten loads. Take a
 lock in the backend with [`lock_for`][pashe.options.Stampede(lock_for)], and you're down to one
@@ -52,34 +50,25 @@ load for all of them.
 
 === "Sync"
 
-    ```python hl_lines="17"
+    ```python hl_lines="34"
     --8<-- "stampedes/lock_for_sync.py"
+
+
+    --8<-- "stampedes/lock_for_sync.use"
     ```
 
 === "Async"
 
-    ```python hl_lines="17"
+    ```python hl_lines="38"
     --8<-- "stampedes/lock_for_async.py"
+
+
+    --8<-- "stampedes/lock_for_async.use"
     ```
 
-```mermaid
-sequenceDiagram
-    box rgba(43,91,132,0.14) Process 1
-        participant A as Calls
-    end
-    box rgba(0,150,136,0.14) Process 2
-        participant B as Calls
-    end
-    box rgba(247,181,0,0.18) Redis: every process
-        participant R as Redis
-    end
-    participant DB as Source
-    A->>R: miss, take the lock, held at most lock_for
-    B->>R: miss, the lock is taken: wait
-    A->>DB: load
-    A->>R: store, release the lock
-    R-->>B: the stored result
-    Note over DB: one load for every process
+```text
+process 1   MISS   you ---> cache ---> database    40, under the lock
+process 2   HIT    you ---> cache                  40, waited for process 1
 ```
 
 ### Lock time
@@ -87,30 +76,12 @@ sequenceDiagram
 `lock_for` is the longest time the lock is held. If a process dies while it holds the lock, the
 lock frees itself after that time. Set it higher than your slowest load.
 
-## Refresh early
+## `refresh_early`
 
 Even a key you read all the time expires, and the calls right after that miss or get a stale
 result. With [`refresh_early`][pashe.options.Stampede(refresh_early)], pashe refreshes the
 result while it's still fresh. Here, calls in its last 10 seconds get it right away, as a HIT, and
 one caller refreshes it in the background.
-
-=== "Sync"
-
-    ```python hl_lines="14"
-    --8<-- "stampedes/refresh_early_sync.py"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="14"
-    --8<-- "stampedes/refresh_early_async.py"
-    ```
-
-<div class="pashe-timeline">
-<div class="pashe-timeline__fresh" style="flex: 50" data-start="0"><b>HIT</b><br>fresh</div>
-<div class="pashe-timeline__fresh" style="flex: 10" data-start="50 s"><b>HIT</b><br>at once, a refresh in the background</div>
-<div class="pashe-timeline__fresh" style="flex: 60" data-start="60 s"><b>HIT</b><br>the refreshed result, fresh for 60 s more</div>
-</div>
 
 ### Failures
 
@@ -122,7 +93,7 @@ If nobody reads the key in those last seconds, it expires as usual. Compare this
 `Stale(while_revalidate=...)`: here no call ever gets a result past its TTL. The price is a load a
 little more often.
 
-### XFetch
+### `XFetch`
 
 Which window fits `refresh_early`? It depends on how long the load takes, and you pick it for
 each function. Give it [`XFetch`][pashe.options.XFetch] instead of a number, and it picks the
@@ -134,61 +105,103 @@ for a slow load:
 refresh when  now - load_seconds * beta * ln(random())  >=  the end of the TTL
 ```
 
-=== "Sync"
-
-    ```python hl_lines="14"
-    --8<-- "stampedes/xfetch_sync.py"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="14"
-    --8<-- "stampedes/xfetch_async.py"
-    ```
-
-A `beta` of `1` is the paper's choice, and more refreshes earlier. One of the calls in the last
+A [`beta`][pashe.options.XFetch(beta)] of `1` is the paper's choice, and more refreshes earlier. One of the
+calls in the last
 moments refreshes, and the processes don't all pick the same moment. A result set by hand took no
 load, so it refreshes at the TTL.
 
-## Choosing a refresh
+## Which refresh to take
 
 | Option | When it acts | What a call gets |
 | --- | --- | --- |
 | `Stampede(refresh_early=10)` | in the last 10 seconds of the `ttl` | a fresh result, and a refresh runs |
 | `Stampede(refresh_early=XFetch())` | before the end of the `ttl`, by chance | a fresh result, and one call refreshes |
-| [`Stale(while_revalidate=30)`](stale.md#stale-while-revalidate) | in the 30 seconds after the `ttl` | a stale result, and a refresh runs |
+| [`Stale(while_revalidate=30)`](stale.md#while_revalidate) | in the 30 seconds after the `ttl` | a stale result, and a refresh runs |
 | `Stampede(jitter=0.1)` | when the entry is stored | nothing different: its `ttl` is up to 10% shorter or longer |
 
-## Jitter
+=== "refresh_early"
+
+    In a window you pick.
+
+    === "Sync"
+
+        ```python hl_lines="31"
+        --8<-- "stampedes/refresh_early_sync.py"
+
+
+        --8<-- "stampedes/refresh_early_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="34"
+        --8<-- "stampedes/refresh_early_async.py"
+
+
+        --8<-- "stampedes/refresh_early_async.use"
+        ```
+
+    ```text
+     0 s   MISS   you ---> cache ---> database    40
+    55 s   HIT    you ---> cache                  40, at once
+                           cache ...> database    40, behind your back
+    61 s   HIT    you ---> cache                  40, the new one
+    ```
+
+=== "XFetch"
+
+    By chance, sooner for a slow load.
+
+    === "Sync"
+
+        ```python hl_lines="31"
+        --8<-- "stampedes/xfetch_sync.py"
+
+
+        --8<-- "stampedes/xfetch_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="34"
+        --8<-- "stampedes/xfetch_async.py"
+
+
+        --8<-- "stampedes/xfetch_async.use"
+        ```
+
+=== "jitter"
+
+    No refresh: entries stored together end apart.
+
+    === "Sync"
+
+        ```python hl_lines="31"
+        --8<-- "stampedes/jitter_sync.py"
+
+
+        --8<-- "stampedes/jitter_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="34"
+        --8<-- "stampedes/jitter_async.py"
+
+
+        --8<-- "stampedes/jitter_async.use"
+        ```
+
+## `jitter`
 
 Entries stored together, say after a deploy or a cold start, also expire together. Then your
 source gets all their loads at once. [`jitter`][pashe.options.Stampede(jitter)] gives each entry a
 TTL of its own, a little shorter or longer. It applies to the TTL of `Negative` too.
-
-=== "Sync"
-
-    ```python hl_lines="14"
-    --8<-- "stampedes/jitter_sync.py"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="14"
-    --8<-- "stampedes/jitter_async.py"
-    ```
-
-<div class="pashe-timeline">
-<div class="pashe-timeline__fresh" style="flex: 54" data-start="0"><b>HIT</b><br>every entry is fresh</div>
-<div class="pashe-timeline__stale" style="flex: 12" data-start="54 s"><b>MISS</b><br>one entry after another expires</div>
-<div class="pashe-timeline__source" data-start="66 s"><b>every entry</b><br>has expired</div>
-</div>
 
 With `jitter=0.1` and `ttl=60`, an entry lives between 54 and 66 seconds. Entries stored together
 now refresh over 12 seconds instead of all in the same moment.
 
 ## Batches
 
-A [batch](../caching/batches.md) takes `jitter`, but it refuses `lock_for` and
+A [batch](../cache/batch.md) takes `jitter`, but it refuses `lock_for` and
 `refresh_early`. Why? A batch waits for its own load and never loads in the background.
-
-Next: [Load](load.md).

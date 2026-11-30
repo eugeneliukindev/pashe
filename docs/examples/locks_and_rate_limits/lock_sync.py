@@ -1,15 +1,35 @@
-import tempfile
-from pathlib import Path
+# region imports and a database
+import sqlite3
+import time
 
 from pashe import Locks
 from pashe.backends import SQLiteBackend
 
-backend = SQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")  # every process of the machine
-locks = Locks(backend)
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, email TEXT, total INTEGER, status TEXT);
+    INSERT OR REPLACE INTO orders VALUES (1, 'ada@example.com', 40, 'done'), (2, 'bob@example.com', 25, 'pending');
+""")
 
 
-def build_report() -> None: ...  # the work of yours that one process at a time may do
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
 
 
-with locks.lock("report", ttl=30):
-    build_report()
+def fetch_one(sql, *args):
+    rows = fetch(sql, *args)
+    return rows[0] if rows else None
+
+
+# endregion
+
+locks = Locks(SQLiteBackend("cache.db"))  # every process of this machine
+
+
+def build_report() -> str:
+    with locks.lock("report", ttl=30):
+        row = fetch_one("SELECT sum(total) AS total FROM orders")
+        time.sleep(0.5)  # a slow report
+    return f"sold for {row['total']}"

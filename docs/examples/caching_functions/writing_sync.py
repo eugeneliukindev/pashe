@@ -1,28 +1,41 @@
+# region imports and a database
+import sqlite3
+
 from pashe import Cache
-from pashe.backends import MemoryBackend
+from pashe.backends import SQLiteBackend
 
-cache = Cache(MemoryBackend())
-names = {1: "Ann", 2: "Bob"}  # your database
+db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
+db.row_factory = sqlite3.Row
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, team INTEGER);
+    INSERT OR REPLACE INTO users VALUES (1, 'Ada', 'ada@example.com', 7), (2, 'Bob', 'bob@example.com', 7);
+""")
 
 
-@cache(ttl=60, key="user:{user_id}", tags=["users"])
+def fetch(sql, *args):
+    rows = db.execute(sql, args)
+    return [dict(row) for row in rows]
+
+
+def fetch_one(sql, *args):
+    rows = fetch(sql, *args)
+    return rows[0] if rows else None
+
+
+def execute(sql, *args):
+    fetch(sql, *args)
+
+
+# endregion
+
+cache = Cache(SQLiteBackend("cache.db"))  # every process of this machine
+
+
+@cache(ttl=60, key="name:{user_id}", tags=["users"])
 def get_name(user_id: int) -> str:
-    return names[user_id]
+    user = fetch_one("SELECT name FROM users WHERE id = ?", user_id)
+    return user["name"]
 
 
-def main() -> None:
-    assert get_name.get(1) is None  # nothing stored yet, and get loads nothing
-    assert get_name(1) == "Ann"  # loaded and stored
-
-    get_name.set("Ada", 1)  # you know the new result: it replaces the stored one
-    assert get_name(1) == "Ada"
-
-    assert get_name.refresh(1) == "Ann"  # loaded now, and stored
-
-    assert get_name.delete(1)  # one result: its entry is removed, True if there was one
-    assert get_name.get(1) is None
-
-    get_name(1)
-    names[1] = "Grace"
-    cache.invalidate_tags("users")  # old, and answers no more
-    assert get_name(1) == "Grace"  # loaded
+def rename(user_id: int, name: str) -> None:
+    execute("UPDATE users SET name = ? WHERE id = ?", name, user_id)

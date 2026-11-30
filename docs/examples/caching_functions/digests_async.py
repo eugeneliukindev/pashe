@@ -1,28 +1,34 @@
-import dataclasses
+# region imports and a database
+import sqlite3
+
+import aiosqlite
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 
-cache = AsyncCache(AsyncMemoryBackend(), key_secret="a secret of sixteen bytes or more")
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, email TEXT, total INTEGER, status TEXT);
+    INSERT OR REPLACE INTO orders VALUES (1, 'ada@example.com', 40, 'done'), (2, 'bob@example.com', 25, 'pending');
+""")
 
 
-@dataclasses.dataclass
-class Filters:
-    category: str
-    colors: set[str]
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
 
 
-@cache(ttl=60, key="search:{filters:blake2b}")
-async def search(filters: Filters) -> list[int]:
-    return [1, 2, 3]
+# endregion
+
+cache = AsyncCache(AsyncMemoryBackend(), key_secret="a secret of sixteen bytes or more")  # this process alone
 
 
-@cache(ttl=300, key="user:{email:hmac}")
-async def get_user(email: str) -> dict[str, str]:
-    return {"email": email}
+@cache(ttl=300, key="orders:{email:hmac}", tags=["orders:{email:hmac}"])
+async def list_orders(email: str) -> list[int]:
+    return [order["id"] for order in await fetch("SELECT id FROM orders WHERE email = ?", email)]
 
 
-async def main() -> None:
-    await search(Filters("coffee", {"red", "blue"}))
-    await get_user("ada@example.com")
-    cache.fill("user:{email:hmac}", email="ada@example.com")  # the key of that call, to find it
+def key_of(email: str) -> str:
+    return cache.fill("orders:{email:hmac}", email=email)  # the key of that call, to find it

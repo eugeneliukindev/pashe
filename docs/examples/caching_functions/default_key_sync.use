@@ -1,0 +1,5 @@
+assert get_user(1) == {"name": "Ada"}                           # MISS, under shop:app.users.get_user:user_id=1
+assert get_user(user_id=1) == {"name": "Ada"}                   # HIT, under shop:app.users.get_user:user_id=1
+assert list_users(7) == ["Ada", "Bob"]                          # MISS, under shop:app.users.list_users:team_id=7:order='name'
+assert list_users(7, "email") == ["ada@example.com", "bob@example.com"]  # MISS, under shop:app.users.list_users:team_id=7:order='email'
+assert Products().get("Kettle") == 40                           # MISS, under shop:app.users.Products.get:name='Kettle'
