@@ -62,6 +62,20 @@ async def test_get_finds_nothing_in_no_cache(side: Side) -> None:
     assert found == {}
 
 
+async def test_get_gives_a_cached_none_as_the_call_does(side: Side) -> None:
+    batch: Any = side.new_cache().batch(ttl=60, key="item:{}")
+
+    def load(ids: list[int]) -> dict[int, int | None]:
+        return dict.fromkeys(ids)
+
+    get_items = batch(side.function(load))
+
+    called = await call(get_items, [1])
+    found = await call(get_items.get, [1, 2])
+
+    assert called == found == {1: None}
+
+
 async def test_set_stores_the_results_of_items_without_loading(new_process_cache: NewCache) -> None:
     asked: list[list[int]] = []
     get_items = batch_function(new_process_cache(), asked)

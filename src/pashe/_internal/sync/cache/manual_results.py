@@ -61,9 +61,8 @@ class ManualResults[R]:
         fresh: dict[str, R] = {}
         for entry_key, answer in zip(entry_keys, answers, strict=True):
             self._reporter.report(entry_key, answer)
-            result = None if isinstance(answer, Miss) else result_of(answer)
-            if result is not None:
-                fresh[entry_key.key] = result
+            if not isinstance(answer, Miss):
+                fresh[entry_key.key] = result_of(answer)
         return fresh
 
     def set(

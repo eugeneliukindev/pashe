@@ -111,7 +111,8 @@ class Values[R]:
         """
         by_stored_key = {self._entry_key(key): key for key in keys}
         found = self._manual_results.get_many(list(by_stored_key))
-        return {key: found[stored.key] for stored, key in by_stored_key.items() if stored.key in found}
+        values = {key: found.get(stored.key) for stored, key in by_stored_key.items()}
+        return {key: value for key, value in values.items() if value is not None}
 
     def get_or_load(
         self,
