@@ -383,6 +383,41 @@ async def test_a_hard_invalidation_after_a_soft_one_is_a_miss(new_process_cache:
     assert user["version"] == 2
 
 
+async def test_soft_invalidations_past_the_soft_bits_of_a_counter_are_a_miss(side: Side) -> None:
+    backend = side.memory()
+    cache = side.new_cache(backend)
+    await call(backend.set, "__tag:users", str((5 << 32) + (1 << 32) - 1).encode())
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
+    await call(get_user, 1)
+    source.version = 2
+
+    await call(cache.invalidate_tags, "users", invalidation=Invalidation.SOFT)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
+    user = await call(get_user, 1)
+
+    assert user["version"] == 2
+
+
+@pytest.mark.parametrize("invalidation", Invalidation)
+async def test_a_counter_at_the_end_of_64_bits_starts_again_and_revives_no_result(
+    new_process_cache: NewCache, invalidation: Invalidation
+) -> None:
+    cache = new_process_cache()
+    await call(cache._storage._backend.set, "__tag:users", str(2**63 - 1).encode())  # noqa: SLF001 - no call gets a counter there
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
+    await call(get_user, 1)
+    source.version = 2
+
+    await call(cache.invalidate_tags, "users", invalidation=invalidation)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
+    after_the_end = await call(get_user, 1)
+    source.version = 3
+    await call(cache.invalidate_tags, "users")
+    after_the_next = await call(get_user, 1)
+
+    assert (after_the_end["version"], after_the_next["version"]) == (2, 3)
+
+
 @pytest.mark.parametrize("whole", ["cache", "function"])
 async def test_a_soft_invalidation_of_everything_answers_stale_while_one_reload_runs(
     new_process_cache: NewCache, whole: str

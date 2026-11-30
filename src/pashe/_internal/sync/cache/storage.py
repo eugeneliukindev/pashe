@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Final, final
 from pashe._internal.cache.call import active_memo
 from pashe._internal.cache.entry import Lookup, pack, unpack
 from pashe._internal.keys import KeyPrefix
-from pashe.errors import BackendError, CodecError, ValueTooLargeError
+from pashe.errors import BackendError, CodecError, ValueTooLargeError, WrongTypeError
 from pashe.hooks import Failure, Operation
 from pashe.options import Invalidation
 
@@ -211,7 +211,12 @@ class Storage:
         try:
             for counter in _counter_keys(tags):
                 self._backend.set_if_absent(counter, _random_start())  # noqa: WPS476 - INCRBY alone would start at 1
-                self._backend.incr(counter, step)  # noqa: WPS476
+                try:  # noqa: WPS505 - the end of a counter is a step of its invalidation
+                    self._backend.incr(counter, step)  # noqa: WPS476
+                except (OverflowError, WrongTypeError):
+                    # at the end of 64 bits, which Garnet tells as no integer: a start is below 2^62, so no
+                    # entry stored near the end matches it, whoever of several callers starts it last
+                    self._backend.set(counter, _random_start())  # noqa: WPS476
         finally:
             # counted after the writes: a load that started meanwhile may have read the old data
             self._invalidations += 1
