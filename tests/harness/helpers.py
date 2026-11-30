@@ -49,6 +49,9 @@ if TYPE_CHECKING:
     from pashe.hooks import Failure, Outcome
     from tests.harness.containers import Endpoint
 
+# A sync call that waits in the loop, as for a busy file, blocks it for seconds; a busy machine of CI
+# stalls it for a fifth of a second, the default of pyleak, as it opens a file.
+LOOP_BLOCK_SECONDS: Final = 1.0
 
 type EitherCache = Cache | AsyncCache
 type EitherBackend = Backend | AsyncBackend
@@ -58,9 +61,85 @@ type NewLocks = Callable[..., EitherLocks]
 type EitherLimiter = RateLimiter | AsyncRateLimiter
 type NewLimiter = Callable[..., EitherLimiter]
 
-# A sync call that waits in the loop, as for a busy file, blocks it for seconds; a busy machine of CI
-# stalls it for a fifth of a second, the default of pyleak, as it opens a file.
-LOOP_BLOCK_SECONDS: Final = 1.0
+
+@dataclass(frozen=True, slots=True)
+class Side:
+    """What the tests build of one side of pashe: the classes of Cache, or those of AsyncCache.
+
+    A test of both sides holds what it builds as a union of the two sides, which no type ties to one
+    side: a method that joins two of them checks that the one it is given is of its side.
+    """
+
+    memory: type[MemoryBackend | AsyncMemoryBackend]
+    failing_memory: type[FailingMemoryBackend | AsyncFailingMemoryBackend]
+    sqlite: type[SQLiteBackend | AsyncSQLiteBackend]
+    is_async: bool
+
+    def new_cache(self, backend: EitherBackend | None = None, **options: Any) -> EitherCache:
+        """Return a cache of the side over backend, a new memory backend by default.
+
+        The options go to the cache as they are. A backend of the other side is a TypeError.
+        """
+        if self.is_async:
+            return AsyncCache(AsyncMemoryBackend() if backend is None else _async(backend), **options)
+        return Cache(MemoryBackend() if backend is None else _sync(backend), **options)
+
+    def new_locks(self, backend: EitherBackend | None = None, **options: Any) -> EitherLocks:
+        """Return the locks of the side over backend, a new memory backend by default; options as new_cache."""
+        if self.is_async:
+            return AsyncLocks(AsyncMemoryBackend() if backend is None else _async(backend), **options)
+        return Locks(MemoryBackend() if backend is None else _sync(backend), **options)
+
+    def new_limiter(self, backend: EitherBackend | None = None, **options: Any) -> EitherLimiter:
+        """Return the rate limiter of the side over backend, a new memory backend by default; options as new_cache."""
+        if self.is_async:
+            return AsyncRateLimiter(AsyncMemoryBackend() if backend is None else _async(backend), **options)
+        return RateLimiter(MemoryBackend() if backend is None else _sync(backend), **options)
+
+    def redis(self, url: str) -> RedisBackend | AsyncRedisBackend:
+        """Return a Redis backend of the side, with a client of its own to the server at url."""
+        if self.is_async:
+            return AsyncRedisBackend(redis.asyncio.Redis.from_url(url, socket_timeout=1))
+        return RedisBackend(Redis.from_url(url, socket_timeout=1))
+
+    def redis_cluster(self, endpoint: Endpoint) -> RedisBackend | AsyncRedisBackend:
+        """Return a Redis backend of the side, with a client of its own to the cluster at endpoint."""
+        if self.is_async:
+            return AsyncRedisBackend(
+                redis.asyncio.RedisCluster.from_url(endpoint.url, address_remap=endpoint.remap, socket_timeout=1)
+            )
+        return RedisBackend(RedisCluster.from_url(endpoint.url, address_remap=endpoint.remap, socket_timeout=1))
+
+    def memcached(self, host: str, port: int) -> MemcachedBackend | AsyncMemcachedBackend:
+        """Return a memcached backend of the side, with connections of its own to the server at host and port."""
+        if self.is_async:
+            return AsyncMemcachedBackend(host, port=port)
+        return MemcachedBackend(host, port=port)
+
+    def near(self) -> NearCacheBackend | AsyncNearCacheBackend:
+        """Return a near cache of the side, with a memory backend as the near store and another as the shared one."""
+        if self.is_async:
+            return AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncMemoryBackend())
+        return NearCacheBackend(MemoryBackend(), MemoryBackend())
+
+    def prefixed(self, backend: EitherBackend, prefix: str) -> PrefixedBackend | AsyncPrefixedBackend:
+        """Return backend with every key under prefix. A backend of the other side is a TypeError."""
+        if self.is_async:
+            return AsyncPrefixedBackend(_async(backend), prefix)
+        return PrefixedBackend(_sync(backend), prefix)
+
+    # Any: the result is that of function on the sync side and an awaitable of it on the async one, and
+    # the cache that decorates it is a union of both sides, which no type ties to the side of the function
+    def function[**P](self, function: Callable[P, object]) -> Callable[P, Any]:
+        """Return function as one of the side: itself, or an async def function of its signature that calls it."""
+        if not self.is_async:
+            return function
+
+        @functools.wraps(function)
+        async def awaited(*args: P.args, **kwargs: P.kwargs) -> object:
+            return function(*args, **kwargs)
+
+        return awaited
 
 
 class Clock:
@@ -153,11 +232,6 @@ class FailingMemoryBackend(MemoryBackend):
 
         self.down = False
 
-    def _check(self) -> None:
-        if self.down:
-            msg = "the backend is down"
-            raise BackendError(msg)
-
     @override
     def get(self, key: str, /) -> bytes | None:
         self._check()
@@ -197,6 +271,11 @@ class FailingMemoryBackend(MemoryBackend):
         self._check()
         return super().incr(key, by, ttl=ttl)
 
+    def _check(self) -> None:
+        if self.down:
+            msg = "the backend is down"
+            raise BackendError(msg)
+
 
 class AsyncFailingMemoryBackend(AsyncMemoryBackend):
     """The async side of FailingMemoryBackend."""
@@ -207,11 +286,6 @@ class AsyncFailingMemoryBackend(AsyncMemoryBackend):
         super().__init__()
 
         self.down = False
-
-    def _check(self) -> None:
-        if self.down:
-            msg = "the backend is down"
-            raise BackendError(msg)
 
     @override
     async def get(self, key: str, /) -> bytes | None:
@@ -252,100 +326,10 @@ class AsyncFailingMemoryBackend(AsyncMemoryBackend):
         self._check()
         return await super().incr(key, by, ttl=ttl)
 
-
-@dataclass(frozen=True, slots=True)
-class Side:
-    """What the tests build of one side of pashe: the classes of Cache, or those of AsyncCache.
-
-    A test of both sides holds what it builds as a union of the two sides, which no type ties to one
-    side: a method that joins two of them checks that the one it is given is of its side.
-    """
-
-    memory: type[MemoryBackend | AsyncMemoryBackend]
-    failing_memory: type[FailingMemoryBackend | AsyncFailingMemoryBackend]
-    sqlite: type[SQLiteBackend | AsyncSQLiteBackend]
-    is_async: bool
-
-    def new_cache(self, backend: EitherBackend | None = None, **options: Any) -> EitherCache:
-        """Return a cache of the side over backend, a new memory backend by default.
-
-        The options go to the cache as they are. A backend of the other side is a TypeError.
-        """
-        if self.is_async:
-            return AsyncCache(AsyncMemoryBackend() if backend is None else _async(backend), **options)
-        return Cache(MemoryBackend() if backend is None else _sync(backend), **options)
-
-    def new_locks(self, backend: EitherBackend | None = None, **options: Any) -> EitherLocks:
-        """Return the locks of the side over backend, a new memory backend by default; options as new_cache."""
-        if self.is_async:
-            return AsyncLocks(AsyncMemoryBackend() if backend is None else _async(backend), **options)
-        return Locks(MemoryBackend() if backend is None else _sync(backend), **options)
-
-    def new_limiter(self, backend: EitherBackend | None = None, **options: Any) -> EitherLimiter:
-        """Return the rate limiter of the side over backend, a new memory backend by default; options as new_cache."""
-        if self.is_async:
-            return AsyncRateLimiter(AsyncMemoryBackend() if backend is None else _async(backend), **options)
-        return RateLimiter(MemoryBackend() if backend is None else _sync(backend), **options)
-
-    def redis(self, url: str) -> RedisBackend | AsyncRedisBackend:
-        """Return a Redis backend of the side, with a client of its own to the server at url."""
-        if self.is_async:
-            return AsyncRedisBackend(redis.asyncio.Redis.from_url(url, socket_timeout=1))
-        return RedisBackend(Redis.from_url(url, socket_timeout=1))
-
-    def redis_cluster(self, endpoint: Endpoint) -> RedisBackend | AsyncRedisBackend:
-        """Return a Redis backend of the side, with a client of its own to the cluster at endpoint."""
-        if self.is_async:
-            return AsyncRedisBackend(
-                redis.asyncio.RedisCluster.from_url(endpoint.url, address_remap=endpoint.remap, socket_timeout=1)
-            )
-        return RedisBackend(RedisCluster.from_url(endpoint.url, address_remap=endpoint.remap, socket_timeout=1))
-
-    def memcached(self, host: str, port: int) -> MemcachedBackend | AsyncMemcachedBackend:
-        """Return a memcached backend of the side, with connections of its own to the server at host and port."""
-        if self.is_async:
-            return AsyncMemcachedBackend(host, port=port)
-        return MemcachedBackend(host, port=port)
-
-    def near(self) -> NearCacheBackend | AsyncNearCacheBackend:
-        """Return a near cache of the side, with a memory backend as the near store and another as the shared one."""
-        if self.is_async:
-            return AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncMemoryBackend())
-        return NearCacheBackend(MemoryBackend(), MemoryBackend())
-
-    def prefixed(self, backend: EitherBackend, prefix: str) -> PrefixedBackend | AsyncPrefixedBackend:
-        """Return backend with every key under prefix. A backend of the other side is a TypeError."""
-        if self.is_async:
-            return AsyncPrefixedBackend(_async(backend), prefix)
-        return PrefixedBackend(_sync(backend), prefix)
-
-    # Any: the result is that of function on the sync side and an awaitable of it on the async one, and
-    # the cache that decorates it is a union of both sides, which no type ties to the side of the function
-    def function[**P](self, function: Callable[P, object]) -> Callable[P, Any]:
-        """Return function as one of the side: itself, or an async def function of its signature that calls it."""
-        if not self.is_async:
-            return function
-
-        @functools.wraps(function)
-        async def awaited(*args: P.args, **kwargs: P.kwargs) -> object:
-            return function(*args, **kwargs)
-
-        return awaited
-
-
-def _sync(backend: EitherBackend) -> Backend:
-    # a test joins two things it built of one side: one of the other side is a mistake of the test
-    if isinstance(backend, AsyncBackend):
-        msg = f"{backend!r} is of the async side, not of the sync one"
-        raise TypeError(msg)
-    return backend
-
-
-def _async(backend: EitherBackend) -> AsyncBackend:
-    if isinstance(backend, Backend):
-        msg = f"{backend!r} is of the sync side, not of the async one"
-        raise TypeError(msg)
-    return backend
+    def _check(self) -> None:
+        if self.down:
+            msg = "the backend is down"
+            raise BackendError(msg)
 
 
 SYNC: Final = Side(memory=MemoryBackend, failing_memory=FailingMemoryBackend, sqlite=SQLiteBackend, is_async=False)
@@ -355,6 +339,21 @@ ASYNC: Final = Side(
 SIDES: Final = {"sync": SYNC, "async": ASYNC}
 
 
+class Source:
+    """A function that counts its calls; it fails or answers from its current state."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.version = 1
+        self.error: Exception | None = None
+
+    def __call__(self, user_id: int) -> dict[str, int]:
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return {"id": user_id, "version": self.version}
+
+
 @overload
 async def call[**P, R](
     function: Callable[P, Awaitable[R]],
@@ -362,6 +361,8 @@ async def call[**P, R](
     *args: P.args,
     **kwargs: P.kwargs,
 ) -> R: ...
+
+
 @overload
 async def call[**P, R](
     function: Callable[P, Awaitable[R]] | Callable[P, R],
@@ -369,6 +370,8 @@ async def call[**P, R](
     *args: P.args,
     **kwargs: P.kwargs,
 ) -> R: ...
+
+
 async def call(
     function: Callable[..., object],
     /,
@@ -408,33 +411,22 @@ async def close(closing: EitherCache | EitherBackend) -> None:
         await closing.aclose()
 
 
-class Source:
-    """A function that counts its calls; it fails or answers from its current state."""
-
-    def __init__(self) -> None:
-        self.calls = 0
-        self.version = 1
-        self.error: Exception | None = None
-
-    def __call__(self, user_id: int) -> dict[str, int]:
-        self.calls += 1
-        if self.error is not None:
-            raise self.error
-        return {"id": user_id, "version": self.version}
-
-
 @overload
 def cached_function(
     cache: Cache,
     source: Callable[[int], dict[str, int]],
     **options: Any,
 ) -> CachedFunction[[int], dict[str, int]]: ...
+
+
 @overload
 def cached_function(
     cache: AsyncCache,
     source: Callable[[int], dict[str, int]],
     **options: Any,
 ) -> AsyncCachedFunction[[int], dict[str, int]]: ...
+
+
 def cached_function(
     cache: EitherCache,
     source: Callable[[int], dict[str, int]],
@@ -467,6 +459,8 @@ def batch_function(
     stale: Stale = Stale(),
     errors: list[Exception] | None = None,
 ) -> CachedBatchFunction[int, int]: ...
+
+
 @overload
 def batch_function(
     cache: AsyncCache,
@@ -477,6 +471,8 @@ def batch_function(
     stale: Stale = Stale(),
     errors: list[Exception] | None = None,
 ) -> AsyncCachedBatchFunction[int, int]: ...
+
+
 def batch_function(
     cache: EitherCache,
     asked: list[list[int]],
@@ -517,8 +513,12 @@ def batch_function(
 def recording_calls[**P, R](
     function: Callable[P, Awaitable[R]], calls: list[tuple[object, ...]]
 ) -> Callable[P, Awaitable[R]]: ...
+
+
 @overload
 def recording_calls[**P, R](function: Callable[P, R], calls: list[tuple[object, ...]]) -> Callable[P, R]: ...
+
+
 def recording_calls(function: Callable[..., object], calls: list[tuple[object, ...]]) -> Callable[..., object]:
     """Return function of either side that also notes the positional arguments of every call in calls."""
     if inspect.iscoroutinefunction(function):
@@ -547,3 +547,18 @@ def json_codecs() -> list[Codec]:
 
         codecs.append(OrjsonCodec())
     return codecs
+
+
+def _sync(backend: EitherBackend) -> Backend:
+    # a test joins two things it built of one side: one of the other side is a mistake of the test
+    if isinstance(backend, AsyncBackend):
+        msg = f"{backend!r} is of the async side, not of the sync one"
+        raise TypeError(msg)
+    return backend
+
+
+def _async(backend: EitherBackend) -> AsyncBackend:
+    if isinstance(backend, Backend):
+        msg = f"{backend!r} is of the sync side, not of the async one"
+        raise TypeError(msg)
+    return backend

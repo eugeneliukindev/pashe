@@ -6,14 +6,12 @@ from pashe import AsyncCache
 from pashe.contrib.redis import AsyncRedisBackend
 
 cache = AsyncCache(AsyncRedisBackend(Redis.from_url("redis://localhost:6379/0")), prefix="app:")
+names = {1: "Ann"}  # your database
 
 
 class User(TypedDict):
     id: int
     name: str
-
-
-names = {1: "Ann"}  # your database
 
 
 async def save_name(user_id: int, name: str) -> None:

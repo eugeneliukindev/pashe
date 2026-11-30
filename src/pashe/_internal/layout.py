@@ -11,6 +11,8 @@ from pashe.errors import InvalidOptionsError
 if TYPE_CHECKING:
     from pashe.options import Tags
 
+OWN: Final = "__"  # what every KeyPrefix and OwnTag starts with, and no key or tag of yours may
+
 
 @final
 @enum.unique
@@ -33,9 +35,6 @@ class OwnTag(enum.StrEnum):
     # version and no scan. The values are the format of keys in backends, as in KeyPrefix.
     ALL = "__all"
     FUNCTION = "__function:"
-
-
-OWN: Final = "__"  # what every KeyPrefix and OwnTag starts with, and no key or tag of yours may
 
 
 def parse_entry_key(key: str) -> str:

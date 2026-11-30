@@ -7,12 +7,12 @@ from pashe.options import Negative
 cache = AsyncCache(AsyncMemoryBackend())
 
 
-class User(TypedDict):
-    id: int
-
-
 class UserNotFoundError(LookupError):
     pass
+
+
+class User(TypedDict):
+    id: int
 
 
 users = {1: User(id=1)}  # your database

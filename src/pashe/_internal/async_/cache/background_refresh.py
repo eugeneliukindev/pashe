@@ -16,6 +16,8 @@ if TYPE_CHECKING:
     from pashe._internal.cache.answer import Answer
     from pashe.hooks import Hook
 
+type AsyncLoadApart[R] = Callable[[], Awaitable[Answer[R]]]
+
 
 @final
 class AsyncBackgroundRefresh[R]:
@@ -113,9 +115,6 @@ class AsyncBackgroundRefresh[R]:
         error = task.exception()
         if isinstance(error, Exception):
             self._hooks.on_error(Failure(Operation.REFRESH, key, error))
-
-
-type AsyncLoadApart[R] = Callable[[], Awaitable[Answer[R]]]
 
 
 @final

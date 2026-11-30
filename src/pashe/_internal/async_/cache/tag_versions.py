@@ -69,6 +69,10 @@ class AsyncTagVersions:
         # another process started it meanwhile; if it is gone again, the entry is a miss the next time
         return await self._backend.get(KeyPrefix.TAG + tag) or b"0"
 
+    async def _renew(self, tag: str) -> None:
+        if not tag.startswith(OWN):
+            await self._backend.expire(KeyPrefix.TAG + tag, self._ttl)
+
     async def _create(self, tag: str) -> bytes | None:
         """The version a counter starts with now; None if there is one already."""
         start = str(random_start()).encode()
@@ -76,7 +80,3 @@ class AsyncTagVersions:
             return None
         await self._renew(tag)
         return start
-
-    async def _renew(self, tag: str) -> None:
-        if not tag.startswith(OWN):
-            await self._backend.expire(KeyPrefix.TAG + tag, self._ttl)

@@ -363,10 +363,6 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
         await asyncio.to_thread(self._sync.close)
 
 
-def _expires_at(now: float, ttl: float | None) -> float | None:
-    return None if ttl is None else now + ttl
-
-
 @contextlib.contextmanager
 def _translated_errors() -> Generator[None]:
     """Raise a failure of the database file as BackendError; an error of a statement is a bug, and goes up."""
@@ -377,3 +373,7 @@ def _translated_errors() -> Generator[None]:
             raise
         msg = f"sqlite: {error}"
         raise BackendError(msg) from error
+
+
+def _expires_at(now: float, ttl: float | None) -> float | None:
+    return None if ttl is None else now + ttl

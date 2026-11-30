@@ -19,6 +19,18 @@ from pashe.ratelimit import FixedWindow, RateLimitState
 cache = Cache(MemoryBackend())
 locks = Locks(MemoryBackend())
 limiter = RateLimiter(MemoryBackend())
+names = cache.values("names", str, ttl=60)
+values: Values[str] = names
+
+
+class Users:
+    @cache(ttl=60)
+    def name(self, user_id: int) -> str:
+        return str(user_id)
+
+
+unbound: CachedFunction[[Users, int], str] = Users.name
+bound: CachedFunction[[int], str] = Users().name
 
 
 @cache(ttl=60)
@@ -31,12 +43,6 @@ def get_names(user_ids: list[int]) -> dict[int, str]:
     return {user_id: str(user_id) for user_id in user_ids}
 
 
-class Users:
-    @cache(ttl=60)
-    def name(self, user_id: int) -> str:
-        return str(user_id)
-
-
 @locks.locked(ttl=10)
 def charge(order_id: int) -> str:
     return str(order_id)
@@ -47,19 +53,13 @@ def login(user_id: int) -> bool:
     return user_id > 0
 
 
-names = cache.values("names", str, ttl=60)
-
-
 def load_name() -> str:
     return "Ann"
 
 
 # the objects of the decorators, with the signature of the function, a method bound as a function would be
 cached: CachedFunction[[int], str] = get_name
-unbound: CachedFunction[[Users, int], str] = Users.name
-bound: CachedFunction[[int], str] = Users().name
 batch: CachedBatchFunction[int, str] = get_names
-values: Values[str] = names
 
 
 def check() -> None:

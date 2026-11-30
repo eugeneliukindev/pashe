@@ -23,6 +23,13 @@ __all__ = [
 ]
 
 
+class LockLoss(enum.StrEnum):
+    """Why a held lock was lost."""
+
+    EXPIRED = "expired"
+    NOT_EXTENDED = "not_extended"
+
+
 class PasheError(Exception):
     """The base of every error pashe raises.
 
@@ -323,13 +330,6 @@ class LoadTimeoutError(PasheError, TimeoutError):
     @override
     def __str__(self) -> str:
         return f"the load of {self.key!r} ran past its timeout of {self.timeout_seconds}s"
-
-
-class LockLoss(enum.StrEnum):
-    """Why a held lock was lost."""
-
-    EXPIRED = "expired"
-    NOT_EXTENDED = "not_extended"
 
 
 class LockLostError(PasheError):

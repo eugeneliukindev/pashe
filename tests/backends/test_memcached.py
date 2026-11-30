@@ -42,15 +42,6 @@ def silent_port() -> Iterator[int]:
         yield listening.getsockname()[1]
 
 
-class _AnswersOnceThenHangsUp(socketserver.StreamRequestHandler):
-    """A memcached that answers one mn on a connection and closes it, as one that restarted."""
-
-    @override
-    def handle(self) -> None:
-        self.rfile.readline()
-        self.wfile.write(b"MN\r\n")
-
-
 @pytest.fixture
 def hanging_up_port() -> Iterator[int]:
     """A port whose server closes every connection after its first answer."""
@@ -58,18 +49,6 @@ def hanging_up_port() -> Iterator[int]:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         yield server.server_address[1]
         server.shutdown()
-
-
-class _AnswersByTheByte(socketserver.StreamRequestHandler):
-    """A memcached that answers a byte at a time: each byte in time, the whole answer late."""
-
-    @override
-    def handle(self) -> None:
-        self.rfile.readline()
-        for byte in b"VA 5 \r\nhello\r\n":
-            self.wfile.write(bytes([byte]))
-            self.wfile.flush()
-            time.sleep(0.05)
 
 
 @pytest.fixture
@@ -80,13 +59,6 @@ def trickling_port() -> Iterator[int]:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         yield server.server_address[1]
         server.shutdown()
-
-
-def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port: int = probe.getsockname()[1]
-    return port
 
 
 @pytest.mark.memcached
@@ -206,3 +178,31 @@ async def test_the_timeout_bounds_a_whole_call_however_its_answer_trickles(side:
 
     assert time.monotonic() - started < 0.5
     await close(backend)
+
+
+class _AnswersOnceThenHangsUp(socketserver.StreamRequestHandler):
+    """A memcached that answers one mn on a connection and closes it, as one that restarted."""
+
+    @override
+    def handle(self) -> None:
+        self.rfile.readline()
+        self.wfile.write(b"MN\r\n")
+
+
+class _AnswersByTheByte(socketserver.StreamRequestHandler):
+    """A memcached that answers a byte at a time: each byte in time, the whole answer late."""
+
+    @override
+    def handle(self) -> None:
+        self.rfile.readline()
+        for byte in b"VA 5 \r\nhello\r\n":
+            self.wfile.write(bytes([byte]))
+            self.wfile.flush()
+            time.sleep(0.05)
+
+
+def _free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port: int = probe.getsockname()[1]
+    return port

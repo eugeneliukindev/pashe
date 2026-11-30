@@ -20,6 +20,11 @@ if TYPE_CHECKING:
     from pashe._internal.sync.cache.cached_results import CachedResults
     from pashe.hooks import Hook
 
+type BatchFunction[K: Hashable, R] = Callable[[list[K]], Mapping[K, R]]
+
+type _Answers[K: Hashable, R] = dict[K, Answer[R]]
+type _Cached[K: Hashable, R] = dict[K, CachedResult[R]]
+
 
 @final
 class BatchCalls[K: Hashable, R]:
@@ -142,8 +147,3 @@ class BatchCalls[K: Hashable, R]:
                 return None
             answers[item] = answer
         return answers
-
-
-type _Answers[K: Hashable, R] = dict[K, Answer[R]]
-type _Cached[K: Hashable, R] = dict[K, CachedResult[R]]
-type BatchFunction[K: Hashable, R] = Callable[[list[K]], Mapping[K, R]]

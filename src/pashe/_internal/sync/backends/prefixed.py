@@ -71,6 +71,20 @@ class PrefixedBackend(Backend):
         return self._backend.delete(self._full_key(key))
 
     @override
+    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        return self._backend.delete_if_equals(self._full_key(key), value)
+
+    @override
+    def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        return self._backend.expire_if_equals(self._full_key(key), value, ttl)
+
+    @override
     def delete_many(self, keys: Sequence[str], /) -> int:
         return self._backend.delete_many([self._full_key(key) for key in keys])
 
@@ -92,20 +106,6 @@ class PrefixedBackend(Backend):
     @override
     def ttl(self, key: str, /) -> float | None:
         return self._backend.ttl(self._full_key(key))
-
-    @override
-    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return self._backend.delete_if_equals(self._full_key(key), value)
-
-    @override
-    def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        return self._backend.expire_if_equals(self._full_key(key), value, ttl)
 
     @override
     def ping(self) -> None:

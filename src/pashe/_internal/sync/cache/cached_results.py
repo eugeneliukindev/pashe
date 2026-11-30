@@ -17,6 +17,8 @@ if TYPE_CHECKING:
     from pashe._internal.sync.cache.changes import Changes
     from pashe._internal.sync.cache.storage import Storage
 
+type _Loaded[R] = tuple[CachedResult[R], R]
+
 
 @final
 class CachedResults[R]:
@@ -43,6 +45,12 @@ class CachedResults[R]:
         now = self._clock()
         return self._format.decode(self._storage.get(entry_key, now, on_error=on_error), writes, now=now)
 
+    def get_uncached(self, entry_key: EntryKey) -> CachedResult[R]:
+        """Nothing, whatever is stored, which is not decoded: for a load whose result takes its place."""
+        writes = self.changes.writes
+        stored = self._storage.get(entry_key, self._clock(), on_error=OnError.IGNORE)
+        return CachedResult(None, None, stored, writes)
+
     def get_many(self, entry_keys: Sequence[EntryKey], *, on_error: OnError) -> list[CachedResult[R]]:
         """As get for each, in one read of the backend; nothing inside no_cache."""
         if in_no_cache():
@@ -51,12 +59,6 @@ class CachedResults[R]:
         now = self._clock()
         stored = self._storage.get_many(entry_keys, now, on_error=on_error)
         return [self._format.decode(one, writes, now=now) for one in stored]
-
-    def get_uncached(self, entry_key: EntryKey) -> CachedResult[R]:
-        """Nothing, whatever is stored, which is not decoded: for a load whose result takes its place."""
-        writes = self.changes.writes
-        stored = self._storage.get(entry_key, self._clock(), on_error=OnError.IGNORE)
-        return CachedResult(None, None, stored, writes)
 
     def get_many_uncached(self, entry_keys: Sequence[EntryKey]) -> list[CachedResult[R]]:
         writes = self.changes.writes
@@ -78,6 +80,29 @@ class CachedResults[R]:
         stored = new is not None and self._storage.set_loaded(cached.stored, new)
         stale_at = new.entry.stale_at if stored and new is not None else None
         return Answer(result, CacheStatus.MISS, now, load_seconds, stale_at)
+
+    def set_refreshed(
+        self,
+        cached: CachedResult[R],
+        result: R,
+        *,
+        load_seconds: float,
+    ) -> None:
+        """Store a loaded result in place of the stored one, as set; one the policy refuses deletes it."""
+        self.changes.delete_remembered([cached.stored.key])
+        if cached.writes != self.changes.writes:
+            return
+        new = self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds, now=self._clock())
+        if new is not None:
+            self._storage.set_loaded(cached.stored, new)
+        elif not cached.stored.from_fallback:
+            self._storage.delete(cached.stored.key)
+
+    def set_not_found(self, cached: CachedResult[R]) -> None:
+        """Keep that a load after cached found nothing, as set, if Negative keeps it."""
+        new = self._format.encode_not_found(now=self._clock()) if cached.writes == self.changes.writes else None
+        if new is not None:
+            self._storage.set_loaded(cached.stored, new)
 
     def set_many(
         self,
@@ -106,23 +131,6 @@ class CachedResults[R]:
             for (_, result), entry in zip(loaded, new, strict=True)
         ]
 
-    def set_refreshed(
-        self,
-        cached: CachedResult[R],
-        result: R,
-        *,
-        load_seconds: float,
-    ) -> None:
-        """Store a loaded result in place of the stored one, as set; one the policy refuses deletes it."""
-        self.changes.delete_remembered([cached.stored.key])
-        if cached.writes != self.changes.writes:
-            return
-        new = self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds, now=self._clock())
-        if new is not None:
-            self._storage.set_loaded(cached.stored, new)
-        elif not cached.stored.from_fallback:
-            self._storage.delete(cached.stored.key)
-
     def set_many_refreshed(
         self,
         loaded: Sequence[_Loaded[R]],
@@ -145,12 +153,3 @@ class CachedResults[R]:
         to_delete = [cached.stored.key for cached in refused if not cached.stored.from_fallback]
         if to_delete:
             self._storage.delete_many(to_delete)
-
-    def set_not_found(self, cached: CachedResult[R]) -> None:
-        """Keep that a load after cached found nothing, as set, if Negative keeps it."""
-        new = self._format.encode_not_found(now=self._clock()) if cached.writes == self.changes.writes else None
-        if new is not None:
-            self._storage.set_loaded(cached.stored, new)
-
-
-type _Loaded[R] = tuple[CachedResult[R], R]

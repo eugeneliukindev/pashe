@@ -14,49 +14,6 @@ from pashe.errors import PasheError
 
 __all__ = ["AsyncSend", "HttpRequest", "HttpResponse", "PurgeError", "Send"]
 
-
-@final
-@dataclass(frozen=True, slots=True, kw_only=True)
-class HttpRequest:
-    """A request an adapter of a CDN wants sent.
-
-    Attributes:
-        method: such as ``"POST"``.
-        url: the whole URL.
-        headers: the headers; the token of the CDN is among them, so the repr leaves them out.
-        body: the body, empty when there is none.
-
-    Examples:
-        >>> from pashe.contrib.cdn import HttpRequest
-        >>> HttpRequest(method="POST", url="https://api.example.com/purge", headers={"Token": "secret"}, body=b"")
-        HttpRequest(method='POST', url='https://api.example.com/purge', body=b'')
-    """
-
-    method: str
-    url: str
-    headers: Mapping[str, str] = field(repr=False)
-    body: bytes
-
-
-@final
-@dataclass(frozen=True, slots=True, kw_only=True)
-class HttpResponse:
-    """The response to a request of an adapter.
-
-    Attributes:
-        status: the status code.
-        body: the body.
-
-    Examples:
-        >>> from pashe.contrib.cdn import HttpResponse
-        >>> HttpResponse(status=200, body=b"{}").status
-        200
-    """
-
-    status: int
-    body: bytes
-
-
 type Send = Callable[[HttpRequest], HttpResponse]
 """Sends a request and gives its response, whatever its status.
 
@@ -100,3 +57,45 @@ class PurgeError(PasheError):
     @override
     def __str__(self) -> str:
         return f"not purged: {self.reason}"
+
+
+@final
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HttpRequest:
+    """A request an adapter of a CDN wants sent.
+
+    Attributes:
+        method: such as ``"POST"``.
+        url: the whole URL.
+        headers: the headers; the token of the CDN is among them, so the repr leaves them out.
+        body: the body, empty when there is none.
+
+    Examples:
+        >>> from pashe.contrib.cdn import HttpRequest
+        >>> HttpRequest(method="POST", url="https://api.example.com/purge", headers={"Token": "secret"}, body=b"")
+        HttpRequest(method='POST', url='https://api.example.com/purge', body=b'')
+    """
+
+    method: str
+    url: str
+    headers: Mapping[str, str] = field(repr=False)
+    body: bytes
+
+
+@final
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HttpResponse:
+    """The response to a request of an adapter.
+
+    Attributes:
+        status: the status code.
+        body: the body.
+
+    Examples:
+        >>> from pashe.contrib.cdn import HttpResponse
+        >>> HttpResponse(status=200, body=b"{}").status
+        200
+    """
+
+    status: int
+    body: bytes

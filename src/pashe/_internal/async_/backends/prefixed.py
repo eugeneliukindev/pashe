@@ -69,6 +69,20 @@ class AsyncPrefixedBackend(AsyncBackend):
         return await self._backend.delete(self._full_key(key))
 
     @override
+    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        return await self._backend.delete_if_equals(self._full_key(key), value)
+
+    @override
+    async def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        return await self._backend.expire_if_equals(self._full_key(key), value, ttl)
+
+    @override
     async def delete_many(self, keys: Sequence[str], /) -> int:
         return await self._backend.delete_many([self._full_key(key) for key in keys])
 
@@ -90,20 +104,6 @@ class AsyncPrefixedBackend(AsyncBackend):
     @override
     async def ttl(self, key: str, /) -> float | None:
         return await self._backend.ttl(self._full_key(key))
-
-    @override
-    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return await self._backend.delete_if_equals(self._full_key(key), value)
-
-    @override
-    async def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        return await self._backend.expire_if_equals(self._full_key(key), value, ttl)
 
     @override
     async def ping(self) -> None:

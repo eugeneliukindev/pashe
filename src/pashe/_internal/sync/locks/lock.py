@@ -128,12 +128,6 @@ class Lock(BaseLock):
         if self._lost is not None and exc is None:
             raise self._lost
 
-    def _release(self) -> None:
-        if self._lease is None:
-            return
-        self._lease.release()
-        self._lease = None
-
     def _extend_until_stopped(self, lease: Lease) -> None:
         while not self._stop.wait(self._extend_interval):
             try:
@@ -149,3 +143,9 @@ class Lock(BaseLock):
             if not extended:
                 self._lost = LockLostError(self._key, LockLoss.EXPIRED)
                 return
+
+    def _release(self) -> None:
+        if self._lease is None:
+            return
+        self._lease.release()
+        self._lease = None

@@ -277,6 +277,12 @@ class RateLimiter:
         )
 
 
+def _seconds(seconds: float) -> str:
+    """Seconds as a key names them, 60 and 60.0 alike: 60s, 0.5s; the repr of a float, so no two collide."""
+    number = f"{float(seconds)!r}".removesuffix(".0")
+    return f"{number}s"
+
+
 def _parse_count(raw: bytes | None) -> int:
     try:
         return 0 if raw is None else int(raw)
@@ -307,9 +313,3 @@ def _retry_after(
         return limit.per - elapsed + max(0, limit.per * (1 - room / before)) + past_the_edge
     share = (room - before) / previous
     return max(0, limit.per * (1 - share) - elapsed) + past_the_edge
-
-
-def _seconds(seconds: float) -> str:
-    """Seconds as a key names them, 60 and 60.0 alike: 60s, 0.5s; the repr of a float, so no two collide."""
-    number = f"{float(seconds)!r}".removesuffix(".0")
-    return f"{number}s"

@@ -433,57 +433,6 @@ class Cache:
         validate_type("template", template, str)
         return self._key_format.parse_template(template).render(args, kwargs)
 
-    def invalidate_tags(self, *tags: str, invalidation: Invalidation = Invalidation.HARD) -> None:
-        """Make every result stored with one of tags a miss: two calls to the backend per tag, no scan.
-
-        Args:
-            *tags: the tags, as the templates of ``tags=`` filled in.
-            invalidation: HARD makes the results misses; SOFT makes them stale, so
-                Stale.while_revalidate answers them while each refreshes in the background.
-
-        Raises:
-            TypeError: an argument is not of the type its annotation names.
-            BackendError: the backend failed: the tags are not invalidated.
-
-        Examples:
-            >>> from pashe import Cache
-            >>> from pashe.backends import MemoryBackend
-            >>> cache = Cache(MemoryBackend())
-            >>> @cache(ttl=60, tags=["user:{user_id}"])
-            ... def get_user(user_id: int) -> dict[str, int]:
-            ...     return {"id": user_id}
-            >>> cache.invalidate_tags("user:1")
-        """
-        validate_item_types("tags", tags, str)
-        validate_type("invalidation", invalidation, Invalidation)
-        self._storage.invalidate_tags(tags, invalidation)
-
-    def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
-        """Make every result and value of the cache a miss at once: one version in the backend, no scan.
-
-        The entries stay in the backend until their TTL ends; locks and rate limits are not entries
-        and stay as they are.
-
-        Args:
-            invalidation: how the results become old: Invalidation.HARD, misses at once, by
-                default; SOFT, stale, as of invalidate_tags.
-
-        Raises:
-            TypeError: invalidation is not an Invalidation.
-            BackendError: the backend failed.
-
-        Examples:
-            >>> from pashe import Cache
-            >>> from pashe.backends import MemoryBackend
-            >>> cache = Cache(MemoryBackend())
-            >>> @cache(ttl=60)
-            ... def get_user(user_id: int) -> dict[str, int]:
-            ...     return {"id": user_id}
-            >>> cache.invalidate_all()
-        """
-        validate_type("invalidation", invalidation, Invalidation)
-        self._storage.invalidate_tags((OwnTag.ALL,), invalidation)
-
     def delete_all(self, *, starting_with: str = "") -> int:
         """Delete every entry of the cache from the backend now, to free its space; a scan of every key.
 
@@ -583,6 +532,57 @@ class Cache:
 
         return decorator
 
+    def invalidate_tags(self, *tags: str, invalidation: Invalidation = Invalidation.HARD) -> None:
+        """Make every result stored with one of tags a miss: two calls to the backend per tag, no scan.
+
+        Args:
+            *tags: the tags, as the templates of ``tags=`` filled in.
+            invalidation: HARD makes the results misses; SOFT makes them stale, so
+                Stale.while_revalidate answers them while each refreshes in the background.
+
+        Raises:
+            TypeError: an argument is not of the type its annotation names.
+            BackendError: the backend failed: the tags are not invalidated.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> cache = Cache(MemoryBackend())
+            >>> @cache(ttl=60, tags=["user:{user_id}"])
+            ... def get_user(user_id: int) -> dict[str, int]:
+            ...     return {"id": user_id}
+            >>> cache.invalidate_tags("user:1")
+        """
+        validate_item_types("tags", tags, str)
+        validate_type("invalidation", invalidation, Invalidation)
+        self._storage.invalidate_tags(tags, invalidation)
+
+    def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
+        """Make every result and value of the cache a miss at once: one version in the backend, no scan.
+
+        The entries stay in the backend until their TTL ends; locks and rate limits are not entries
+        and stay as they are.
+
+        Args:
+            invalidation: how the results become old: Invalidation.HARD, misses at once, by
+                default; SOFT, stale, as of invalidate_tags.
+
+        Raises:
+            TypeError: invalidation is not an Invalidation.
+            BackendError: the backend failed.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> cache = Cache(MemoryBackend())
+            >>> @cache(ttl=60)
+            ... def get_user(user_id: int) -> dict[str, int]:
+            ...     return {"id": user_id}
+            >>> cache.invalidate_all()
+        """
+        validate_type("invalidation", invalidation, Invalidation)
+        self._storage.invalidate_tags((OwnTag.ALL,), invalidation)
+
     def ping(self) -> None:
         """Check that the backend is reachable.
 
@@ -616,12 +616,6 @@ class Cache:
             closing.callback(self._backend.close)
             closing.callback(self._background.close)
 
-    @override
-    def __repr__(self) -> str:
-        """Show the backend and the prefix of the cache."""
-        backend, prefix = self._backend.backend, self._backend.prefix
-        return f"{type(self).__name__}({backend!r}, prefix={prefix!r})"
-
     def __enter__(self) -> Self:
         """Enter a block that closes the cache and its backend when it ends, an error included.
 
@@ -650,6 +644,12 @@ class Cache:
     ) -> None:
         """Close the cache."""
         self.close()
+
+    @override
+    def __repr__(self) -> str:
+        """Show the backend and the prefix of the cache."""
+        backend, prefix = self._backend.backend, self._backend.prefix
+        return f"{type(self).__name__}({backend!r}, prefix={prefix!r})"
 
     def _parts(
         self,

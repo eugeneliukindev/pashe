@@ -12,27 +12,6 @@ if TYPE_CHECKING:
 _SCOPE = {"type": "http", "method": "GET", "headers": []}
 
 
-async def _sent(*messages: Message, request_headers: list[tuple[bytes, bytes]] | None = None) -> list[Message]:
-    """Return what the middleware sends of an application that sends messages."""
-
-    async def application(
-        scope: Scope,  # noqa: ARG001 - an ASGI application takes it
-        receive: Receive,  # noqa: ARG001
-        send: Send,
-    ) -> None:
-        for message in messages:
-            await send(message)
-
-    sent: list[Message] = []
-
-    async def send(message: Message) -> None:
-        sent.append(message)
-
-    scope = _SCOPE | {"headers": request_headers or []}
-    await CacheHeadersMiddleware(application, hook=CacheHeadersHook())(scope, None, send)  # type: ignore[arg-type]  # never received
-    return sent
-
-
 async def test_a_file_sent_by_path_keeps_its_start() -> None:
     start = {"type": "http.response.start", "status": 200, "headers": []}
     sent = await _sent(start, {"type": "http.response.pathsend", "path": "index.html"})
@@ -61,3 +40,24 @@ async def test_if_none_match_matches_a_weak_etag_of_the_endpoint() -> None:
     strong = await _sent(start.copy(), body, request_headers=[(b"if-none-match", b'"v1"')])
 
     assert (weak[0]["status"], strong[0]["status"]) == (304, 304)
+
+
+async def _sent(*messages: Message, request_headers: list[tuple[bytes, bytes]] | None = None) -> list[Message]:
+    """Return what the middleware sends of an application that sends messages."""
+
+    async def application(
+        scope: Scope,  # noqa: ARG001 - an ASGI application takes it
+        receive: Receive,  # noqa: ARG001
+        send: Send,
+    ) -> None:
+        for message in messages:
+            await send(message)
+
+    sent: list[Message] = []
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    scope = _SCOPE | {"headers": request_headers or []}
+    await CacheHeadersMiddleware(application, hook=CacheHeadersHook())(scope, None, send)  # type: ignore[arg-type]  # never received
+    return sent

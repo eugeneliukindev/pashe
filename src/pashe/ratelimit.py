@@ -15,6 +15,9 @@ __all__ = ["FixedWindow", "Limit", "RateLimitState", "SlidingWindow"]
 _MINUTE: Final = 60.0
 _HOUR: Final = 3600.0
 
+type Limit = SlidingWindow | FixedWindow
+"""A limit: a SlidingWindow or a FixedWindow."""
+
 
 @final
 @dataclass(frozen=True, slots=True, init=False)
@@ -191,11 +194,6 @@ class FixedWindow:
         object.__setattr__(self, "per", per_seconds)
         object.__setattr__(self, "ban_for", ban_seconds)
 
-    @property
-    def ban_seconds(self) -> float:
-        """How long the first call over the limit blocks the key."""
-        return self.ban_for or self.per
-
     @classmethod
     def per_second(cls, calls: int, /, *, ban_for: Duration | None = None) -> Self:
         """Allow ``calls`` calls per window of one second.
@@ -262,9 +260,10 @@ class FixedWindow:
         """
         return cls(calls=calls, per=_HOUR, ban_for=ban_for)
 
-
-type Limit = SlidingWindow | FixedWindow
-"""A limit: a SlidingWindow or a FixedWindow."""
+    @property
+    def ban_seconds(self) -> float:
+        """How long the first call over the limit blocks the key."""
+        return self.ban_for or self.per
 
 
 @final

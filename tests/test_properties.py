@@ -34,6 +34,10 @@ _ENTRIES = strategies.builds(
 
 
 _VERSIONS = strategies.lists(_INT64, max_size=4).map(tuple)
+_OPERATIONS = strategies.lists(
+    strategies.tuples(strategies.sampled_from(["set", "get", "delete", "lock"]), strategies.sampled_from("abcdef")),
+    max_size=60,
+)
 
 
 @given(_ENTRIES, _VERSIONS)
@@ -197,12 +201,6 @@ def test_a_bus_waits_longer_while_redis_keeps_failing_and_starts_over_after_a_ca
     assert max(waits) <= 30
     assert waits[-1] >= 15
     assert after_calm <= 1
-
-
-_OPERATIONS = strategies.lists(
-    strategies.tuples(strategies.sampled_from(["set", "get", "delete", "lock"]), strategies.sampled_from("abcdef")),
-    max_size=60,
-)
 
 
 @given(_OPERATIONS)

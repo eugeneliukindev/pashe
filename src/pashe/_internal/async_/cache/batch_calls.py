@@ -18,6 +18,11 @@ if TYPE_CHECKING:
     from pashe._internal.keys.function import EntryKey
     from pashe.hooks import Hook
 
+type AsyncBatchFunction[K: Hashable, R] = Callable[[list[K]], Awaitable[Mapping[K, R]]]
+
+type _Answers[K: Hashable, R] = dict[K, Answer[R]]
+type _Cached[K: Hashable, R] = dict[K, CachedResult[R]]
+
 
 @final
 class AsyncBatchCalls[K: Hashable, R]:
@@ -140,8 +145,3 @@ class AsyncBatchCalls[K: Hashable, R]:
                 return None
             answers[item] = answer
         return answers
-
-
-type _Answers[K: Hashable, R] = dict[K, Answer[R]]
-type _Cached[K: Hashable, R] = dict[K, CachedResult[R]]
-type AsyncBatchFunction[K: Hashable, R] = Callable[[list[K]], Awaitable[Mapping[K, R]]]

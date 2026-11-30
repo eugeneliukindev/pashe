@@ -26,35 +26,6 @@ if TYPE_CHECKING:
 _INT64_MAX = 2**63 - 1
 
 
-class _AwaitSync:
-    """Drives a sync backend through these async tests: every method becomes a coroutine."""
-
-    __slots__ = ("_backend",)
-
-    def __init__(self, backend: Backend) -> None:
-        self._backend = backend
-
-    def __getattr__(self, name: str) -> Callable[..., object]:
-        method = getattr(self._backend, "close" if name == "aclose" else name)
-        if name == "scan":
-
-            async def scan(pattern: str) -> AsyncIterator[str]:
-                for key in method(pattern):
-                    yield key
-
-            return scan
-
-        async def call(*args: object, **kwargs: object) -> object:
-            return method(*args, **kwargs)
-
-        return call
-
-
-def _awaited(backend: Backend) -> AsyncBackend:
-    """Drive backend, of the sync side, through these async tests."""
-    return _AwaitSync(backend)  # type: ignore[return-value]  # every method of AsyncBackend, made of the sync one
-
-
 @pytest.fixture(params=[*STORE_PARAMS, "near"])
 async def backend(
     request: pytest.FixtureRequest,
@@ -258,3 +229,32 @@ async def test_expire_if_equals(backend: AsyncBackend) -> None:
     left = await backend.ttl("lock")
     assert left is not None
     assert 60 < left <= 3600
+
+
+class _AwaitSync:
+    """Drives a sync backend through these async tests: every method becomes a coroutine."""
+
+    __slots__ = ("_backend",)
+
+    def __init__(self, backend: Backend) -> None:
+        self._backend = backend
+
+    def __getattr__(self, name: str) -> Callable[..., object]:
+        method = getattr(self._backend, "close" if name == "aclose" else name)
+        if name == "scan":
+
+            async def scan(pattern: str) -> AsyncIterator[str]:
+                for key in method(pattern):
+                    yield key
+
+            return scan
+
+        async def call(*args: object, **kwargs: object) -> object:
+            return method(*args, **kwargs)
+
+        return call
+
+
+def _awaited(backend: Backend) -> AsyncBackend:
+    """Drive backend, of the sync side, through these async tests."""
+    return _AwaitSync(backend)  # type: ignore[return-value]  # every method of AsyncBackend, made of the sync one

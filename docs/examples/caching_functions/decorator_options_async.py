@@ -10,20 +10,6 @@ from pashe.options import Load, Negative, Stale, Stampede, Store
 cache = AsyncCache(
     AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")
 )  # lock_for takes a shared backend
-
-
-class User(TypedDict):
-    id: int
-    active: bool
-
-
-class UserNotFoundError(Exception): ...
-
-
-def worth_keeping(user: User) -> bool:
-    return user["active"]
-
-
 stale = Stale(
     while_revalidate=30,  # answer at once, refresh behind
     if_error=timedelta(minutes=10),  # answer the errors of if_error_on
@@ -42,14 +28,30 @@ load = Load(
     max_at_once=10,  # loads at once in this process
     timeout=5,  # cancel a load past it, the wait counted
 )
+
+
+class UserNotFoundError(Exception): ...
+
+
+negative = Negative(
+    on=(UserNotFoundError,),  # errors that mean not found
+    ttl=30,  # how long one is kept
+)
+
+
+class User(TypedDict):
+    id: int
+    active: bool
+
+
+def worth_keeping(user: User) -> bool:
+    return user["active"]
+
+
 store = Store(
     when=worth_keeping,  # store only what it is true of
     slower_than=0,  # store only loads this slow
     max_bytes=None,  # store only payloads this small
-)
-negative = Negative(
-    on=(UserNotFoundError,),  # errors that mean not found
-    ttl=30,  # how long one is kept
 )
 
 

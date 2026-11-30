@@ -24,6 +24,12 @@ _LAMBDA: Final = "<lambda>"
 
 
 @final
+class EntryKey(NamedTuple):
+    key: str
+    tags: tuple[str, ...]
+
+
+@final
 class KeyFormat:
     # How the templates of one cache, its locks or its limiter make keys. The secret of hmac lives
     # here alone; b"" is no secret, as parse_secret takes none shorter than 16 bytes.
@@ -111,12 +117,6 @@ class KeyFormat:
 
     def parse_template(self, text: str) -> Template:
         return Template(text, key_secret=self._key_secret, owner=self._owner)
-
-
-@final
-class EntryKey(NamedTuple):
-    key: str
-    tags: tuple[str, ...]
 
 
 @final
@@ -228,14 +228,14 @@ class _Arguments:
         return (), bound.arguments
 
 
-def _as_given(args: Sequence[object], kwargs: Mapping[str, object]) -> Fields:
-    """An item of a batch fills {}, and a key of values {key}: there is no function to bind them to."""
-    return args, kwargs
-
-
 def _bound_parameter(function: Callable[..., object], signature: inspect.Signature) -> str | None:
     """The self or cls of a method, which its keys leave out; None for a function."""
     owner = function.__qualname__.rpartition(".")[0]
     first = next(iter(signature.parameters), None)
     in_class = bool(owner) and not owner.endswith(_LOCALS)
     return first if in_class and first in _BOUND_NAMES else None
+
+
+def _as_given(args: Sequence[object], kwargs: Mapping[str, object]) -> Fields:
+    """An item of a batch fills {}, and a key of values {key}: there is no function to bind them to."""
+    return args, kwargs

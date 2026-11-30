@@ -93,6 +93,18 @@ class Storage:
         except (BackendError, ValueTooLargeError) as error:
             self._set_in_fallback([(key, new)], Failure(Operation.SET, key, error), OnError.RAISE)
 
+    def set_loaded(self, stored: StoredEntry, new: NewEntry) -> bool:
+        """Store what a load after stored was read returned, under the versions of that read; whether it is stored."""
+        key = stored.key
+        if stored.from_fallback:
+            return self._fallback is not None and self._fallback.set(key, new)
+        try:
+            self._backend.set(key, new.entry.to_bytes(stored.tag_versions), ttl=new.storage_seconds)
+        except (BackendError, ValueTooLargeError) as error:
+            is_set = self._set_in_fallback([(key, new)], Failure(Operation.SET, key, error), OnError.IGNORE)
+            return is_set[0]
+        return True
+
     def set_many(self, new_entries: Mapping[EntryKey, NewEntry]) -> None:
         """As set for each, in one write of the backend."""
         every_tag = list(dict.fromkeys(tag for entry_key in new_entries for tag in entry_key.tags))
@@ -108,18 +120,6 @@ class Storage:
         except (BackendError, ValueTooLargeError) as error:
             by_key = [(entry_key.key, new) for entry_key, new in new_entries.items()]
             self._set_in_fallback(by_key, Failure(Operation.SET_MANY, "", error), OnError.RAISE)
-
-    def set_loaded(self, stored: StoredEntry, new: NewEntry) -> bool:
-        """Store what a load after stored was read returned, under the versions of that read; whether it is stored."""
-        key = stored.key
-        if stored.from_fallback:
-            return self._fallback is not None and self._fallback.set(key, new)
-        try:
-            self._backend.set(key, new.entry.to_bytes(stored.tag_versions), ttl=new.storage_seconds)
-        except (BackendError, ValueTooLargeError) as error:
-            is_set = self._set_in_fallback([(key, new)], Failure(Operation.SET, key, error), OnError.IGNORE)
-            return is_set[0]
-        return True
 
     def set_many_loaded(self, loaded: Sequence[tuple[StoredEntry, NewEntry]]) -> list[bool]:
         """As set_loaded for each, in one write of the backend: what was stored is of one read, so of one place."""
@@ -179,6 +179,16 @@ class Storage:
             # counted after the writes: a load that started meanwhile may have read the old data
             self.invalidations += 1
 
+    def _raise_or_report(self, failure: Failure, on_error: OnError) -> None:
+        """Raise the error of failure, unless a load or the fallback stands for the backend: then the hooks hear of it."""
+        if on_error is OnError.RAISE and self._fallback is None:
+            raise failure.error
+        self._hooks.on_error(failure)
+
+    def _get_from_fallback(self, key: str, now: float) -> StoredEntry:
+        raw = None if self._fallback is None else self._fallback.get(key)
+        return self._parse(key, raw, (), now=now, from_fallback=True)
+
     def _parse(
         self,
         key: str,
@@ -206,10 +216,6 @@ class Storage:
             case Validity.INVALIDATED:
                 return StoredEntry(key, None, tag_versions, from_fallback)
 
-    def _get_from_fallback(self, key: str, now: float) -> StoredEntry:
-        raw = None if self._fallback is None else self._fallback.get(key)
-        return self._parse(key, raw, (), now=now, from_fallback=True)
-
     def _set_in_fallback(
         self,
         by_key: Sequence[tuple[str, NewEntry]],
@@ -228,9 +234,3 @@ class Storage:
         if self._fallback is None:
             return [False for _ in by_key]
         return [self._fallback.set(key, new) for key, new in by_key]  # noqa: WPS476 - a local backend, nothing to win at once
-
-    def _raise_or_report(self, failure: Failure, on_error: OnError) -> None:
-        """Raise the error of failure, unless a load or the fallback stands for the backend: then the hooks hear of it."""
-        if on_error is OnError.RAISE and self._fallback is None:
-            raise failure.error
-        self._hooks.on_error(failure)

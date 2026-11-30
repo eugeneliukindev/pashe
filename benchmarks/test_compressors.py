@@ -22,11 +22,6 @@ _COMPRESSORS: dict[str, Compressor] = {
 }
 
 
-def _data(count: int) -> bytes:
-    """What a compressor gets: the bytes of a codec."""
-    return MsgspecMsgpackCodec().encode(products(count))
-
-
 @pytest.mark.parametrize("count", COUNTS)
 @pytest.mark.parametrize("name", _COMPRESSORS)
 def test_compress(
@@ -64,3 +59,8 @@ def test_one_product_grows_when_compressed() -> None:
     sizes = [len(one), len(ZstdCompressor(level=3).compress(one)), len(GzipCompressor(level=6).compress(one))]
 
     assert sizes == [87, 96, 105]
+
+
+def _data(count: int) -> bytes:
+    """What a compressor gets: the bytes of a codec."""
+    return MsgspecMsgpackCodec().encode(products(count))

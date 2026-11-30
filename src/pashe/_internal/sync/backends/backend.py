@@ -28,6 +28,20 @@ class Backend(ABC):
 
     __slots__ = ()
 
+    @property
+    def shared_by_processes(self) -> bool:
+        """Whether other processes see what this backend keeps; True unless it lives in this one.
+
+        False means what one process writes, another never reads: a value add took is
+        taken in this process alone.
+
+        Examples:
+            >>> from pashe.backends import MemoryBackend
+            >>> MemoryBackend().shared_by_processes
+            False
+        """
+        return True
+
     def get(self, key: str, /) -> bytes | None:
         """Return the value stored under key.
 
@@ -158,6 +172,53 @@ class Backend(ABC):
         """
         raise NotImplementedError
 
+    @abstractmethod
+    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        """Remove key only if its value equals value, at once: locks release with it.
+
+        Args:
+            key: the key of the entry.
+            value: the value the entry must hold.
+
+        Returns:
+            Whether it removed the entry.
+
+        Examples:
+            >>> from pashe.backends import MemoryBackend
+            >>> backend = MemoryBackend()
+            >>> backend.set("lock", b"me")
+            >>> backend.delete_if_equals("lock", b"other"), backend.delete_if_equals("lock", b"me")
+            (False, True)
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        """Give key a new TTL from now only if its value equals value, at once: locks extend with it.
+
+        Args:
+            key: the key of the entry.
+            value: the value the entry must hold.
+            ttl: seconds the entry lives from now, positive.
+
+        Returns:
+            Whether it gave the entry the new TTL.
+
+        Examples:
+            >>> from pashe.backends import MemoryBackend
+            >>> backend = MemoryBackend()
+            >>> backend.set("lock", b"me", ttl=10)
+            >>> backend.expire_if_equals("lock", b"me", 60)
+            True
+        """
+        raise NotImplementedError
+
     def delete_many(self, keys: Sequence[str], /) -> int:
         """Remove all keys.
 
@@ -250,67 +311,6 @@ class Backend(ABC):
             (inf, None)
         """
         raise NotImplementedError
-
-    @abstractmethod
-    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        """Remove key only if its value equals value, at once: locks release with it.
-
-        Args:
-            key: the key of the entry.
-            value: the value the entry must hold.
-
-        Returns:
-            Whether it removed the entry.
-
-        Examples:
-            >>> from pashe.backends import MemoryBackend
-            >>> backend = MemoryBackend()
-            >>> backend.set("lock", b"me")
-            >>> backend.delete_if_equals("lock", b"other"), backend.delete_if_equals("lock", b"me")
-            (False, True)
-        """
-        raise NotImplementedError
-
-    @abstractmethod
-    def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        """Give key a new TTL from now only if its value equals value, at once: locks extend with it.
-
-        Args:
-            key: the key of the entry.
-            value: the value the entry must hold.
-            ttl: seconds the entry lives from now, positive.
-
-        Returns:
-            Whether it gave the entry the new TTL.
-
-        Examples:
-            >>> from pashe.backends import MemoryBackend
-            >>> backend = MemoryBackend()
-            >>> backend.set("lock", b"me", ttl=10)
-            >>> backend.expire_if_equals("lock", b"me", 60)
-            True
-        """
-        raise NotImplementedError
-
-    @property
-    def shared_by_processes(self) -> bool:
-        """Whether other processes see what this backend keeps; True unless it lives in this one.
-
-        False means what one process writes, another never reads: a value add took is
-        taken in this process alone.
-
-        Examples:
-            >>> from pashe.backends import MemoryBackend
-            >>> MemoryBackend().shared_by_processes
-            False
-        """
-        return True
 
     @abstractmethod
     def ping(self) -> None:

@@ -40,11 +40,10 @@ __all__ = [
 ]
 
 DURATION: Final = int | float | timedelta
-_NUMBER: Final = int | float
-
 # isinstance takes Callable for any function, while the type checkers see a special form, not a type.
 FUNCTION: Final[type] = Callable  # type: ignore[assignment]
 
+_NUMBER: Final = int | float
 _MIN_SECRET: Final = 16  # bytes of a secret, as every HMAC-SHA256 of pashe takes it
 
 
@@ -193,6 +192,14 @@ def is_async(function: Callable[..., object]) -> bool:
     return inspect.iscoroutinefunction(function) or inspect.iscoroutinefunction(type(function).__call__)
 
 
+def _name(kind: object) -> str:
+    if kind is types.NoneType:
+        return "None"
+    if kind is FUNCTION:
+        return "a function"
+    return kind.__name__ if isinstance(kind, type) else repr(kind)
+
+
 def _seconds(duration: object) -> float | None:
     """A duration in seconds, None for what is not one."""
     if isinstance(duration, timedelta):
@@ -200,11 +207,3 @@ def _seconds(duration: object) -> float | None:
     if isinstance(duration, int | float):
         return float(duration)
     return None
-
-
-def _name(kind: object) -> str:
-    if kind is types.NoneType:
-        return "None"
-    if kind is FUNCTION:
-        return "a function"
-    return kind.__name__ if isinstance(kind, type) else repr(kind)

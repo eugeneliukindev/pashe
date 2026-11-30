@@ -188,6 +188,20 @@ class NearCacheBackend(Backend):
         return self._change_shared(key, functools.partial(self._shared.delete, key))
 
     @override
+    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        return self._change_shared(key, functools.partial(self._shared.delete_if_equals, key, value))
+
+    @override
+    def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        return self._shared.expire_if_equals(key, value, ttl)
+
+    @override
     def delete_many(self, keys: Sequence[str], /) -> int:
         try:
             return self._shared.delete_many(keys)
@@ -217,20 +231,6 @@ class NearCacheBackend(Backend):
         return self._shared.ttl(key)
 
     @override
-    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return self._change_shared(key, functools.partial(self._shared.delete_if_equals, key, value))
-
-    @override
-    def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        return self._shared.expire_if_equals(key, value, ttl)
-
-    @override
     def ping(self) -> None:
         self._shared.ping()
 
@@ -250,21 +250,6 @@ class NearCacheBackend(Backend):
             if follower is not None:
                 closing.callback(follower.stop)
 
-    def _follow_bus(self) -> None:
-        """Start following the bus with the first copy: before it, there is nothing it could drop.
-
-        A copy kept before the bus subscribes is safe: once subscribed, the bus drops every copy.
-        """
-        if self._follower is not None:
-            return
-        with self._follow_lock:
-            if self._closed:
-                return
-            if self._follower is None:
-                follower = Follower(self._bus.subscribe, self._on_invalidation, self._on_bus_failure)
-                follower.start()
-                self._follower = follower
-
     def _set_copy(
         self,
         key: str,
@@ -282,15 +267,6 @@ class NearCacheBackend(Backend):
         # a drop of another thread came during the copy and may have missed it
         if self._copy_versions.version(key) != version:
             self._local.delete(key)
-
-    def _change_shared(self, key: str, write: Callable[[], bool]) -> bool:
-        # a write that failed may have changed key
-        changed = True
-        try:
-            changed = write()
-        finally:
-            self._delete_copies(key, publish=changed)
-        return changed
 
     def _delete_copies(self, *keys: str, publish: bool = True) -> None:
         if not keys:
@@ -310,11 +286,29 @@ class NearCacheBackend(Backend):
             self._publish_failed = True
             self._hooks.on_error(Failure(Operation.PUBLISH, keys[0] if len(keys) == 1 else "", error))
 
-    def _on_bus_failure(self, error: Exception) -> None:
-        """A failure of the bus, or of dropping what it told: every copy goes, as one may be stale."""
-        # first: told even when clear fails
-        self._hooks.on_error(Failure(Operation.LISTEN, "", error))
-        self._clear_copies()
+    def _change_shared(self, key: str, write: Callable[[], bool]) -> bool:
+        # a write that failed may have changed key
+        changed = True
+        try:
+            changed = write()
+        finally:
+            self._delete_copies(key, publish=changed)
+        return changed
+
+    def _follow_bus(self) -> None:
+        """Start following the bus with the first copy: before it, there is nothing it could drop.
+
+        A copy kept before the bus subscribes is safe: once subscribed, the bus drops every copy.
+        """
+        if self._follower is not None:
+            return
+        with self._follow_lock:
+            if self._closed:
+                return
+            if self._follower is None:
+                follower = Follower(self._bus.subscribe, self._on_invalidation, self._on_bus_failure)
+                follower.start()
+                self._follower = follower
 
     def _on_invalidation(self, keys: list[str] | None) -> None:
         if keys is None:
@@ -322,6 +316,12 @@ class NearCacheBackend(Backend):
         elif keys:
             self._copy_versions.advance(keys)
             self._local.delete_many(keys)
+
+    def _on_bus_failure(self, error: Exception) -> None:
+        """A failure of the bus, or of dropping what it told: every copy goes, as one may be stale."""
+        # first: told even when clear fails
+        self._hooks.on_error(Failure(Operation.LISTEN, "", error))
+        self._clear_copies()
 
     def _clear_copies(self) -> None:
         self._copy_versions.advance(None)

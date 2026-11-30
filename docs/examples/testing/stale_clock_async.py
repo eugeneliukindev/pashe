@@ -5,6 +5,8 @@ from pashe.backends import AsyncMemoryBackend
 from pashe.hooks import CacheStatus, Hook, Outcome
 from pashe.options import Stale
 
+statuses: list[CacheStatus] = []
+
 
 class Clock:
     def __init__(self) -> None:
@@ -15,7 +17,6 @@ class Clock:
 
 
 clock = Clock()
-statuses: list[CacheStatus] = []
 
 
 class RecordStatus(Hook):

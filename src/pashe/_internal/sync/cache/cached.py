@@ -17,6 +17,14 @@ if TYPE_CHECKING:
     from pashe._internal.sync.cache.manual_results import ManualResults
 
 
+class CachedFunctionDecorator(Protocol):
+    """What ``@cache(...)`` returns: a decorator that caches the results of a function."""
+
+    def __call__[**P, R](self, function: Callable[P, R], /) -> CachedFunction[P, R]:
+        """Cache the results of function, of the side of the cache."""
+        ...
+
+
 @final
 class CachedFunction[**P, R]:
     """A function whose results are cached: call it as the function.
@@ -150,6 +158,34 @@ class CachedFunction[**P, R]:
         """
         self._manual_results.set(self._entry_key(args, kwargs), value)
 
+    def refresh(self, *args: P.args, **kwargs: P.kwargs) -> R:
+        """Call the function and cache its result whatever is cached, as after the data changed.
+
+        An error of the function leaves the cached result alone; a result the policy does not store, such
+        as one Store.when rejects, deletes it.
+
+        Args:
+            *args: the arguments of the function.
+            **kwargs: the keyword arguments of the function.
+
+        Returns:
+            The new result.
+
+        Raises:
+            LoadTimeoutError: the load ran past Load.timeout.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> cache = Cache(MemoryBackend())
+            >>> @cache(ttl=60, key="user:{user_id}")
+            ... def get_user(user_id: int) -> dict[str, int]:
+            ...     return {"id": user_id}
+            >>> get_user.refresh(1)
+            {'id': 1}
+        """
+        return self._calls.refresh(self._entry_key(args, kwargs), self._load(args, kwargs))
+
     def delete(self, *args: P.args, **kwargs: P.kwargs) -> bool:
         """Delete the stored result of the call from the backend.
 
@@ -205,39 +241,6 @@ class CachedFunction[**P, R]:
         validate_type("invalidation", invalidation, Invalidation)
         self._manual_results.invalidate(function_tag(self._function), invalidation)
 
-    def refresh(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        """Call the function and cache its result whatever is cached, as after the data changed.
-
-        An error of the function leaves the cached result alone; a result the policy does not store, such
-        as one Store.when rejects, deletes it.
-
-        Args:
-            *args: the arguments of the function.
-            **kwargs: the keyword arguments of the function.
-
-        Returns:
-            The new result.
-
-        Raises:
-            LoadTimeoutError: the load ran past Load.timeout.
-
-        Examples:
-            >>> from pashe import Cache
-            >>> from pashe.backends import MemoryBackend
-            >>> cache = Cache(MemoryBackend())
-            >>> @cache(ttl=60, key="user:{user_id}")
-            ... def get_user(user_id: int) -> dict[str, int]:
-            ...     return {"id": user_id}
-            >>> get_user.refresh(1)
-            {'id': 1}
-        """
-        return self._calls.refresh(self._entry_key(args, kwargs), self._load(args, kwargs))
-
-    @override
-    def __repr__(self) -> str:
-        """Show the function, by its qualified name."""
-        return f"{type(self).__name__}({getattr(self._function, '__qualname__', self._function)})"
-
     @overload
     def __get__(self, instance: None, owner: type[object]) -> Self: ...
 
@@ -260,6 +263,11 @@ class CachedFunction[**P, R]:
             instance=instance,
         )
 
+    @override
+    def __repr__(self) -> str:
+        """Show the function, by its qualified name."""
+        return f"{type(self).__name__}({getattr(self._function, '__qualname__', self._function)})"
+
     def _entry_key(self, args: Sequence[object], kwargs: Mapping[str, object]) -> EntryKey:
         return self._keys.entry_key(self._full(args), kwargs)
 
@@ -269,11 +277,3 @@ class CachedFunction[**P, R]:
 
     def _full(self, args: Sequence[object]) -> Sequence[object]:
         return args if self._instance is None else (self._instance, *args)
-
-
-class CachedFunctionDecorator(Protocol):
-    """What ``@cache(...)`` returns: a decorator that caches the results of a function."""
-
-    def __call__[**P, R](self, function: Callable[P, R], /) -> CachedFunction[P, R]:
-        """Cache the results of function, of the side of the cache."""
-        ...

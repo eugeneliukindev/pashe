@@ -33,11 +33,6 @@ class Changes:
         """Another one after each write by hand and each invalidation."""
         return self._storage.invalidations, self.writes
 
-    def start_write(self, keys: Iterable[str]) -> None:
-        """Before a write by hand: a load that ends after it must not overwrite it."""
-        self.writes += 1
-        self.delete_remembered(keys)
-
     def get_remembered(self, entry_key: EntryKey) -> Answer[Any] | NotFound | None:
         """What the memo block around keeps of key; None outside one, and inside no_cache."""
         memo = None if in_no_cache() else active_memo()
@@ -60,3 +55,8 @@ class Changes:
         memo = active_memo()
         if memo is not None:
             memo.delete_many(self._storage, keys)
+
+    def start_write(self, keys: Iterable[str]) -> None:
+        """Before a write by hand: a load that ends after it must not overwrite it."""
+        self.writes += 1
+        self.delete_remembered(keys)

@@ -21,8 +21,6 @@ from pashe._internal.sync.cache.values import Values
 from pashe._internal.sync.limiter import RateLimiter
 from pashe._internal.sync.locks.locks import Locks
 
-__version__ = version("pashe")
-
 __all__ = [
     "AsyncCache",
     "AsyncCachedBatchFunction",
@@ -39,3 +37,5 @@ __all__ = [
     "memo",
     "no_cache",
 ]
+
+__version__ = version("pashe")

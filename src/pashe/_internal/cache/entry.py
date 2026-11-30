@@ -13,6 +13,19 @@ from pashe.errors import CodecError
 if TYPE_CHECKING:
     from pashe._internal.cache.tag_versions import Versions
 
+_FORMAT: Final = b"\x01"  # the first byte: an entry of another one is a miss
+# big-endian: stale_at (d), load_seconds (f), flags (B), type_fingerprint (Q), how many tags (H)
+_HEADER: Final = struct.Struct("!dfBQH")
+_HEADER_END: Final = len(_FORMAT) + _HEADER.size
+_VERSION_BYTES: Final = 8
+
+
+@final
+class OnError(enum.Enum):
+    # what is done when the backend fails and the cache has no fallback
+    RAISE = enum.auto()  # by hand: there is no load to answer with
+    IGNORE = enum.auto()  # on the way of a call: tell the hooks, get nothing, the load answers
+
 
 @final
 class Entry(NamedTuple):
@@ -22,19 +35,6 @@ class Entry(NamedTuple):
     compressed: bool
     type_fingerprint: int
     payload: bytes
-
-    @override
-    def __repr__(self) -> str:
-        """The payload by its length: its bytes are too long to read in a repr."""
-        fields = f"stale_at={self.stale_at}, load_seconds={self.load_seconds}, not_found={self.not_found}, compressed={self.compressed}"
-        return f"Entry({fields}, type_fingerprint={self.type_fingerprint}, payload=<{len(self.payload)} bytes>)"
-
-    def to_bytes(self, tag_versions: Versions) -> bytes:
-        """The bytes of the entry, stored under tag_versions: a header, the versions, then the payload of the codec."""
-        flags = _NOT_FOUND * self.not_found | _COMPRESSED * self.compressed
-        count = len(tag_versions)
-        header = _HEADER.pack(self.stale_at, self.load_seconds, flags, self.type_fingerprint, count)
-        return _FORMAT + header + _versions(count).pack(*tag_versions) + self.payload
 
     @classmethod
     def from_bytes(cls, raw: bytes) -> tuple[Self, Versions]:
@@ -57,6 +57,19 @@ class Entry(NamedTuple):
         )
         return entry, tag_versions
 
+    def to_bytes(self, tag_versions: Versions) -> bytes:
+        """The bytes of the entry, stored under tag_versions: a header, the versions, then the payload of the codec."""
+        flags = _NOT_FOUND * self.not_found | _COMPRESSED * self.compressed
+        count = len(tag_versions)
+        header = _HEADER.pack(self.stale_at, self.load_seconds, flags, self.type_fingerprint, count)
+        return _FORMAT + header + _versions(count).pack(*tag_versions) + self.payload
+
+    @override
+    def __repr__(self) -> str:
+        """The payload by its length: its bytes are too long to read in a repr."""
+        fields = f"stale_at={self.stale_at}, load_seconds={self.load_seconds}, not_found={self.not_found}, compressed={self.compressed}"
+        return f"Entry({fields}, type_fingerprint={self.type_fingerprint}, payload=<{len(self.payload)} bytes>)"
+
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -78,25 +91,6 @@ class StoredEntry(NamedTuple):
 
 
 @final
-class OnError(enum.Enum):
-    # what is done when the backend fails and the cache has no fallback
-    RAISE = enum.auto()  # by hand: there is no load to answer with
-    IGNORE = enum.auto()  # on the way of a call: tell the hooks, get nothing, the load answers
-
-
-_FORMAT: Final = b"\x01"  # the first byte: an entry of another one is a miss
-# big-endian: stale_at (d), load_seconds (f), flags (B), type_fingerprint (Q), how many tags (H)
-_HEADER: Final = struct.Struct("!dfBQH")
-_HEADER_END: Final = len(_FORMAT) + _HEADER.size
-_VERSION_BYTES: Final = 8
-
-
-@functools.cache
-def _versions(count: int) -> struct.Struct:
-    return struct.Struct(f"!{count}q")
-
-
-@final
 @enum.unique
 class _Flag(enum.IntFlag):
     # A bit of the flags each: a new one takes a free bit, and the version stays.
@@ -107,3 +101,8 @@ class _Flag(enum.IntFlag):
 # plain numbers: & of an IntFlag makes a member of the enum on every read
 _NOT_FOUND: Final = _Flag.NOT_FOUND.value
 _COMPRESSED: Final = _Flag.COMPRESSED.value
+
+
+@functools.cache
+def _versions(count: int) -> struct.Struct:
+    return struct.Struct(f"!{count}q")

@@ -91,24 +91,15 @@ class PasheCache(BaseCache):
         )
 
     @override
-    def add(
-        self,
-        key: str,
-        value: object,
-        timeout: float | None = DEFAULT_TIMEOUT,
-        version: int | None = None,
-    ) -> bool:
-        key = self.make_and_validate_key(key, version=version)
-        seconds = self._seconds(timeout)
-        # Django's timeout of 0: would it have been added?
-        if seconds is None:
-            return self._values.get(key) is None
-        return self._values.add(key, [value], ttl=seconds)
-
-    @override
     def get(self, key: str, default: object = None, version: int | None = None) -> Any:
         found = self._values.get(self.make_and_validate_key(key, version=version))
         return default if found is None else found[0]
+
+    @override
+    def get_many(self, keys: Iterable[str], version: int | None = None) -> dict[str, Any]:
+        by_made_key = {self.make_and_validate_key(key, version=version): key for key in keys}
+        found = self._values.get_many(list(by_made_key))
+        return {by_made_key[made_key]: values[0] for made_key, values in found.items()}
 
     @override
     def set(
@@ -126,6 +117,37 @@ class PasheCache(BaseCache):
         self._values.set(key, [value], ttl=seconds)
 
     @override
+    def set_many(
+        self,
+        data: Mapping[str, object],
+        timeout: float | None = DEFAULT_TIMEOUT,
+        version: int | None = None,
+    ) -> list[str]:
+        values = {self.make_and_validate_key(key, version=version): [value] for key, value in data.items()}
+        seconds = self._seconds(timeout)
+        if seconds is None:
+            for expired in values:
+                self._values.delete(expired)
+        else:
+            self._values.set_many(values, ttl=seconds)
+        return []
+
+    @override
+    def add(
+        self,
+        key: str,
+        value: object,
+        timeout: float | None = DEFAULT_TIMEOUT,
+        version: int | None = None,
+    ) -> bool:
+        key = self.make_and_validate_key(key, version=version)
+        seconds = self._seconds(timeout)
+        # Django's timeout of 0: would it have been added?
+        if seconds is None:
+            return self._values.get(key) is None
+        return self._values.add(key, [value], ttl=seconds)
+
+    @override
     def touch(
         self,
         key: str,
@@ -141,28 +163,6 @@ class PasheCache(BaseCache):
     @override
     def delete(self, key: str, version: int | None = None) -> bool:
         return self._values.delete(self.make_and_validate_key(key, version=version))
-
-    @override
-    def get_many(self, keys: Iterable[str], version: int | None = None) -> dict[str, Any]:
-        by_made_key = {self.make_and_validate_key(key, version=version): key for key in keys}
-        found = self._values.get_many(list(by_made_key))
-        return {by_made_key[made_key]: values[0] for made_key, values in found.items()}
-
-    @override
-    def set_many(
-        self,
-        data: Mapping[str, object],
-        timeout: float | None = DEFAULT_TIMEOUT,
-        version: int | None = None,
-    ) -> list[str]:
-        values = {self.make_and_validate_key(key, version=version): [value] for key, value in data.items()}
-        seconds = self._seconds(timeout)
-        if seconds is None:
-            for expired in values:
-                self._values.delete(expired)
-        else:
-            self._values.set_many(values, ttl=seconds)
-        return []
 
     @override
     def clear(self) -> None:

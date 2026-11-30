@@ -11,17 +11,6 @@ if TYPE_CHECKING:
 _VERSIONS = (856716400446000000, 3045112904115639552)
 
 
-def _entry() -> Entry:
-    return Entry(
-        stale_at=1764000300.0,
-        load_seconds=0.25,
-        not_found=False,
-        compressed=False,
-        type_fingerprint=2**63,
-        payload=b'{"id":1,"name":"Ann"}',
-    )
-
-
 def test_the_key_and_tags_of_a_call(benchmark: BenchmarkFixture) -> None:
     def get_user(user_id: int, name: str) -> tuple[int, str]:
         return user_id, name
@@ -53,3 +42,14 @@ def test_unpack(benchmark: BenchmarkFixture) -> None:
     read = benchmark(Entry.from_bytes, raw)
 
     assert read == (entry, _VERSIONS)
+
+
+def _entry() -> Entry:
+    return Entry(
+        stale_at=1764000300.0,
+        load_seconds=0.25,
+        not_found=False,
+        compressed=False,
+        type_fingerprint=2**63,
+        payload=b'{"id":1,"name":"Ann"}',
+    )

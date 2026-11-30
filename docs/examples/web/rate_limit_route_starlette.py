@@ -16,14 +16,12 @@ from pashe.ratelimit import FixedWindow
 
 backend = AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")  # every process of the machine
 limiter = AsyncRateLimiter(backend)
+logins = FixedWindow(calls=5, per=60, ban_for=300)
 
 
 def client(scope: MutableMapping[str, Any]) -> str:
     headers: dict[bytes, bytes] = dict(scope["headers"])
     return headers[b"x-forwarded-for"].decode().split(",")[0]  # as your proxy sets it
-
-
-logins = FixedWindow(calls=5, per=60, ban_for=300)
 
 
 async def catalog(request: Request) -> JSONResponse:

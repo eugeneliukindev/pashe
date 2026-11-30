@@ -24,20 +24,6 @@ _SECRET = "a secret of sixteen bytes or more"
 _DIGEST_HEX = 32  # 128 bits
 
 
-class _Color(enum.Enum):
-    RED = "red"
-
-
-@dataclass
-class _Filters:
-    colors: set[str]
-    since: dt.date
-
-
-def _keys(cache_outcomes: list[Outcome]) -> list[str]:
-    return [outcome.key for outcome in cache_outcomes]
-
-
 async def test_equal_values_give_equal_digests(side: Side, new_process_cache: NewCache) -> None:
     outcomes: list[Outcome] = []
     cache = new_process_cache(hooks=[RecordingHook(outcomes=outcomes)])
@@ -258,3 +244,17 @@ async def test_the_keys_and_tags_are_the_format_in_backends(side: Side) -> None:
         ("s:2c6b113b8dd15ffbded9860b43eb0c6c", ("u:1",)),
         ("users:1", ()),
     ]
+
+
+class _Color(enum.Enum):
+    RED = "red"
+
+
+@dataclass
+class _Filters:
+    colors: set[str]
+    since: dt.date
+
+
+def _keys(cache_outcomes: list[Outcome]) -> list[str]:
+    return [outcome.key for outcome in cache_outcomes]

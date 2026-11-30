@@ -31,59 +31,6 @@ if TYPE_CHECKING:
     from tests.harness.helpers import Clock, NewCache, NewLimiter, NewLocks, Side
 
 
-class _ExtensionsFail(MemoryBackend):
-    """A backend that cannot extend a lock once failure is set: it raises it, as one down raises BackendError."""
-
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.failure: Exception | None = None
-
-    @override
-    def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        if self.failure is not None:
-            raise self.failure
-        return super().expire_if_equals(key, value, ttl)
-
-
-class _AsyncExtensionsFail(AsyncMemoryBackend):
-    """The async side of _ExtensionsFail."""
-
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.failure: Exception | None = None
-
-    @override
-    async def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        if self.failure is not None:
-            raise self.failure
-        return await super().expire_if_equals(key, value, ttl)
-
-
-class _Closing(MemoryBackend):
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.closed = False
-
-    @override
-    def close(self) -> None:
-        self.closed = True
-
-
 def test_version() -> None:
     assert pashe.__version__
 
@@ -353,25 +300,6 @@ def test_a_lock_lost_refuses_to_be_entered_inside_its_own_block() -> None:
         lock.__exit__(None, None, None)
 
 
-class _AnswersLate(AsyncMemoryBackend):
-    """Stores a lock at once and answers late, as a backend whose reply is still on its way."""
-
-    __slots__ = ()
-
-    @override
-    async def add(
-        self,
-        key: str,
-        value: bytes,
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> bool:
-        taken = await super().add(key, value, ttl=ttl)
-        await asyncio.sleep(1)
-        return taken
-
-
 async def test_a_lock_cancelled_while_taken_is_given_back() -> None:
     locks = AsyncLocks(_AnswersLate())
 
@@ -604,29 +532,6 @@ async def test_a_cost_over_the_limit_is_refused(new_process_limiter: NewLimiter)
         await call(limiter.count, SlidingWindow.per_second(3), "api", cost=4)
 
 
-class _CloseFails(MemoryBackend):
-    __slots__ = ()
-
-    @override
-    def close(self) -> None:
-        msg = "the backend is down"
-        raise BackendError(msg)
-
-
-class _RecordsClose(MemoryBackend):
-    __slots__ = ("closed",)
-
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.closed = False
-
-    @override
-    def close(self) -> None:
-        self.closed = True
-        super().close()
-
-
 def test_closing_a_cache_closes_the_fallback_when_the_backend_fails_to_close() -> None:
     fallback = _RecordsClose()
     cache = Cache(_CloseFails(), fallback=Fallback(fallback))
@@ -635,25 +540,6 @@ def test_closing_a_cache_closes_the_fallback_when_the_backend_fails_to_close() -
         cache.close()
 
     assert fallback.closed
-
-
-class _UndoFails(MemoryBackend):
-    # the backend fails to take back the count of a refused call
-    __slots__ = ()
-
-    @override
-    def incr(
-        self,
-        key: str,
-        by: int,
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> int:
-        if by < 0:
-            msg = "the backend is down"
-            raise BackendError(msg)
-        return super().incr(key, by, ttl=ttl)
 
 
 def test_a_call_over_the_limit_is_refused_when_taking_back_its_count_fails() -> None:
@@ -668,16 +554,6 @@ def test_a_call_over_the_limit_is_refused_when_taking_back_its_count_fails() -> 
     assert [(failure.operation, type(failure.error)) for failure in hook.failures] == [
         (Operation.RATE_LIMIT_REFUSAL, BackendError)
     ]
-
-
-class _BanFails(MemoryBackend):
-    # the backend fails to start the ban of a fixed window
-    __slots__ = ()
-
-    @override
-    def expire(self, key: str, ttl: float, /) -> bool:
-        msg = "the backend is down"
-        raise BackendError(msg)
 
 
 def test_a_call_over_a_fixed_window_is_refused_when_starting_its_ban_fails() -> None:
@@ -713,3 +589,127 @@ async def test_a_slot_of_a_lock_is_not_the_key_of_another_lock(side: Side) -> No
     another = await call(locks.try_lock, "report#1", ttl=30)
 
     assert another is not None
+
+
+class _ExtensionsFail(MemoryBackend):
+    """A backend that cannot extend a lock once failure is set: it raises it, as one down raises BackendError."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.failure: Exception | None = None
+
+    @override
+    def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        if self.failure is not None:
+            raise self.failure
+        return super().expire_if_equals(key, value, ttl)
+
+
+class _AsyncExtensionsFail(AsyncMemoryBackend):
+    """The async side of _ExtensionsFail."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.failure: Exception | None = None
+
+    @override
+    async def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        if self.failure is not None:
+            raise self.failure
+        return await super().expire_if_equals(key, value, ttl)
+
+
+class _Closing(MemoryBackend):
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.closed = False
+
+    @override
+    def close(self) -> None:
+        self.closed = True
+
+
+class _AnswersLate(AsyncMemoryBackend):
+    """Stores a lock at once and answers late, as a backend whose reply is still on its way."""
+
+    __slots__ = ()
+
+    @override
+    async def add(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        taken = await super().add(key, value, ttl=ttl)
+        await asyncio.sleep(1)
+        return taken
+
+
+class _CloseFails(MemoryBackend):
+    __slots__ = ()
+
+    @override
+    def close(self) -> None:
+        msg = "the backend is down"
+        raise BackendError(msg)
+
+
+class _RecordsClose(MemoryBackend):
+    __slots__ = ("closed",)
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.closed = False
+
+    @override
+    def close(self) -> None:
+        self.closed = True
+        super().close()
+
+
+class _UndoFails(MemoryBackend):
+    # the backend fails to take back the count of a refused call
+    __slots__ = ()
+
+    @override
+    def incr(
+        self,
+        key: str,
+        by: int,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> int:
+        if by < 0:
+            msg = "the backend is down"
+            raise BackendError(msg)
+        return super().incr(key, by, ttl=ttl)
+
+
+class _BanFails(MemoryBackend):
+    # the backend fails to start the ban of a fixed window
+    __slots__ = ()
+
+    @override
+    def expire(self, key: str, ttl: float, /) -> bool:
+        msg = "the backend is down"
+        raise BackendError(msg)

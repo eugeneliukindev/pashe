@@ -207,7 +207,7 @@ Too Many Requests
 
 === "Litestar"
 
-    ```python hl_lines="23-24 32"
+    ```python hl_lines="16 24 32"
     --8<-- "web/rate_limit_litestar.py"
     ```
 

@@ -8,16 +8,6 @@ from pashe.backends import MemoryBackend
 from pashe.errors import InvalidOptionsError, ValueTooLargeError
 
 
-class _Clock:
-    __slots__ = ("now",)
-
-    def __init__(self) -> None:
-        self.now = 0.0
-
-    def __call__(self) -> float:
-        return self.now
-
-
 def test_expired_entry_is_a_miss() -> None:
     clock = _Clock()
     backend = MemoryBackend(clock=clock)
@@ -92,3 +82,13 @@ def test_delete_many_counts_the_keys_that_existed() -> None:
 
     assert removed == 2
     assert backend.get_many(["a", "b", "c"]) == [None, None, b"1"]
+
+
+class _Clock:
+    __slots__ = ("now",)
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now

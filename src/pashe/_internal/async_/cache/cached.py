@@ -15,6 +15,14 @@ if TYPE_CHECKING:
     from pashe._internal.keys.function import EntryKey, EntryKeys
 
 
+class AsyncCachedFunctionDecorator(Protocol):
+    """What ``@cache(...)`` returns: a decorator that caches the results of a function."""
+
+    def __call__[**P, R](self, function: Callable[P, Awaitable[R]], /) -> AsyncCachedFunction[P, R]:
+        """Cache the results of function, of the side of the cache."""
+        ...
+
+
 @final
 class AsyncCachedFunction[**P, R]:
     """A function whose results are cached: call it as the function.
@@ -148,6 +156,34 @@ class AsyncCachedFunction[**P, R]:
         """
         await self._manual_results.set(self._entry_key(args, kwargs), value)
 
+    async def refresh(self, *args: P.args, **kwargs: P.kwargs) -> R:
+        """Call the function and cache its result whatever is cached, as after the data changed.
+
+        An error of the function leaves the cached result alone; a result the policy does not store, such
+        as one Store.when rejects, deletes it.
+
+        Args:
+            *args: the arguments of the function.
+            **kwargs: the keyword arguments of the function.
+
+        Returns:
+            The new result.
+
+        Raises:
+            LoadTimeoutError: the load ran past Load.timeout.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> cache = AsyncCache(AsyncMemoryBackend())
+            >>> @cache(ttl=60, key="user:{user_id}")
+            ... async def get_user(user_id: int) -> dict[str, int]:
+            ...     return {"id": user_id}
+            >>> await get_user.refresh(1)
+            {'id': 1}
+        """
+        return await self._calls.refresh(self._entry_key(args, kwargs), self._load(args, kwargs))
+
     async def delete(self, *args: P.args, **kwargs: P.kwargs) -> bool:
         """Delete the stored result of the call from the backend.
 
@@ -203,39 +239,6 @@ class AsyncCachedFunction[**P, R]:
         validate_type("invalidation", invalidation, Invalidation)
         await self._manual_results.invalidate(function_tag(self._function), invalidation)
 
-    async def refresh(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        """Call the function and cache its result whatever is cached, as after the data changed.
-
-        An error of the function leaves the cached result alone; a result the policy does not store, such
-        as one Store.when rejects, deletes it.
-
-        Args:
-            *args: the arguments of the function.
-            **kwargs: the keyword arguments of the function.
-
-        Returns:
-            The new result.
-
-        Raises:
-            LoadTimeoutError: the load ran past Load.timeout.
-
-        Examples:
-            >>> from pashe import AsyncCache
-            >>> from pashe.backends import AsyncMemoryBackend
-            >>> cache = AsyncCache(AsyncMemoryBackend())
-            >>> @cache(ttl=60, key="user:{user_id}")
-            ... async def get_user(user_id: int) -> dict[str, int]:
-            ...     return {"id": user_id}
-            >>> await get_user.refresh(1)
-            {'id': 1}
-        """
-        return await self._calls.refresh(self._entry_key(args, kwargs), self._load(args, kwargs))
-
-    @override
-    def __repr__(self) -> str:
-        """Show the function, by its qualified name."""
-        return f"{type(self).__name__}({getattr(self._function, '__qualname__', self._function)})"
-
     @overload
     def __get__(self, instance: None, owner: type[object]) -> Self: ...
 
@@ -258,6 +261,11 @@ class AsyncCachedFunction[**P, R]:
             instance=instance,
         )
 
+    @override
+    def __repr__(self) -> str:
+        """Show the function, by its qualified name."""
+        return f"{type(self).__name__}({getattr(self._function, '__qualname__', self._function)})"
+
     def _entry_key(self, args: Sequence[object], kwargs: Mapping[str, object]) -> EntryKey:
         return self._keys.entry_key(self._full(args), kwargs)
 
@@ -267,11 +275,3 @@ class AsyncCachedFunction[**P, R]:
 
     def _full(self, args: Sequence[object]) -> Sequence[object]:
         return args if self._instance is None else (self._instance, *args)
-
-
-class AsyncCachedFunctionDecorator(Protocol):
-    """What ``@cache(...)`` returns: a decorator that caches the results of a function."""
-
-    def __call__[**P, R](self, function: Callable[P, Awaitable[R]], /) -> AsyncCachedFunction[P, R]:
-        """Cache the results of function, of the side of the cache."""
-        ...

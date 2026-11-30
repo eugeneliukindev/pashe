@@ -181,14 +181,6 @@ class AsyncMemoryBackend(AsyncScanningBackend):
             return True
 
     @override
-    async def delete_many(self, keys: Sequence[str], /) -> int:
-        with self._lock:
-            live = {key for key in keys if self._live(key) is not None}
-            for key in live:
-                self._delete(key)
-            return len(live)
-
-    @override
     async def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
         with self._lock:
             matching = [key for key in self._entries if key.startswith(prefix)]
@@ -282,6 +274,14 @@ class AsyncMemoryBackend(AsyncScanningBackend):
             entry.expires_at = self._clock() + ttl
             return True
 
+    @override
+    async def delete_many(self, keys: Sequence[str], /) -> int:
+        with self._lock:
+            live = {key for key in keys if self._live(key) is not None}
+            for key in live:
+                self._delete(key)
+            return len(live)
+
     async def clear(self) -> None:
         """Remove every entry.
 
@@ -312,15 +312,9 @@ class AsyncMemoryBackend(AsyncScanningBackend):
     def __repr__(self) -> str:
         return f"{type(self).__name__}(entries={len(self._entries)}, max_entries={self._max_entries})"
 
-    def _live(self, key: str) -> _Entry | None:
-        entry = self._entries.get(key)
-        if entry is None:
-            return None
-        if _is_expired(entry, self._clock()):
-            self._delete(key)
-            return None
-        entry.read = True
-        return entry
+    def _value(self, key: str) -> bytes | None:
+        entry = self._live(key)
+        return entry and entry.value
 
     def _set(
         self,
@@ -345,6 +339,33 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         self._newest = key
         self._used_bytes += size
         self._evict()
+
+    def _expires_at(self, ttl: float | None) -> float | None:
+        return None if ttl is None else self._clock() + ttl
+
+    def _live(self, key: str) -> _Entry | None:
+        entry = self._entries.get(key)
+        if entry is None:
+            return None
+        if _is_expired(entry, self._clock()):
+            self._delete(key)
+            return None
+        entry.read = True
+        return entry
+
+    def _delete(self, key: str) -> None:
+        entry = self._entries.pop(key)
+        self._used_bytes -= _size(key, entry.value)
+        if self._hand == key:
+            self._hand = entry.newer
+        if entry.older is None:
+            self._oldest = entry.newer
+        else:
+            self._entries[entry.older].newer = entry.newer
+        if entry.newer is None:
+            self._newest = entry.older
+        else:
+            self._entries[entry.newer].older = entry.older
 
     def _evict(self) -> None:
         """Evict by SIEVE until the limits hold; the newest entry always fits.
@@ -373,27 +394,6 @@ class AsyncMemoryBackend(AsyncScanningBackend):
             key = self._oldest if entry.newer is None else entry.newer
         return self._oldest  # type: ignore[return-value]  # more entries than the limit: one at least
 
-    def _delete(self, key: str) -> None:
-        entry = self._entries.pop(key)
-        self._used_bytes -= _size(key, entry.value)
-        if self._hand == key:
-            self._hand = entry.newer
-        if entry.older is None:
-            self._oldest = entry.newer
-        else:
-            self._entries[entry.older].newer = entry.newer
-        if entry.newer is None:
-            self._newest = entry.older
-        else:
-            self._entries[entry.newer].older = entry.older
-
-    def _value(self, key: str) -> bytes | None:
-        entry = self._live(key)
-        return entry and entry.value
-
-    def _expires_at(self, ttl: float | None) -> float | None:
-        return None if ttl is None else self._clock() + ttl
-
 
 @final
 @dataclass(slots=True)
@@ -406,9 +406,9 @@ class _Entry:
     newer: str | None = None
 
 
-def _is_expired(entry: _Entry, now: float) -> bool:
-    return entry.expires_at is not None and now >= entry.expires_at
-
-
 def _size(key: str, value: bytes) -> int:
     return len(key.encode()) + len(value)
+
+
+def _is_expired(entry: _Entry, now: float) -> bool:
+    return entry.expires_at is not None and now >= entry.expires_at

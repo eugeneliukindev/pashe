@@ -18,6 +18,39 @@ if TYPE_CHECKING:
 _NO_CACHE: Final = contextvars.ContextVar("pashe_no_cache", default=False)
 
 
+@final
+class Memo:
+    # The answers a memo block keeps: of every cache, whose owner tells its keys from those of another.
+    __slots__ = ("_answers",)
+
+    def __init__(self) -> None:
+        self._answers: dict[tuple[object, str], Answer[Any] | NotFound] = {}
+
+    def get(self, owner: object, key: str) -> Answer[Any] | NotFound | None:
+        return self._answers.get((owner, key))
+
+    def set(
+        self,
+        owner: object,
+        key: str,
+        answer: Answer[Any] | NotFound,
+    ) -> None:
+        """Keep answer as the calls after it get it: from the memo, so a hit with no load."""
+        self._answers[owner, key] = (
+            answer._replace(status=CacheStatus.HIT, load_seconds=0) if isinstance(answer, Answer) else answer
+        )
+
+    def delete_many(self, owner: object, keys: Iterable[str]) -> None:
+        for key in keys:
+            self._answers.pop((owner, key), None)
+
+    def clear(self) -> None:
+        self._answers.clear()
+
+
+_MEMO: Final = contextvars.ContextVar[Memo | None]("pashe_memo", default=None)
+
+
 @contextlib.contextmanager
 def no_cache() -> Generator[None]:
     """Answer no call from a stored result in the block: every cached call loads, and stores what it loaded.
@@ -81,39 +114,6 @@ def memo() -> Generator[None]:
         yield
     finally:
         _MEMO.reset(token)
-
-
-@final
-class Memo:
-    # The answers a memo block keeps: of every cache, whose owner tells its keys from those of another.
-    __slots__ = ("_answers",)
-
-    def __init__(self) -> None:
-        self._answers: dict[tuple[object, str], Answer[Any] | NotFound] = {}
-
-    def get(self, owner: object, key: str) -> Answer[Any] | NotFound | None:
-        return self._answers.get((owner, key))
-
-    def set(
-        self,
-        owner: object,
-        key: str,
-        answer: Answer[Any] | NotFound,
-    ) -> None:
-        """Keep answer as the calls after it get it: from the memo, so a hit with no load."""
-        self._answers[owner, key] = (
-            answer._replace(status=CacheStatus.HIT, load_seconds=0) if isinstance(answer, Answer) else answer
-        )
-
-    def delete_many(self, owner: object, keys: Iterable[str]) -> None:
-        for key in keys:
-            self._answers.pop((owner, key), None)
-
-    def clear(self) -> None:
-        self._answers.clear()
-
-
-_MEMO: Final = contextvars.ContextVar[Memo | None]("pashe_memo", default=None)
 
 
 def active_memo() -> Memo | None:

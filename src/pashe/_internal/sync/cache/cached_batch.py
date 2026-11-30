@@ -17,6 +17,14 @@ if TYPE_CHECKING:
     from pashe._internal.sync.cache.manual_results import ManualResults
 
 
+class CachedBatchFunctionDecorator(Protocol):
+    """What ``@cache.batch(...)`` returns: a decorator that caches every item of a batch function on its own."""
+
+    def __call__[K: Hashable, R](self, function: BatchFunction[K, R], /) -> CachedBatchFunction[K, R]:
+        """Cache the items function loads: it takes a list of items and returns a dict of those it found."""
+        ...
+
+
 @final
 class CachedBatchFunction[K: Hashable, R]:
     """A function of a batch, ``f(items) -> {item: value}``, whose results are cached per item.
@@ -226,11 +234,3 @@ class CachedBatchFunction[K: Hashable, R]:
 
     def _entry_keys(self, items: Iterable[K]) -> dict[K, EntryKey]:
         return {item: self._keys.entry_key((item,), {}) for item in items}
-
-
-class CachedBatchFunctionDecorator(Protocol):
-    """What ``@cache.batch(...)`` returns: a decorator that caches every item of a batch function on its own."""
-
-    def __call__[K: Hashable, R](self, function: BatchFunction[K, R], /) -> CachedBatchFunction[K, R]:
-        """Cache the items function loads: it takes a list of items and returns a dict of those it found."""
-        ...

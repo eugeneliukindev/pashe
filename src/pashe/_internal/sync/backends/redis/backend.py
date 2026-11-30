@@ -165,13 +165,6 @@ class RedisBackend(ScanningBackend):
             return bool(self._client.delete(key))
 
     @override
-    def delete_many(self, keys: Sequence[str], /) -> int:
-        if not keys:
-            return 0
-        with self._breaker.guarding(), translated_errors():
-            return self._client.delete(*keys)
-
-    @override
     def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
         spared = sparing.encode() if sparing else None
         # the prefix as it is, not as a pattern
@@ -231,6 +224,13 @@ class RedisBackend(ScanningBackend):
     ) -> bool:
         with self._breaker.guarding(), translated_errors():
             return bool(self._expire_if_equals(keys=[key], args=[value, milliseconds(ttl)]))
+
+    @override
+    def delete_many(self, keys: Sequence[str], /) -> int:
+        if not keys:
+            return 0
+        with self._breaker.guarding(), translated_errors():
+            return self._client.delete(*keys)
 
     @override
     def ping(self) -> None:

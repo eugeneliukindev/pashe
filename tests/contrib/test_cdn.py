@@ -24,22 +24,6 @@ if TYPE_CHECKING:
 _PURGED: Final = HttpResponse(status=200, body=b'{"success": true}')
 
 
-class _Client:
-    """An HTTP client that keeps what was sent and answers as a CDN that takes every purge, unless told otherwise."""
-
-    def __init__(self) -> None:
-        self.requests: list[HttpRequest] = []
-        self.response = _PURGED
-
-    def send(self, request: HttpRequest) -> HttpResponse:
-        self.requests.append(request)
-        return self.response
-
-    @property
-    def cloudflare_tags(self) -> list[list[str]]:
-        return [json.loads(request.body)["tags"] for request in self.requests]
-
-
 @pytest.fixture
 def client() -> _Client:
     return _Client()
@@ -275,3 +259,19 @@ def test_a_function_of_the_other_side_is_refused() -> None:
 
     with pytest.raises(TypeError, match="AsyncCloudflareZone"):
         CloudflareZone(client.send, zone_id="1", token="secret").purges(tags=[])(write)
+
+
+class _Client:
+    """An HTTP client that keeps what was sent and answers as a CDN that takes every purge, unless told otherwise."""
+
+    def __init__(self) -> None:
+        self.requests: list[HttpRequest] = []
+        self.response = _PURGED
+
+    @property
+    def cloudflare_tags(self) -> list[list[str]]:
+        return [json.loads(request.body)["tags"] for request in self.requests]
+
+    def send(self, request: HttpRequest) -> HttpResponse:
+        self.requests.append(request)
+        return self.response

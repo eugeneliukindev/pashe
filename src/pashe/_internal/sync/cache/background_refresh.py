@@ -19,6 +19,8 @@ if TYPE_CHECKING:
     from pashe._internal.sync.locks.leases import Lease, Leases
     from pashe.hooks import Hook
 
+type LoadApart[R] = Callable[[], Answer[R]]
+
 
 @final
 class BackgroundRefresh[R]:
@@ -116,9 +118,6 @@ class BackgroundRefresh[R]:
         error = task.exception()
         if isinstance(error, Exception):
             self._hooks.on_error(Failure(Operation.REFRESH, key, error))
-
-
-type LoadApart[R] = Callable[[], Answer[R]]
 
 
 @final

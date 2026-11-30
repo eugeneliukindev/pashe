@@ -52,13 +52,6 @@ class Miss:
         return CacheStatus.MISS
 
 
-def result_of[R](answer: Answer[R] | NotFound) -> R:
-    """The result, or NotFoundError."""
-    if isinstance(answer, NotFound):
-        raise NotFoundError(answer.key)
-    return answer.result
-
-
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StaleResult[R]:
@@ -129,3 +122,10 @@ class CallReporter:
             stale_if_error_seconds=self._stale.if_error,
         )
         self._hooks.on_call(outcome)
+
+
+def result_of[R](answer: Answer[R] | NotFound) -> R:
+    """The result, or NotFoundError."""
+    if isinstance(answer, NotFound):
+        raise NotFoundError(answer.key)
+    return answer.result

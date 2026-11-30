@@ -16,6 +16,18 @@ if TYPE_CHECKING:
     from pashe.hooks import Outcome
     from pashe.ratelimit import RateLimitState
 
+_ETAG_BYTES: Final = 16
+_WEAK: Final = "W/"
+_ANY: Final = "*"
+_FRESH_ENOUGH: Final = 1  # max-age counts whole seconds: a result fresh for less is revalidated
+_CACHE_NAME: Final = "pashe"
+_HIT: Final = "hit"
+_MISS: Final = "fwd=miss"
+_BY_REQUEST: Final = "fwd=request"
+_MAX_TAG_BYTES: Final = 16_384  # what Fastly and Cloudflare take in one header
+
+type Headers = list[tuple[str, str]]
+
 
 @final
 @enum.unique
@@ -80,6 +92,9 @@ class TagHeader(enum.Enum):
     """xkey of the Varnish module, tags apart by spaces."""
 
 
+_BODY_HEADERS: Final = frozenset((Header.CONTENT_LENGTH, Header.CONTENT_TYPE))  # a 304 has no body they describe
+
+
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HeaderPolicy:
@@ -88,16 +103,13 @@ class HeaderPolicy:
     tag_header: TagHeader | None
 
 
-_ETAG_BYTES: Final = 16
-_WEAK: Final = "W/"
-_ANY: Final = "*"
-_FRESH_ENOUGH: Final = 1  # max-age counts whole seconds: a result fresh for less is revalidated
-_CACHE_NAME: Final = "pashe"
-_HIT: Final = "hit"
-_MISS: Final = "fwd=miss"
-_BY_REQUEST: Final = "fwd=request"
-_MAX_TAG_BYTES: Final = 16_384  # what Fastly and Cloudflare take in one header
-_BODY_HEADERS: Final = frozenset((Header.CONTENT_LENGTH, Header.CONTENT_TYPE))  # a 304 has no body they describe
+@final
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Response:
+    # a response with the headers of caching added, or turned into a 304
+    status: int
+    headers: Headers
+    body: bytes
 
 
 def add_cache_headers(
@@ -177,16 +189,9 @@ def rate_limit_headers(state: RateLimitState) -> dict[str, str]:
     }
 
 
-type Headers = list[tuple[str, str]]
-
-
-@final
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Response:
-    # a response with the headers of caching added, or turned into a 304
-    status: int
-    headers: Headers
-    body: bytes
+def _etag(body: bytes) -> str:
+    digest = hashlib.blake2b(body, digest_size=_ETAG_BYTES).hexdigest()
+    return f'"{digest}"'
 
 
 def _freshness(
@@ -212,6 +217,17 @@ def _freshness(
         added.append((tag_header.value, separator.join(tags)))
     added.append((Header.CACHE_STATUS.value, _cache_status(outcomes, shortest, refresh=refresh)))
     return added
+
+
+def _directives(value: str | None) -> set[str]:
+    """The names of the directives of a header such as Cache-Control, in lower case."""
+    return {part.partition("=")[0].strip().lower() for part in (value or "").split(",")}
+
+
+def _can_name(tags: Sequence[str]) -> bool:
+    """Whether every tag fits a tag header: none holds a space or a comma, which part tags, and all fit its size."""
+    plain = all(tag and not any(char.isspace() or char == "," for char in tag) for tag in tags)  # noqa: WPS221 - one rule of a tag
+    return plain and sum(len(tag.encode()) + 1 for tag in tags) <= _MAX_TAG_BYTES
 
 
 def _cache_control(
@@ -261,19 +277,3 @@ def _fresh_directives(outcomes: Sequence[Outcome], shortest: float) -> str:
     )
     directives.extend(f"{name}={int(seconds)}" for name, seconds in windows if seconds >= _FRESH_ENOUGH)
     return ", ".join(directives)
-
-
-def _can_name(tags: Sequence[str]) -> bool:
-    """Whether every tag fits a tag header: none holds a space or a comma, which part tags, and all fit its size."""
-    plain = all(tag and not any(char.isspace() or char == "," for char in tag) for tag in tags)  # noqa: WPS221 - one rule of a tag
-    return plain and sum(len(tag.encode()) + 1 for tag in tags) <= _MAX_TAG_BYTES
-
-
-def _etag(body: bytes) -> str:
-    digest = hashlib.blake2b(body, digest_size=_ETAG_BYTES).hexdigest()
-    return f'"{digest}"'
-
-
-def _directives(value: str | None) -> set[str]:
-    """The names of the directives of a header such as Cache-Control, in lower case."""
-    return {part.partition("=")[0].strip().lower() for part in (value or "").split(",")}

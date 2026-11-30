@@ -26,105 +26,6 @@ _IF_SLOW = Stale(if_slow=600, slow_after=0.05)
 _PROMPT = Stale(if_slow=600, slow_after=5)
 
 
-class _NoLocks(MemoryBackend):
-    """A memory backend that takes no lock of a refresh while down."""
-
-    down = False
-
-    @override
-    def add(
-        self,
-        key: str,
-        value: bytes,
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> bool:
-        if self.down and key == _LOCK:
-            msg = "no lock"
-            raise BackendError(msg)
-        return super().add(key, value, ttl=ttl)
-
-
-class _AsyncNoLocks(AsyncMemoryBackend):
-    """The async side of _NoLocks."""
-
-    down = False
-
-    @override
-    async def add(
-        self,
-        key: str,
-        value: bytes,
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> bool:
-        if self.down and key == _LOCK:
-            msg = "no lock"
-            raise BackendError(msg)
-        return await super().add(key, value, ttl=ttl)
-
-
-class _User:
-    """A source whose version, delay and error a test changes between its calls."""
-
-    def __init__(self) -> None:
-        self.version = 1
-        self.delay = 0.0
-        self.error: Exception | None = None
-        self.loads = 0
-
-    # Any: the load is def or async def, as the side of the cache it is cached by
-    def load_of(self, side: Side) -> Callable[[], Any]:
-        def load() -> int:
-            time.sleep(self.delay)
-            return self._answer()
-
-        async def aload() -> int:
-            await asyncio.sleep(self.delay)
-            return self._answer()
-
-        return aload if side.is_async else load
-
-    def _answer(self) -> int:
-        self.loads += 1
-        if self.error is not None:
-            raise self.error
-        return self.version
-
-
-class _Scene:
-    """A result of version 1 that is stale now, over a source at version 2."""
-
-    def __init__(self, side: Side, clock: Clock) -> None:
-        self.side = side
-        self.clock = clock
-        self.user = _User()
-        self.failures: list[Failure] = []
-        self.outcomes: list[Outcome] = []
-        self.backend: EitherBackend = _AsyncNoLocks() if side.is_async else _NoLocks()
-        self.cache: EitherCache = side.new_cache(
-            self.backend, clock=clock, hooks=[RecordingHook(outcomes=self.outcomes, failures=self.failures)]
-        )
-        self.get_user: Any = None
-
-    async def set(self, stale: Stale) -> None:
-        self.get_user = self.cache(ttl=60, key="user", stale=stale)(self.user.load_of(self.side))
-        await call(self.get_user)
-        self.clock.now += 61
-        self.user.version = 2
-        self.user.loads = 0
-
-    @property
-    def status(self) -> CacheStatus:
-        return self.outcomes[-1].status
-
-    @property
-    def failed(self) -> list[Operation]:
-        return [failure.operation for failure in self.failures]
-
-
 @pytest.fixture
 def scene(side: Side, clock: Clock) -> _Scene:
     return _Scene(side, clock)
@@ -270,3 +171,102 @@ async def test_the_hooks_hear_of_a_load_that_failed_after_its_call_was_cancelled
 
     assert waiting.cancelled()
     assert scene.failed == [Operation.REFRESH]
+
+
+class _NoLocks(MemoryBackend):
+    """A memory backend that takes no lock of a refresh while down."""
+
+    down = False
+
+    @override
+    def add(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        if self.down and key == _LOCK:
+            msg = "no lock"
+            raise BackendError(msg)
+        return super().add(key, value, ttl=ttl)
+
+
+class _AsyncNoLocks(AsyncMemoryBackend):
+    """The async side of _NoLocks."""
+
+    down = False
+
+    @override
+    async def add(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        if self.down and key == _LOCK:
+            msg = "no lock"
+            raise BackendError(msg)
+        return await super().add(key, value, ttl=ttl)
+
+
+class _User:
+    """A source whose version, delay and error a test changes between its calls."""
+
+    def __init__(self) -> None:
+        self.version = 1
+        self.delay = 0.0
+        self.error: Exception | None = None
+        self.loads = 0
+
+    # Any: the load is def or async def, as the side of the cache it is cached by
+    def load_of(self, side: Side) -> Callable[[], Any]:
+        def load() -> int:
+            time.sleep(self.delay)
+            return self._answer()
+
+        async def aload() -> int:
+            await asyncio.sleep(self.delay)
+            return self._answer()
+
+        return aload if side.is_async else load
+
+    def _answer(self) -> int:
+        self.loads += 1
+        if self.error is not None:
+            raise self.error
+        return self.version
+
+
+class _Scene:
+    """A result of version 1 that is stale now, over a source at version 2."""
+
+    def __init__(self, side: Side, clock: Clock) -> None:
+        self.side = side
+        self.clock = clock
+        self.user = _User()
+        self.failures: list[Failure] = []
+        self.outcomes: list[Outcome] = []
+        self.backend: EitherBackend = _AsyncNoLocks() if side.is_async else _NoLocks()
+        self.cache: EitherCache = side.new_cache(
+            self.backend, clock=clock, hooks=[RecordingHook(outcomes=self.outcomes, failures=self.failures)]
+        )
+        self.get_user: Any = None
+
+    @property
+    def status(self) -> CacheStatus:
+        return self.outcomes[-1].status
+
+    @property
+    def failed(self) -> list[Operation]:
+        return [failure.operation for failure in self.failures]
+
+    async def set(self, stale: Stale) -> None:
+        self.get_user = self.cache(ttl=60, key="user", stale=stale)(self.user.load_of(self.side))
+        await call(self.get_user)
+        self.clock.now += 61
+        self.user.version = 2
+        self.user.loads = 0

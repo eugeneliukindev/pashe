@@ -13,6 +13,7 @@ from pashe.ratelimit import FixedWindow
 
 backend = AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")  # every process of the machine
 limiter = AsyncRateLimiter(backend)
+limit = FixedWindow(calls=5, per=60, ban_for=300)
 
 
 def client(scope: MutableMapping[str, Any]) -> str:
@@ -20,7 +21,6 @@ def client(scope: MutableMapping[str, Any]) -> str:
     return headers[b"x-forwarded-for"].decode().split(",")[0]  # as your proxy sets it
 
 
-limit = FixedWindow(calls=5, per=60, ban_for=300)
 logins = DefineMiddleware(RateLimitMiddleware, limiter=limiter, limit=limit, key=client)  # type: ignore[arg-type]  # Litestar types ASGI with TypedDicts, Starlette and pashe with mappings
 
 

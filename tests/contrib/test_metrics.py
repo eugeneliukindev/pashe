@@ -26,42 +26,6 @@ if TYPE_CHECKING:
 _ERROR_TYPE = "pashe.errors.BackendError"
 
 
-def _rate() -> float:
-    return 0.92
-
-
-_FUNCTION = f"{_rate.__module__}.{_rate.__qualname__}"
-
-
-def _scenario(hook: Hook) -> None:
-    backend = FailingMemoryBackend()
-    cache = Cache(backend, hooks=[hook])
-    get_rate = cache(ttl=60)(_rate)
-    get_rate()
-    get_rate()
-    limiter = RateLimiter(backend, hooks=[hook])
-    limit = FixedWindow(calls=1, per=60, ban_for=60)
-    limiter.count(limit, "ip")
-    with contextlib.suppress(RateLimitedError):
-        limiter.count(limit, "ip")
-    backend.down = True
-    get_rate()
-
-    wire = MemoryBus()
-    near = NearCacheBackend(MemoryBackend(), MemoryBackend(), bus=wire, hooks=[hook])
-    near.set("k", b"v")
-    near.get_many(["k", "missing"])
-    near.get("k")
-    wire.publish(None)
-
-    clock = Clock()
-    breaker = CircuitBreaker(failure_threshold=1, open_for=10, hooks=[hook], clock=clock)
-    breaker.on_failure()
-    clock.now += 10
-    breaker.before_call()
-    breaker.on_success()
-
-
 def test_otel_metrics_count_calls_loads_and_errors() -> None:
     reader = InMemoryMetricReader()
     meter = MeterProvider(metric_readers=[reader]).get_meter("test")
@@ -132,3 +96,39 @@ def test_otel_span_events_tell_the_span_of_calls_and_errors(clock: Clock) -> Non
     assert events[1][1]["exception.type"] == _ERROR_TYPE
     assert (events[1][1]["pashe.operation"], events[1][1]["pashe.key"]) == ("get", "rate")
     assert events[2] == ("pashe.call", call)
+
+
+def _rate() -> float:
+    return 0.92
+
+
+_FUNCTION = f"{_rate.__module__}.{_rate.__qualname__}"
+
+
+def _scenario(hook: Hook) -> None:
+    backend = FailingMemoryBackend()
+    cache = Cache(backend, hooks=[hook])
+    get_rate = cache(ttl=60)(_rate)
+    get_rate()
+    get_rate()
+    limiter = RateLimiter(backend, hooks=[hook])
+    limit = FixedWindow(calls=1, per=60, ban_for=60)
+    limiter.count(limit, "ip")
+    with contextlib.suppress(RateLimitedError):
+        limiter.count(limit, "ip")
+    backend.down = True
+    get_rate()
+
+    wire = MemoryBus()
+    near = NearCacheBackend(MemoryBackend(), MemoryBackend(), bus=wire, hooks=[hook])
+    near.set("k", b"v")
+    near.get_many(["k", "missing"])
+    near.get("k")
+    wire.publish(None)
+
+    clock = Clock()
+    breaker = CircuitBreaker(failure_threshold=1, open_for=10, hooks=[hook], clock=clock)
+    breaker.on_failure()
+    clock.now += 10
+    breaker.before_call()
+    breaker.on_success()

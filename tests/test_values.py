@@ -20,21 +20,6 @@ if TYPE_CHECKING:
 type User = dict[str, int]
 
 
-def _load(side: Side, source: Source, user_id: int) -> Callable[[], Any]:
-    """A function of no arguments of the side that asks source for user_id."""
-    if side.is_async:
-
-        async def load_async() -> User:
-            return source(user_id)
-
-        return load_async
-
-    def load() -> User:
-        return source(user_id)
-
-    return load
-
-
 async def test_get_or_load_loads_once_and_answers_from_the_cache(new_process_cache: NewCache, side: Side) -> None:
     users = new_process_cache().values("users", dict[str, int], ttl=60)
     source = Source()
@@ -320,3 +305,18 @@ async def test_a_soft_invalidation_of_values_answers_stale_while_one_refresh_run
     fresh = await call(users.get_or_load, "1", load)
 
     assert (stale, fresh) == (1, 2)
+
+
+def _load(side: Side, source: Source, user_id: int) -> Callable[[], Any]:
+    """A function of no arguments of the side that asks source for user_id."""
+    if side.is_async:
+
+        async def load_async() -> User:
+            return source(user_id)
+
+        return load_async
+
+    def load() -> User:
+        return source(user_id)
+
+    return load

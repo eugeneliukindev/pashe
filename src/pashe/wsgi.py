@@ -204,14 +204,14 @@ class _Rest:
         self._app_iter = app_iter
         self._context = context
 
+    def close(self) -> None:
+        _close(self._app_iter)
+
     def __iter__(self) -> Iterator[bytes]:
         return self
 
     def __next__(self) -> bytes:
         return self._context.run(next, self._chunks)
-
-    def close(self) -> None:
-        _close(self._app_iter)
 
 
 @contextlib.contextmanager

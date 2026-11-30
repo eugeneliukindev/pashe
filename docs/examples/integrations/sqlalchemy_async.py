@@ -10,6 +10,12 @@ from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 from pashe.contrib.sqlalchemy import after_commit
 
+# yours: create_async_engine("postgresql+asyncpg://..."); the example keeps one database in memory
+engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
+SessionLocal = async_sessionmaker(engine)
+cache = AsyncCache(AsyncMemoryBackend())
+app = FastAPI()
+
 
 class Base(DeclarativeBase): ...
 
@@ -18,13 +24,6 @@ class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str]
-
-
-# yours: create_async_engine("postgresql+asyncpg://..."); the example keeps one database in memory
-engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
-SessionLocal = async_sessionmaker(engine)
-cache = AsyncCache(AsyncMemoryBackend())
-app = FastAPI()
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:

@@ -49,6 +49,21 @@ _START: Final = "http.response.start"
 _BODY: Final = "http.response.body"
 _LATIN1: Final = "latin-1"  # the charset of HTTP header bytes in ASGI
 
+type ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
+
+
+# The types of the ASGI specification, by the names starlette.types gives them.
+type Scope = MutableMapping[str, Any]
+
+
+type Message = MutableMapping[str, Any]
+
+
+type Receive = Callable[[], Awaitable[Message]]
+
+
+type Send = Callable[[Message], Awaitable[None]]
+
 
 @final
 class CacheHeadersMiddleware:
@@ -281,22 +296,6 @@ class RateLimitMiddleware:
         await self._app(scope, receive, told.send)
 
 
-type ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
-
-
-# The types of the ASGI specification, by the names starlette.types gives them.
-type Scope = MutableMapping[str, Any]
-
-
-type Message = MutableMapping[str, Any]
-
-
-type Receive = Callable[[], Awaitable[Message]]
-
-
-type Send = Callable[[Message], Awaitable[None]]
-
-
 @final
 class _HeldResponse:
     __slots__ = ("_client_etags", "_header_policy", "_outcomes", "_refresh", "_send", "_start")
@@ -371,14 +370,6 @@ def _joined(raw: Iterable[tuple[bytes, bytes]]) -> dict[str, str]:
     return joined
 
 
-def _decoded(raw: Iterable[tuple[bytes, bytes]]) -> Headers:
-    return [(name.decode(_LATIN1), value.decode(_LATIN1)) for name, value in raw]
-
-
-def _encoded(headers: Iterable[tuple[str, str]]) -> list[tuple[bytes, bytes]]:
-    return [(name.encode(_LATIN1), value.encode(_LATIN1)) for name, value in headers]
-
-
 async def _refuse(send: Send, retry_after: float) -> None:
     body = b"Too Many Requests"
     headers = [
@@ -388,3 +379,11 @@ async def _refuse(send: Send, retry_after: float) -> None:
     ]
     await send({"type": _START, "status": HTTPStatus.TOO_MANY_REQUESTS, "headers": _encoded(headers)})
     await send({"type": _BODY, "body": body})
+
+
+def _encoded(headers: Iterable[tuple[str, str]]) -> list[tuple[bytes, bytes]]:
+    return [(name.encode(_LATIN1), value.encode(_LATIN1)) for name, value in headers]
+
+
+def _decoded(raw: Iterable[tuple[bytes, bytes]]) -> Headers:
+    return [(name.decode(_LATIN1), value.decode(_LATIN1)) for name, value in raw]

@@ -129,12 +129,6 @@ class AsyncLock(BaseLock):
         if exc is None or isinstance(exc, asyncio.CancelledError):
             raise self._lost
 
-    async def _release(self) -> None:
-        if self._lease is None:
-            return
-        await self._lease.release()
-        self._lease = None
-
     async def _extend_until_stopped(self, lease: AsyncLease) -> None:
         while True:
             await asyncio.sleep(self._extend_interval)
@@ -152,6 +146,12 @@ class AsyncLock(BaseLock):
             if not extended:
                 self._lose(LockLostError(self._key, LockLoss.EXPIRED))
                 return
+
+    async def _release(self) -> None:
+        if self._lease is None:
+            return
+        await self._lease.release()
+        self._lease = None
 
     def _lose(self, lost: LockLostError) -> None:
         self._lost = lost

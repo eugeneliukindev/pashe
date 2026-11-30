@@ -23,37 +23,6 @@ _LOCK = "__load_lock:user:1"
 _LOADED = {"id": 1, "version": 1}
 
 
-class _SlowReads(AsyncMemoryBackend):
-    """A memory backend whose next read answers with what it held before, after go is set."""
-
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.go: asyncio.Event | None = None
-        self.reading = asyncio.Event()
-
-    @override
-    async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
-        read = await super().get_many(keys)
-        if self.go is not None:
-            go, self.go = self.go, None
-            self.reading.set()
-            await go.wait()
-        return read
-
-
-async def _loads_meanwhile(cache: AsyncCache, **options: Any) -> tuple[Any, asyncio.Event, asyncio.Event]:
-    started, go = asyncio.Event(), asyncio.Event()
-
-    @cache(ttl=60, key="user:{user_id}", **options)
-    async def get_user(user_id: int) -> dict[str, int]:
-        started.set()
-        await go.wait()
-        return {"id": user_id, "version": 1}
-
-    return get_user, started, go
-
-
 @pytest.mark.parametrize("write", ["set", "delete"])
 async def test_a_load_stores_nothing_over_a_write_that_came_while_it_ran(write: str) -> None:
     get_user, started, go = await _loads_meanwhile(AsyncCache(AsyncMemoryBackend()))
@@ -168,6 +137,37 @@ async def test_a_memo_keeps_no_result_of_a_load_that_a_write_came_over(*, batch:
         answered = await (_call(many, [1]) if batch else _call(one, 1))
 
     assert answered == ({1: 7} if batch else 7)
+
+
+class _SlowReads(AsyncMemoryBackend):
+    """A memory backend whose next read answers with what it held before, after go is set."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.go: asyncio.Event | None = None
+        self.reading = asyncio.Event()
+
+    @override
+    async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
+        read = await super().get_many(keys)
+        if self.go is not None:
+            go, self.go = self.go, None
+            self.reading.set()
+            await go.wait()
+        return read
+
+
+async def _loads_meanwhile(cache: AsyncCache, **options: Any) -> tuple[Any, asyncio.Event, asyncio.Event]:
+    started, go = asyncio.Event(), asyncio.Event()
+
+    @cache(ttl=60, key="user:{user_id}", **options)
+    async def get_user(user_id: int) -> dict[str, int]:
+        started.set()
+        await go.wait()
+        return {"id": user_id, "version": 1}
+
+    return get_user, started, go
 
 
 async def _call(function: Any, argument: object) -> Any:

@@ -262,23 +262,6 @@ def test_a_backend_over_a_server_is_seen_by_other_processes() -> None:
     assert MemcachedBackend("localhost").shared_by_processes
 
 
-def _wait_for(done: Callable[[], bool]) -> None:
-    deadline = time.monotonic() + _WAIT
-    while not done() and time.monotonic() < deadline:
-        time.sleep(0.01)
-    assert done()
-
-
-class _FlushFails(Hook):
-    # a hook with a bug: every drop of every copy raises in the listener of the bus
-    __slots__ = ()
-
-    @override
-    def on_near_flush(self) -> None:
-        msg = "a bug of a hook"
-        raise ValueError(msg)
-
-
 @pytest.mark.redis
 def test_a_near_cache_tells_an_error_of_dropping_what_its_redis_bus_heard(redis_url: str, key_prefix: str) -> None:
     client = Redis.from_url(redis_url, socket_timeout=1)
@@ -315,17 +298,6 @@ async def test_an_async_near_cache_tells_an_error_of_dropping_what_its_redis_bus
         await near.aclose()
 
     assert (heard.failures[0].operation, type(heard.failures[0].error)) == (Operation.LISTEN, ValueError)
-
-
-class _CountsFlushes(Hook):
-    __slots__ = ("flushes",)
-
-    def __init__(self) -> None:
-        self.flushes = 0
-
-    @override
-    def on_near_flush(self) -> None:
-        self.flushes += 1
 
 
 @pytest.mark.redis
@@ -404,26 +376,6 @@ def test_near_caches_that_share_a_pub_sub_bus_hear_every_write_of_each_other(red
     client.close()
 
 
-class _BreaksOnce(MemoryBus):
-    """A bus whose stream fails the first time it is opened, as a bus with a bug."""
-
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.opened = 0
-
-    @override
-    def subscribe(self) -> Generator[list[str] | None]:
-        self.opened += 1
-        return self._broken() if self.opened == 1 else super().subscribe()
-
-    def _broken(self) -> Generator[list[str] | None]:
-        if self.opened == 1:
-            msg = "a bug of the bus"
-            raise RuntimeError(msg)
-        yield None
-
-
 def test_a_near_cache_tells_a_failure_of_its_bus_and_follows_it_again() -> None:
     bus, heard, shared = _BreaksOnce(), RecordingHook(), MemoryBackend()
     near = NearCacheBackend(MemoryBackend(), shared, bus=bus, hooks=[heard])
@@ -441,20 +393,6 @@ def test_a_near_cache_tells_a_failure_of_its_bus_and_follows_it_again() -> None:
     near.close()
 
 
-class _Opens(MemoryBus):
-    """A bus that counts how many times a near cache began to follow it."""
-
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.opened = 0
-
-    @override
-    def subscribe(self) -> Generator[list[str] | None]:
-        self.opened += 1
-        return super().subscribe()
-
-
 def test_a_read_after_close_follows_no_bus() -> None:
     bus, shared = _Opens(), MemoryBackend()
     near = NearCacheBackend(MemoryBackend(), shared, bus=bus)
@@ -464,37 +402,6 @@ def test_a_read_after_close_follows_no_bus() -> None:
     near.get("k")
 
     assert bus.opened == 0
-
-
-class _Refuses:
-    """A client of Redis whose every subscription fails with error."""
-
-    def __init__(self, error: Exception) -> None:
-        self.error = error
-
-    def pubsub(self, **_options: object) -> Never:
-        raise self.error
-
-
-class _MovesTheSlot:
-    """A client of one Redis whose shard channel moves once: Redis drops the subscriber with a sunsubscribe."""
-
-    def __init__(self) -> None:
-        self.subscribed = 0
-        self.replies: list[dict[str, object]] = [
-            {"type": "sunsubscribe", "data": 0},
-            {"type": "smessage", "data": '{"keys": ["k"]}'},
-        ]
-
-    @contextlib.contextmanager
-    def pubsub(self) -> Generator[_MovesTheSlot]:
-        yield self
-
-    def ssubscribe(self, _channel: str) -> None:
-        self.subscribed += 1
-
-    def get_message(self, *, timeout: float) -> dict[str, object] | None:  # noqa: ARG002 - as redis-py takes it
-        return self.replies.pop(0) if self.replies else None
 
 
 def test_a_sharded_listener_drops_every_copy_and_subscribes_again_once_its_slot_moved() -> None:
@@ -522,25 +429,6 @@ def test_a_pub_sub_listener_raises_what_no_reconnect_fixes() -> None:
         next(changes)
 
 
-class _Flaky(InvalidationBus):
-    """A bus whose next publish fails while down is set; it keeps what went through."""
-
-    def __init__(self) -> None:
-        self.down = False
-        self.sent: list[list[str] | None] = []
-
-    @override
-    def publish(self, keys: Sequence[str] | None, /) -> None:
-        if self.down:
-            msg = "the bus is down"
-            raise BackendError(msg)
-        self.sent.append(None if keys is None else list(keys))
-
-    @override
-    def subscribe(self) -> Generator[list[str] | None]:
-        yield from ()
-
-
 def test_a_drop_the_bus_missed_drops_every_copy_of_the_others_once_it_works() -> None:
     bus = _Flaky()
     near = NearCacheBackend(MemoryBackend(), MemoryBackend(), bus=bus)
@@ -564,28 +452,6 @@ def test_a_publish_that_fails_goes_to_the_hooks() -> None:
     assert [(failure.operation, failure.key) for failure in hook.failures] == [(Operation.PUBLISH, "a")]
 
 
-class _DroppedWhileCopied(MemoryBackend):
-    """A local backend over which a drop of another thread lands while a copy is being stored."""
-
-    def __init__(self, wire: MemoryBus) -> None:
-        super().__init__()
-
-        self.wire = wire
-
-    @override
-    def set(
-        self,
-        key: str,
-        value: bytes,
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> None:
-        # the listener thread drops key before this copy is stored
-        self.wire.publish([key])
-        super().set(key, value, ttl=ttl)
-
-
 def test_a_drop_that_lands_during_a_copy_leaves_no_stale_copy() -> None:
     wire, shared = MemoryBus(), MemoryBackend()
     local = _DroppedWhileCopied(wire)
@@ -595,20 +461,6 @@ def test_a_drop_that_lands_during_a_copy_leaves_no_stale_copy() -> None:
     near.get("k")
 
     assert local.get("k") is None
-
-
-def _write_while_disconnected(
-    redis_url: str,
-    name: str,
-    key: str,
-) -> None:
-    """Drop the pub/sub connection of the client named name and write key at once, so its message is lost."""
-    with Redis.from_url(redis_url, socket_timeout=1) as admin:
-        [listener] = [client["id"] for client in admin.client_list(_type="pubsub") if client["name"] == name]
-        with admin.pipeline(transaction=True) as both:
-            both.client_kill_filter(_id=listener)
-            both.set(key, b"new")
-            both.execute()
 
 
 @pytest.mark.redis
@@ -652,3 +504,151 @@ async def test_an_async_pub_sub_bus_that_reconnects_on_its_own_drops_every_copy(
         while await near.get(key) != b"new":  # noqa: ASYNC110 - polls what the reconnect changes
             await asyncio.sleep(0.01)
     await near.aclose()
+
+
+class _FlushFails(Hook):
+    # a hook with a bug: every drop of every copy raises in the listener of the bus
+    __slots__ = ()
+
+    @override
+    def on_near_flush(self) -> None:
+        msg = "a bug of a hook"
+        raise ValueError(msg)
+
+
+class _CountsFlushes(Hook):
+    __slots__ = ("flushes",)
+
+    def __init__(self) -> None:
+        self.flushes = 0
+
+    @override
+    def on_near_flush(self) -> None:
+        self.flushes += 1
+
+
+class _BreaksOnce(MemoryBus):
+    """A bus whose stream fails the first time it is opened, as a bus with a bug."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.opened = 0
+
+    @override
+    def subscribe(self) -> Generator[list[str] | None]:
+        self.opened += 1
+        return self._broken() if self.opened == 1 else super().subscribe()
+
+    def _broken(self) -> Generator[list[str] | None]:
+        if self.opened == 1:
+            msg = "a bug of the bus"
+            raise RuntimeError(msg)
+        yield None
+
+
+class _Opens(MemoryBus):
+    """A bus that counts how many times a near cache began to follow it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.opened = 0
+
+    @override
+    def subscribe(self) -> Generator[list[str] | None]:
+        self.opened += 1
+        return super().subscribe()
+
+
+class _Refuses:
+    """A client of Redis whose every subscription fails with error."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def pubsub(self, **_options: object) -> Never:
+        raise self.error
+
+
+class _MovesTheSlot:
+    """A client of one Redis whose shard channel moves once: Redis drops the subscriber with a sunsubscribe."""
+
+    def __init__(self) -> None:
+        self.subscribed = 0
+        self.replies: list[dict[str, object]] = [
+            {"type": "sunsubscribe", "data": 0},
+            {"type": "smessage", "data": '{"keys": ["k"]}'},
+        ]
+
+    @contextlib.contextmanager
+    def pubsub(self) -> Generator[_MovesTheSlot]:
+        yield self
+
+    def ssubscribe(self, _channel: str) -> None:
+        self.subscribed += 1
+
+    def get_message(self, *, timeout: float) -> dict[str, object] | None:  # noqa: ARG002 - as redis-py takes it
+        return self.replies.pop(0) if self.replies else None
+
+
+class _Flaky(InvalidationBus):
+    """A bus whose next publish fails while down is set; it keeps what went through."""
+
+    def __init__(self) -> None:
+        self.down = False
+        self.sent: list[list[str] | None] = []
+
+    @override
+    def publish(self, keys: Sequence[str] | None, /) -> None:
+        if self.down:
+            msg = "the bus is down"
+            raise BackendError(msg)
+        self.sent.append(None if keys is None else list(keys))
+
+    @override
+    def subscribe(self) -> Generator[list[str] | None]:
+        yield from ()
+
+
+class _DroppedWhileCopied(MemoryBackend):
+    """A local backend over which a drop of another thread lands while a copy is being stored."""
+
+    def __init__(self, wire: MemoryBus) -> None:
+        super().__init__()
+
+        self.wire = wire
+
+    @override
+    def set(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> None:
+        # the listener thread drops key before this copy is stored
+        self.wire.publish([key])
+        super().set(key, value, ttl=ttl)
+
+
+def _wait_for(done: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + _WAIT
+    while not done() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert done()
+
+
+def _write_while_disconnected(
+    redis_url: str,
+    name: str,
+    key: str,
+) -> None:
+    """Drop the pub/sub connection of the client named name and write key at once, so its message is lost."""
+    with Redis.from_url(redis_url, socket_timeout=1) as admin:
+        [listener] = [client["id"] for client in admin.client_list(_type="pubsub") if client["name"] == name]
+        with admin.pipeline(transaction=True) as both:
+            both.client_kill_filter(_id=listener)
+            both.set(key, b"new")
+            both.execute()

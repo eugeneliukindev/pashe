@@ -65,43 +65,6 @@ class Values[R]:
         self._manual_results = manual_results
         self._calls = calls
 
-    def get_or_load(
-        self,
-        key: str,
-        load: Callable[[], R],
-        /,
-    ) -> R:
-        """Return the cached value of key, or call load and cache what it returns, as a cached function does.
-
-        Args:
-            key: the key, such as ``"1"``; cache.fill makes one with a digest.
-            load: a function of no arguments, such as ``functools.partial(load_user, 1)``.
-
-        Returns:
-            The value, decoded as the type of the values.
-
-        Raises:
-            NotFoundError: load raised one of Negative.on, now or when it was cached.
-            InvalidOptionsError: key starts with ``"__"``, as those of the cache's own do.
-            LoadTimeoutError: the load ran past Load.timeout.
-
-        Examples:
-            The second call answers from the cache, and load does not run again.
-
-            >>> from pashe import Cache
-            >>> from pashe.backends import MemoryBackend
-            >>> users = Cache(MemoryBackend()).values("users", dict[str, str], ttl=60)
-            >>> def load_ada() -> dict[str, str]:
-            ...     print("loading")
-            ...     return {"email": "ada@example.com"}
-            >>> users.get_or_load("1", load_ada)
-            loading
-            {'email': 'ada@example.com'}
-            >>> users.get_or_load("1", load_ada)
-            {'email': 'ada@example.com'}
-        """
-        return self._calls.get_or_load(self._entry_key(key), load)
-
     def get(self, key: str, /) -> R | None:
         """Return the fresh value of key, loading nothing; None if none is fresh.
 
@@ -149,6 +112,43 @@ class Values[R]:
         by_stored_key = {self._entry_key(key): key for key in keys}
         found = self._manual_results.get_many(list(by_stored_key))
         return {key: found[stored.key] for stored, key in by_stored_key.items() if stored.key in found}
+
+    def get_or_load(
+        self,
+        key: str,
+        load: Callable[[], R],
+        /,
+    ) -> R:
+        """Return the cached value of key, or call load and cache what it returns, as a cached function does.
+
+        Args:
+            key: the key, such as ``"1"``; cache.fill makes one with a digest.
+            load: a function of no arguments, such as ``functools.partial(load_user, 1)``.
+
+        Returns:
+            The value, decoded as the type of the values.
+
+        Raises:
+            NotFoundError: load raised one of Negative.on, now or when it was cached.
+            InvalidOptionsError: key starts with ``"__"``, as those of the cache's own do.
+            LoadTimeoutError: the load ran past Load.timeout.
+
+        Examples:
+            The second call answers from the cache, and load does not run again.
+
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> users = Cache(MemoryBackend()).values("users", dict[str, str], ttl=60)
+            >>> def load_ada() -> dict[str, str]:
+            ...     print("loading")
+            ...     return {"email": "ada@example.com"}
+            >>> users.get_or_load("1", load_ada)
+            loading
+            {'email': 'ada@example.com'}
+            >>> users.get_or_load("1", load_ada)
+            {'email': 'ada@example.com'}
+        """
+        return self._calls.get_or_load(self._entry_key(key), load)
 
     def set(
         self,

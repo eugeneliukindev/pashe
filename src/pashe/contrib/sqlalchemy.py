@@ -34,10 +34,10 @@ if TYPE_CHECKING:
 
 __all__ = ["after_commit"]
 
-type _Callback = Callable[[], object]
-
 _logger: Final = logging.getLogger("pashe")
 _PENDING: Final = "pashe.after_commit"
+
+type _Callback = Callable[[], object]
 
 
 def after_commit[*Ts](

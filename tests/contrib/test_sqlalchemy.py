@@ -21,15 +21,6 @@ if TYPE_CHECKING:
     from pashe import CachedFunction
 
 
-class _Base(DeclarativeBase): ...
-
-
-class _User(_Base):
-    __tablename__ = "users"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str]
-
-
 @pytest.fixture
 def sessions() -> Iterator[sessionmaker[Session]]:
     engine = create_engine("sqlite://")
@@ -40,23 +31,6 @@ def sessions() -> Iterator[sessionmaker[Session]]:
     yield sessionmaker(engine)
 
     engine.dispose()
-
-
-def _cached_names(cache: Cache, sessions: sessionmaker[Session]) -> tuple[CachedFunction[[int], str], list[int]]:
-    loads: list[int] = []
-
-    @cache(ttl=60, key="user:{user_id}", tags=["user:{user_id}"])
-    def get_name(user_id: int) -> str:
-        loads.append(user_id)
-        with sessions() as session:
-            return session.get_one(_User, user_id).name
-
-    return get_name, loads
-
-
-def _rename(session: Session, cache: Cache, user_id: int, name: str) -> None:
-    session.get_one(_User, user_id).name = name
-    after_commit(session, cache.invalidate_tags, f"user:{user_id}")
 
 
 def test_a_callback_runs_once_its_transaction_commits(sessions: sessionmaker[Session]) -> None:
@@ -166,3 +140,29 @@ async def test_an_async_session_awaits_an_async_callback(
 
     assert renamed == "Lovelace"
     assert loads == [1, 1]
+
+
+class _Base(DeclarativeBase): ...
+
+
+class _User(_Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+
+
+def _cached_names(cache: Cache, sessions: sessionmaker[Session]) -> tuple[CachedFunction[[int], str], list[int]]:
+    loads: list[int] = []
+
+    @cache(ttl=60, key="user:{user_id}", tags=["user:{user_id}"])
+    def get_name(user_id: int) -> str:
+        loads.append(user_id)
+        with sessions() as session:
+            return session.get_one(_User, user_id).name
+
+    return get_name, loads
+
+
+def _rename(session: Session, cache: Cache, user_id: int, name: str) -> None:
+    session.get_one(_User, user_id).name = name
+    after_commit(session, cache.invalidate_tags, f"user:{user_id}")

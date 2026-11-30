@@ -25,6 +25,14 @@ if TYPE_CHECKING:
     from pashe.codecs import Codec
     from pashe.compressors import Compressor
 
+_SECRET = "a secret of 16+ bytes"
+_TYPED = [MsgspecJsonCodec(), MsgspecMsgpackCodec(), PydanticCodec(), PickleCodec(secret=_SECRET)]
+_DATA = [*json_codecs(), *_TYPED[:3]]
+_ALL = [*json_codecs(), *_TYPED]
+
+type _Pair = tuple[int, int]
+type _Json = dict[str, _Json] | list[_Json] | str | int | float | bool | None
+
 
 @dataclass
 class User:
@@ -36,12 +44,6 @@ class User:
 class UserDict(TypedDict):
     id: int
     name: str
-
-
-_SECRET = "a secret of 16+ bytes"
-_TYPED = [MsgspecJsonCodec(), MsgspecMsgpackCodec(), PydanticCodec(), PickleCodec(secret=_SECRET)]
-_DATA = [*json_codecs(), *_TYPED[:3]]
-_ALL = [*json_codecs(), *_TYPED]
 
 
 @pytest.mark.parametrize("codec", _ALL, ids=lambda codec: type(codec).__name__)
@@ -100,9 +102,6 @@ def test_json_refuses_a_generic_it_reads_back_as_a_list(form: object) -> None:
         JsonCodec().validate(form)
 
 
-type _Pair = tuple[int, int]
-
-
 def test_json_refuses_what_a_type_alias_stands_for() -> None:
     with pytest.raises(InvalidOptionsError, match="reads tuple back"):
         JsonCodec().validate(_Pair)
@@ -123,9 +122,6 @@ def test_json_refuses_what_it_reads_back_as_another_type_at_any_depth(codec: Cod
 def test_json_refuses_a_dict_of_keys_it_reads_back_as_str(codec: Codec) -> None:
     with pytest.raises(InvalidOptionsError, match="reads the keys of dict"):
         codec.validate(dict[int, str])
-
-
-type _Json = dict[str, _Json] | list[_Json] | str | int | float | bool | None
 
 
 @pytest.mark.parametrize("codec", json_codecs(), ids=lambda codec: type(codec).__name__)
@@ -178,10 +174,6 @@ def test_options_out_of_range_are_refused(make: Callable[[], object], message: s
         make()
 
 
-class _Plain:
-    """A class neither msgspec nor pydantic knows how to rebuild."""
-
-
 @pytest.mark.parametrize(
     "codec", [MsgspecJsonCodec(), MsgspecMsgpackCodec(), PydanticCodec()], ids=lambda it: type(it).__name__
 )
@@ -213,3 +205,7 @@ def test_missing_extra_says_how_to_install_it(
         importlib.import_module(module)
     assert (raised.value.extra, raised.value.name) == (extra, dependency)
     assert str(pickle.loads(pickle.dumps(raised.value))) == str(raised.value)  # noqa: S301 - our own bytes
+
+
+class _Plain:
+    """A class neither msgspec nor pydantic knows how to rebuild."""

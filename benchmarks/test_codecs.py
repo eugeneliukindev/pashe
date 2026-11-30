@@ -30,13 +30,6 @@ if importlib.util.find_spec("orjson") is not None:
     _CODECS["OrjsonCodec"] = (OrjsonCodec(), False)
 
 
-def _value(name: str, count: int) -> tuple[object, Any]:
-    """What the codec stores, and the type it decodes it as. Any: a type form such as list[Product] is no type[T]."""
-    if _CODECS[name][1]:
-        return products(count), list[Product]
-    return product_dicts(count), list[dict[str, object]]
-
-
 @pytest.mark.parametrize("count", COUNTS)
 @pytest.mark.parametrize("name", _CODECS)
 def test_encode(
@@ -66,3 +59,10 @@ def test_decode(name: str, count: int, benchmark: BenchmarkFixture) -> None:
     decoded = benchmark(codec.decode, data, form)
 
     assert decoded == value
+
+
+def _value(name: str, count: int) -> tuple[object, Any]:
+    """What the codec stores, and the type it decodes it as. Any: a type form such as list[Product] is no type[T]."""
+    if _CODECS[name][1]:
+        return products(count), list[Product]
+    return product_dicts(count), list[dict[str, object]]

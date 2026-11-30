@@ -100,6 +100,19 @@ Examples:
 
 
 @final
+@enum.unique
+class Invalidation(enum.Enum):
+    """How an invalidation makes results old."""
+
+    HARD = "hard"
+    """A miss at once: the next call loads, and waits for it."""
+    SOFT = "soft"
+    """Stale at once: within Stale.while_revalidate a call answers at once while one refresh runs
+    in the background, so a hot tag invalidated sends no stampede to the source; a function with
+    no while_revalidate takes it as HARD."""
+
+
+@final
 @dataclass(frozen=True, slots=True, init=False)
 class Stale:
     """How long after its TTL a stale result still answers, and in which cases; 0 turns a window off.
@@ -200,19 +213,6 @@ class Stale:
             "refresh_for",
             parse_positive_seconds("Stale.refresh_for", refresh_for, "the longest a refresh runs"),
         )
-
-
-@final
-@enum.unique
-class Invalidation(enum.Enum):
-    """How an invalidation makes results old."""
-
-    HARD = "hard"
-    """A miss at once: the next call loads, and waits for it."""
-    SOFT = "soft"
-    """Stale at once: within Stale.while_revalidate a call answers at once while one refresh runs
-    in the background, so a hot tag invalidated sends no stampede to the source; a function with
-    no while_revalidate takes it as HARD."""
 
 
 @final

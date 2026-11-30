@@ -7,16 +7,6 @@ from typing import Final
 
 from tests.harness.containers import Cluster, Feature, Server
 
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Servers:
-    """The servers one run takes, by name, one of each kind."""
-
-    redis: str
-    cluster: str
-    memcached: str
-
-
 _REDIS_PORT: Final = 6379
 _MEMCACHED_PORT: Final = 11211
 
@@ -94,6 +84,16 @@ MEMCACHED: Final = {
     ),  # before it, CAS deletes fail
     "memcached-1.6": Server("memcached:1.6.45-alpine", _MEMCACHED_PORT, ready=_NC_READY),
 }
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Servers:
+    """The servers one run takes, by name, one of each kind."""
+
+    redis: str
+    cluster: str
+    memcached: str
+
 
 DEFAULT: Final = Servers(redis="redis-8", cluster="redis-8-cluster", memcached="memcached-1.6")
 LOWEST: Final = Servers(redis="redis-6.2", cluster="redis-6.2-cluster", memcached="memcached-1.6.13")

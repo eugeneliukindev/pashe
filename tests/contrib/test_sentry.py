@@ -20,19 +20,6 @@ if TYPE_CHECKING:
     from sentry_sdk.envelope import Envelope
 
 
-class _Sent(Transport):
-    """A transport that keeps the events instead of sending them."""
-
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.events: list[Event] = []
-
-    @override
-    def capture_envelope(self, envelope: Envelope) -> None:
-        self.events += [event for item in envelope.items if (event := item.get_event()) is not None]
-
-
 @pytest.fixture
 def sent() -> Iterator[_Sent]:
     transport = _Sent()
@@ -46,24 +33,6 @@ def sent() -> Iterator[_Sent]:
     with sentry_sdk.isolation_scope():
         yield transport
     sentry_sdk.init(default_integrations=False, auto_enabling_integrations=False)
-
-
-def _call_while_the_backend_is_down(hook: SentryHook) -> None:
-    backend = FailingMemoryBackend()
-    backend.down = True
-    cache = Cache(backend, hooks=[hook])
-
-    @cache(ttl=60, key="user:ada@example.com")
-    def get_user() -> int:
-        return 1
-
-    get_user()
-
-
-def _pashe_breadcrumbs(event: Event) -> list[dict[str, Any]]:
-    breadcrumbs = event.get("breadcrumbs")
-    assert isinstance(breadcrumbs, dict)
-    return [crumb for crumb in breadcrumbs["values"] if crumb["category"] == "pashe"]
 
 
 def test_an_error_the_cache_worked_around_is_a_breadcrumb_of_the_next_event(sent: _Sent) -> None:
@@ -97,3 +66,34 @@ def test_a_breaker_that_opened_is_a_breadcrumb_of_the_next_event(sent: _Sent) ->
     [event] = sent.events
     [crumb] = _pashe_breadcrumbs(event)
     assert (crumb["level"], crumb["data"]) == ("warning", {"pashe.circuit.state": "open", "failures": 1})
+
+
+class _Sent(Transport):
+    """A transport that keeps the events instead of sending them."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.events: list[Event] = []
+
+    @override
+    def capture_envelope(self, envelope: Envelope) -> None:
+        self.events += [event for item in envelope.items if (event := item.get_event()) is not None]
+
+
+def _call_while_the_backend_is_down(hook: SentryHook) -> None:
+    backend = FailingMemoryBackend()
+    backend.down = True
+    cache = Cache(backend, hooks=[hook])
+
+    @cache(ttl=60, key="user:ada@example.com")
+    def get_user() -> int:
+        return 1
+
+    get_user()
+
+
+def _pashe_breadcrumbs(event: Event) -> list[dict[str, Any]]:
+    breadcrumbs = event.get("breadcrumbs")
+    assert isinstance(breadcrumbs, dict)
+    return [crumb for crumb in breadcrumbs["values"] if crumb["category"] == "pashe"]

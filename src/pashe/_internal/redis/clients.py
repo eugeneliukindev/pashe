@@ -18,28 +18,6 @@ from pashe.errors import BackendError, InvalidOptionsError, WrongTypeError
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-
-type Client = redis.Redis | redis.RedisCluster
-type AsyncClient = redis.asyncio.Redis | redis.asyncio.RedisCluster
-
-_MS_PER_SECOND: Final = 1000
-_NO_KEY: Final = -2  # what PTTL answers for a missing key
-_NO_EXPIRY: Final = -1  # what PTTL answers for a key without a TTL
-# ConnectionError covers a lost connection, a full pool and a Redis that loads its data, TryAgainError and
-# ClusterDownError a cluster that moves slots, ReadOnlyError a replica a failover left behind
-_OUTAGES: Final = (
-    redis.exceptions.ConnectionError,
-    redis.exceptions.TimeoutError,
-    redis.exceptions.ClusterDownError,
-    redis.exceptions.TryAgainError,
-    redis.exceptions.ReadOnlyError,
-    redis.exceptions.OutOfMemoryError,
-)
-# ConnectionErrors that no wait fixes
-_REFUSED_LOGINS: Final = (redis.exceptions.AuthenticationError, redis.exceptions.AuthorizationError)
-# what a connection of a client not given socket_timeout takes, as from_url: 5 seconds from redis-py 8, none before
-_DEFAULT_TIMEOUT: Final = inspect.signature(AbstractConnection.__init__).parameters["socket_timeout"].default
-
 # Compare-and-delete and compare-and-expire: only the owner of a lock releases or extends it.
 DELETE_IF_EQUALS: Final = """
 if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) end
@@ -64,6 +42,27 @@ INCR_WITH_TTL: Final = """
 redis.call("SET", KEYS[1], "0", "PX", ARGV[2], "NX")
 return redis.call("INCRBY", KEYS[1], ARGV[1])
 """
+
+_MS_PER_SECOND: Final = 1000
+_NO_KEY: Final = -2  # what PTTL answers for a missing key
+_NO_EXPIRY: Final = -1  # what PTTL answers for a key without a TTL
+# ConnectionError covers a lost connection, a full pool and a Redis that loads its data, TryAgainError and
+# ClusterDownError a cluster that moves slots, ReadOnlyError a replica a failover left behind
+_OUTAGES: Final = (
+    redis.exceptions.ConnectionError,
+    redis.exceptions.TimeoutError,
+    redis.exceptions.ClusterDownError,
+    redis.exceptions.TryAgainError,
+    redis.exceptions.ReadOnlyError,
+    redis.exceptions.OutOfMemoryError,
+)
+# ConnectionErrors that no wait fixes
+_REFUSED_LOGINS: Final = (redis.exceptions.AuthenticationError, redis.exceptions.AuthorizationError)
+# what a connection of a client not given socket_timeout takes, as from_url: 5 seconds from redis-py 8, none before
+_DEFAULT_TIMEOUT: Final = inspect.signature(AbstractConnection.__init__).parameters["socket_timeout"].default
+
+type Client = redis.Redis | redis.RedisCluster
+type AsyncClient = redis.asyncio.Redis | redis.asyncio.RedisCluster
 
 
 def validate_client(client: Client | AsyncClient) -> None:

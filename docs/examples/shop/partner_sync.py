@@ -11,6 +11,10 @@ from pashe.options import Negative, Stale
 cache = Cache(MemoryBackend(), prefix="shop:")
 
 
+class UnknownCurrencyError(LookupError):
+    pass
+
+
 def answer(request: httpx.Request) -> httpx.Response:  # the partner; leave transport= out for yours
     rates = {"/rates/EUR": 0.92}
     if request.url.path not in rates:
@@ -19,10 +23,6 @@ def answer(request: httpx.Request) -> httpx.Response:  # the partner; leave tran
 
 
 partner = httpx.Client(base_url="https://partner.example", transport=httpx.MockTransport(answer))
-
-
-class UnknownCurrencyError(LookupError):
-    pass
 
 
 @cache(

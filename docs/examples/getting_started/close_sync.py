@@ -6,13 +6,12 @@ from fastapi import FastAPI
 from pashe import Cache
 from pashe.backends import MemoryBackend
 
+cache = Cache(MemoryBackend())
+
 
 def main() -> None:
     with Cache(MemoryBackend()) as script_cache:  # closed when the block ends, also when it raises
         script_cache.ping()
-
-
-cache = Cache(MemoryBackend())
 
 
 @asynccontextmanager

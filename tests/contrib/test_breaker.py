@@ -23,39 +23,11 @@ if TYPE_CHECKING:
     from pashe.hooks import Failure
 
 
-class _Circuits(Hook):
-    """A hook that keeps what a breaker tells it."""
-
-    def __init__(self) -> None:
-        self.circuits: list[Circuit] = []
-
-    @override
-    def on_circuit(self, circuit: Circuit, /) -> None:
-        self.circuits.append(circuit)
-
-
 @pytest.fixture
 def client(redis_url: str) -> Iterator[Redis]:
     client = Redis.from_url(redis_url, socket_timeout=1)
     yield client
     client.close()
-
-
-def _down(
-    monkeypatch: pytest.MonkeyPatch,
-    client: Redis,
-    error: Exception,
-) -> list[str]:
-    """Make every GET and MGET of client fail with error; return the keys of those that reached it."""
-    reached: list[str] = []
-
-    def get(*keys: str) -> Never:
-        reached.extend(keys)
-        raise error
-
-    monkeypatch.setattr(client, "get", get)
-    monkeypatch.setattr(client, "mget", get)
-    return reached
 
 
 @pytest.mark.redis
@@ -201,16 +173,6 @@ def test_a_breaker_knows_no_backend_only_how_calls_ended() -> None:
     assert told.circuits == [Circuit(open=True, failures=2)]
 
 
-def _probing(clock: Clock) -> CircuitBreaker:
-    """Return a breaker that one failure opened, open_for passed, so the next call is its probe."""
-    breaker = CircuitBreaker(failure_threshold=1, open_for=10, clock=clock)
-    down = BackendError("down")
-    with pytest.raises(BackendError), breaker.guarding():
-        raise down
-    clock.now += 10
-    return breaker
-
-
 def test_a_probe_answered_with_an_error_of_the_server_closes_it(clock: Clock) -> None:
     breaker = _probing(clock)
 
@@ -230,3 +192,41 @@ def test_a_cancelled_probe_lets_the_next_call_try_the_backend(clock: Clock) -> N
     with breaker.guarding():
         pass
     breaker.before_call()
+
+
+class _Circuits(Hook):
+    """A hook that keeps what a breaker tells it."""
+
+    def __init__(self) -> None:
+        self.circuits: list[Circuit] = []
+
+    @override
+    def on_circuit(self, circuit: Circuit, /) -> None:
+        self.circuits.append(circuit)
+
+
+def _down(
+    monkeypatch: pytest.MonkeyPatch,
+    client: Redis,
+    error: Exception,
+) -> list[str]:
+    """Make every GET and MGET of client fail with error; return the keys of those that reached it."""
+    reached: list[str] = []
+
+    def get(*keys: str) -> Never:
+        reached.extend(keys)
+        raise error
+
+    monkeypatch.setattr(client, "get", get)
+    monkeypatch.setattr(client, "mget", get)
+    return reached
+
+
+def _probing(clock: Clock) -> CircuitBreaker:
+    """Return a breaker that one failure opened, open_for passed, so the next call is its probe."""
+    breaker = CircuitBreaker(failure_threshold=1, open_for=10, clock=clock)
+    down = BackendError("down")
+    with pytest.raises(BackendError), breaker.guarding():
+        raise down
+    clock.now += 10
+    return breaker

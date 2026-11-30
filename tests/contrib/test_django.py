@@ -37,23 +37,6 @@ if TYPE_CHECKING:
     from pashe import CachedFunction
     from tests.harness.helpers import Clock
 
-
-@pytest.fixture(scope="module", autouse=True)
-def _products_table() -> Iterator[None]:
-    with connection.schema_editor() as editor:
-        editor.create_model(Product)
-
-    yield
-
-    with connection.schema_editor() as editor:
-        editor.delete_model(Product)
-
-
-def _django_cache(clock: Clock, **params: object) -> PasheCache:
-    pashe_cache = Cache(MemoryBackend(clock=clock), clock=clock)
-    return PasheCache("", {"OPTIONS": {"CACHE": pashe_cache}, **params})
-
-
 DJANGO_CACHE = Cache(MemoryBackend(), codec=PickleCodec(secret="a secret of sixteen bytes or more"))
 
 
@@ -188,25 +171,6 @@ def test_options_without_a_sync_cache_are_refused(options: dict[str, object], me
 # Tags invalidated after a commit
 
 
-def _cached_names(cache: Cache) -> tuple[CachedFunction[[int], str], list[int]]:
-    loads: list[int] = []
-
-    @cache(ttl=60, key="product:{product_id}", tags=["product:{product_id}"])
-    def get_name(product_id: int) -> str:
-        loads.append(product_id)
-        return str(Product.objects.get(pk=product_id))
-
-    return get_name, loads
-
-
-def _rename(cache: Cache) -> Callable[[int, str], None]:
-    def rename(product_id: int, name: str) -> None:
-        Product.objects.filter(pk=product_id).update(name=name)
-        transaction.on_commit(functools.partial(cache.invalidate_tags, f"product:{product_id}"), robust=True)
-
-    return rename
-
-
 def test_a_write_invalidates_its_tags_once_its_transaction_commits() -> None:
     cache = Cache(MemoryBackend())
     get_name, loads = _cached_names(cache)
@@ -236,3 +200,38 @@ def test_a_rolled_back_savepoint_invalidates_nothing() -> None:
     get_name(product.pk)
 
     assert len(loads) == 1
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _products_table() -> Iterator[None]:
+    with connection.schema_editor() as editor:
+        editor.create_model(Product)
+
+    yield
+
+    with connection.schema_editor() as editor:
+        editor.delete_model(Product)
+
+
+def _django_cache(clock: Clock, **params: object) -> PasheCache:
+    pashe_cache = Cache(MemoryBackend(clock=clock), clock=clock)
+    return PasheCache("", {"OPTIONS": {"CACHE": pashe_cache}, **params})
+
+
+def _cached_names(cache: Cache) -> tuple[CachedFunction[[int], str], list[int]]:
+    loads: list[int] = []
+
+    @cache(ttl=60, key="product:{product_id}", tags=["product:{product_id}"])
+    def get_name(product_id: int) -> str:
+        loads.append(product_id)
+        return str(Product.objects.get(pk=product_id))
+
+    return get_name, loads
+
+
+def _rename(cache: Cache) -> Callable[[int, str], None]:
+    def rename(product_id: int, name: str) -> None:
+        Product.objects.filter(pk=product_id).update(name=name)
+        transaction.on_commit(functools.partial(cache.invalidate_tags, f"product:{product_id}"), robust=True)
+
+    return rename

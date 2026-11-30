@@ -9,6 +9,12 @@ from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.contrib.sqlalchemy import after_commit
 
+# yours: create_engine("postgresql+psycopg://..."); the example keeps one database in memory
+engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+SessionLocal = sessionmaker(engine)
+cache = Cache(MemoryBackend())
+app = FastAPI()
+
 
 class Base(DeclarativeBase): ...
 
@@ -17,13 +23,6 @@ class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str]
-
-
-# yours: create_engine("postgresql+psycopg://..."); the example keeps one database in memory
-engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-SessionLocal = sessionmaker(engine)
-cache = Cache(MemoryBackend())
-app = FastAPI()
 
 
 def get_session() -> Iterator[Session]:

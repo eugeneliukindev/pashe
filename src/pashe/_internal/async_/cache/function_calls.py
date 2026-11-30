@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys.function import EntryKey
 
+type AsyncLoad[R] = Callable[[], Awaitable[R]]
+
 
 @final
 class AsyncFunctionCalls[R]:
@@ -113,26 +115,6 @@ class AsyncFunctionCalls[R]:
         self._cached_results.changes.remember(entry_key, answer, state=state)
         return answer
 
-    async def _serve(self, call: _Call[R]) -> Answer[R] | NotFound:
-        cached = await self._cached_results.get(call.entry_key, on_error=OnError.IGNORE)
-        answer = cached.answer
-        if answer is not None:
-            if isinstance(answer, Answer) and self._policy.should_refresh(answer):
-                await self._refresh_in_background(call, cached)
-            return answer
-
-        if cached.stale is not None:
-            return await self._serve_stale_or_load(call, cached, cached.stale)
-        if self._policy.stampede.lock_for > 0:
-            return await self._load_under_lock(call, cached)
-        return await self._load(call, cached)
-
-    async def _refresh_in_background(self, call: _Call[R], cached: CachedResult[R]) -> None:
-        # apart from _serve, where what the lambda closes over would cost every hit
-        await self._background_refresh.start(
-            call.entry_key.key, lambda: self._load(call, cached, when_full=WhenFull.REFUSE)
-        )
-
     async def _load(
         self,
         call: _Call[R],
@@ -153,30 +135,25 @@ class AsyncFunctionCalls[R]:
             call.load_seconds = stopwatch.seconds
         return await self._cached_results.set(cached, result, load_seconds=stopwatch.seconds)
 
-    async def _load_under_lock(self, call: _Call[R], cached: CachedResult[R]) -> Answer[R] | NotFound:
-        key = call.entry_key.key
-        try:
-            lease = await self._leases.acquire_load(key, self._policy.stampede.lock_for)
-        except BackendError as error:
-            self._hooks.on_error(Failure(Operation.LOAD_LOCK, key, error))
-            return await self._load(call, cached)
-        try:
-            cached = await self._get_again(call, cached)
-            return await self._load(call, cached) if cached.answer is None else cached.answer
-        finally:
-            if lease is not None:
-                await lease.release()
+    async def _serve(self, call: _Call[R]) -> Answer[R] | NotFound:
+        cached = await self._cached_results.get(call.entry_key, on_error=OnError.IGNORE)
+        answer = cached.answer
+        if answer is not None:
+            if isinstance(answer, Answer) and self._policy.should_refresh(answer):
+                await self._refresh_in_background(call, cached)
+            return answer
 
-    async def _get_again(self, call: _Call[R], cached: CachedResult[R]) -> CachedResult[R]:
-        """What the load this call waited for left, a result as a hit; cached itself if the backend fails now."""
-        try:
-            again = await self._cached_results.get(call.entry_key, on_error=OnError.RAISE)
-        except BackendError as error:
-            self._hooks.on_error(Failure(Operation.GET, call.entry_key.key, error))
-            return cached
-        if isinstance(again.answer, Answer):
-            return again._replace(answer=again.answer._replace(status=CacheStatus.HIT))
-        return again
+        if cached.stale is not None:
+            return await self._serve_stale_or_load(call, cached, cached.stale)
+        if self._policy.stampede.lock_for > 0:
+            return await self._load_under_lock(call, cached)
+        return await self._load(call, cached)
+
+    async def _refresh_in_background(self, call: _Call[R], cached: CachedResult[R]) -> None:
+        # apart from _serve, where what the lambda closes over would cost every hit
+        await self._background_refresh.start(
+            call.entry_key.key, lambda: self._load(call, cached, when_full=WhenFull.REFUSE)
+        )
 
     async def _serve_stale_or_load(
         self,
@@ -207,8 +184,30 @@ class AsyncFunctionCalls[R]:
             return stale.answer(CacheStatus.STALE_IF_SLOW, answered_at=self._clock(), load_seconds=0)
         return loaded
 
+    async def _load_under_lock(self, call: _Call[R], cached: CachedResult[R]) -> Answer[R] | NotFound:
+        key = call.entry_key.key
+        try:
+            lease = await self._leases.acquire_load(key, self._policy.stampede.lock_for)
+        except BackendError as error:
+            self._hooks.on_error(Failure(Operation.LOAD_LOCK, key, error))
+            return await self._load(call, cached)
+        try:
+            cached = await self._get_again(call, cached)
+            return await self._load(call, cached) if cached.answer is None else cached.answer
+        finally:
+            if lease is not None:
+                await lease.release()
 
-type AsyncLoad[R] = Callable[[], Awaitable[R]]
+    async def _get_again(self, call: _Call[R], cached: CachedResult[R]) -> CachedResult[R]:
+        """What the load this call waited for left, a result as a hit; cached itself if the backend fails now."""
+        try:
+            again = await self._cached_results.get(call.entry_key, on_error=OnError.RAISE)
+        except BackendError as error:
+            self._hooks.on_error(Failure(Operation.GET, call.entry_key.key, error))
+            return cached
+        if isinstance(again.answer, Answer):
+            return again._replace(answer=again.answer._replace(status=CacheStatus.HIT))
+        return again
 
 
 @final

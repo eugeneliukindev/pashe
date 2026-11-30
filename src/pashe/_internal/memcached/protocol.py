@@ -14,16 +14,6 @@ from typing import Final
 
 from pashe.errors import BackendError, ValueTooLargeError
 
-_MAX_KEY_BYTES: Final = 186  # base64 of 187 bytes is 252, past the 250 memcached takes
-# A digest starts with a byte no key of text starts with, so it can't be taken for a short key
-_DIGEST_MARK: Final = b"\x00"
-_DIGEST_BYTES: Final = 32
-_MAX_RELATIVE_TTL_SECONDS: Final = 2_592_000  # 30 days: memcached reads a longer TTL as a Unix time
-_NO_EXPIRY: Final = b"-1"
-# The clock of memcached ticks once a second, so an item of T1 may expire the moment after it is
-# stored: a TTL goes one second longer, and the t flag reads one second shorter
-_TICK_SECONDS: Final = 1
-
 NO_OP: Final = b"mn\r\n"
 
 # The answers of memcached by their codes
@@ -35,6 +25,36 @@ EXISTS: Final = b"EX"  # a CAS token that no longer matches
 NOT_FOUND: Final = b"NF"  # a CAS or a delete over a key that holds nothing
 NO_OP_DONE: Final = b"MN"
 KNOWN: Final = frozenset((DONE, VALUE, MISS, NOT_STORED, EXISTS, NOT_FOUND, NO_OP_DONE))
+
+_MAX_KEY_BYTES: Final = 186  # base64 of 187 bytes is 252, past the 250 memcached takes
+# A digest starts with a byte no key of text starts with, so it can't be taken for a short key
+_DIGEST_MARK: Final = b"\x00"
+_DIGEST_BYTES: Final = 32
+_MAX_RELATIVE_TTL_SECONDS: Final = 2_592_000  # 30 days: memcached reads a longer TTL as a Unix time
+_NO_EXPIRY: Final = b"-1"
+# The clock of memcached ticks once a second, so an item of T1 may expire the moment after it is
+# stored: a TTL goes one second longer, and the t flag reads one second shorter
+_TICK_SECONDS: Final = 1
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Answer:
+    """One answer of memcached: its code, such as HD or EN, its flags, and the value of a VA."""
+
+    code: bytes
+    flags: dict[bytes, bytes]
+    value: bytes | None = None
+
+    @property
+    def cas(self) -> int:
+        """The CAS token, which the c flag asks for."""
+        return int(self.flags[b"c"])
+
+    @property
+    def seconds_left(self) -> float:
+        """The seconds left of the TTL pashe asked for, which the t flag reads; math.inf for none."""
+        left = self.flags[b"t"]
+        return math.inf if left == _NO_EXPIRY else float(max(0, int(left) - _TICK_SECONDS))
 
 
 def get(key: str, flags: bytes) -> bytes:
@@ -97,32 +117,12 @@ def read_header(line: bytes) -> tuple[Answer, int | None]:  # noqa: WPS238 - an 
     return Answer(code=code, flags=_flags(tokens)), None
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Answer:
-    """One answer of memcached: its code, such as HD or EN, its flags, and the value of a VA."""
-
-    code: bytes
-    flags: dict[bytes, bytes]
-    value: bytes | None = None
-
-    @property
-    def cas(self) -> int:
-        """The CAS token, which the c flag asks for."""
-        return int(self.flags[b"c"])
-
-    @property
-    def seconds_left(self) -> float:
-        """The seconds left of the TTL pashe asked for, which the t flag reads; math.inf for none."""
-        left = self.flags[b"t"]
-        return math.inf if left == _NO_EXPIRY else float(max(0, int(left) - _TICK_SECONDS))
-
-
-def _flags(tokens: list[bytes]) -> dict[bytes, bytes]:
-    return {token[:1]: token[1:] for token in tokens}
-
-
 def _encoded(key: str) -> bytes:
     raw = key.encode()
     if len(raw) > _MAX_KEY_BYTES:
         raw = _DIGEST_MARK + hashlib.blake2b(raw, digest_size=_DIGEST_BYTES).digest()
     return base64.b64encode(raw)
+
+
+def _flags(tokens: list[bytes]) -> dict[bytes, bytes]:
+    return {token[:1]: token[1:] for token in tokens}

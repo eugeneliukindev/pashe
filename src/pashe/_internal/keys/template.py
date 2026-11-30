@@ -97,6 +97,14 @@ def canonical(value: object) -> bytes:
 
 
 @final
+@enum.unique
+class _Digest(enum.StrEnum):
+    BLAKE2B = "blake2b"
+    SHA256 = "sha256"
+    HMAC = "hmac"
+
+
+@final
 class _Field(NamedTuple):
     # one {field} of a template, as Template read it
     literal: str
@@ -136,14 +144,6 @@ def _numbered(text: str, fields: list[_Field]) -> tuple[_Field, ...]:
             position += 1
         numbered.append(field)
     return tuple(numbered)
-
-
-@final
-@enum.unique
-class _Digest(enum.StrEnum):
-    BLAKE2B = "blake2b"
-    SHA256 = "sha256"
-    HMAC = "hmac"
 
 
 def _validate_field(template: str, spec: str, conversion: str | None) -> None:

@@ -18,86 +18,6 @@ if TYPE_CHECKING:
     from pashe import CachedBatchFunction
 
 
-class _Counting(MemoryBackend):
-    """A memory backend that counts its calls by name: each is one round trip to Redis."""
-
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.calls: Counter[str] = Counter()
-
-    @override
-    def get(self, key: str, /) -> bytes | None:
-        self.calls["get"] += 1
-        return super().get(key)
-
-    @override
-    def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
-        self.calls["get_many"] += 1
-        return super().get_many(keys)
-
-    @override
-    def set(
-        self,
-        key: str,
-        value: bytes,
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> None:
-        self.calls["set"] += 1
-        super().set(key, value, ttl=ttl)
-
-    @override
-    def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
-        self.calls["set_many"] += 1
-        super().set_many(values, ttl=ttl)
-
-    @override
-    def add(
-        self,
-        key: str,
-        value: bytes,
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> bool:
-        self.calls["add"] += 1
-        return super().add(key, value, ttl=ttl)
-
-    @override
-    def delete(self, key: str, /) -> bool:
-        self.calls["delete"] += 1
-        return super().delete(key)
-
-    @override
-    def delete_many(self, keys: Sequence[str], /) -> int:
-        self.calls["delete_many"] += 1
-        return super().delete_many(keys)
-
-    @override
-    def incr(
-        self,
-        key: str,
-        by: int,
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> int:
-        self.calls["incr"] += 1
-        return super().incr(key, by, ttl=ttl)
-
-    @override
-    def ttl(self, key: str, /) -> float | None:
-        self.calls["ttl"] += 1
-        return super().ttl(key)
-
-    @override
-    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        self.calls["delete_if_equals"] += 1
-        return super().delete_if_equals(key, value)
-
-
 def _plain(cache: Cache) -> Callable[[], object]:
     @cache(ttl=60, key="user:1")
     def get_user() -> int:
@@ -180,10 +100,6 @@ def test_a_lock_block_takes_and_releases_in_two_calls() -> None:
     assert backend.calls == {"add": 1, "delete_if_equals": 1}
 
 
-def _left_out(ids: list[int]) -> dict[int, int]:
-    return {item_id: item_id for item_id in ids if item_id > 0}
-
-
 @pytest.mark.parametrize(
     ("operation", "calls"),
     [
@@ -206,3 +122,87 @@ def test_a_method_of_a_batch_makes_the_calls_the_page_tells(
     operation(items)
 
     assert backend.calls == calls
+
+
+class _Counting(MemoryBackend):
+    """A memory backend that counts its calls by name: each is one round trip to Redis."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.calls: Counter[str] = Counter()
+
+    @override
+    def get(self, key: str, /) -> bytes | None:
+        self.calls["get"] += 1
+        return super().get(key)
+
+    @override
+    def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
+        self.calls["get_many"] += 1
+        return super().get_many(keys)
+
+    @override
+    def set(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> None:
+        self.calls["set"] += 1
+        super().set(key, value, ttl=ttl)
+
+    @override
+    def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
+        self.calls["set_many"] += 1
+        super().set_many(values, ttl=ttl)
+
+    @override
+    def add(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        self.calls["add"] += 1
+        return super().add(key, value, ttl=ttl)
+
+    @override
+    def delete(self, key: str, /) -> bool:
+        self.calls["delete"] += 1
+        return super().delete(key)
+
+    @override
+    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        self.calls["delete_if_equals"] += 1
+        return super().delete_if_equals(key, value)
+
+    @override
+    def delete_many(self, keys: Sequence[str], /) -> int:
+        self.calls["delete_many"] += 1
+        return super().delete_many(keys)
+
+    @override
+    def incr(
+        self,
+        key: str,
+        by: int,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> int:
+        self.calls["incr"] += 1
+        return super().incr(key, by, ttl=ttl)
+
+    @override
+    def ttl(self, key: str, /) -> float | None:
+        self.calls["ttl"] += 1
+        return super().ttl(key)
+
+
+def _left_out(ids: list[int]) -> dict[int, int]:
+    return {item_id: item_id for item_id in ids if item_id > 0}

@@ -71,6 +71,10 @@ class TagVersions:
         # another process started it meanwhile; if it is gone again, the entry is a miss the next time
         return self._backend.get(KeyPrefix.TAG + tag) or b"0"
 
+    def _renew(self, tag: str) -> None:
+        if not tag.startswith(OWN):
+            self._backend.expire(KeyPrefix.TAG + tag, self._ttl)
+
     def _create(self, tag: str) -> bytes | None:
         """The version a counter starts with now; None if there is one already."""
         start = str(random_start()).encode()
@@ -78,7 +82,3 @@ class TagVersions:
             return None
         self._renew(tag)
         return start
-
-    def _renew(self, tag: str) -> None:
-        if not tag.startswith(OWN):
-            self._backend.expire(KeyPrefix.TAG + tag, self._ttl)

@@ -57,8 +57,18 @@ if TYPE_CHECKING:
     from tests.harness.helpers import Clock, EitherCache, NewCache, Side
 
 
+class Color(enum.Enum):
+    RED = 1
+
+
 class UserNotFoundError(LookupError):
     pass
+
+
+@dataclass
+class User:
+    id: int
+    name: str
 
 
 def results(outcomes: list[Outcome]) -> list[CacheStatus]:
@@ -112,17 +122,6 @@ async def test_a_result_answers_until_its_ttl_ends(
     await call(get_user, 1)
 
     assert source.calls == loads
-
-
-class _TickingClock:
-    """Wall-clock seconds that go on by a second each time they are read."""
-
-    def __init__(self) -> None:
-        self.now = 1_000_000.0
-
-    def __call__(self) -> float:
-        self.now += 1
-        return self.now
 
 
 @pytest.mark.parametrize("elapsed", range(55, 62))
@@ -582,20 +581,6 @@ async def test_an_invalidation_reaches_every_process(side: Side) -> None:
     await call(get_user, 1)
 
     assert source.calls == 2
-
-
-def _rename(
-    cache: EitherCache,
-    side: Side,
-    error: Exception | None = None,
-) -> Callable[[int], object]:
-    """Return a write of user_id of the side that invalidates its tag, and raises error if one is given."""
-
-    def write(user_id: int) -> None:  # noqa: ARG001 - the tag is filled from it
-        if error is not None:
-            raise error
-
-    return cache.invalidates(tags=["user:{user_id}"])(side.function(write))
 
 
 async def test_invalidates_drops_the_results_of_its_tags_after_a_write(side: Side, new_process_cache: NewCache) -> None:
@@ -1436,36 +1421,6 @@ async def test_a_result_stays_in_the_fallback_for_its_ttl(
     assert source.calls == loads
 
 
-class _WritesFail(FailingMemoryBackend):
-    """Reads work until down is set; writes fail while writes_broken is."""
-
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.writes_broken = False
-
-    @override
-    def set(
-        self,
-        key: str,
-        value: bytes,
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> None:
-        if self.writes_broken:
-            msg = "the backend refuses writes"
-            raise BackendError(msg)
-        super().set(key, value, ttl=ttl)
-
-    @override
-    def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
-        if self.writes_broken:
-            msg = "the backend refuses writes"
-            raise BackendError(msg)
-        super().set_many(values, ttl=ttl)
-
-
 def test_the_fallback_answers_a_tagged_result_whose_write_failed() -> None:
     outcomes: list[Outcome] = []
     backend = _WritesFail()
@@ -1511,12 +1466,6 @@ async def test_store_max_bytes_skips_a_larger_result(side: Side, max_bytes: int,
     assert source.calls == loads
 
 
-@dataclass
-class User:
-    id: int
-    name: str
-
-
 async def test_typed_results_read_back_as_their_type() -> None:
     cache = AsyncCache(AsyncMemoryBackend(), codec=MsgspecJsonCodec())
 
@@ -1528,18 +1477,6 @@ async def test_typed_results_read_back_as_their_type() -> None:
     user = await get_user(1)
 
     assert user == User(1, "Ann")
-
-
-@dataclass
-class _Before:
-    name: str
-
-
-@dataclass
-class _After:
-    name: str
-    # old entries decode as this type too: only the shape makes them misses
-    email: str = ""
 
 
 async def test_a_changed_value_type_makes_old_entries_misses(side: Side) -> None:
@@ -1666,10 +1603,6 @@ async def test_a_parameter_named_cls_is_a_part_of_the_key() -> None:
     answers = [await by_class("a"), await by_class("b")]
 
     assert answers == ["a", "b"]
-
-
-class Color(enum.Enum):
-    RED = 1
 
 
 async def test_an_enum_and_its_value_have_keys_of_their_own() -> None:
@@ -1904,11 +1837,6 @@ def test_a_batch_that_does_not_return_a_dict_is_refused_at_the_decorator() -> No
 # Options
 
 
-@dataclass
-class _Plan:
-    id: int
-
-
 @pytest.mark.parametrize("codec", json_codecs(), ids=lambda codec: type(codec).__name__)
 def test_a_return_type_json_reads_back_as_another_is_refused_at_the_decorator(
     side: Side,
@@ -1922,18 +1850,6 @@ def test_a_return_type_json_reads_back_as_another_is_refused_at_the_decorator(
 
     with pytest.raises(InvalidOptionsError, match="reads _Plan back as another type"):
         cache(ttl=60)(side.function(get_plan))
-
-
-class _Deploy:
-    """A deploy."""
-
-    type Result = list[int]
-
-
-class _NextDeploy:
-    """The next deploy: Result is of the same name, for another type."""
-
-    type Result = dict[str, int]
 
 
 def test_a_type_alias_whose_value_changed_makes_its_stored_results_a_miss() -> None:
@@ -2137,10 +2053,6 @@ def test_a_lock_across_processes_over_a_shared_backend_is_taken_as_it_is(tmp_pat
     cache.close()
 
 
-def _as_untyped(value: object) -> Any:
-    return value
-
-
 @pytest.mark.parametrize(
     ("make", "message"),
     [
@@ -2199,3 +2111,91 @@ def test_a_function_without_a_name_is_refused() -> None:
 
     with pytest.raises(TypeError, match="no name"):
         Cache(MemoryBackend())(ttl=60)(functools.partial(add, 1))
+
+
+@dataclass
+class _Before:
+    name: str
+
+
+@dataclass
+class _After:
+    name: str
+    # old entries decode as this type too: only the shape makes them misses
+    email: str = ""
+
+
+@dataclass
+class _Plan:
+    id: int
+
+
+class _TickingClock:
+    """Wall-clock seconds that go on by a second each time they are read."""
+
+    def __init__(self) -> None:
+        self.now = 1_000_000.0
+
+    def __call__(self) -> float:
+        self.now += 1
+        return self.now
+
+
+class _WritesFail(FailingMemoryBackend):
+    """Reads work until down is set; writes fail while writes_broken is."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.writes_broken = False
+
+    @override
+    def set(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> None:
+        if self.writes_broken:
+            msg = "the backend refuses writes"
+            raise BackendError(msg)
+        super().set(key, value, ttl=ttl)
+
+    @override
+    def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
+        if self.writes_broken:
+            msg = "the backend refuses writes"
+            raise BackendError(msg)
+        super().set_many(values, ttl=ttl)
+
+
+class _Deploy:
+    """A deploy."""
+
+    type Result = list[int]
+
+
+class _NextDeploy:
+    """The next deploy: Result is of the same name, for another type."""
+
+    type Result = dict[str, int]
+
+
+def _rename(
+    cache: EitherCache,
+    side: Side,
+    error: Exception | None = None,
+) -> Callable[[int], object]:
+    """Return a write of user_id of the side that invalidates its tag, and raises error if one is given."""
+
+    def write(user_id: int) -> None:  # noqa: ARG001 - the tag is filled from it
+        if error is not None:
+            raise error
+
+    return cache.invalidates(tags=["user:{user_id}"])(side.function(write))
+
+
+def _as_untyped(value: object) -> Any:
+    return value

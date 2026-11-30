@@ -71,8 +71,6 @@ In `async_`:
 | `pashe/contrib` | one module per extra |
 | `pashe/_internal` | everything private; since the package is private, its modules need no underscore |
 
-A module opens with what it's for, its main class or function. The helpers it needs come after.
-
 A call takes what it works on by position, before `/`, such as `Cache(backend)` or
 `locks.lock("job")`. It takes its options by name, after `*`, such as `GzipCompressor(level=9)`.
 
@@ -178,6 +176,43 @@ The nouns, besides those of the [glossary](../glossary.md):
 
 Read the state of another object where you use it, as `if self._hooks.empty`: a copy of it in a field of
 your own is a second name for one thing, which a reader has to look up.
+
+## Order
+
+A file says first the words it speaks, then what it does, then the details.
+
+| In a file | Such as |
+| --- | --- |
+| the docstring, the imports with the `try` of an optional one, `if TYPE_CHECKING`, `__all__` | |
+| constants, public and then private | `OWN`, `_ADD_TRIES` |
+| type aliases, public and then private | `Duration`, `_Loaded` |
+| public enums | `OnError` |
+| public errors | `PurgeError` |
+| public protocols, then abstract classes | `PurgeApi`, `Codec` |
+| public data: `NamedTuple`, `TypedDict`, dataclasses | `Answer` |
+| public classes, the main one first | `AsyncStorage` |
+| public functions | `no_cache` |
+| private enums, errors, protocols, data and classes, in the same order | `_Call` |
+| private functions, as they are first used | `_fresh` |
+
+Python may need another place: a constant made of what the file defines
+comes after it, and what a class or a function needs to be defined comes before it.
+
+| In a class |
+| --- |
+| the docstring or the comment, `__slots__` |
+| `ClassVar`s, then the fields or the members |
+| `__init__`, `__post_init__` |
+| class methods that make one, such as `of` and `from_bytes` |
+| properties |
+| `__call__` |
+| public methods: `get`, `set`, `add`, `touch`, `refresh`, `delete`, `clear`, `invalidate`, `acquire`, `extend`, `release`, `start`, `wait`, `stop`, `ping`, `close`; a variant comes after its verb, and a method with another verb stays after the one before it |
+| `__enter__` and `__exit__`, `__iter__` and `__next__`, `__get__`; then `__str__` and `__repr__` |
+| private properties, then private methods, as they are first used |
+
+Data is a frozen dataclass with `slots=True` and `kw_only=True`. What every hit makes is a `NamedTuple`, which
+takes less than half as long to make: `Entry`, `StoredEntry`, `Answer`, `CachedResult` and `EntryKey`. Read
+them by name, as a dataclass: never unpack one, or take it by index.
 
 ## Type parameters
 

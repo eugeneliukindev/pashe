@@ -24,29 +24,6 @@ if TYPE_CHECKING:
     from tests.harness.helpers import Clock
 
 
-def _app(clock: Clock) -> CacheHeadersMiddleware:
-    headers = CacheHeadersHook()
-    cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
-
-    @cache(ttl=60, key="user:{user_id}")
-    def get_user(user_id: int) -> dict[str, int]:
-        return {"id": user_id}
-
-    def stream(start_response: StartResponse) -> Iterator[bytes]:
-        start_response("200 OK", [("Content-Type", "text/plain")])
-        yield b"a"
-        yield b"b"
-
-    def application(environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
-        if environ["PATH_INFO"] == "/stream":
-            return stream(start_response)
-        body = json.dumps(get_user(1)).encode()
-        start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
-        return [body]
-
-    return CacheHeadersMiddleware(application, hook=headers)
-
-
 @pytest.fixture
 def client(clock: Clock) -> Iterator[httpx.Client]:
     with httpx.Client(transport=httpx.WSGITransport(app=_app(clock)), base_url="http://test") as http:
@@ -86,11 +63,11 @@ def test_a_stream_closed_before_its_first_chunk_closes_the_application() -> None
     closed: list[bool] = []
 
     class Body:
-        def __iter__(self) -> Iterator[bytes]:
-            yield b"a"
-
         def close(self) -> None:
             closed.append(True)
+
+        def __iter__(self) -> Iterator[bytes]:
+            yield b"a"
 
     def application(_: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
         start_response("200 OK", [("Content-Type", "text/plain")])
@@ -145,6 +122,107 @@ def test_a_request_that_asked_nothing_is_not_told_it_reloaded_under_an_outer_no_
     assert "fwd=request" not in dict(started)["cache-status"]
 
 
+def test_the_headers_it_adds_are_str_as_a_wsgi_server_checks(clock: Clock) -> None:
+    headers, _ = _get(validator(_app(clock)), "/users/1")
+
+    assert "etag" in dict(headers)
+
+
+def test_a_body_that_fails_is_closed() -> None:
+    body = _FailsAtFirst()
+    middleware = CacheHeadersMiddleware(lambda _environ, _start: body, hook=CacheHeadersHook())
+
+    with pytest.raises(RuntimeError, match="the body failed"):
+        _get(middleware)
+
+    assert body.closed
+
+
+def test_a_streamed_body_loads_past_the_stored_results_to_its_end() -> None:
+    headers, source = CacheHeadersHook(), Source()
+    cache = Cache(MemoryBackend(), hooks=[headers])
+
+    @cache(ttl=60)
+    def get_user(user_id: int) -> dict[str, int]:
+        return source(user_id)
+
+    get_user(1)
+
+    def stream(_environ: WSGIEnvironment, start_response: StartResponse) -> Iterator[bytes]:
+        start_response("200 OK", [("Content-Type", "text/plain")])
+        for _ in range(2):
+            yield json.dumps(get_user(1)).encode()
+
+    _get(CacheHeadersMiddleware(stream, hook=headers, honor_no_cache=lambda _environ: True), CACHE_CONTROL="no-cache")
+
+    assert source.calls == 3
+
+
+def test_a_response_tells_the_stale_windows_of_its_results(clock: Clock) -> None:
+    with _tagged_client(clock, "user:1") as client:
+        response = client.get("/")
+
+    assert response.headers["cache-control"] == "public, max-age=60, stale-while-revalidate=30, stale-if-error=600"
+
+
+@pytest.mark.parametrize(
+    ("sharing", "header"),
+    [(Sharing.CDN, "cdn-cache-control"), (Sharing.SURROGATE, "surrogate-control")],
+)
+def test_a_cdn_header_keeps_the_freshness_from_the_client(clock: Clock, sharing: Sharing, header: str) -> None:
+    with _tagged_client(clock, "user:1", sharing=sharing, tag_header=TagHeader.CACHE_TAG) as client:
+        response = client.get("/")
+
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.headers[header] == "max-age=60, stale-while-revalidate=30, stale-if-error=600"
+    assert response.headers["cache-tag"] == "user:1"
+
+
+def test_a_tag_the_header_cannot_name_keeps_the_response_from_shared_caches(clock: Clock) -> None:
+    with _tagged_client(clock, "user 1", tag_header=TagHeader.SURROGATE_KEY) as client:
+        response = client.get("/")
+
+    assert response.headers["cache-control"].startswith("private, ")
+    assert "surrogate-key" not in response.headers
+
+
+class _FailsAtFirst:
+    """A body that fails when iterated, and tells whether it was closed."""
+
+    def __init__(self) -> None:
+        self.closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+    def __iter__(self) -> Iterator[bytes]:
+        msg = "the body failed"
+        raise RuntimeError(msg)
+
+
+def _app(clock: Clock) -> CacheHeadersMiddleware:
+    headers = CacheHeadersHook()
+    cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
+
+    @cache(ttl=60, key="user:{user_id}")
+    def get_user(user_id: int) -> dict[str, int]:
+        return {"id": user_id}
+
+    def stream(start_response: StartResponse) -> Iterator[bytes]:
+        start_response("200 OK", [("Content-Type", "text/plain")])
+        yield b"a"
+        yield b"b"
+
+    def application(environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
+        if environ["PATH_INFO"] == "/stream":
+            return stream(start_response)
+        body = json.dumps(get_user(1)).encode()
+        start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
+        return [body]
+
+    return CacheHeadersMiddleware(application, hook=headers)
+
+
 def _get(
     application: WSGIApplication,
     path: str = "/",
@@ -180,56 +258,6 @@ def _get(
     return started[0], whole
 
 
-def test_the_headers_it_adds_are_str_as_a_wsgi_server_checks(clock: Clock) -> None:
-    headers, _ = _get(validator(_app(clock)), "/users/1")
-
-    assert "etag" in dict(headers)
-
-
-class _FailsAtFirst:
-    """A body that fails when iterated, and tells whether it was closed."""
-
-    def __init__(self) -> None:
-        self.closed = False
-
-    def __iter__(self) -> Iterator[bytes]:
-        msg = "the body failed"
-        raise RuntimeError(msg)
-
-    def close(self) -> None:
-        self.closed = True
-
-
-def test_a_body_that_fails_is_closed() -> None:
-    body = _FailsAtFirst()
-    middleware = CacheHeadersMiddleware(lambda _environ, _start: body, hook=CacheHeadersHook())
-
-    with pytest.raises(RuntimeError, match="the body failed"):
-        _get(middleware)
-
-    assert body.closed
-
-
-def test_a_streamed_body_loads_past_the_stored_results_to_its_end() -> None:
-    headers, source = CacheHeadersHook(), Source()
-    cache = Cache(MemoryBackend(), hooks=[headers])
-
-    @cache(ttl=60)
-    def get_user(user_id: int) -> dict[str, int]:
-        return source(user_id)
-
-    get_user(1)
-
-    def stream(_environ: WSGIEnvironment, start_response: StartResponse) -> Iterator[bytes]:
-        start_response("200 OK", [("Content-Type", "text/plain")])
-        for _ in range(2):
-            yield json.dumps(get_user(1)).encode()
-
-    _get(CacheHeadersMiddleware(stream, hook=headers, honor_no_cache=lambda _environ: True), CACHE_CONTROL="no-cache")
-
-    assert source.calls == 3
-
-
 def _tagged_client(
     clock: Clock,
     tag: str,
@@ -251,31 +279,3 @@ def _tagged_client(
     options.setdefault("sharing", Sharing.PUBLIC)
     middleware = CacheHeadersMiddleware(application, hook=headers, **options)
     return httpx.Client(transport=httpx.WSGITransport(app=middleware), base_url="http://test")
-
-
-def test_a_response_tells_the_stale_windows_of_its_results(clock: Clock) -> None:
-    with _tagged_client(clock, "user:1") as client:
-        response = client.get("/")
-
-    assert response.headers["cache-control"] == "public, max-age=60, stale-while-revalidate=30, stale-if-error=600"
-
-
-@pytest.mark.parametrize(
-    ("sharing", "header"),
-    [(Sharing.CDN, "cdn-cache-control"), (Sharing.SURROGATE, "surrogate-control")],
-)
-def test_a_cdn_header_keeps_the_freshness_from_the_client(clock: Clock, sharing: Sharing, header: str) -> None:
-    with _tagged_client(clock, "user:1", sharing=sharing, tag_header=TagHeader.CACHE_TAG) as client:
-        response = client.get("/")
-
-    assert response.headers["cache-control"] == "no-cache"
-    assert response.headers[header] == "max-age=60, stale-while-revalidate=30, stale-if-error=600"
-    assert response.headers["cache-tag"] == "user:1"
-
-
-def test_a_tag_the_header_cannot_name_keeps_the_response_from_shared_caches(clock: Clock) -> None:
-    with _tagged_client(clock, "user 1", tag_header=TagHeader.SURROGATE_KEY) as client:
-        response = client.get("/")
-
-    assert response.headers["cache-control"].startswith("private, ")
-    assert "surrogate-key" not in response.headers

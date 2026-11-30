@@ -25,81 +25,6 @@ if TYPE_CHECKING:
     from tests.harness.helpers import Clock
 
 
-def _app(clock: Clock) -> FastAPI:  # noqa: C901 - one endpoint per case under test
-    headers = CacheHeadersHook()
-    cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers], clock=clock)
-    sync_cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
-    limiter = AsyncRateLimiter(AsyncMemoryBackend(), clock=clock)
-    app = FastAPI()
-    app.add_middleware(CacheHeadersMiddleware, hook=headers)
-
-    @app.exception_handler(RateLimitedError)
-    async def rate_limited(_: Request, error: RateLimitedError) -> JSONResponse:
-        retry_after = str(math.ceil(error.retry_after_seconds))
-        return JSONResponse({"detail": str(error)}, status_code=429, headers={"Retry-After": retry_after})
-
-    @app.exception_handler(OverloadedError)
-    async def overloaded(_: Request, error: OverloadedError) -> JSONResponse:
-        return JSONResponse({"detail": str(error)}, status_code=503)
-
-    @cache(ttl=60, key="user:{user_id}")
-    async def get_user(user_id: int) -> dict[str, int]:
-        return {"id": user_id}
-
-    @cache(ttl=10, key="plan")
-    async def get_plan() -> str:
-        return "pro"
-
-    @sync_cache(ttl=30, key="report")
-    def get_report() -> str:
-        return "ready"
-
-    @app.get("/users/{user_id}")
-    async def user(user_id: int) -> dict[str, int]:
-        return await get_user(user_id)
-
-    @app.get("/profile")
-    async def profile() -> dict[str, object]:
-        return {"user": await get_user(1), "plan": await get_plan()}
-
-    @app.get("/report")
-    def report() -> str:
-        return get_report()
-
-    @app.get("/plain")
-    async def plain() -> dict[str, bool]:
-        return {"plain": True}
-
-    @app.get("/own")
-    async def own(response: Response) -> dict[str, int]:
-        response.headers["Cache-Control"] = "no-store"
-        return await get_user(2)
-
-    @app.get("/stream")
-    async def stream() -> StreamingResponse:
-        async def chunks() -> AsyncIterator[bytes]:
-            yield b"a"
-            yield b"b"
-
-        return StreamingResponse(chunks())
-
-    @app.get("/busy")
-    async def busy() -> None:
-        raise OverloadedError
-
-    @app.get(
-        "/limited", dependencies=[Depends(rate_limit(limiter, FixedWindow(calls=2, per=60), key=lambda _: "client"))]
-    )
-    async def limited() -> dict[str, bool]:
-        return {"ok": True}
-
-    @app.post("/users/{user_id}")
-    async def update(user_id: int) -> dict[str, int]:
-        return await get_user(user_id)
-
-    return app
-
-
 @pytest.fixture
 async def client(clock: Clock) -> AsyncIterator[httpx.AsyncClient]:
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=_app(clock)), base_url="http://test") as http:
@@ -198,38 +123,11 @@ async def test_the_response_goes_before_the_work_after_it() -> None:
     assert sent == ["http.response.start", "http.response.body", "background task"]
 
 
-async def _nothing() -> Message:
-    return {"type": "http.disconnect"}
-
-
 def test_a_rate_limit_that_costs_more_than_its_limit_is_refused_when_it_is_made() -> None:
     limiter = AsyncRateLimiter(AsyncMemoryBackend())
 
     with pytest.raises(InvalidOptionsError, match="cost is 10: a call must cost from 1 to the 5 calls"):
         rate_limit(limiter, FixedWindow(calls=5, per=60), key=lambda _request: "ip", cost=10)
-
-
-def _refreshing_app(
-    source: Source,
-    clock: Clock,
-    *,
-    allow: Callable[[Scope], bool] | None,
-) -> FastAPI:
-    headers = CacheHeadersHook()
-    cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers], clock=clock)
-
-    @cache(ttl=60, key="user:{user_id}")
-    async def get_user(user_id: int) -> dict[str, int]:
-        return source(user_id)
-
-    app = FastAPI()
-    app.add_middleware(CacheHeadersMiddleware, hook=headers, honor_no_cache=allow)
-
-    @app.get("/users/{user_id}")
-    async def user(user_id: int) -> dict[str, int]:
-        return await get_user(user_id)
-
-    return app
 
 
 def _staff(scope: Scope) -> bool:
@@ -277,3 +175,105 @@ async def test_no_cache_in_one_of_two_lines_of_cache_control_counts(clock: Clock
         )
 
     assert source.calls == 2
+
+
+def _app(clock: Clock) -> FastAPI:  # noqa: C901 - one endpoint per case under test
+    headers = CacheHeadersHook()
+    cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers], clock=clock)
+    sync_cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
+    limiter = AsyncRateLimiter(AsyncMemoryBackend(), clock=clock)
+    app = FastAPI()
+    app.add_middleware(CacheHeadersMiddleware, hook=headers)
+
+    @app.exception_handler(RateLimitedError)
+    async def rate_limited(_: Request, error: RateLimitedError) -> JSONResponse:
+        retry_after = str(math.ceil(error.retry_after_seconds))
+        return JSONResponse({"detail": str(error)}, status_code=429, headers={"Retry-After": retry_after})
+
+    @app.exception_handler(OverloadedError)
+    async def overloaded(_: Request, error: OverloadedError) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=503)
+
+    @cache(ttl=60, key="user:{user_id}")
+    async def get_user(user_id: int) -> dict[str, int]:
+        return {"id": user_id}
+
+    @cache(ttl=10, key="plan")
+    async def get_plan() -> str:
+        return "pro"
+
+    @sync_cache(ttl=30, key="report")
+    def get_report() -> str:
+        return "ready"
+
+    @app.get("/users/{user_id}")
+    async def user(user_id: int) -> dict[str, int]:
+        return await get_user(user_id)
+
+    @app.get("/profile")
+    async def profile() -> dict[str, object]:
+        return {"user": await get_user(1), "plan": await get_plan()}
+
+    @app.get("/report")
+    def report() -> str:
+        return get_report()
+
+    @app.get("/plain")
+    async def plain() -> dict[str, bool]:
+        return {"plain": True}
+
+    @app.get("/own")
+    async def own(response: Response) -> dict[str, int]:
+        response.headers["Cache-Control"] = "no-store"
+        return await get_user(2)
+
+    @app.get("/stream")
+    async def stream() -> StreamingResponse:
+        async def chunks() -> AsyncIterator[bytes]:
+            yield b"a"
+            yield b"b"
+
+        return StreamingResponse(chunks())
+
+    @app.get("/busy")
+    async def busy() -> None:
+        raise OverloadedError
+
+    @app.get(
+        "/limited", dependencies=[Depends(rate_limit(limiter, FixedWindow(calls=2, per=60), key=lambda _: "client"))]
+    )
+    async def limited() -> dict[str, bool]:
+        return {"ok": True}
+
+    @app.post("/users/{user_id}")
+    async def update(user_id: int) -> dict[str, int]:
+        return await get_user(user_id)
+
+    return app
+
+
+async def _nothing() -> Message:
+    return {"type": "http.disconnect"}
+
+
+def _refreshing_app(
+    source: Source,
+    clock: Clock,
+    *,
+    allow: Callable[[Scope], bool] | None,
+) -> FastAPI:
+    headers = CacheHeadersHook()
+    cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers], clock=clock)
+
+    @cache(ttl=60, key="user:{user_id}")
+    async def get_user(user_id: int) -> dict[str, int]:
+        return source(user_id)
+
+    app = FastAPI()
+    app.add_middleware(CacheHeadersMiddleware, hook=headers, honor_no_cache=allow)
+
+    @app.get("/users/{user_id}")
+    async def user(user_id: int) -> dict[str, int]:
+        return await get_user(user_id)
+
+    return app
