@@ -7,13 +7,13 @@ of your own:
 === "Sync"
 
     ```python hl_lines="15 24"
-    --8<-- "caching_functions/entries_sync.py:show"
+    --8<-- "caching_functions/entries_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="15 24"
-    --8<-- "caching_functions/entries_async.py:show"
+    --8<-- "caching_functions/entries_async.py"
     ```
 
 [`get_or_load`][pashe.Entries.get_or_load] does what a call of a cached function does: it answers

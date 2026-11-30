@@ -27,13 +27,13 @@ first call loads, and the others wait for it and get its result. This is on by d
 === "Sync"
 
     ```python hl_lines="17 22"
-    --8<-- "stampedes/share_loads_sync.py:show"
+    --8<-- "stampedes/share_loads_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="17 22"
-    --8<-- "stampedes/share_loads_async.py:show"
+    --8<-- "stampedes/share_loads_async.py"
     ```
 
 ```mermaid
@@ -64,13 +64,13 @@ load for all of them.
 === "Sync"
 
     ```python hl_lines="17"
-    --8<-- "stampedes/lock_for_sync.py:show"
+    --8<-- "stampedes/lock_for_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="17"
-    --8<-- "stampedes/lock_for_async.py:show"
+    --8<-- "stampedes/lock_for_async.py"
     ```
 
 ```mermaid
@@ -106,13 +106,13 @@ one caller reloads it in the background.
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/revalidate_early_sync.py:show"
+    --8<-- "stampedes/revalidate_early_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/revalidate_early_async.py:show"
+    --8<-- "stampedes/revalidate_early_async.py"
     ```
 
 <div class="pashe-timeline">
@@ -144,13 +144,13 @@ reload when  now - load_seconds * beta * ln(random())  >=  the end of the TTL
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/xfetch_sync.py:show"
+    --8<-- "stampedes/xfetch_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/xfetch_async.py:show"
+    --8<-- "stampedes/xfetch_async.py"
     ```
 
 A `beta` of `1` is the paper's choice, and more reloads earlier. One of the calls in the last
@@ -166,13 +166,13 @@ TTL of its own, a little shorter or longer. It applies to the TTL of `Negative` 
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/jitter_sync.py:show"
+    --8<-- "stampedes/jitter_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/jitter_async.py:show"
+    --8<-- "stampedes/jitter_async.py"
     ```
 
 <div class="pashe-timeline">

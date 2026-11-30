@@ -1,5 +1,3 @@
-# ruff: noqa: ARG001, S106 - as the page shows it: a body that ignores its argument, a secret inline
-# --8<-- [start:show]
 import dataclasses
 
 from pashe import Cache
@@ -24,10 +22,7 @@ def get_user(email: str) -> dict[str, str]:
     return {"email": email}
 
 
-# --8<-- [end:show]
 def main() -> None:
-    # --8<-- [start:calls]
     search(Filters("coffee", {"red", "blue"}))
     get_user("ada@example.com")
     cache.fill("user:{email:hmac}", email="ada@example.com")  # the key of that call, to find it
-    # --8<-- [end:calls]

@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 from typing import TypedDict
 
@@ -18,6 +17,5 @@ async def get_rates() -> Rates:
     return Rates(id=1)  # what the partner answers
 
 
-# --8<-- [end:show]
 async def main() -> None:
-    await get_rates()
+    assert await get_rates() == Rates(id=1)

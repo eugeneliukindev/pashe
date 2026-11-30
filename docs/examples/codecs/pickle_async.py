@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 
 from pashe import AsyncCache
@@ -19,7 +18,6 @@ async def build_report(day: str) -> Report:
     return Report(day, [("coffee", 12)])  # any object pickle holds, signed with the secret
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await build_report("2026-11-26")
     assert (await build_report("2026-11-26")).rows == [("coffee", 12)]

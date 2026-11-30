@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -15,6 +14,5 @@ async def failed_login(email: str) -> None:
     await limiter.count(logins, f"login:{email}", fail_open=False)  # a failing backend raises BackendError
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await failed_login("ada@example.com")

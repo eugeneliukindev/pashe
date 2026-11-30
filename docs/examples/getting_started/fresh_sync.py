@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from redis import Redis
@@ -29,6 +28,3 @@ def get_user(user_id: int) -> User:
 def rename(user_id: int, name: str) -> None:
     save_name(user_id, name)
     cache.invalidate_tags(f"user:{user_id}")
-
-
-# --8<-- [end:show]

@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 
 from redis import Redis
@@ -23,7 +22,6 @@ def on_user_changed(user_id: int) -> None:
     cache.invalidate_tags(f"user:{user_id}")  # get_user(3) and item 3 of get_users([...]) reload
 
 
-# --8<-- [end:show]
 def main() -> None:
     get_user(3)
     get_users([3, 4])

@@ -8,15 +8,13 @@ it. The default codec, [`JsonCodec`][pashe.codecs.JsonCodec], gives back what JS
 === "Sync"
 
     ```python
-    --8<-- "caching_functions/types_sync.py:show"
-    --8<-- "caching_functions/types_sync.py:calls"
+    --8<-- "caching_functions/types_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "caching_functions/types_async.py:show"
-    --8<-- "caching_functions/types_async.py:calls"
+    --8<-- "caching_functions/types_async.py"
     ```
 
 ## What a result decodes as

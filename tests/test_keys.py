@@ -63,8 +63,8 @@ def test_the_digests_differ_and_have_one_length() -> None:
     assert len(set(digests.values())) == len(digests)
     assert all(len(digest) == _DIGEST_HEX for digest in digests.values())
     other = Cache(MemoryBackend(), key_secret="another secret of sixteen bytes")
-    assert other.fill("{0:hmac}", "ada@example.com") != digests["hmac"]  # a new secret, new keys
-    assert other.fill("{0:blake2b}", "ada@example.com") == digests["blake2b"]  # a plain digest needs none
+    assert other.fill("{0:hmac}", "ada@example.com") != digests["hmac"]
+    assert other.fill("{0:blake2b}", "ada@example.com") == digests["blake2b"]
 
 
 def test_a_template_is_checked_when_decorated() -> None:
@@ -169,7 +169,7 @@ def test_a_digest_refuses_a_cycle() -> None:
     assert cache.fill("{0:blake2b}", team) == cache.fill(
         "{0:blake2b}", {"name": "core", "members": [{"name": "infra", "members": []}]}
     )
-    team.members.append(team)  # as a relationship of an ORM model points back
+    team.members.append(team)
     with pytest.raises(TypeError, match="Circular"):
         cache.fill("{0:blake2b}", team)
 

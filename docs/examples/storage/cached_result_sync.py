@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import Cache
@@ -19,6 +18,5 @@ def get_user(user_id: int) -> User:
     return User(id=user_id, name="Ada")
 
 
-# --8<-- [end:show]
 def main() -> None:
     get_user(1)

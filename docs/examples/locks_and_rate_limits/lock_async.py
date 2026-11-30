@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -15,6 +14,3 @@ async def build_report() -> None: ...  # the work of yours that one process at a
 async def main() -> None:
     async with locks.lock("report", ttl=30):
         await build_report()
-
-
-# --8<-- [end:show]

@@ -1,5 +1,3 @@
-# ruff: noqa: S106 - as the page shows it: a secret inline
-# --8<-- [start:show]
 import os
 
 from redis.asyncio import Redis
@@ -21,7 +19,6 @@ async def on_user_changed(email: str) -> None:
     await cache.invalidate_tags(cache.fill("user:{email:hmac}", email=email))  # the tag as it is stored
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await get_user("ada@example.com")
     await on_user_changed("ada@example.com")

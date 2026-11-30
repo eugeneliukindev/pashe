@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -15,6 +14,3 @@ same = FixedWindow.per_minute(5, ban_for=300)  # also per_second and per_hour
 
 async def main() -> None:
     await limiter.count(logins, "login:ada@example.com")  # RateLimitedError over the limit, or banned
-
-
-# --8<-- [end:show]

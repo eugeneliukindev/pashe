@@ -8,13 +8,13 @@ Every key starts with the cache's `prefix`; the examples use `prefix="shop:"`.
 === "Sync"
 
     ```python hl_lines="16"
-    --8<-- "storage/cached_result_sync.py:show"
+    --8<-- "storage/cached_result_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="16"
-    --8<-- "storage/cached_result_async.py:show"
+    --8<-- "storage/cached_result_async.py"
     ```
 
 Called at the moment `1764000000`, `get_user(1)` stores 69 bytes under `shop:user:1`:

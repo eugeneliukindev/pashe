@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from redis import Redis
 
 from pashe import Cache
@@ -15,4 +14,3 @@ backend = NearCacheBackend(
     hooks=[metrics],  # the keys its copies answered, when it dropped every copy, and an error of its bus
 )
 cache = Cache(backend, hooks=[metrics])
-# --8<-- [end:show]

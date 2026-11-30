@@ -45,9 +45,7 @@ def sent() -> Iterator[_Sent]:
     )
     with sentry_sdk.isolation_scope():
         yield transport
-    sentry_sdk.init(
-        default_integrations=False, auto_enabling_integrations=False
-    )  # no client: the next test sends nothing
+    sentry_sdk.init(default_integrations=False, auto_enabling_integrations=False)
 
 
 def _call_while_the_backend_is_down(hook: SentryHook) -> None:
@@ -64,7 +62,7 @@ def _call_while_the_backend_is_down(hook: SentryHook) -> None:
 
 def _pashe_breadcrumbs(event: Event) -> list[dict[str, Any]]:
     breadcrumbs = event.get("breadcrumbs")
-    assert isinstance(breadcrumbs, dict)  # an event read back from JSON: present, and never an AnnotatedValue
+    assert isinstance(breadcrumbs, dict)
     return [crumb for crumb in breadcrumbs["values"] if crumb["category"] == "pashe"]
 
 
@@ -77,7 +75,8 @@ def test_an_error_the_cache_worked_around_is_a_breadcrumb_of_the_next_event(sent
     [event] = sent.events
     first = _pashe_breadcrumbs(event)[0]
     assert first["data"] == {"pashe.operation": "get", "error.type": "pashe.errors.BackendError"}
-    assert "ada@example.com" not in str(event.get("breadcrumbs"))  # the key may name a user
+    # the key may name a user
+    assert "ada@example.com" not in str(event.get("breadcrumbs"))
 
 
 def test_capture_errors_sends_each_as_an_event_of_its_own(sent: _Sent) -> None:

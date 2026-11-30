@@ -790,6 +790,19 @@ wheels = [
 ]
 
 [[package]]
+name = "griffe"
+version = "2.4.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "griffecli" },
+    { name = "griffelib" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/33/a4/be055b9ced02e39ac0ab85960e0ed3d8c6017c03e90965e77ff276684418/griffe-2.4.1.tar.gz", hash = "sha256:766123e26ec35b2ead63202e9e43ec309d876085d571b7df288256cd6fe4a3ef", size = 450805, upload-time = "2026-10-22T11:20:02.532Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/29/93/67a1814b4b13e9a5cc02510dbfa1d3937603140192a701c96d861b272611/griffe-2.4.1-py3-none-any.whl", hash = "sha256:ca58ccdb1d8590ad062fad837a875dd704f94acf7a0104795a098a991ceaf728", size = 5100, upload-time = "2026-10-22T11:19:58.365Z" },
+]
+
+[[package]]
 name = "griffe-inherited-docstrings"
 version = "1.1.4"
 source = { registry = "https://pypi.org/simple" }
@@ -799,6 +812,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/32/61/1dd4a7c59618c5e9ee0f61eb9fb934ba11163fa66932c8e2cc99d74f3d7b/griffe_inherited_docstrings-1.1.4.tar.gz", hash = "sha256:ac98890a4505d986254302325959de6c82716968ec499aca009cb91c1d75eecb", size = 32495, upload-time = "2026-10-06T09:07:03.147Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/34/35/364ed24b4cba404a6f02998b381c872f99480a26f0c57687537578d4b5ad/griffe_inherited_docstrings-1.1.4-py3-none-any.whl", hash = "sha256:6c813c567f6f7396d6e1a78575fb7ad0d5b472fc02c1b782f830fcf26ab7254d", size = 10888, upload-time = "2026-10-06T09:07:02.095Z" },
+]
+
+[[package]]
+name = "griffecli"
+version = "2.4.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama" },
+    { name = "griffelib" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c9/8e/d3130e17ae27c900f8f76c96ceb2f02edfe0c7db0366b49e033f81ff81d7/griffecli-2.4.1.tar.gz", hash = "sha256:6db9acad984990b08c833ab5ec73d5a604e317b2290074d04c91ca9e52d35a7b", size = 61762, upload-time = "2026-10-22T11:20:01.054Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3f/dc/5cdbbbfd1a9e8c0e9b6b8b6e6d839e67f82cb138b77cf74856e5b80527de/griffecli-2.4.1-py3-none-any.whl", hash = "sha256:1678938e7b75a0aa34d3e408d550707a192f5297c3005aa0f92660648c30bc0a", size = 11774, upload-time = "2026-10-22T11:19:57.134Z" },
 ]
 
 [[package]]
@@ -1281,6 +1307,28 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/3f/b9/7e296aa1adada25cce8e5f89a996b0e38d852d93b1b656a2058226c542a2/litestar_htmx-0.5.0.tar.gz", hash = "sha256:e02d1a3a92172c874835fa3e6749d65ae9fc626d0df46719490a16293e2146fb", size = 119755, upload-time = "2025-06-11T21:19:45.573Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f2/24/8d99982f0aa9c1cd82073c6232b54a0dbe6797c7d63c0583a6c68ee3ddf2/litestar_htmx-0.5.0-py3-none-any.whl", hash = "sha256:92833aa47e0d0e868d2a7dbfab75261f124f4b83d4f9ad12b57b9a68f86c50e6", size = 9970, upload-time = "2025-06-11T21:19:44.465Z" },
+]
+
+[[package]]
+name = "lychee-bin"
+version = "0.24.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1c/17/afdbe91346330bfac5347165b4aca4c48b5e4a480d3078693655603228e4/lychee_bin-0.24.2.tar.gz", hash = "sha256:6c0a7f93f3da675f806d12d70cc794035c6d72aedb8105d5d0e20687051d2188", size = 335242, upload-time = "2026-05-01T15:58:20.078Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cb/f2/501c01c6375d7bee83b76df3d4f6a5ded556ede778992a35ce97c6b861bc/lychee_bin-0.24.2-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:d97b0f082fcfa01330663697c0f857af7f070a1d4a4d8d24a39804cdb281797b", size = 8779477, upload-time = "2026-05-01T15:58:03.315Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/c2/157198f21c8f0dcb7e1ba1b87201e5ca51548c56d5f0c2cd9473b6dbb1d1/lychee_bin-0.24.2-py3-none-macosx_11_0_arm64.whl", hash = "sha256:f471d5d9b27e800720bfe66b43dbee35d55a1f259ff7041ba0254f6bfe443868", size = 8596389, upload-time = "2026-05-01T15:58:01.3Z" },
+    { url = "https://files.pythonhosted.org/packages/93/53/3fbf4f261ff638d4e6727c9ae5e8ad90cdcfaa918fc8cf6ad72419ffe59d/lychee_bin-0.24.2-py3-none-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:bb8e17ea7e412a076ed237020906ae00ca9f14019bdbfd9f4390363cb8a1d3f9", size = 67446584, upload-time = "2026-05-01T15:57:42.776Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/93/1e5651b9a2a0d2121643e3f2b2f7c45674b9e9e8e3cbf0d9968ef3639d94/lychee_bin-0.24.2-py3-none-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:ac9be8fb5b503323615fa9e955754bab9f557adda731048eef912c729368a22a", size = 74313987, upload-time = "2026-05-01T15:57:54.2Z" },
+    { url = "https://files.pythonhosted.org/packages/9d/c4/873e20986851918a3016289a0a7f8c24f302a9b395db17effea9189579d3/lychee_bin-0.24.2-py3-none-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:8f1bf83a6c9aed06b43e2f0d4ca1205be4db29772f3853397982eec815b14bea", size = 74677922, upload-time = "2026-05-01T15:57:46.859Z" },
+    { url = "https://files.pythonhosted.org/packages/e4/3e/870682d41261a16371e2a99d725744b8f8c61fbfc852dd8b0b6a608bf5ef/lychee_bin-0.24.2-py3-none-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:078c1961d3cb660d4963ecaac8cdf1b344fe0026740770e63756ecf1d01b695d", size = 76945853, upload-time = "2026-05-01T15:57:50.715Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/68/d5dc9c0029c2ebf72012d19a2698534e70032d2fe9cb76db84bd35e533a3/lychee_bin-0.24.2-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:5a7f41c25e25135a24c5ebfb49b8293c6513a0475d42ba860898754888c996f4", size = 78133548, upload-time = "2026-05-01T15:57:58.603Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/a0/457ae5d9ac956efae078af6db5a44f4d3d26884e7b6bb2c2d841d35a7f3b/lychee_bin-0.24.2-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:2310631ed71762504c3a9e3df7bc9590af6a792dd37614b2bafe7c24abc63193", size = 71870023, upload-time = "2026-05-01T15:57:39.291Z" },
+    { url = "https://files.pythonhosted.org/packages/b2/51/329a7be61b4491c4ea374d98f9363ebd6c162084f5ebc2c9132c3bbf14fc/lychee_bin-0.24.2-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:5837f0dc12314ecd5a9b9e2f036c549f05f353330d68bf5949510ccb8ed24179", size = 72190532, upload-time = "2026-05-01T15:58:06.048Z" },
+    { url = "https://files.pythonhosted.org/packages/e3/4f/8f321caef03158c137121ca458e703902bd2236db27b9a1dd2aa5753c571/lychee_bin-0.24.2-py3-none-musllinux_1_2_armv7l.whl", hash = "sha256:aa2fe2e9fa48eacebe011870785ff2af8707ef4de2bfcdb2cba21e6391c14b41", size = 68169065, upload-time = "2026-05-01T15:58:10.223Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/29/c4b023a53b4fe59ab0e1e5d8459c63c5faf8a79c4d1dc739bfc528ab7786/lychee_bin-0.24.2-py3-none-musllinux_1_2_i686.whl", hash = "sha256:28d89190a91f5b172e09796128fbb6c672753c68ab3ac1684f2a414c3b5fab1d", size = 73198125, upload-time = "2026-05-01T15:58:13.6Z" },
+    { url = "https://files.pythonhosted.org/packages/18/70/3a5a17ad4688409c13794efbf874caa2af63c9287868ce2439af7cad2c83/lychee_bin-0.24.2-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:16c67925e7d10d38c2ff79338b6ab406399eb557cf9248fddbdec9a0c30f5384", size = 74058233, upload-time = "2026-05-01T15:58:17.172Z" },
+    { url = "https://files.pythonhosted.org/packages/80/86/354279c0f3fd9f5522e0aa6528dd465b4876570aee8d14ff361694ccf587/lychee_bin-0.24.2-py3-none-win32.whl", hash = "sha256:766a2a097f8f2eb497909fe4325a3184d88785f030dc0794fa3a3bb01808d07f", size = 6614778, upload-time = "2026-05-01T15:58:22.61Z" },
+    { url = "https://files.pythonhosted.org/packages/de/9b/d0e3a896cfa1ae023d0a42ba61234284309d14897b050f63a94f61d0b8ed/lychee_bin-0.24.2-py3-none-win_amd64.whl", hash = "sha256:6ac1307ca588c0bfd57feaaec849b3af215b28921ec068ae7cf0b257caedae46", size = 7404639, upload-time = "2026-05-01T15:58:21.155Z" },
 ]
 
 [[package]]
@@ -1995,6 +2043,7 @@ dev = [
     { name = "django-stubs" },
     { name = "flake8" },
     { name = "flake8-pyproject" },
+    { name = "griffe" },
     { name = "httpx" },
     { name = "hypothesis" },
     { name = "import-linter" },
@@ -2006,7 +2055,6 @@ dev = [
     { name = "prek" },
     { name = "pydoclint" },
     { name = "pyleak" },
-    { name = "pyrefly" },
     { name = "pyright" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -2014,7 +2062,6 @@ dev = [
     { name = "pytest-cov" },
     { name = "pytest-deadfixtures" },
     { name = "pytest-flakefinder" },
-    { name = "pytest-mock" },
     { name = "pytest-randomly" },
     { name = "pytest-timeout" },
     { name = "pytest-xdist" },
@@ -2026,12 +2073,12 @@ dev = [
     { name = "tombi" },
     { name = "typos" },
     { name = "unasyncd", extra = ["ruff"] },
-    { name = "vale" },
     { name = "wemake-python-styleguide" },
     { name = "zizmor" },
 ]
 docs = [
     { name = "griffe-inherited-docstrings" },
+    { name = "lychee-bin" },
     { name = "mkdocstrings-python" },
     { name = "zensical" },
 ]
@@ -2046,12 +2093,12 @@ lint = [
     { name = "deptry" },
     { name = "flake8" },
     { name = "flake8-pyproject" },
+    { name = "griffe" },
     { name = "import-linter" },
     { name = "pydoclint" },
     { name = "rumdl" },
     { name = "slotscheck" },
     { name = "typos" },
-    { name = "vale" },
     { name = "wemake-python-styleguide" },
     { name = "zizmor" },
 ]
@@ -2070,7 +2117,6 @@ test = [
     { name = "pytest-cov" },
     { name = "pytest-deadfixtures" },
     { name = "pytest-flakefinder" },
-    { name = "pytest-mock" },
     { name = "pytest-randomly" },
     { name = "pytest-timeout" },
     { name = "pytest-xdist" },
@@ -2079,7 +2125,6 @@ test = [
 ]
 typing = [
     { name = "mypy" },
-    { name = "pyrefly" },
     { name = "pyright" },
 ]
 
@@ -2108,7 +2153,6 @@ provides-extras = ["all", "django", "fastapi", "msgspec", "opentelemetry", "orjs
 [package.metadata.requires-dev]
 dev = [
     { name = "actionlint-py", specifier = ">=1.7.12.25,<2" },
-    { name = "aiosqlite", specifier = ">=0.21.0,<1" },
     { name = "aiosqlite", specifier = ">=0.22.1,<0.23" },
     { name = "check-jsonschema", specifier = ">=0.39.0,<0.40" },
     { name = "codespell", specifier = ">=2.4.3,<3" },
@@ -2117,6 +2161,7 @@ dev = [
     { name = "django-stubs", specifier = ">=5.2.0,<7" },
     { name = "flake8", specifier = ">=7.5.0,<8" },
     { name = "flake8-pyproject", specifier = ">=1.2.4,<2" },
+    { name = "griffe", specifier = ">=2.4.1,<3" },
     { name = "httpx", specifier = ">=0.28.1,<0.29" },
     { name = "hypothesis", specifier = ">=6.170.17,<7" },
     { name = "import-linter", specifier = ">=2.5.2,<2.6" },
@@ -2128,15 +2173,13 @@ dev = [
     { name = "prek", specifier = ">=0.5.11,<0.6" },
     { name = "pydoclint", specifier = ">=0.12.0,<0.13" },
     { name = "pyleak", specifier = ">=0.2.0,<0.3" },
-    { name = "pyrefly", specifier = ">=1.5.0,<2" },
     { name = "pyright", specifier = ">=1.1.414,<2" },
-    { name = "pytest", specifier = ">=9.2.0,<10" },
+    { name = "pytest", specifier = ">=9.1.1,<9.2" },
     { name = "pytest-asyncio", specifier = ">=1.5.0,<2" },
     { name = "pytest-benchmark", specifier = ">=5.3.1,<6" },
     { name = "pytest-cov", specifier = ">=7.1.0,<8" },
     { name = "pytest-deadfixtures", specifier = ">=4.0.0,<5" },
     { name = "pytest-flakefinder", specifier = ">=1.1.0,<2" },
-    { name = "pytest-mock", specifier = ">=3.17.0,<4" },
     { name = "pytest-randomly", specifier = ">=5.1.0,<6" },
     { name = "pytest-timeout", specifier = ">=2.4.0,<3" },
     { name = "pytest-xdist", specifier = ">=3.8.0,<4" },
@@ -2148,12 +2191,12 @@ dev = [
     { name = "tombi", specifier = ">=1.11.3,<2" },
     { name = "typos", specifier = ">=1.52.2,<2" },
     { name = "unasyncd", extras = ["ruff"], specifier = ">=0.10.1,<0.11" },
-    { name = "vale", specifier = ">=3.28.1.0,<4" },
     { name = "wemake-python-styleguide", specifier = ">=1.9.0,<2" },
     { name = "zizmor", specifier = ">=1.33.1,<2" },
 ]
 docs = [
     { name = "griffe-inherited-docstrings", specifier = ">=1.1.4,<2" },
+    { name = "lychee-bin", specifier = ">=0.24.2,<0.25" },
     { name = "mkdocstrings-python", specifier = ">=2.0.11,<3" },
     { name = "zensical", specifier = ">=0.1.3,<0.2" },
 ]
@@ -2168,12 +2211,12 @@ lint = [
     { name = "deptry", specifier = ">=0.25.1,<0.26" },
     { name = "flake8", specifier = ">=7.5.0,<8" },
     { name = "flake8-pyproject", specifier = ">=1.2.4,<2" },
+    { name = "griffe", specifier = ">=2.4.1,<3" },
     { name = "import-linter", specifier = ">=2.5.2,<2.6" },
     { name = "pydoclint", specifier = ">=0.12.0,<0.13" },
     { name = "rumdl", specifier = ">=0.3.6,<0.4" },
     { name = "slotscheck", specifier = ">=0.21.0,<0.22" },
     { name = "typos", specifier = ">=1.52.2,<2" },
-    { name = "vale", specifier = ">=3.28.1.0,<4" },
     { name = "wemake-python-styleguide", specifier = ">=1.9.0,<2" },
     { name = "zizmor", specifier = ">=1.33.1,<2" },
 ]
@@ -2186,13 +2229,12 @@ test = [
     { name = "nox", specifier = "==2026.10.20" },
     { name = "opentelemetry-sdk", specifier = ">=1.30.0,<2" },
     { name = "pyleak", specifier = ">=0.2.0,<0.3" },
-    { name = "pytest", specifier = ">=9.2.0,<10" },
+    { name = "pytest", specifier = ">=9.1.1,<9.2" },
     { name = "pytest-asyncio", specifier = ">=1.5.0,<2" },
     { name = "pytest-benchmark", specifier = ">=5.3.1,<6" },
     { name = "pytest-cov", specifier = ">=7.1.0,<8" },
     { name = "pytest-deadfixtures", specifier = ">=4.0.0,<5" },
     { name = "pytest-flakefinder", specifier = ">=1.1.0,<2" },
-    { name = "pytest-mock", specifier = ">=3.17.0,<4" },
     { name = "pytest-randomly", specifier = ">=5.1.0,<6" },
     { name = "pytest-timeout", specifier = ">=2.4.0,<3" },
     { name = "pytest-xdist", specifier = ">=3.8.0,<4" },
@@ -2201,7 +2243,6 @@ test = [
 ]
 typing = [
     { name = "mypy", specifier = ">=2.4.1,<3" },
-    { name = "pyrefly", specifier = ">=1.5.0,<2" },
     { name = "pyright", specifier = ">=1.1.414,<2" },
 ]
 
@@ -2471,26 +2512,6 @@ wheels = [
 ]
 
 [[package]]
-name = "pyrefly"
-version = "1.5.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/6d/1f/8009dc6e412015a031d09c863df2aaa77ba01997aa39087cb3b0d0ab9780/pyrefly-1.5.0.tar.gz", hash = "sha256:46392760dfd8bf80d596d063699e4ac16a475ffc99706122f80d5edc95ec6ab1", size = 7747228, upload-time = "2026-11-19T01:21:16.444Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/bc/c3/2454d31ca3f4525612dbdd0bbe5d9d623e5b7551efa10542d327d26dc6eb/pyrefly-1.5.0-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:d4bd9b58faf1007ef2d007b3d7e83c578cf612ec874c8ffd8b931b819a540dcc", size = 16716464, upload-time = "2026-11-19T01:20:27.195Z" },
-    { url = "https://files.pythonhosted.org/packages/81/cb/da637cf89bcf53c5efc71b154eb1c28c7f484178b1f11b8b89832cccd677/pyrefly-1.5.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:e6a6e88d9df33fc74c1669f10e3b34b29713724e1985d6a499338c27366d86f3", size = 16090376, upload-time = "2026-11-19T01:20:30.706Z" },
-    { url = "https://files.pythonhosted.org/packages/ee/a5/d97649a1a8309680aa12cf2a7dff83d98f21c505569a7aacac75e4508abb/pyrefly-1.5.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:b2519ccfadee65d28b524cce9e5e80ec3493815a7063e136fd6c5ad2ad8b01d3", size = 16524809, upload-time = "2026-11-19T01:20:34.108Z" },
-    { url = "https://files.pythonhosted.org/packages/e5/4b/ef1dab67eadb6e08cf7673b276198663cef747ac19d11e9483828ae626e2/pyrefly-1.5.0-py3-none-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:99c845b0c3993f98f785bddfd51dba86d73d2250ba705b4d9605ddda8fb7dbe1", size = 17149066, upload-time = "2026-11-19T01:20:37.581Z" },
-    { url = "https://files.pythonhosted.org/packages/e3/88/65e253cba3a23b666d2392ea3b28cba38e0357e93ca0eca61ea658d31de2/pyrefly-1.5.0-py3-none-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:ef8411a2dfcf68d3d727b7cf5a6e5bfc71008e99267f763b331cc8b9070d0b29", size = 18286041, upload-time = "2026-11-19T01:20:40.882Z" },
-    { url = "https://files.pythonhosted.org/packages/d6/f5/0a3bdac008638ea6f1e577f1d4212cf2c8219e24eb45d7ecebf206c42a00/pyrefly-1.5.0-py3-none-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:2b7873a20c14ecc3d3f360d7da95de9df94b7cb669008ab4e3751d8b17193ad4", size = 18230758, upload-time = "2026-11-19T01:20:44.357Z" },
-    { url = "https://files.pythonhosted.org/packages/35/e7/7202653316924f73631d4e309f6e70bf300e16f3b3b20d6bf85a33a9917a/pyrefly-1.5.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:e9fcc4ef2709eda35c5b8b262f204db2601ef619f983ce084f26627fdf641b01", size = 17422238, upload-time = "2026-11-19T01:20:55.729Z" },
-    { url = "https://files.pythonhosted.org/packages/99/6f/8c0998eb51c0ecd5f95ef2131733ae29c26b898b1efd5c530942bde4fa1c/pyrefly-1.5.0-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:3fff600f7c43de627390e93e72c4a684c4748a2077feeb1534495d704c24ab85", size = 16770340, upload-time = "2026-11-19T01:21:00.074Z" },
-    { url = "https://files.pythonhosted.org/packages/6a/6c/4200df3c896125c090086e2936f7a456d23528e4935208488a357992e7f5/pyrefly-1.5.0-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:de6f64c7932eaa45327106307dd1cc818f605ddca86545ed56342917420ba4d2", size = 17515449, upload-time = "2026-11-19T01:21:03.808Z" },
-    { url = "https://files.pythonhosted.org/packages/ea/b7/19b5bb48e7c63c545a928e906feb7054a73e3a47f8311fbb4b324b1f2468/pyrefly-1.5.0-py3-none-win32.whl", hash = "sha256:0c42518c9e51fc8a3b5dd24de4cb75b1f3a01d43367694ac306900a82aaecbc2", size = 16033056, upload-time = "2026-11-19T01:21:07.015Z" },
-    { url = "https://files.pythonhosted.org/packages/c4/fe/c6fabbcebd7a53f354a9e0b534fbdfa611e1ea378ddd2ae2e822f3bb25f8/pyrefly-1.5.0-py3-none-win_amd64.whl", hash = "sha256:7ab1c62a16af96b26ec7e9d36a63dd379d685db75c083a68017ec659128a53d7", size = 16475783, upload-time = "2026-11-19T01:21:10.593Z" },
-    { url = "https://files.pythonhosted.org/packages/0f/4b/359f73e352d205c4665f334614ba4206c003af99b4aa9e0f1cfbe5ad4443/pyrefly-1.5.0-py3-none-win_arm64.whl", hash = "sha256:03981ed2d19ab1be8976bee8f0a492538d8df42c26d154384c3391b54500c4eb", size = 15936966, upload-time = "2026-11-19T01:21:13.713Z" },
-]
-
-[[package]]
 name = "pyright"
 version = "1.1.414"
 source = { registry = "https://pypi.org/simple" }
@@ -2505,7 +2526,7 @@ wheels = [
 
 [[package]]
 name = "pytest"
-version = "9.2.0"
+version = "9.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "colorama", marker = "sys_platform == 'win32'" },
@@ -2514,9 +2535,9 @@ dependencies = [
     { name = "pluggy" },
     { name = "pygments" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/79/42/bb4641652e58dedeac2ec51abc1f8cae4fee4ec63899a0999016229a0f2a/pytest-9.2.0.tar.gz", hash = "sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b", size = 1797555, upload-time = "2026-10-27T21:30:20.728Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e4/47/b9efed96c114afcfa3c9d3fe98a76a1d14c74a9e266d397cf6eb64be5e01/pytest-9.1.1.tar.gz", hash = "sha256:1088fbde8f2b49d95a549a195707afa7a76a3ce9bcadc26b6d71f0ffda5fe313", size = 1636369, upload-time = "2026-06-19T10:58:32.857Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/51/39/1f5d8c8877a0fa327db959c19341d4be61660de1ab6b7391f9eb805bcd67/pytest-9.2.0-py3-none-any.whl", hash = "sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588", size = 411776, upload-time = "2026-10-27T21:30:19.131Z" },
+    { url = "https://files.pythonhosted.org/packages/24/25/1de2678b631f5a49215c6c96fff41ba892b0a34df68d6d80292b1b48aa7f/pytest-9.1.1-py3-none-any.whl", hash = "sha256:37a86b45efb9a47a61a36449063e8e18d0cab3161329fc099eb21783169c4f0c", size = 386536, upload-time = "2026-06-19T10:58:31.347Z" },
 ]
 
 [[package]]
@@ -2581,18 +2602,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ec/53/69c56a93ea057895b5761c5318455804873a6cd9d796d7c55d41c2358125/pytest-flakefinder-1.1.0.tar.gz", hash = "sha256:e2412a1920bdb8e7908783b20b3d57e9dad590cc39a93e8596ffdd493b403e0e", size = 6795, upload-time = "2022-10-26T18:27:54.243Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/33/8b/06787150d0fd0cbd3a8054262b56f91631c7778c1bc91bf4637e47f909ad/pytest_flakefinder-1.1.0-py2.py3-none-any.whl", hash = "sha256:741e0e8eea427052f5b8c89c2b3c3019a50c39a59ce4df6a305a2c2d9ba2bd13", size = 4644, upload-time = "2022-10-26T18:27:52.128Z" },
-]
-
-[[package]]
-name = "pytest-mock"
-version = "3.17.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pytest" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/97/c2/28b9f5b955ff2bcd4727a6f768e2ca9b586cd7c37b95ea5f7b9b873ac7b3/pytest_mock-3.17.0.tar.gz", hash = "sha256:e36576e0985e01027e999891e7a966c67822d40c89ef1b4c8b6e22737e3590b4", size = 43064, upload-time = "2026-10-17T16:21:42.435Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e8/ea/47fbdc8f37410956fd445720e927589b1e2a47772c5f28109f0ce2fa26d9/pytest_mock-3.17.0-py3-none-any.whl", hash = "sha256:1b82aa4b37137248bd687055e109723debeb07b489de1565297dc9589c5f2d6b", size = 11248, upload-time = "2026-10-17T16:21:41.265Z" },
 ]
 
 [[package]]
@@ -3459,15 +3468,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909b5e40b1b90a496d987258916dbbf88e842c729f510e/urllib3-2.8.0.tar.gz", hash = "sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63", size = 458972, upload-time = "2026-09-15T19:29:36.253Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl", hash = "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3", size = 135717, upload-time = "2026-09-15T19:29:34.577Z" },
-]
-
-[[package]]
-name = "vale"
-version = "3.28.1.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ea/59/3e0223bffde56e581c31c58bfdf891c25ba46053f7da4b1c93a174015dd4/vale-3.28.1.0.tar.gz", hash = "sha256:6dcaa00f54e58d13038e560ba048257ce79f940044e2c5324973425bb81f6753", size = 5915, upload-time = "2026-11-23T08:49:37.394Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/7d/774ae234a45889669948d55f547a22534d92c1ce08815738f5c8ea909c4b/vale-3.28.1.0-py3-none-any.whl", hash = "sha256:f5bc23262cf106bf9b58a2f5c2d78632f6f2d82c3561b42531d2f1457b7a053f", size = 6382, upload-time = "2026-11-23T08:49:36.497Z" },
 ]
 
 [[package]]

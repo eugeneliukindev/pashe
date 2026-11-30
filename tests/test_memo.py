@@ -18,7 +18,7 @@ async def test_a_call_in_a_memo_block_reads_the_backend_once(side: Side) -> None
 
     with pashe.memo():
         await call(get_user, 1)
-        await call(backend.clear)  # the backend loses it: the block still has it
+        await call(backend.clear)
         again = await call(get_user, 1)
 
     assert again == {"id": 1, "version": 1}

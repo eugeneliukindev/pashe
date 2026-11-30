@@ -80,7 +80,7 @@ For `def` code, use `Cache`: it has the same methods, without `await`.
 - **Locks, rate limits, web.** You get distributed locks, sliding and fixed window limits, and
   HTTP caching headers for ASGI, WSGI and FastAPI, with the headers and tags a CDN purges by.
 - **Typed to the end.** A cached function keeps your function's signature, and its result decodes
-  as its return annotation. pashe ships `py.typed`, and mypy, pyright and pyrefly check it in
+  as its return annotation. pashe ships `py.typed`, and mypy and pyright check it in
   strict mode.
 - **Tested against real servers.** Every scenario runs over memory, SQLite, Redis, Valkey,
   Dragonfly, a Redis Cluster and Memcached, sync and async. Every docs example runs too.

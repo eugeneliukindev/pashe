@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -16,6 +15,3 @@ def export(tenant: str) -> None: ...  # the work of yours that a few may do toge
 def main() -> None:
     with locks.lock("reports", ttl=60, max_holders=3):  # the same for a block
         export("acme")
-
-
-# --8<-- [end:show]

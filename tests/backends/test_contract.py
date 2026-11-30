@@ -12,6 +12,7 @@ from redis import Redis
 from pashe.backends import Backend
 from pashe.contrib.redis import RedisBackend
 from pashe.errors import InvalidOptionsError, WrongTypeError
+from tests.harness.containers import Feature
 from tests.harness.helpers import call, close, open_sockets
 from tests.harness.stores import SERVED, STORE_PARAMS, STORES
 
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
 
     from pashe.backends import AsyncBackend, AsyncScanningBackend
+    from tests.harness.containers import Endpoint
     from tests.harness.helpers import EitherBackend, Side
 
 _INT64_MAX = 2**63 - 1
@@ -88,7 +90,7 @@ async def test_delete_starting_with(scanning_backend: AsyncScanningBackend, key_
     keys = [f"{key_prefix}a", f"{key_prefix}*b", f"{key_prefix}__lock"]
     await scanning_backend.set_many(dict.fromkeys(keys, b"1"))
 
-    starred = await scanning_backend.delete_starting_with(f"{key_prefix}*")  # a star as it is, not a pattern
+    starred = await scanning_backend.delete_starting_with(f"{key_prefix}*")
     spared = await scanning_backend.delete_starting_with(key_prefix, sparing=f"{key_prefix}__")
 
     assert (starred, spared) == (1, 1)
@@ -102,22 +104,25 @@ def test_redis_needs_bytes() -> None:
 
 def test_redis_needs_a_timeout() -> None:
     with pytest.raises(InvalidOptionsError, match="socket_timeout"):
-        RedisBackend(Redis(socket_timeout=None))  # as every client before redis-py 8 has by default
+        RedisBackend(Redis(socket_timeout=None))
 
 
+@pytest.mark.cluster
+@pytest.mark.xdist_group("cluster")
 @pytest.mark.skipif(sys.platform != "linux", reason="counts the open sockets of the process in /proc")
 async def test_closing_a_backend_over_a_cluster_closes_its_sockets(
     side: Side,
-    redis_cluster_url: str,
+    redis_cluster: Endpoint,
     key_prefix: str,
 ) -> None:
     before = open_sockets()
-    backend = side.redis_cluster(redis_cluster_url)
-    await call(backend.get, f"{key_prefix}k")  # a connection to the node of the key
+    backend = side.redis_cluster(redis_cluster)
+    await call(backend.get, f"{key_prefix}k")
 
     await close(backend)
 
-    assert open_sockets() == before  # the sync RedisCluster of from_url leaves the sockets of its nodes open
+    # the sync RedisCluster of from_url leaves the sockets of its nodes open
+    assert open_sockets() == before
 
 
 async def test_get_set(backend: AsyncBackend) -> None:
@@ -153,7 +158,8 @@ async def test_set_if_absent(backend: AsyncBackend) -> None:
 async def test_set_if_absent_takes_its_own_value_again(backend: AsyncBackend) -> None:
     await backend.set_if_absent("k", b"1", ttl=60)
 
-    again = await backend.set_if_absent("k", b"1", ttl=60)  # a retry whose first answer was lost
+    # a retry whose first answer was lost
+    again = await backend.set_if_absent("k", b"1", ttl=60)
 
     assert again
     assert await backend.get("k") == b"1"
@@ -194,9 +200,18 @@ async def test_incr_errors(backend: AsyncBackend) -> None:
     await backend.set("json", b'{"a":1}')
     with pytest.raises(WrongTypeError):
         await backend.incr("json", 1)
-    await backend.set("padded", b"01")  # Redis takes no leading 0
+    await backend.set("padded", b"01")
     with pytest.raises(WrongTypeError):
         await backend.incr("padded", 1)
+
+
+async def test_incr_past_the_largest_integer(
+    backend: AsyncBackend,
+    request: pytest.FixtureRequest,
+) -> None:
+    store: str = request.node.callspec.params["backend"]
+    if store in ("redis", "cluster") and Feature.OVERFLOW_ERROR in request.getfixturevalue(f"{store}_server").lacks:
+        pytest.skip("the server answers it as it does a value that is no integer")
     await backend.incr("max", _INT64_MAX)
     with pytest.raises(OverflowError):
         await backend.incr("max", 1)

@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -17,6 +16,3 @@ async def main() -> None:
     if lock is not None:
         async with lock:
             await build_report()
-
-
-# --8<-- [end:show]

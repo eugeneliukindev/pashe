@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import Cache
@@ -22,7 +21,6 @@ def after_the_prices_changed() -> None:
     cache.invalidate_tags("catalog", invalidation=Invalidation.SOFT)  # stale, not misses
 
 
-# --8<-- [end:show]
 def main() -> None:
     get_product(1)
     after_the_prices_changed()

@@ -112,7 +112,8 @@ async def test_a_compressed_result_answers_in_another_process(new_process_cache:
 
 async def test_an_invalidation_reaches_every_process(new_process_cache: NewCache) -> None:
     source = Source()
-    tags = ["users", "user:{user_id}", "team:admins", "region:eu"]  # counters on more than one node of a cluster
+    # counters on more than one node of a cluster
+    tags = ["users", "user:{user_id}", "team:admins", "region:eu"]
     get_user = cached_function(new_process_cache(), source, ttl=60, key="user:{user_id}", tags=tags)
     await call(get_user, 1)
     await call(get_user, 2)
@@ -121,7 +122,7 @@ async def test_an_invalidation_reaches_every_process(new_process_cache: NewCache
     await call(get_user, 1)
     await call(get_user, 2)
 
-    assert source.calls == 3  # user 1 again, user 2 still cached
+    assert source.calls == 3
 
 
 async def test_every_invalidation_of_a_tag_takes_effect(new_process_cache: NewCache) -> None:
@@ -156,7 +157,7 @@ async def test_a_batch_loads_only_the_missing_items(new_process_cache: NewCache)
 # Locks and rate limits
 
 
-@pytest.mark.parametrize("side", ["async"], indirect=True)  # the processes of this test are tasks of one event loop
+@pytest.mark.parametrize("side", ["async"], indirect=True)
 async def test_lock_for_loads_once_for_all_processes(new_process_cache: NewCache) -> None:
     loads = 0
 

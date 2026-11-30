@@ -1,64 +1,99 @@
-"""The servers of servers.toml, read once into types of their own: pytest takes them, and so does nox.
-
-It imports nothing of pytest, so noxfile.py can import it.
-"""
+"""The servers the tests run against: a row is a container and how it starts, and a new one is one more row."""
 
 from __future__ import annotations
 
-import tomllib
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Final, Literal, get_args
+from typing import Final
 
-type ClusterProgram = Literal["redis", "valkey"]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RedisServer:
-    image: str
-    cluster_image: str
-    cluster_program: ClusterProgram
-
-    def __post_init__(self) -> None:
-        if self.cluster_program not in get_args(ClusterProgram.__value__):
-            msg = f"servers.toml: the cluster_program of {self.image} is {self.cluster_program!r}, not redis or valkey"
-            raise ValueError(msg)
+from tests.harness.containers import Cluster, Feature, Server
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class MemcachedServer:
-    image: str
+class Servers:
+    """The servers one run takes, by name, one of each kind."""
+
+    redis: str
+    cluster: str
+    memcached: str
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Family[S]:
-    """The servers of one family, and which of them a run and nox -s "dependencies(lowest)" take."""
+_REDIS_PORT: Final = 6379
+_MEMCACHED_PORT: Final = 11211
 
-    default: str
-    lowest: str
-    servers: dict[str, S]
+# KeyDB 6.3.4: no tag of a version covers both amd64 and arm64
+_KEYDB: Final = "eqalpha/keydb@sha256:f1d60f12cb3c933b169886657333a17018580c0fdbde5c3b3717e652e7af3f0a"
 
-    def __post_init__(self) -> None:
-        for role, name in (("default", self.default), ("lowest", self.lowest)):
-            if name not in self.servers:
-                msg = f"servers.toml: {role} is {name!r}, which names no server of its family"
-                raise ValueError(msg)
+_BEFORE_REDIS_7: Final = frozenset((Feature.SHARDED_PUBSUB,))
+_BASH_READY: Final = "bash -c '</dev/tcp/127.0.0.1/{port}'"  # the image of Garnet has no redis-cli
+_NC_READY: Final = "nc -z 127.0.0.1 {port}"
+_GARNET: Final = frozenset((Feature.OVERFLOW_ERROR,))
 
-    @property
-    def others(self) -> list[str]:
-        """The servers but the default, which runs in every other job of CI."""
-        return [name for name in self.servers if name != self.default]
+REDIS: Final = {
+    "redis-6.2": Server("redis:6.2.24-alpine", _REDIS_PORT, lacks=_BEFORE_REDIS_7),
+    "redis-7.4": Server("redis:7.4.12-alpine", _REDIS_PORT),
+    "redis-8": Server("redis:8.10.3-alpine", _REDIS_PORT),
+    "valkey-7.2": Server("valkey/valkey:7.2.16-alpine", _REDIS_PORT),
+    "valkey-8": Server("valkey/valkey:8.1.12-alpine", _REDIS_PORT),
+    "valkey-9": Server("valkey/valkey:9.2.0-alpine", _REDIS_PORT),
+    "keydb-6.3": Server(_KEYDB, _REDIS_PORT, lacks=_BEFORE_REDIS_7),
+    "dragonfly": Server("docker.dragonflydb.io/dragonflydb/dragonfly:v2.0.2", _REDIS_PORT),
+    # without --lua Garnet runs no scripts; without the other one two calls interleave, so a lock has two holders
+    "garnet-2.2": Server(
+        "ghcr.io/microsoft/garnet:2.2.14",
+        _REDIS_PORT,
+        command="--lua --lua-transaction-mode",
+        ready=_BASH_READY,
+        lacks=_BEFORE_REDIS_7 | _GARNET,
+    ),
+}
+CLUSTERS: Final[dict[str, Server | Cluster]] = {
+    "redis-6.2-cluster": Cluster(
+        Server("redis:6.2.24-alpine", _REDIS_PORT, command="redis-server --cluster-enabled yes", lacks=_BEFORE_REDIS_7)
+    ),
+    # Redis 8.12 refuses a cluster bus with no TLS unless told that trusted hosts alone reach it
+    "redis-8-cluster": Cluster(
+        Server(
+            "redis:8.10.3-alpine",
+            _REDIS_PORT,
+            command="redis-server --cluster-enabled yes --cluster-bus-port-protected-mode no",
+        )
+    ),
+    "valkey-7.2-cluster": Cluster(
+        Server("valkey/valkey:7.2.16-alpine", _REDIS_PORT, command="valkey-server --cluster-enabled yes")
+    ),
+    "valkey-9-cluster": Cluster(
+        Server("valkey/valkey:9.2.0-alpine", _REDIS_PORT, command="valkey-server --cluster-enabled yes")
+    ),
+    "keydb-6.3-cluster": Cluster(
+        Server(
+            _KEYDB,
+            _REDIS_PORT,
+            command="keydb-server --cluster-enabled yes --protected-mode no",
+            lacks=_BEFORE_REDIS_7,
+        )
+    ),
+    # one node that answers as a cluster of itself
+    "dragonfly-cluster": Server(
+        "docker.dragonflydb.io/dragonflydb/dragonfly:v2.0.2",
+        _REDIS_PORT,
+        command="dragonfly --logtostderr --cluster_mode=emulated",
+    ),
+    "garnet-2.2-cluster": Cluster(
+        Server(
+            "ghcr.io/microsoft/garnet:2.2.14",
+            _REDIS_PORT,
+            command="--lua --lua-transaction-mode --cluster",
+            ready=_BASH_READY,
+            lacks=_GARNET,
+        )
+    ),
+}
+MEMCACHED: Final = {
+    "memcached-1.6.13": Server(
+        "memcached:1.6.13-alpine", _MEMCACHED_PORT, ready=_NC_READY
+    ),  # before it, CAS deletes fail
+    "memcached-1.6": Server("memcached:1.6.45-alpine", _MEMCACHED_PORT, ready=_NC_READY),
+}
 
-
-_CATALOG: Final = tomllib.loads(Path(__file__).with_name("servers.toml").read_text())
-
-REDIS: Final = Family(
-    default=_CATALOG["redis"]["default"],
-    lowest=_CATALOG["redis"]["lowest"],
-    servers={name: RedisServer(**server) for name, server in _CATALOG["redis"]["servers"].items()},
-)
-MEMCACHED: Final = Family(
-    default=_CATALOG["memcached"]["default"],
-    lowest=_CATALOG["memcached"]["lowest"],
-    servers={name: MemcachedServer(**server) for name, server in _CATALOG["memcached"]["servers"].items()},
-)
+DEFAULT: Final = Servers(redis="redis-8", cluster="redis-8-cluster", memcached="memcached-1.6")
+LOWEST: Final = Servers(redis="redis-6.2", cluster="redis-6.2-cluster", memcached="memcached-1.6.13")

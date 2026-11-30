@@ -6,8 +6,8 @@ You know [rate limits](../rate-limits.md) now. Let's put one on a FastAPI route.
 extra, is a dependency. It counts a route's requests with an
 [`AsyncRateLimiter`][pashe.AsyncRateLimiter] from `pashe`.
 
-```python hl_lines="12 30 32 34 37 38 41"
---8<-- "web/fastapi_async.py:show"
+```python hl_lines="12 30 32 34 37-38 41"
+--8<-- "web/fastapi_async.py"
 ```
 
 `rate_limit` counts every request to the route. It tells the client what's left in

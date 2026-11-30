@@ -8,13 +8,13 @@ nothing loads.
 === "Sync"
 
     ```python hl_lines="7"
-    --8<-- "caching_functions/slot_sync.py:show"
+    --8<-- "caching_functions/slot_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="7"
-    --8<-- "caching_functions/slot_async.py:show"
+    --8<-- "caching_functions/slot_async.py"
     ```
 
 The decorated function never runs. Its parameters build the key, and its return annotation tells

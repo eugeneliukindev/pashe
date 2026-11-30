@@ -1,5 +1,3 @@
-# ruff: noqa: F841 - the page shows how to read what is left of the limit
-# --8<-- [start:show]
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +25,3 @@ def main() -> None:
     state = limiter.count(SlidingWindow.per_minute(100), f"ip:{ip}")  # raises RateLimitedError over it
     if state is not None:  # None when the backend fails and the call went through uncounted
         left, resets_in = state.remaining, state.reset_after_seconds
-
-
-# --8<-- [end:show]

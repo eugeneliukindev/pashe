@@ -6,7 +6,7 @@ from typing import Protocol
 
 import pytest
 
-_BYTES = pytest.StashKey[dict[str, tuple[int, int | None]]]()  # a benchmark: the bytes it made, of how many
+_BYTES = pytest.StashKey[dict[str, tuple[int, int | None]]]()
 
 
 class RecordBytes(Protocol):
@@ -32,7 +32,7 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: p
     recorded = config.stash[_BYTES]
     measured = config.getoption("benchmark_enable") or not config.getoption("benchmark_disable")
     if not (measured and recorded):
-        return  # a run of the tests, which takes each benchmark once
+        return
     terminalreporter.section("bytes")
     for name, (made, given) in sorted(recorded.items()):
         of_given = "" if given is None else f" of {given:>9,}: {made / given:6.1%}"

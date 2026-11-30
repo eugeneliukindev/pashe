@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from pashe import AsyncCache, AsyncCachedFunction
 from pashe.backends import AsyncMemoryBackend
 
@@ -19,6 +18,3 @@ async def test_a_user_is_loaded_once() -> None:  # with pytest-asyncio or anyio
     await get_user(1)
     await get_user(1)
     assert loads == [1]
-
-
-# --8<-- [end:show]

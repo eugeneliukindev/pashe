@@ -22,13 +22,13 @@ anything.
 === "Sync"
 
     ```python hl_lines="6"
-    --8<-- "codecs/gzip_sync.py:show"
+    --8<-- "codecs/gzip_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="6"
-    --8<-- "codecs/gzip_async.py:show"
+    --8<-- "codecs/gzip_async.py"
     ```
 
 ## ZstdCompressor
@@ -38,13 +38,13 @@ anything.
 === "Sync"
 
     ```python hl_lines="6"
-    --8<-- "codecs/zstd_sync.py:show"
+    --8<-- "codecs/zstd_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="6"
-    --8<-- "codecs/zstd_async.py:show"
+    --8<-- "codecs/zstd_async.py"
     ```
 
 It uses `compression.zstd` from Python 3.14. On older Pythons it uses the backport, which
@@ -60,13 +60,13 @@ compressor only compresses values from its
 === "Sync"
 
     ```python hl_lines="5"
-    --8<-- "codecs/min_bytes_sync.py:show"
+    --8<-- "codecs/min_bytes_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="5"
-    --8<-- "codecs/min_bytes_async.py:show"
+    --8<-- "codecs/min_bytes_async.py"
     ```
 
 A compressor keeps the compressed bytes only if they're smaller. Every other value is stored as

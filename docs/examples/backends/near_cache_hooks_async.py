@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from redis.asyncio import Redis
 
 from pashe import AsyncCache
@@ -15,4 +14,3 @@ backend = AsyncNearCacheBackend(
     hooks=[metrics],  # the keys its copies answered, when it dropped every copy, and an error of its bus
 )
 cache = AsyncCache(backend, hooks=[metrics])
-# --8<-- [end:show]

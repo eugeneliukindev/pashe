@@ -1,5 +1,3 @@
-# ruff: noqa: F841 - the page shows how to read what is left of the limit
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -39,6 +37,3 @@ def main() -> None:
         # what is left of the limit, for RateLimit headers
         calls, left, resets_in = state.calls, state.remaining, state.reset_after_seconds
     export(1)
-
-
-# --8<-- [end:show]

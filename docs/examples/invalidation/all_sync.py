@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import Cache
@@ -25,8 +24,7 @@ def free_the_space() -> int:
     return cache.delete_all(starting_with="report:")  # the keys go now; locks and limits stay
 
 
-# --8<-- [end:show]
 def main() -> None:
     get_report("2026-11-29")
     after_a_fix_of_the_report()
-    free_the_space()
+    assert free_the_space() == 1

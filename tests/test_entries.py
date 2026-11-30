@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 type User = dict[str, int]
 
 
-def _load(side: Side, source: Source, user_id: int) -> Callable[[], Any]:  # a def or an async def, as side is
+def _load(side: Side, source: Source, user_id: int) -> Callable[[], Any]:
     """A function of no arguments of the side that asks source for user_id."""
     if side.is_async:
 
@@ -63,7 +63,7 @@ async def test_set_get_and_delete_find_the_value_by_its_key_and_tags(side: Side)
     await call(flags.set, "checkout", {"new_flow": True}, tags=["flags"])
 
     found = await call(flags.get, "checkout", tags=["flags"])
-    untagged = await call(flags.get, "checkout")  # stored with other tags: a miss
+    untagged = await call(flags.get, "checkout")
     removed = await call(flags.delete, "checkout")
 
     assert (found, untagged, removed) == ({"new_flow": True}, None, True)

@@ -3,7 +3,7 @@
 1. ``tests``: each Python pashe supports, with uv.lock and the default servers, and the coverage.
 2. ``dependencies``: the lowest versions the floors allow over the oldest servers, on the lowest
    Python, and the newest versions past the lock, on the highest one.
-3. ``servers``: each other Redis, Valkey or Dragonfly and its cluster, with uv.lock.
+3. ``servers``: each other server of tests/harness/catalog.py, a cluster being one, with uv.lock.
 4. ``free_threaded``: each Python without the GIL, with uv.lock.
 
 Each axis varies alone, the others at their base. None touches .venv or uv.lock: nox makes each
@@ -13,6 +13,7 @@ environment under .nox and installs into it. Run a session for all of its runs, 
 in place of the paths of the tests. CI runs each run as a job, and each blocks.
 """
 
+import dataclasses
 import sys
 from pathlib import Path
 from typing import Final, Literal
@@ -21,27 +22,32 @@ import nox
 
 # nox puts the project on no path, and the catalog of the servers lives in the harness of the tests
 sys.path.insert(0, str(Path(__file__).parent))
-from tests.harness.catalog import MEMCACHED, REDIS
+from tests.harness.catalog import CLUSTERS, DEFAULT, LOWEST, MEMCACHED, REDIS, Servers
 
-nox.needs_version = "==2026.10.20"  # the version pyproject.toml pins: another one is refused at once
+nox.needs_version = "==2026.10.20"
 nox.options.default_venv_backend = "uv"
-nox.options.sessions = []  # each runs when named: every one takes Docker for Redis
 nox.options.error_on_missing_interpreters = True
 nox.options.error_on_external_run = True
 
-type Resolution = Literal["lowest-direct", "highest"]  # the strategies of uv: the floors of the direct ones, the newest
+type Resolution = Literal["lowest-direct", "highest"]
 
 _PYPROJECT: Final = nox.project.load_toml("pyproject.toml")
-_PYTHONS: Final = nox.project.python_versions(_PYPROJECT)  # the classifiers: every Python pashe supports
-_TESTS: Final = ("tests", "docs/examples")
+_PYTHONS: Final = nox.project.python_versions(_PYPROJECT)
+_TESTS: Final = ("tests", "benchmarks")
 _PROCESSES: Final = "4"  # as processes in the justfile
+_OTHERS: Final = [
+    nox.param(option, server, id=server)
+    for option, names in (("redis", REDIS), ("cluster", CLUSTERS), ("memcached", MEMCACHED))
+    for server in names
+    if server not in (DEFAULT.redis, DEFAULT.cluster, DEFAULT.memcached)
+]
 
 
 @nox.session(python=_PYTHONS)
 def tests(session: nox.Session) -> None:
     """Run the tests on a Python pashe supports, with the locked versions and the default servers, and their coverage."""
     _sync(session)
-    _pytest(session, REDIS.default, MEMCACHED.default, "--cov", "--cov-report=term")
+    _pytest(session, DEFAULT, "--cov", "--cov-report=term")
     # strict-no-cover reads the data with a config of its own, which does not know data_file
     session.run("strict-no-cover", env={"COVERAGE_FILE": "coverage/.coverage"})
 
@@ -49,10 +55,10 @@ def tests(session: nox.Session) -> None:
 # an old redis-py meets an old server at a user who upgrades neither: the floors run on the oldest of both
 @nox.session
 @nox.parametrize(
-    ("python", "resolution", "redis", "memcached"),
+    ("python", "resolution", "taken"),
     [
-        (_PYTHONS[0], "lowest-direct", REDIS.lowest, MEMCACHED.lowest),
-        (_PYTHONS[-1], "highest", REDIS.default, MEMCACHED.default),  # the servers of every other run: one axis
+        (_PYTHONS[0], "lowest-direct", LOWEST),
+        (_PYTHONS[-1], "highest", DEFAULT),
     ],
     ids=["lowest", "highest"],
 )
@@ -60,29 +66,29 @@ def dependencies(
     session: nox.Session,
     *,
     resolution: Resolution,
-    redis: str,
-    memcached: str,
+    taken: Servers,
 ) -> None:
     """Run the tests with the lowest versions the floors allow, or the newest the upper bounds allow, past the lock."""
     # the extras and the tests, resolved afresh from pyproject.toml; the lock is not read
     session.install(f"--resolution={resolution}", "-e", ".[all]", "--group", "test")
-    session.run("uv", "pip", "list", external=True)  # what the run took, for the log
-    _pytest(session, redis, memcached)
+    session.run("uv", "pip", "list", external=True)
+    _pytest(session, taken)
 
 
 @nox.session(python=_PYTHONS[-1])
-@nox.parametrize("server", REDIS.others, ids=REDIS.others)
-def servers(session: nox.Session, server: str) -> None:
-    """Run the tests over a Redis, Valkey or Dragonfly server and its cluster, with the locked versions."""
+@nox.parametrize(("option", "server"), _OTHERS)
+def servers(session: nox.Session, option: str, server: str) -> None:
+    """Run the tests that take a server over one the other sessions leave out, with the locked versions."""
     _sync(session)
-    _pytest(session, server, MEMCACHED.default)
+    _pytest(session, dataclasses.replace(DEFAULT, **{option: server}), "-m", option)
 
 
 @nox.session(python=["3.14t", "3.15t"])
 def free_threaded(session: nox.Session) -> None:
     """Run the tests on a Python without the GIL, with the locked versions."""
-    _sync(session, "--no-install-package", "orjson")  # orjson has no build for a Python without the GIL
-    _pytest(session, REDIS.default, MEMCACHED.default, env={"PYTHON_GIL": "0"})
+    # orjson has no build for a Python without the GIL
+    _sync(session, "--no-install-package", "orjson")
+    _pytest(session, DEFAULT, env={"PYTHON_GIL": "0"})
 
 
 def _sync(session: nox.Session, *args: str) -> None:
@@ -102,8 +108,7 @@ def _sync(session: nox.Session, *args: str) -> None:
 
 def _pytest(
     session: nox.Session,
-    redis: str,
-    memcached: str,
+    taken: Servers,
     *options: str,
     env: dict[str, str] | None = None,
 ) -> None:
@@ -113,10 +118,9 @@ def _pytest(
         "pytest",
         "-n",
         _PROCESSES,
-        "--redis-server",
-        redis,
-        "--memcached-server",
-        memcached,
+        f"--redis={taken.redis}",
+        f"--cluster={taken.cluster}",
+        f"--memcached={taken.memcached}",
         *options,
         *(session.posargs or _TESTS),
         env=env,

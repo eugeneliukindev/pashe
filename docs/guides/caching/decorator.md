@@ -8,13 +8,13 @@ its TTL ends.
 === "Sync"
 
     ```python
-    --8<-- "caching_functions/decorator_sync.py:show"
+    --8<-- "caching_functions/decorator_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "caching_functions/decorator_async.py:show"
+    --8<-- "caching_functions/decorator_async.py"
     ```
 
 That's the core of pashe. Every other option of `@cache(...)` has its own page, and
@@ -31,13 +31,13 @@ That's the core of pashe. Every other option of `@cache(...)` has its own page, 
 === "Sync"
 
     ```python
-    --8<-- "caching_functions/methods_sync.py:show"
+    --8<-- "caching_functions/methods_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "caching_functions/methods_async.py:show"
+    --8<-- "caching_functions/methods_async.py"
     ```
 
 The methods of a [`CachedFunction`][pashe.CachedFunction] take the same arguments as your
@@ -54,13 +54,13 @@ function, so they find the same entry.
 === "Sync"
 
     ```python
-    --8<-- "caching_functions/decorator_options_sync.py:show"
+    --8<-- "caching_functions/decorator_options_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "caching_functions/decorator_options_async.py:show"
+    --8<-- "caching_functions/decorator_options_async.py"
     ```
 
 Each option has its own page: [`ttl`](ttl.md), [`key`](keys.md), [`tags`](../invalidation/tags.md),

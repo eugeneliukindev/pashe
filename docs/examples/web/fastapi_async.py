@@ -1,5 +1,3 @@
-# ruff: noqa: ARG001 - a handler takes the request whether it reads it or not
-# --8<-- [start:show]
 import math
 import tempfile
 from dataclasses import dataclass
@@ -43,6 +41,3 @@ def client_key(request: Request) -> str:
 @app.get("/search", dependencies=[Depends(rate_limit(limiter, SlidingWindow.per_minute(100), key=client_key))])
 async def search(query: str) -> list[Result]:
     return [Result(id=1)]
-
-
-# --8<-- [end:show]

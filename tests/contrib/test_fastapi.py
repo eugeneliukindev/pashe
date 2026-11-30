@@ -34,7 +34,7 @@ def _app(clock: Clock) -> FastAPI:  # noqa: C901 - one endpoint per case under t
     app.add_middleware(CacheHeadersMiddleware, hook=headers)
 
     @app.exception_handler(RateLimitedError)
-    async def rate_limited(_: Request, error: RateLimitedError) -> JSONResponse:  # as the web guide shows
+    async def rate_limited(_: Request, error: RateLimitedError) -> JSONResponse:
         retry_after = str(math.ceil(error.retry_after_seconds))
         return JSONResponse({"detail": str(error)}, status_code=429, headers={"Retry-After": retry_after})
 
@@ -63,7 +63,7 @@ def _app(clock: Clock) -> FastAPI:  # noqa: C901 - one endpoint per case under t
         return {"user": await get_user(1), "plan": await get_plan()}
 
     @app.get("/report")
-    def report() -> str:  # a def endpoint runs in a thread of FastAPI
+    def report() -> str:
         return get_report()
 
     @app.get("/plain")
@@ -188,7 +188,7 @@ async def test_the_response_goes_before_the_work_after_it() -> None:
     ) -> None:
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b"ok"})
-        sent.append("background task")  # what Starlette runs after the body
+        sent.append("background task")
 
     async def send(message: Message) -> None:
         sent.append(message["type"])
@@ -276,4 +276,4 @@ async def test_no_cache_in_one_of_two_lines_of_cache_control_counts(clock: Clock
             "/users/1", headers=[("Cache-Control", "max-age=0"), ("Cache-Control", "no-cache"), ("X-Role", "staff")]
         )
 
-    assert source.calls == 2  # the lines are joined, as a WSGI server joins them
+    assert source.calls == 2

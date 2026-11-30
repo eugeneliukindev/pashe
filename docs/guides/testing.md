@@ -11,13 +11,13 @@ in memory. You don't need Redis, and no entries leak from one test into the next
 === "Sync"
 
     ```python
-    --8<-- "testing/loaded_once_sync.py:show"
+    --8<-- "testing/loaded_once_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "testing/loaded_once_async.py:show"
+    --8<-- "testing/loaded_once_async.py"
     ```
 
 !!! note "A warning about options that share across processes"
@@ -41,17 +41,13 @@ expire. In a test, you move both clocks forward instead of sleeping:
 === "Sync"
 
     ```python
-    --8<-- "testing/stale_clock_sync.py:imports"
-    --8<-- "testing/stale_clock_sync.py:show"
-    --8<-- "testing/stale_clock_sync.py:calls"
+    --8<-- "testing/stale_clock_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "testing/stale_clock_async.py:imports"
-    --8<-- "testing/stale_clock_async.py:show"
-    --8<-- "testing/stale_clock_async.py:calls"
+    --8<-- "testing/stale_clock_async.py"
     ```
 
 A hook's `on_call` hears how each call was answered. So your test can check how the cache

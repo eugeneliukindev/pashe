@@ -1,4 +1,4 @@
-"""What the type checkers see of the sync API: read by mypy, pyright and pyrefly, never run."""
+"""What the type checkers see of the sync API: read by mypy and pyright, never run."""
 
 from __future__ import annotations
 
@@ -70,7 +70,6 @@ entries: Entries[str] = names
 
 
 def check() -> None:
-    # a cached function keeps the signature of the function, and its methods take the same arguments
     assert_type(get_name(1), str)
     assert_type(get_name.get(1), str | None)
     assert_type(get_name.refresh(1), str)
@@ -79,24 +78,19 @@ def check() -> None:
     assert_type(get_name.invalidate_all(), None)
     get_name("1")  # type: ignore[arg-type]  # the arguments of the function, checked
 
-    # a bound method takes the arguments after self
     assert_type(Users().name(1), str)
 
-    # a slot is read and set, never called
     assert_type(get_rate.get("EUR"), float | None)
     get_rate("EUR")  # type: ignore[operator]  # a value loads nothing by itself
 
-    # entries are of the type they were made with, found by a key of yours
     assert_type(names.get_or_load("user:1", load_name), str)
     assert_type(names.get("user:1"), str | None)
     names.set(1, "user:1")  # type: ignore[arg-type]  # the key comes first, then a value of the type
 
-    # a batch takes the items and answers a dict of each
     assert_type(get_names([1, 2]), dict[int, str])
     assert_type(get_names.delete(1), bool)
     assert_type(get_names.invalidate_all(), None)
 
-    # the locks and the limits keep the signature of what they decorate
     assert_type(charge(1), str)
     assert_type(login(1), bool)
     charge("1")  # type: ignore[arg-type]  # the arguments of the function, checked

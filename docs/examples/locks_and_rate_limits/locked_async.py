@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -13,6 +12,5 @@ locks = AsyncLocks(backend)
 async def build(report_id: int) -> None: ...  # the work of yours for report_id
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await build(1)

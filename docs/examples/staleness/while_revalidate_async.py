@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 from typing import TypedDict
 
@@ -16,6 +15,8 @@ class Prices(TypedDict):
 
 @cache(ttl=60, stale=Stale(while_revalidate=30))
 async def get_prices() -> Prices:
-
-    # --8<-- [end:show]
     return Prices(id=1)  # your slow query
+
+
+async def main() -> None:
+    assert await get_prices() == Prices(id=1)

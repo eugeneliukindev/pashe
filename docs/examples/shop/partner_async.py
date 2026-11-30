@@ -1,4 +1,3 @@
-# --8<-- [start:imports]
 from datetime import timedelta
 
 import httpx
@@ -8,10 +7,7 @@ from pashe.options import Negative, Stale
 from examples.shop.data_async import partner, start
 from examples.shop.shop_async import cache
 
-# --8<-- [end:imports]
 
-
-# --8<-- [start:show]
 class UnknownCurrencyError(LookupError):
     pass
 
@@ -29,9 +25,6 @@ async def get_rate(currency: str) -> float:
     return float(response.json()["rate"])
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await start()  # opens the database of the shop
-    # --8<-- [start:calls]
-    await get_rate("EUR")
-    # --8<-- [end:calls]
+    assert await get_rate("EUR") == 0.92

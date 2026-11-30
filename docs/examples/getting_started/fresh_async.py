@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from redis.asyncio import Redis
@@ -29,6 +28,3 @@ async def get_user(user_id: int) -> User:
 async def rename(user_id: int, name: str) -> None:
     await save_name(user_id, name)
     await cache.invalidate_tags(f"user:{user_id}")
-
-
-# --8<-- [end:show]

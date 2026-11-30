@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 from typing import TypedDict
 
@@ -20,6 +19,5 @@ async def get_report(report_id: int) -> Report:
     return Report(id=report_id)  # the slow query of yours
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await get_report(1)

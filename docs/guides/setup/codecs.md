@@ -25,13 +25,13 @@ what JSON can hold, and a cache uses it when you don't pass `codec=`.
 === "Sync"
 
     ```python hl_lines="8"
-    --8<-- "codecs/json_sync.py:show"
+    --8<-- "codecs/json_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="8"
-    --8<-- "codecs/json_async.py:show"
+    --8<-- "codecs/json_async.py"
     ```
 
 !!! warning "A type JSON can't give back fails when you decorate the function"
@@ -54,13 +54,13 @@ read the values too.
 === "Sync"
 
     ```python hl_lines="7"
-    --8<-- "codecs/msgspec_sync.py:show"
+    --8<-- "codecs/msgspec_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="7"
-    --8<-- "codecs/msgspec_async.py:show"
+    --8<-- "codecs/msgspec_async.py"
     ```
 
 ## pydantic
@@ -71,13 +71,13 @@ If your function returns pydantic models, or anything a `TypeAdapter` validates,
 === "Sync"
 
     ```python hl_lines="7"
-    --8<-- "codecs/pydantic_sync.py:show"
+    --8<-- "codecs/pydantic_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="7"
-    --8<-- "codecs/pydantic_async.py:show"
+    --8<-- "codecs/pydantic_async.py"
     ```
 
 ## orjson
@@ -88,13 +88,13 @@ and decodes them faster.
 === "Sync"
 
     ```python hl_lines="5"
-    --8<-- "codecs/orjson_sync.py:show"
+    --8<-- "codecs/orjson_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="5"
-    --8<-- "codecs/orjson_async.py:show"
+    --8<-- "codecs/orjson_async.py"
     ```
 
 It reads back the same types as `JsonCodec`, `dict`s and `list`s. So it refuses the same return
@@ -109,13 +109,13 @@ bytes someone tampered with.
 === "Sync"
 
     ```python hl_lines="7"
-    --8<-- "codecs/pickle_sync.py:show"
+    --8<-- "codecs/pickle_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="7"
-    --8<-- "codecs/pickle_async.py:show"
+    --8<-- "codecs/pickle_async.py"
     ```
 
 !!! danger "PickleCodec runs code from the backend"

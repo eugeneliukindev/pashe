@@ -6,13 +6,13 @@ is wrong, whatever its day. Or the cache takes space you need back now. Let's dr
 === "Sync"
 
     ```python hl_lines="20 24"
-    --8<-- "invalidation/all_sync.py:show"
+    --8<-- "invalidation/all_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="20 24"
-    --8<-- "invalidation/all_async.py:show"
+    --8<-- "invalidation/all_async.py"
     ```
 
 ## Make them all misses

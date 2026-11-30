@@ -12,14 +12,16 @@ permissions:
 jobs:
   version:
     name: The tag matches the version
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false  # nothing pushes back to the repository
       - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: '0.13.7'
       - name: Install just
-        run: uv tool install rust-just
+        run: uv tool install rust-just==1.59.0
       - name: Compare the tag with pyproject.toml
         env:
           TAG: ${{ github.event.release.tag_name }}  # through the environment: a tag is text anyone may push
@@ -31,14 +33,16 @@ jobs:
 
   build:
     name: Build the distributions
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false  # nothing pushes back to the repository
       - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: '0.13.7'
       - name: Install just
-        run: uv tool install rust-just
+        run: uv tool install rust-just==1.59.0
       - name: Build the sdist and the wheel, check them and import the wheel
         run: just build
       - uses: actions/upload-artifact@v7.0.2
@@ -50,7 +54,7 @@ jobs:
   publish:
     name: Publish to PyPI
     needs: [version, tests, build]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: pypi
       url: https://pypi.org/project/pashe/

@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from redis.asyncio import Redis
 
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
@@ -10,4 +9,3 @@ backend = AsyncNearCacheBackend(
     AsyncRedisBackend(client),
     local_ttl=1,  # a copy lives a second: the most a write of another process goes unseen
 )
-# --8<-- [end:show]

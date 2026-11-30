@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import Cache
@@ -20,12 +19,10 @@ def get_users(user_ids: list[int]) -> dict[int, User]:
     return load_users(user_ids)
 
 
-# --8<-- [end:show]
 def main() -> None:
-    # --8<-- [start:calls]
     get_users([1, 2, 3])  # loads the three
     get_users([2, 3, 4])  # loads only 4
     get_users.delete(2)
     get_users.delete(3)
     get_users([2, 3])  # loads both again
-    # --8<-- [end:calls]
+    assert get_users([1]) == {1: User(id=1)}

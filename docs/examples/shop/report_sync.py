@@ -1,4 +1,3 @@
-# --8<-- [start:imports]
 from datetime import timedelta
 
 from pashe.options import Load, Stale, Stampede
@@ -6,9 +5,6 @@ from pashe.options import Load, Stale, Stampede
 from examples.shop.data_sync import db
 from examples.shop.shop_sync import cache
 
-# --8<-- [end:imports]
-
-# --8<-- [start:show]
 SALES = "SELECT count(*), coalesce(sum(total_cents), 0) FROM orders WHERE day = ?"
 
 
@@ -24,8 +20,5 @@ def sales_report(day: str) -> dict[str, int]:
     return {"orders": orders, "revenue_cents": revenue_cents}
 
 
-# --8<-- [end:show]
 def main() -> None:
-    # --8<-- [start:calls]
     sales_report("2026-11-21")
-    # --8<-- [end:calls]

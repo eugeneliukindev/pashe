@@ -6,13 +6,13 @@ Every option has a default, so you only pass the ones you need.
 === "Sync"
 
     ```python
-    --8<-- "setup/cache_options_sync.py:show"
+    --8<-- "setup/cache_options_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "setup/cache_options_async.py:show"
+    --8<-- "setup/cache_options_async.py"
     ```
 
 `Cache` is for `def` functions, and `AsyncCache` for `async def` ones. Their options are the

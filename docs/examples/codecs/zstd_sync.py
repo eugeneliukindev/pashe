@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.contrib.zstd import ZstdCompressor
@@ -13,7 +12,6 @@ def list_products(category: str) -> list[dict[str, str]]:
     return [{"category": category, "name": f"product {n}"} for n in range(100)]  # kilobytes of JSON
 
 
-# --8<-- [end:show]
 def main() -> None:
     stored = list_products("coffee")
     assert list_products("coffee") == stored

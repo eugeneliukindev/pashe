@@ -58,6 +58,7 @@ def _down(
     return reached
 
 
+@pytest.mark.redis
 def test_failures_in_a_row_open_it_and_then_no_call_reaches_redis(
     client: Redis, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -77,6 +78,7 @@ def test_failures_in_a_row_open_it_and_then_no_call_reaches_redis(
     assert told.circuits == [Circuit(open=True, failures=3)]
 
 
+@pytest.mark.redis
 def test_a_call_after_open_for_tries_redis_and_closes_it_if_redis_answers(
     client: Redis, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -85,7 +87,7 @@ def test_a_call_after_open_for_tries_redis_and_closes_it_if_redis_answers(
     _down(monkeypatch, client, redis.ConnectionError("down"))
     with pytest.raises(BackendError):
         backend.get("k")
-    monkeypatch.undo()  # Redis is up again
+    monkeypatch.undo()
     clock.now += 10
 
     backend.get("k")
@@ -94,6 +96,7 @@ def test_a_call_after_open_for_tries_redis_and_closes_it_if_redis_answers(
     backend.get("k")
 
 
+@pytest.mark.redis
 def test_a_try_that_fails_opens_it_again(client: Redis, monkeypatch: pytest.MonkeyPatch) -> None:
     clock = Clock()
     backend = RedisBackend(client, breaker=CircuitBreaker(failure_threshold=1, open_for=10, clock=clock))
@@ -110,6 +113,7 @@ def test_a_try_that_fails_opens_it_again(client: Redis, monkeypatch: pytest.Monk
     assert len(reached) == 2
 
 
+@pytest.mark.redis
 def test_an_error_redis_answers_tells_it_is_up(client: Redis, monkeypatch: pytest.MonkeyPatch) -> None:
     backend = RedisBackend(client, breaker=CircuitBreaker(failure_threshold=1, open_for=10, clock=Clock()))
     reached = _down(monkeypatch, client, ResponseError("WRONGTYPE Operation against a key holding the wrong kind"))
@@ -121,9 +125,11 @@ def test_an_error_redis_answers_tells_it_is_up(client: Redis, monkeypatch: pytes
     assert len(reached) == 3
 
 
+@pytest.mark.redis
 def test_a_cached_call_answers_from_the_source_while_it_is_open(client: Redis, monkeypatch: pytest.MonkeyPatch) -> None:
     failures: list[Failure] = []
-    _down(monkeypatch, client, redis.ConnectionError("down"))  # before the backend, which keeps the mget of client
+    # before the backend, which keeps the mget of client
+    _down(monkeypatch, client, redis.ConnectionError("down"))
     backend = RedisBackend(client, breaker=CircuitBreaker(failure_threshold=1, open_for=10, clock=Clock()))
     cache = Cache(backend, hooks=[RecordingHook(failures=failures)])
     source = Source()
@@ -148,6 +154,7 @@ def test_options_that_cannot_work_are_refused(make: Callable[[], object], messag
         make()
 
 
+@pytest.mark.redis
 async def test_an_async_backend_skips_redis_once_it_is_open(redis_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     client = redis.asyncio.Redis.from_url(redis_url, socket_timeout=1)
     backend = AsyncRedisBackend(client, breaker=CircuitBreaker(failure_threshold=1, open_for=10, clock=Clock()))
@@ -180,7 +187,7 @@ def test_a_breaker_knows_no_backend_only_how_calls_ended() -> None:
     clock, told = Clock(), _Circuits()
     breaker = CircuitBreaker(failure_threshold=2, open_for=10, hooks=[told], clock=clock)
     breaker.on_failure()
-    breaker.on_success()  # an answer between them: not in a row
+    breaker.on_success()
     breaker.on_failure()
     breaker.on_failure()
 
@@ -190,7 +197,7 @@ def test_a_breaker_knows_no_backend_only_how_calls_ended() -> None:
     clock.now += 10
     breaker.before_call()
     with pytest.raises(CircuitOpenError):
-        breaker.before_call()  # a second call waits for the try
+        breaker.before_call()
     assert told.circuits == [Circuit(open=True, failures=2)]
 
 

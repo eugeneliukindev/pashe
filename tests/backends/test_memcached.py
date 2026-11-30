@@ -86,9 +86,10 @@ def _free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port: int = probe.getsockname()[1]
-    return port  # closed: nothing listens on it
+    return port
 
 
+@pytest.mark.memcached
 async def test_a_key_longer_than_memcached_takes_is_kept(backend: EitherBackend, key_prefix: str) -> None:
     long_key = key_prefix + "k" * 300
     await call(backend.set, long_key, b"1")
@@ -96,24 +97,29 @@ async def test_a_key_longer_than_memcached_takes_is_kept(backend: EitherBackend,
 
     found = await call(backend.get_many, [long_key, long_key + "other"])
 
-    assert found == [b"1", b"2"]  # each long key has a digest of its own
+    assert found == [b"1", b"2"]
 
 
+@pytest.mark.memcached
 async def test_a_ttl_past_30_days_holds_as_long(backend: EitherBackend, key_prefix: str) -> None:
-    await call(backend.set, f"{key_prefix}k", b"1", ttl=40 * _DAY)  # memcached reads it as a Unix time
+    # memcached reads it as a Unix time
+    await call(backend.set, f"{key_prefix}k", b"1", ttl=40 * _DAY)
 
     left = await call(backend.ttl, f"{key_prefix}k")
     assert left is not None
-    assert 39 * _DAY < left <= 40 * _DAY + 2  # the clock of memcached ticks whole seconds, up to one behind
+    # the clock of memcached ticks whole seconds, up to one behind
+    assert 39 * _DAY < left <= 40 * _DAY + 2
 
 
+@pytest.mark.memcached
 @pytest.mark.parametrize("side", ["async"], indirect=True)
 async def test_async_counts_from_many_tasks_add_up(backend: AsyncMemcachedBackend, key_prefix: str) -> None:
     counts = await asyncio.gather(*(backend.incr(f"{key_prefix}n", 1) for _ in range(50)))
 
-    assert sorted(counts) == list(range(1, 51))  # each under a CAS token: none lost, none twice
+    assert sorted(counts) == list(range(1, 51))
 
 
+@pytest.mark.memcached
 @pytest.mark.parametrize("side", ["sync"], indirect=True)
 def test_counts_from_many_threads_add_up(backend: MemcachedBackend, key_prefix: str) -> None:
     with ThreadPoolExecutor(8) as pool:
@@ -138,16 +144,17 @@ async def test_a_memcached_that_does_not_answer_raises_backend_error_in_time(sid
     )
 
     with pytest.raises(BackendError):
-        await asyncio.wait_for(call(backend.get, "k"), timeout=5)  # the 0.1 s of the backend, not this bound
+        await asyncio.wait_for(call(backend.get, "k"), timeout=5)
     await close(backend)
 
 
+@pytest.mark.memcached
 async def test_a_value_too_large_raises_value_too_large_error_and_the_next_call_works(
     backend: EitherBackend,
     key_prefix: str,
 ) -> None:
     with pytest.raises(ValueTooLargeError):
-        await call(backend.set, f"{key_prefix}big", b"x" * 2_000_000)  # past the 1 MB memcached takes by default
+        await call(backend.set, f"{key_prefix}big", b"x" * 2_000_000)
 
     await call(backend.set, f"{key_prefix}small", b"1")
     assert await call(backend.get, f"{key_prefix}small") == b"1"
@@ -166,20 +173,22 @@ def test_a_timeout_that_waits_for_nothing_is_refused() -> None:
 async def test_a_connection_memcached_closed_is_not_taken_again(side: Side, hanging_up_port: int) -> None:
     backend = side.memcached("127.0.0.1", hanging_up_port)
     await call(backend.ping)
-    await asyncio.sleep(0.1)  # the server closes the connection meanwhile, as memcached does on a restart
+    # the server closes the connection meanwhile, as memcached does on a restart
+    await asyncio.sleep(0.1)
 
-    await call(backend.ping)  # over a new connection, not the closed one
+    await call(backend.ping)
 
     await close(backend)
 
 
+@pytest.mark.memcached
 @pytest.mark.skipif(sys.platform != "linux", reason="counts the open sockets of the process in /proc")
 async def test_a_call_after_close_leaves_no_socket_open(side: Side, memcached_address: tuple[str, int]) -> None:
     before = open_sockets()
     backend = side.memcached(*memcached_address)
     await close(backend)
 
-    await call(backend.ping)  # as a call that was still running when the backend closed
+    await call(backend.ping)
 
     assert open_sockets() == before
 
@@ -193,7 +202,7 @@ async def test_the_timeout_bounds_a_whole_call_however_its_answer_trickles(side:
     started = time.monotonic()
 
     with pytest.raises(BackendError):
-        await call(backend.get, "k")  # the answer takes 0.8 s, 0.05 s a byte
+        await call(backend.get, "k")
 
     assert time.monotonic() - started < 0.5
     await close(backend)

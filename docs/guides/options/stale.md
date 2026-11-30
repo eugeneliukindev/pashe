@@ -18,13 +18,13 @@ away, and one caller reloads it in the background.
 === "Sync"
 
     ```python hl_lines="16"
-    --8<-- "staleness/while_revalidate_sync.py:show"
+    --8<-- "staleness/while_revalidate_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="16"
-    --8<-- "staleness/while_revalidate_async.py:show"
+    --8<-- "staleness/while_revalidate_async.py"
     ```
 
 <div class="pashe-timeline">
@@ -52,13 +52,13 @@ error goes to `on_error`.
 === "Sync"
 
     ```python hl_lines="17"
-    --8<-- "staleness/if_error_sync.py:show"
+    --8<-- "staleness/if_error_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="17"
-    --8<-- "staleness/if_error_async.py:show"
+    --8<-- "staleness/if_error_async.py"
     ```
 
 <div class="pashe-timeline">
@@ -81,13 +81,13 @@ has no stale result, the call raises, since the items are one call.
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "caching_functions/batches_if_error_sync.py:show"
+    --8<-- "caching_functions/batches_if_error_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "caching_functions/batches_if_error_async.py:show"
+    --8<-- "caching_functions/batches_if_error_async.py"
     ```
 
 A batch waits for its load and never loads in the background. So it refuses `while_revalidate` and
@@ -108,13 +108,13 @@ background for the calls after it. You need to set both: pashe refuses one witho
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "staleness/if_slow_sync.py:show"
+    --8<-- "staleness/if_slow_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "staleness/if_slow_async.py:show"
+    --8<-- "staleness/if_slow_async.py"
     ```
 
 <div class="pashe-timeline">

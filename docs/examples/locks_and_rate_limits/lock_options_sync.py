@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -35,6 +34,3 @@ def main() -> None:
     if lock is not None:  # None: it is taken
         with lock:
             build(1)
-
-
-# --8<-- [end:show]

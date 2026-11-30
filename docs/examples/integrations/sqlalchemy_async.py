@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -55,11 +54,3 @@ async def read_user(user_id: int) -> str:
 @app.put("/users/{user_id}")
 async def rename_user(user_id: int, name: str, session: SessionDep) -> None:
     await rename(session, user_id, name)
-
-
-# --8<-- [end:show]
-async def add_user() -> None:
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-    async with SessionLocal.begin() as session:
-        session.add(User(id=1, name="Ada"))

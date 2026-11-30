@@ -67,7 +67,7 @@ def test_a_callback_runs_once_its_transaction_commits(sessions: sessionmaker[Ses
     with sessions.begin() as session:
         _rename(session, cache, 1, "Lovelace")
         session.flush()
-        inside = get_name(1)  # the old result: the write is not committed yet
+        inside = get_name(1)
     after = get_name(1)
 
     assert (inside, after) == ("Ada", "Lovelace")
@@ -82,7 +82,7 @@ def test_a_rollback_runs_nothing(sessions: sessionmaker[Session]) -> None:
     with sessions() as session:
         _rename(session, cache, 1, "Lovelace")
         session.rollback()
-        session.commit()  # a new transaction, which has no callback
+        session.commit()
     get_name(1)
 
     assert loads == [1]
@@ -96,12 +96,12 @@ def test_a_savepoint_runs_with_its_outermost_commit_or_not_at_all(sessions: sess
 
     with sessions.begin() as session:
         with session.begin_nested():
-            _rename(session, cache, 1, "Lovelace")  # released: run with the commit
+            _rename(session, cache, 1, "Lovelace")
         released = get_name(1)
         savepoint = session.begin_nested()
         _rename(session, cache, 2, "Hopper")
         session.flush()
-        savepoint.rollback()  # rolled back: runs nothing
+        savepoint.rollback()
     names = (get_name(1), get_name(2))
 
     assert (released, names) == ("Ada", ("Lovelace", "Grace"))
@@ -121,7 +121,7 @@ def test_an_error_of_the_backend_after_a_commit_is_logged(
 
     assert "failed after a commit" in caplog.text
     with sessions() as session:
-        assert session.get_one(_User, 1).name == "Lovelace"  # the commit is done
+        assert session.get_one(_User, 1).name == "Lovelace"
 
 
 def test_a_session_in_no_transaction_is_refused(sessions: sessionmaker[Session]) -> None:

@@ -49,7 +49,7 @@ async def test_async_locked_runs_calls_of_one_key_one_at_a_time() -> None:
         order.append(name)
 
     await asyncio.gather(build("a"), build("b"))
-    assert order in (["a", "a", "b", "b"], ["b", "b", "a", "a"])  # one lock for the function
+    assert order in (["a", "a", "b", "b"], ["b", "b", "a", "a"])
 
 
 def test_rate_limited_counts_calls_per_key() -> None:

@@ -10,13 +10,13 @@ way as `tags=`. So writing user 1 drops only the results for user 1.
 === "Sync"
 
     ```python hl_lines="13"
-    --8<-- "caching_functions/invalidates_sync.py:show"
+    --8<-- "caching_functions/invalidates_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="13"
-    --8<-- "caching_functions/invalidates_async.py:show"
+    --8<-- "caching_functions/invalidates_async.py"
     ```
 
 The tags are invalidated even when the call raised. Why? A write that raised may still have
@@ -31,16 +31,14 @@ get the old data until its TTL ends.
 
 === "Sync"
 
-    ```python hl_lines="15 17"
-    --8<-- "shop/data_changes_sync.py:imports"
-    --8<-- "shop/data_changes_sync.py:show"
+    ```python hl_lines="16 18"
+    --8<-- "shop/data_changes_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="15 17"
-    --8<-- "shop/data_changes_async.py:imports"
-    --8<-- "shop/data_changes_async.py:show"
+    ```python hl_lines="16 18"
+    --8<-- "shop/data_changes_async.py"
     ```
 
 `@cache.invalidates` invalidates when the function returns. That fits a function whose

@@ -65,7 +65,7 @@ async def new_process_cache(
 
     def make(**options: object) -> EitherCache:
         backend = connect()
-        if request.param in SERVED:  # the tests share the server: keys of this test alone, the cache sees them bare
+        if request.param in SERVED:
             backend = side.prefixed(backend, key_prefix)
         cache = side.new_cache(backend, **options)
         caches.append(cache)
@@ -90,13 +90,13 @@ async def new_process_locks(
     def make(**options: object) -> EitherLocks:
         backend = connect()
         backends.append(backend)
-        if request.param in SERVED:  # the tests share the server: keys of this test alone
+        if request.param in SERVED:
             backend = side.prefixed(backend, key_prefix)
         return side.new_locks(backend, **options)
 
     yield make
 
-    for backend in backends:  # the locks close nothing: the backend is the test's
+    for backend in backends:
         await close(backend)
 
 
@@ -113,11 +113,11 @@ async def new_process_limiter(
     def make(**options: object) -> EitherLimiter:
         backend = connect()
         backends.append(backend)
-        if request.param in SERVED:  # the tests share the server: keys of this test alone
+        if request.param in SERVED:
             backend = side.prefixed(backend, key_prefix)
         return side.new_limiter(backend, **options)
 
     yield make
 
-    for backend in backends:  # the limiter closes nothing: the backend is the test's
+    for backend in backends:
         await close(backend)

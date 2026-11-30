@@ -1,5 +1,3 @@
-# ruff: noqa: ARG001 - a handler of Starlette takes the request whether it reads it or not
-# --8<-- [start:show]
 import tempfile
 from collections.abc import MutableMapping
 from pathlib import Path
@@ -42,4 +40,3 @@ app = Starlette(
         Route("/login", login, middleware=[Middleware(RateLimitMiddleware, limiter=limiter, limit=logins, key=client)]),
     ],
 )
-# --8<-- [end:show]

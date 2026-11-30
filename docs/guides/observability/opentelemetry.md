@@ -7,14 +7,14 @@ the current span.
 
 === "Sync"
 
-    ```python hl_lines="10 11"
-    --8<-- "observability/opentelemetry_sync.py:show"
+    ```python hl_lines="10-11"
+    --8<-- "observability/opentelemetry_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="10 11"
-    --8<-- "observability/opentelemetry_async.py:show"
+    ```python hl_lines="10-11"
+    --8<-- "observability/opentelemetry_async.py"
     ```
 
 The extra installs only the API, as OpenTelemetry asks libraries to do. Your app sets up the SDK

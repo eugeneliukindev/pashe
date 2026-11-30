@@ -1,6 +1,6 @@
 """What the tests of both sides share: fakes of a clock, a backend and a source, and calls of either side.
 
-Tests import it as tests.harness.helpers, with the stores of tests.harness.stores and the servers of tests.harness.servers.
+Tests import it as tests.harness.helpers, with the stores of tests.harness.stores and the servers of tests.harness.catalog.
 """
 
 from __future__ import annotations
@@ -47,15 +47,16 @@ if TYPE_CHECKING:
     from pashe import AsyncCachedBatchFunction, AsyncCachedFunction, CachedBatchFunction, CachedFunction
     from pashe.codecs import Codec
     from pashe.hooks import Failure, Outcome
+    from tests.harness.containers import Endpoint
 
 
 type EitherCache = Cache | AsyncCache
 type EitherBackend = Backend | AsyncBackend
-type NewCache = Callable[..., EitherCache]  # makes a cache of the side that stands for a process of its own
+type NewCache = Callable[..., EitherCache]
 type EitherLocks = Locks | AsyncLocks
-type NewLocks = Callable[..., EitherLocks]  # makes the locks of the side that stand for a process of their own
+type NewLocks = Callable[..., EitherLocks]
 type EitherLimiter = RateLimiter | AsyncRateLimiter
-type NewLimiter = Callable[..., EitherLimiter]  # makes a rate limiter of the side that stands for a process of its own
+type NewLimiter = Callable[..., EitherLimiter]
 
 # A sync call that waits in the loop, as for a busy file, blocks it for seconds; a busy machine of CI
 # stalls it for a fifth of a second, the default of pyleak, as it opens a file.
@@ -129,13 +130,13 @@ class MemoryBus(InvalidationBus):
                 try:
                     message = reader.get(timeout=0.05)
                 except queue.Empty:
-                    yield []  # quiet: the thread that reads may stop
+                    yield []
                     continue
                 keys, done = message
                 try:
                     yield keys
                 finally:
-                    done.set()  # handled: the reader asked for the next one, or stopped reading
+                    done.set()
         finally:
             self._readers.remove(reader)
             while not reader.empty():
@@ -292,11 +293,13 @@ class Side:
             return AsyncRedisBackend(redis.asyncio.Redis.from_url(url, socket_timeout=1))
         return RedisBackend(Redis.from_url(url, socket_timeout=1))
 
-    def redis_cluster(self, url: str) -> RedisBackend | AsyncRedisBackend:
-        """Return a Redis backend of the side, with a client of its own to the cluster of the node at url."""
+    def redis_cluster(self, endpoint: Endpoint) -> RedisBackend | AsyncRedisBackend:
+        """Return a Redis backend of the side, with a client of its own to the cluster at endpoint."""
         if self.is_async:
-            return AsyncRedisBackend(redis.asyncio.RedisCluster.from_url(url, socket_timeout=1))
-        return RedisBackend(RedisCluster.from_url(url, socket_timeout=1))
+            return AsyncRedisBackend(
+                redis.asyncio.RedisCluster.from_url(endpoint.url, address_remap=endpoint.remap, socket_timeout=1)
+            )
+        return RedisBackend(RedisCluster.from_url(endpoint.url, address_remap=endpoint.remap, socket_timeout=1))
 
     def memcached(self, host: str, port: int) -> MemcachedBackend | AsyncMemcachedBackend:
         """Return a memcached backend of the side, with connections of its own to the server at host and port."""
@@ -359,7 +362,7 @@ async def call[**P, R](
     *args: P.args,
     **kwargs: P.kwargs,
 ) -> R: ...
-@overload  # a method of a cache of either side: the union of a def and an async def of one result
+@overload
 async def call[**P, R](
     function: Callable[P, Awaitable[R]] | Callable[P, R],
     /,
@@ -383,7 +386,7 @@ def open_sockets() -> int:
     for fd in pathlib.Path("/proc/self/fd").iterdir():
         try:
             sockets += str(fd.readlink()).startswith("socket:")
-        except FileNotFoundError:  # the descriptor of the listing itself, closed once it is read
+        except FileNotFoundError:
             continue
     return sockets
 

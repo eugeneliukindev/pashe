@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from redis.asyncio import Redis
 
 from pashe import AsyncCache
@@ -12,4 +11,3 @@ backend = AsyncNearCacheBackend(
     local_ttl=5,  # how long a copy answers before it asks Redis again
 )
 cache = AsyncCache(backend)
-# --8<-- [end:show]

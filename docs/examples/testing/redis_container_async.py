@@ -10,7 +10,7 @@ from pashe.contrib.redis import AsyncRedisBackend
 
 @pytest.fixture(scope="session")
 def redis_url() -> Iterator[str]:
-    with RedisContainer("redis:8-alpine") as container:
+    with RedisContainer("redis:8.10.3-alpine") as container:
         host, port = container.get_container_host_ip(), container.get_exposed_port(6379)
         yield f"redis://{host}:{port}/0"
 

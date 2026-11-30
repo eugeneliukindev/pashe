@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import override
 
 from pashe import AsyncCache
@@ -20,4 +19,3 @@ class Metrics(Hook):
 
 
 cache = AsyncCache(AsyncMemoryBackend(), hooks=[Metrics()])
-# --8<-- [end:show]

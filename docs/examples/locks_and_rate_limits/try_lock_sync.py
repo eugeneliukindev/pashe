@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -16,6 +15,3 @@ lock = locks.try_lock("report", ttl=30)  # the lock if it is free now, else None
 if lock is not None:
     with lock:
         build_report()
-
-
-# --8<-- [end:show]

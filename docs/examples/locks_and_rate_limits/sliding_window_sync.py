@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -15,6 +14,3 @@ same = SlidingWindow.per_minute(100)  # also per_second and per_hour
 
 def main() -> None:
     limiter.count(api, "ip:203.0.113.7")  # RateLimitedError over the limit
-
-
-# --8<-- [end:show]

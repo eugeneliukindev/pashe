@@ -12,15 +12,13 @@ old status. [`when`][pashe.options.Store(when)] stores only the results it retur
 === "Sync"
 
     ```python hl_lines="10"
-    --8<-- "caching_functions/store_when_sync.py:show"
-    --8<-- "caching_functions/store_when_sync.py:calls"
+    --8<-- "caching_functions/store_when_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="10"
-    --8<-- "caching_functions/store_when_async.py:show"
-    --8<-- "caching_functions/store_when_async.py:calls"
+    --8<-- "caching_functions/store_when_async.py"
     ```
 
 ## A load that was fast
@@ -32,13 +30,13 @@ took at least that long.
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "caching_functions/store_slower_than_sync.py:show"
+    --8<-- "caching_functions/store_slower_than_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "caching_functions/store_slower_than_async.py:show"
+    --8<-- "caching_functions/store_slower_than_async.py"
     ```
 
 ## A result too large

@@ -5,15 +5,13 @@
 === "Sync"
 
     ```python
-    --8<-- "backends/cluster_sync.py:imports"
-    --8<-- "backends/cluster_sync.py:calls"
+    --8<-- "backends/cluster_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "backends/cluster_async.py:imports"
-    --8<-- "backends/cluster_async.py:calls"
+    --8<-- "backends/cluster_async.py"
     ```
 
 Pass the same backend a cluster client. You give the client one node, and it finds the others.

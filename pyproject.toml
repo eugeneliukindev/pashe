@@ -14,15 +14,22 @@ keywords = [
     "cache",
     "caching",
     "distributed-lock",
+    "django",
     "fastapi",
+    "memcached",
     "rate-limit",
     "redis",
+    "sqlalchemy",
+    "sqlite",
     "stampede",
     "valkey",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Framework :: AsyncIO",
+    "Framework :: Django",
+    "Framework :: Django :: 5.2",
+    "Framework :: Django :: 6.0",
     "Framework :: FastAPI",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
@@ -58,12 +65,12 @@ msgspec = [  # a floor for each Python: the first release with wheels for it
     "msgspec>=0.22.0,<1; python_version >= '3.15'",
 ]
 opentelemetry = ["opentelemetry-api>=1.30.0,<2"]  # the API only: the application sets up the SDK
-orjson = [  # as msgspec
+orjson = [
     "orjson>=3.11.0,<4; python_version < '3.14'",
     "orjson>=3.12.0,<4; python_version >= '3.14'",
 ]
 prometheus = ["prometheus-client>=0.22.0,<1"]
-pydantic = [  # as msgspec: of pydantic-core, which each pins
+pydantic = [
     "pydantic>=2.11.0,<3; python_version < '3.14'",
     "pydantic>=2.12.0,<3; python_version == '3.14'",
     "pydantic>=2.14.0,<3; python_version >= '3.15'",
@@ -77,9 +84,8 @@ zstd = ["backports.zstd>=1.0.0,<2; python_version < '3.14'"]
 
 [dependency-groups]
 dev = [
-    "aiosqlite>=0.21.0,<1",
-    "django-stubs>=5.2.0,<7",  # the types of the django extra, for mypy and the IDEs
-    "pashe[all]",  # every extra, so tests and mypy see every module
+    "django-stubs>=5.2.0,<7",
+    "pashe[all]",
     "prek>=0.5.11,<0.6",
     "unasyncd[ruff]>=0.10.1,<0.11",
     { include-group = "fmt" },
@@ -89,6 +95,7 @@ dev = [
 ]
 docs = [
     "griffe-inherited-docstrings>=1.1.4,<2",
+    "lychee-bin>=0.24.2,<0.25",
     "mkdocstrings-python>=2.0.11,<3",
     "zensical>=0.1.3,<0.2",
 ]
@@ -103,12 +110,12 @@ lint = [
     "deptry>=0.25.1,<0.26",
     "flake8>=7.5.0,<8",
     "flake8-pyproject>=1.2.4,<2",
+    "griffe>=2.4.1,<3",
     "import-linter>=2.5.2,<2.6",  # 2.6 pins grimp 3.13, which has no wheels for 3.15; 2.7 needs rich 14, unasyncd pins 13.6
     "pydoclint>=0.12.0,<0.13",
     "rumdl>=0.3.6,<0.4",
     "slotscheck>=0.21.0,<0.22",
     "typos>=1.52.2,<2",
-    "vale>=3.28.1.0,<4",
     "wemake-python-styleguide>=1.9.0,<2",
     "zizmor>=1.33.1,<2",
 ]
@@ -117,17 +124,16 @@ test = [
     "covdefaults>=2.3.0,<3",
     "httpx>=0.28.1,<0.29",
     "hypothesis>=6.170.17,<7",
-    "litestar>=2.25.0,<3",  # the tests of RateLimitMiddleware under Litestar
-    "nox==2026.10.20",  # the runner of the environments of lowest and highest, as CI and every machine run it
+    "litestar>=2.25.0,<3",
+    "nox==2026.10.20",
     "opentelemetry-sdk>=1.30.0,<2",  # reads what the opentelemetry extra records; of the floor of the API, which it pins
     "pyleak>=0.2.0,<0.3",
-    "pytest>=9.2.0,<10",
+    "pytest>=9.1.1,<9.2",  # 9.2 silently breaks --dist=loadgroup of xdist 3.8.0: pytest-dev/pytest-xdist#1386
     "pytest-asyncio>=1.5.0,<2",
     "pytest-benchmark>=5.3.1,<6",
     "pytest-cov>=7.1.0,<8",
     "pytest-deadfixtures>=4.0.0,<5",
     "pytest-flakefinder>=1.1.0,<2",
-    "pytest-mock>=3.17.0,<4",
     "pytest-randomly>=5.1.0,<6",
     "pytest-timeout>=2.4.0,<3",
     "pytest-xdist>=3.8.0,<4",
@@ -136,7 +142,6 @@ test = [
 ]
 typing = [
     "mypy>=2.4.1,<3",
-    "pyrefly>=1.5.0,<2",
     "pyright>=1.1.414,<2",
 ]
 
@@ -145,15 +150,15 @@ requires = ["uv-build>=0.13.9,<0.14"]
 build-backend = "uv_build"
 
 [tool.codespell]
-skip = ["*.lock", ".venv", "__pycache__", ".mypy_cache", ".ruff_cache", "site", "coverage"]
+skip = ["*.lock", "site", "coverage"]
 
 [tool.coverage.run]
-plugins = ["covdefaults"]  # branch coverage, the usual exclusions, and the report of what is missed
+plugins = ["covdefaults"]
 source = ["pashe"]
-data_file = "coverage/.coverage"  # everything coverage writes lives in coverage/
+data_file = "coverage/.coverage"
 
 [tool.coverage.report]
-fail_under = 91  # covdefaults asks for 100; the run is at 91.65 and the bar may only go up
+fail_under = 93  # covdefaults asks for 100; the run is at 94.05 and the bar may only go up
 exclude_also = ["@abstractmethod"]
 
 [tool.coverage.html]
@@ -163,14 +168,11 @@ title = "pashe coverage"
 [tool.coverage.xml]
 output = "coverage/coverage.xml"
 
-[tool.deptry]
-known_first_party = ["pashe"]
-
 [tool.deptry.package_module_name_map]
 "backports.zstd" = "backports"
 
 [tool.deptry.per_rule_ignores]
-DEP002 = ["pashe"]  # the all extra names the others through pashe itself
+DEP002 = ["pashe"]
 DEP003 = ["pydantic_core"]  # pydantic pins it to its own version: the pydantic extra brings it
 
 # flake8 runs wemake-python-styleguide and the plugins ruff has no rules for; ruff does the rest.
@@ -182,51 +184,47 @@ max-line-complexity = 21
 allowed-domain-names = ["value", "values", "data", "result", "item", "items"]
 ignore = [
     "WPS615",  # get_many and set_many are operations of a cache, not accessors of a field
-    "WPS111",  # type parameters are single letters by Python convention: T, P, R, K, V
-    "WPS501",  # try/finally is how Python releases what a block holds
-    "WPS410",  # __all__ names the public API of a module, for star imports and dir()
+    "WPS111",
+    "WPS501",
+    "WPS410",
 ]
-max-arguments = 16  # the public API takes its options as keyword arguments, as decorators do
-max-methods = 32
+max-arguments = 8  # the public API takes its options as keyword arguments, as decorators do
+max-methods = 26
 max-imports = 16
 max-module-members = 11  # a module of small functions, such as the math of rate limits
 # A function is as long as one step it takes: split only to fit a count, it makes the reader jump.
 max-local-variables = 9
-max-awaits = 8
+max-awaits = 5
 max-try-body-length = 2
 per-file-ignores = [
     "*/__init__.py: WPS412",
-    "src/pashe/__init__.py: WPS412",  # the root package re-exports what most users import
-    # the facade wires every part of a cache and of each cached function together, each method names the arguments it checks, such as
-    # "ttl", and the defaults of the groups of options, such as Stale(), are frozen, safe to share
-    "src/pashe/_internal/async_/cache/cache.py: WPS201, WPS203, WPS226, WPS404",
+    "src/pashe/__init__.py: WPS412",
+    # the facade wires every part of a cache and of each cached function together, and the defaults of the groups of options, such as Stale(), are frozen, safe to share
+    "src/pashe/_internal/async_/cache/cache.py: WPS201, WPS203, WPS404",
     "src/pashe/_internal/async_/backends/near/backend.py: WPS404",  # AsyncNoOpBus() as the default of bus has no state, safe to share
     # NoOpBreaker() as the default of breaker has no state, safe to share
     "src/pashe/_internal/async_/backends/redis/backend.py: WPS404",
     "src/pashe/_internal/async_/backends/redis/buses.py: WPS404",
     # each turn of a CAS loop reads the token the next write takes: one await after another
     "src/pashe/_internal/async_/backends/memcached/backend.py: WPS404, WPS476",
-    "src/pashe/_internal/async_/cache/function_cache.py: WPS201",  # get-or-load decides with every part a cached call is made of
-    "src/pashe/_internal/async_/limiter.py: WPS201",  # it checks what it is given, counts in both windows, and decorates
-    "src/pashe/_internal/async_/locks/locks.py: WPS201",  # it checks what it is given, warns of one process, takes locks, and decorates
-    # deep bodies: a stream of changes is a reconnect around a session around its read, a follower a
-    # restart around a stream around an item, and a call of memcached a send and the read of each answer
-    "src/pashe/_internal/async_/backends/redis/listeners.py: WPS220, WPS231, WPS232",
-    "src/pashe/_internal/sync/backends/redis/listeners.py: WPS213, WPS220, WPS231, WPS232",
+    "src/pashe/_internal/async_/cache/function_cache.py: WPS201",
+    "src/pashe/_internal/async_/limiter.py: WPS201",
+    "src/pashe/_internal/async_/locks/locks.py: WPS201",
+    # deep bodies: a follower is a restart around a stream around an item, and a call of memcached a send
+    # and the read of each answer
     "src/pashe/_internal/async_/tasks.py: WPS220, WPS231",
     "src/pashe/_internal/sync/threads.py: WPS220, WPS231",
-    "src/pashe/_internal/async_/backends/memcached/connections.py: WPS220, WPS231",
-    "src/pashe/_internal/sync/backends/memcached/connections.py: WPS220, WPS231",
-    "src/pashe/errors.py: WPS202",  # every error of pashe in the one module users import them from
-    "src/pashe/_internal/checks.py: WPS202",  # every check of what users give in one module: one rule, one place
-    "src/pashe/_internal/keys.py: WPS201, WPS202, WPS204",  # every rule of what a key is made of in one module, with an error of its own each
-    "src/pashe/_internal/async_/cache/entries.py: WPS204",  # every method takes a key of the user, parsed alike
-    "src/pashe/options.py: WPS204",  # every option refuses its own wrong values with an error of its own
-    "src/pashe/_internal/sqlite.py: WPS201",  # both sides of one backend, and the SQLite under them
-    "src/pashe/_internal/web/headers.py: WPS202",  # every header of HTTP pashe reads or writes in one module
-    "src/pashe/_internal/json_types.py: WPS232",  # one walk through every kind of type, and one check over it
-    "src/pashe/asgi.py: WPS201, WPS226",  # both middlewares of ASGI and the types of its specification
-    "src/pashe/ratelimit.py: WPS226",  # every window and its helpers name the "calls" they allow  # an ASGI message is a dict keyed by "type", "headers", "status" and "body"
+    "src/pashe/_internal/async_/backends/memcached/connections.py: WPS220",
+    "src/pashe/_internal/sync/backends/memcached/connections.py: WPS231",
+    "src/pashe/errors.py: WPS202",
+    "src/pashe/_internal/checks.py: WPS202",
+    "src/pashe/_internal/keys.py: WPS202, WPS204",
+    "src/pashe/_internal/async_/cache/entries.py: WPS204",
+    "src/pashe/options.py: WPS204",
+    "src/pashe/_internal/sqlite.py: WPS201",
+    "src/pashe/_internal/web/headers.py: WPS202",
+    "src/pashe/_internal/json_types.py: WPS232",
+    "src/pashe/asgi.py: WPS201, WPS226",
 ]
 exclude = [
     ".git",
@@ -239,7 +237,7 @@ exclude = [
 [tool.importlinter]
 root_package = "pashe"
 include_external_packages = true
-exclude_type_checking_imports = true  # an annotation does not run the module it names
+exclude_type_checking_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Integrations over the facades over the engine over the public types"
@@ -247,7 +245,7 @@ type = "layers"
 layers = [
     "pashe.contrib",
     "pashe.asgi | pashe.backends | pashe.buses | pashe.locks | pashe.wsgi",
-    "pashe._internal.sqlite",  # both sides of one backend: the async one runs the sync one in threads
+    "pashe._internal.sqlite",
     # the engine, apart from its checks, which the public types below take too
     "pashe._internal.async_ : pashe._internal.sync : pashe._internal.backoff : pashe._internal.breakers : pashe._internal.cache : pashe._internal.counters : pashe._internal.keys : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.memcached : pashe._internal.redis : pashe._internal.web",
     "pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.ratelimit",
@@ -343,43 +341,21 @@ enable_error_code = [
 module = ["backports.*"]  # backports.zstd installs only before Python 3.14
 ignore_missing_imports = true
 
-[[tool.mypy.overrides]]
-module = ["xdist.*"]  # annotated, though it ships no py.typed
-follow_untyped_imports = true
-
 # Docstrings in Google style must agree with the signatures they document.
 [tool.pydoclint]
 style = "google"
 exclude = '_internal/sync/(?!threads\.py|locks/lock\.py|backends/redis/listeners\.py)'  # generated from async_, checked there; these three are written by hand
-arg-type-hints-in-docstring = false  # the annotations say the types
+arg-type-hints-in-docstring = false
 check-return-types = false
 check-yield-types = false
-skip-checking-short-docstrings = true  # a one-line docstring documents nothing it could get wrong
 skip-checking-raises = true  # Raises lists what a caller sees, raised deeper as often as here
 allow-init-docstring = true  # the Args of a constructor are in __init__
-
-[tool.pyrefly]
-project-includes = ["src", "tests", "benchmarks", "docs/examples", "noxfile.py"]
-search-path = [
-    "src",
-    ".",
-    "docs"
-]  # the root for tests.harness, and docs for the examples, as pytest puts them on the path
-min-severity = "warn"
-preset = "strict"
-
-[tool.pyrefly.errors]
-implicit-any-attribute = false
-implicit-any-empty-container = false
-implicit-any-lambda = false
-unused-ignore = true
 
 # The Python of the environment, while mypy checks the lowest one, 3.12: both ends of the range are seen.
 [tool.pyright]
 venvPath = "."
 venv = ".venv"
 include = ["src", "tests", "benchmarks", "docs/examples", "noxfile.py"]
-extraPaths = ["docs"]  # as pytest puts the examples of the docs on the path
 # The tests in standard mode: mypy checks them strictly, and strict here flags every value of the
 # untyped redis-py and every lambda.
 typeCheckingMode = "standard"
@@ -389,18 +365,22 @@ strict = ["src"]
 # importlib keeps the tests off the path, so they cannot import each other; their helpers are on it
 addopts = [
     "--import-mode=importlib",
+    "-p",
+    "tests.harness.servers",
+    "--dist=loadgroup",
     "-ra",
     "--durations=5",
     "--benchmark-disable"
 ]  # a benchmark runs once as a test; just bench measures
-doctest_optionflags = ["ELLIPSIS"]  # an example shows a digest as "..."
+doctest_optionflags = ["ELLIPSIS"]
 filterwarnings = ["error"]  # a warning is a bug the tests found; tests/conftest.py lets OneProcessWarning by
 markers = [
+    "cluster: takes the Redis Cluster of the run, started in Docker",
     "memcached: takes the memcached of the run, started in Docker",
     "no_leaks: pyleak fails the test on a task it leaves running or a loop it blocks",
-    "redis: takes the Redis server or cluster of the run, started in Docker",
+    "redis: takes the Redis of the run, started in Docker",
 ]
-pythonpath = [".", "docs"]  # the harness of the tests as tests.harness, and the examples of the docs as a package
+pythonpath = [".", "docs"]
 strict = true
 testpaths = ["benchmarks", "tests"]
 asyncio_mode = "auto"
@@ -424,11 +404,10 @@ exclude = ["docs/**/*.md"]
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    "COM812",  # conflicts with the formatter
+    "COM812",
     "CPY001",
-    "D1",  # docstrings only where a user of the API looks: the public classes, functions and modules
+    "D1",
     "E501",
-    "TRY003",
 ]
 external = ["WPS"]
 future-annotations = true
@@ -443,17 +422,11 @@ typing-extensions = false
 # the sync side is made of the async one, which has no yield from: a loop that yields stays
 "src/pashe/_internal/sync/backends/near/bus.py" = ["UP028"]
 # The helpers of tests drive both sides of one call, so they take and return Any.
-"tests/**" = ["ANN401", "D", "INP001", "PLR0917", "PLR2004", "S101", "S105", "S106"]
+"tests/**" = ["ANN401", "PLR0917", "PLR2004", "S101", "S105", "S106"]
 # The benchmarks, which run once as tests: they check what they measured.
-"benchmarks/**" = ["D", "PLR0917", "S101", "S106"]
-# The tests of the examples of the docs, as the tests of pashe.
-"docs/examples/**/test_*.py" = ["ANN401", "D", "PLR2004", "S101", "S105"]
-# The examples of the testing guide are tests of yours.
-"docs/examples/testing/*.py" = ["S101"]
-"docs/examples/codecs/*.py" = ["S101"]  # main checks what each codec gives back, past the part a page shows
-# An example imports as a reader would write it, with no TYPE_CHECKING block.
-"docs/examples/**/*.py" = ["TC001", "TC002", "TC003"]
-# Types the options take, as pydantic.types; imports inside pashe are absolute, so it shadows nothing.
+"benchmarks/**" = ["PLR0917", "S101", "S106"]
+# A page shows the whole file, as a reader would write it: no TYPE_CHECKING block, no noqa.
+"docs/examples/**/*.py" = ["ARG001", "F841", "PLR2004", "RET504", "S101", "S106", "S608", "TC002", "TC003"]
 
 [tool.ruff.lint.flake8-bugbear]
 # The groups of options are frozen: one made as a default is safe to share.
@@ -472,10 +445,9 @@ extend-immutable-calls = [
 ]
 
 [tool.ruff.lint.flake8-tidy-imports]
-ban-relative-imports = "all"  # a full import says which side a module is of
+ban-relative-imports = "all"
 
 [tool.ruff.lint.isort]
-known-first-party = ["pashe"]
 # The examples of the docs import what their page leaves out from each other: last, under the
 # imports a page shows.
 section-order = ["future", "standard-library", "third-party", "first-party", "local-folder", "docs-examples"]
@@ -486,12 +458,11 @@ convention = "google"
 
 # The public API takes its options as keyword arguments, as decorators do.
 [tool.ruff.lint.pylint]
-max-args = 16
+max-args = 8
 max-positional-args = 3
-max-public-methods = 32
 
 [tool.rumdl]
-flavor = "mkdocs"  # tabs, admonitions and snippets of the docs are not indented code
+flavor = "mkdocs"
 line-length = 120  # as ruff: prose wraps before it
 # the anchors of the reference are made by mkdocstrings at build time, which rumdl does not see;
 # the strict build checks the links
@@ -499,20 +470,18 @@ disable = ["MD051"]
 
 [tool.rumdl.per-file-ignores]
 "README.md" = ["MD033", "MD041"]  # a centered head of HTML, as GitHub renders it
-"docs/index.md" = ["MD025", "MD057"]  # the hero has the title; llms.txt is made at build time
+"docs/index.md" = ["MD025", "MD057"]
 "docs/reference/**" = ["MD066"]  # a filter such as "!^_[^_]" of mkdocstrings reads as a footnote
 
 [tool.rumdl.MD013]
-tables = false  # a row is one line, however long
-code-blocks = false  # a console line is as long as it is
+tables = false
+code-blocks = false
 
 [tool.rumdl.MD033]
 allowed-elements = [
-    "a",
     "b",
     "br",
     "div",
-    "img",
     "p",
     "span"
 ]  # the head of the README, the cards of the home page, the marks of the benchmarks
@@ -529,15 +498,15 @@ indent-width = 4
 line-width = 120
 
 [tool.typos.files]
-extend-exclude = [".venv", "*.lock", "__pycache__"]
+extend-exclude = ["*.lock"]
 
 # The sync side is generated from the async one: run unasyncd after changing pashe._internal.async_.
 # Every import is absolute: a name of the async side is renamed below, bare and by its full name.
 [tool.unasyncd]
 cache = false  # regeneration takes a moment; a cache of it went stale when a generated file was edited
 add_editors_note = true
-transform_docstrings = true  # an example of the async side reads as the sync one in the generated code
-ruff_fix = true  # drops the imports of the async side that the renames left behind
+transform_docstrings = true
+ruff_fix = true
 ruff_format = true
 
 # Every module of the async side but those written by hand for each side, tasks.py (threads.py on the
@@ -681,4 +650,4 @@ AsyncCache = "Cache"
 "redis.asyncio.cluster.RedisCluster" = "redis.cluster.RedisCluster"
 
 [tool.uv]
-add-bounds = "major"  # uv add writes an upper bound, the next major version
+add-bounds = "major"

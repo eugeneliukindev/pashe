@@ -11,7 +11,7 @@ import django
 import pytest
 from django.conf import settings
 
-if not settings.configured:  # one Django per process of the tests
+if not settings.configured:
     settings.configure(
         INSTALLED_APPS=["tests.contrib.django_app"],
         DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
@@ -117,7 +117,7 @@ def test_add_takes_the_key_of_a_cleared_value(clock: Clock) -> None:
 
 
 def test_of_two_processes_that_add_one_key_one_stores() -> None:
-    backend = MemoryBackend()  # what the processes share, as Redis
+    backend = MemoryBackend()
     first, second = (PasheCache("", {"OPTIONS": {"CACHE": Cache(backend)}}) for _ in range(2))
 
     added = [first.add("job", "first"), second.add("job", "second")]
@@ -172,7 +172,7 @@ def test_the_cache_goes_by_its_dotted_path() -> None:
 
     cache.set("rates", Decimal("1.08"))
 
-    assert cache.get("rates") == Decimal("1.08")  # the pickle of the cache keeps a Decimal
+    assert cache.get("rates") == Decimal("1.08")
 
 
 @pytest.mark.parametrize(
@@ -216,7 +216,7 @@ def test_a_write_invalidates_its_tags_once_its_transaction_commits() -> None:
 
     with transaction.atomic():
         rename(product.pk, "Teapot")
-        inside = get_name(product.pk)  # the old result: the write is not committed yet
+        inside = get_name(product.pk)
     after = get_name(product.pk)
 
     assert (inside, after) == ("Kettle", "Teapot")
@@ -230,7 +230,7 @@ def test_a_rolled_back_savepoint_invalidates_nothing() -> None:
     product = Product.objects.create(name="Kettle")
     get_name(product.pk)
 
-    with transaction.atomic(), contextlib.suppress(RuntimeError), transaction.atomic():  # a savepoint, rolled back
+    with transaction.atomic(), contextlib.suppress(RuntimeError), transaction.atomic():
         rename(product.pk, "Teapot")
         raise RuntimeError
     get_name(product.pk)

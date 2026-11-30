@@ -40,7 +40,7 @@ class UserDict(TypedDict):
 
 _SECRET = "a secret of 16+ bytes"
 _TYPED = [MsgspecJsonCodec(), MsgspecMsgpackCodec(), PydanticCodec(), PickleCodec(secret=_SECRET)]
-_DATA = [*json_codecs(), *_TYPED[:3]]  # codecs that store data, not objects
+_DATA = [*json_codecs(), *_TYPED[:3]]
 _ALL = [*json_codecs(), *_TYPED]
 
 
@@ -206,8 +206,9 @@ def test_missing_extra_says_how_to_install_it(
     dependency: str,
     extra: str,
 ) -> None:
-    monkeypatch.setitem(sys.modules, dependency, None)  # None makes the import fail
-    monkeypatch.delitem(sys.modules, module, raising=False)  # imported only if another test did
+    # None makes the import fail
+    monkeypatch.setitem(sys.modules, dependency, None)
+    monkeypatch.delitem(sys.modules, module, raising=False)
     with pytest.raises(MissingExtraError, match=rf'pip install "pashe\[{extra}\]"') as raised:
         importlib.import_module(module)
     assert (raised.value.extra, raised.value.name) == (extra, dependency)

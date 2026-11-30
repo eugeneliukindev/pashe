@@ -145,9 +145,7 @@ async def test_a_negative_ttl_from_the_result_is_not_stored_and_reported(new_pro
 
 async def test_a_result_too_large_for_the_backend_answers_and_is_reported(side: Side) -> None:
     failures: list[Failure] = []
-    cache = side.new_cache(
-        side.memory(max_bytes=110), hooks=[RecordingHook(failures=failures)]
-    )  # over a tag counter, under any entry
+    cache = side.new_cache(side.memory(max_bytes=110), hooks=[RecordingHook(failures=failures)])
     get_user = cached_function(cache, Source(), ttl=60)
 
     assert await call(get_user, 1) == {"id": 1, "version": 1}
@@ -271,7 +269,7 @@ async def test_delete_all_removes_the_entries_and_keeps_the_keys_of_the_cache(si
 
     assert removed == 2
     assert await call(backend.get, "shop:user:1") is None
-    assert await call(backend.get, "shop:__tag:__all") is not None  # a key of the cache's own stays
+    assert await call(backend.get, "shop:__tag:__all") is not None
 
 
 async def test_delete_all_starting_with_removes_those_entries_alone(side: Side) -> None:
@@ -351,7 +349,7 @@ async def test_a_soft_invalidation_answers_stale_while_one_reload_runs(new_proce
 
     await call(cache.invalidate_tags, "users", invalidation=Invalidation.SOFT)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
     stale = await call(get_user, 1)
-    await close(cache)  # waits for the reload in the background
+    await close(cache)
 
     assert stale["version"] == 1
     assert source.calls == 2
@@ -396,7 +394,7 @@ async def test_a_tag_template_names_a_tag_per_call(new_process_cache: NewCache) 
     await call(get_user, 1)
     await call(get_user, 2)
 
-    assert source.calls == 3  # user 1 again, user 2 still cached
+    assert source.calls == 3
 
 
 async def test_every_invalidation_of_a_tag_takes_effect(new_process_cache: NewCache) -> None:
@@ -462,7 +460,7 @@ async def test_invalidates_drops_the_results_of_its_tags_after_a_write(side: Sid
     await call(get_user, 1)
     await call(get_user, 2)
 
-    assert source.calls == 3  # user 1 again, user 2 still cached
+    assert source.calls == 3
 
 
 async def test_invalidates_drops_them_after_a_write_that_raised_too(side: Side, new_process_cache: NewCache) -> None:
@@ -636,7 +634,8 @@ async def test_stale_while_revalidate_answers_at_once_and_reloads(new_process_ca
 
     stale = await call(get_user, 1)
     await close(cache)
-    later = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])  # a closed backend takes no calls
+    # a closed backend takes no calls
+    later = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])
     fresh = await call(cached_function(later, source, **options), 1)
 
     assert stale == {"id": 1, "version": 1}
@@ -653,7 +652,7 @@ async def test_a_reload_in_the_background_slower_than_its_window_still_stores(
 
     async def load_version() -> int:
         if version > 1:
-            await asyncio.sleep(0.2)  # longer than the window
+            await asyncio.sleep(0.2)
         return version
 
     cache = new_process_cache(clock=clock)
@@ -666,7 +665,8 @@ async def test_a_reload_in_the_background_slower_than_its_window_still_stores(
 
     stale = await get_version()
     await cache.aclose()
-    later = new_process_cache(clock=clock)  # a closed backend takes no calls
+    # a closed backend takes no calls
+    later = new_process_cache(clock=clock)
     assert isinstance(later, AsyncCache)
     fresh = await later(ttl=60, stale=Stale(while_revalidate=0.05))(load_version)()
 
@@ -674,7 +674,8 @@ async def test_a_reload_in_the_background_slower_than_its_window_still_stores(
 
 
 @pytest.mark.no_leaks(threads=False, blocking_threshold=LOOP_BLOCK_SECONDS)
-@pytest.mark.parametrize("side", ["async"], indirect=True)  # a thread cannot be cancelled: the sync side runs it out
+# a thread cannot be cancelled: the sync side runs it out
+@pytest.mark.parametrize("side", ["async"], indirect=True)
 async def test_a_reload_in_the_background_longer_than_reload_for_is_cancelled_and_reported(
     new_process_cache: NewCache, clock: Clock
 ) -> None:
@@ -683,7 +684,7 @@ async def test_a_reload_in_the_background_longer_than_reload_for_is_cancelled_an
 
     async def load_version() -> int:
         if version > 1:
-            await asyncio.sleep(1)  # past revalidate_for
+            await asyncio.sleep(1)
         return version
 
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(failures=failures)])
@@ -693,8 +694,8 @@ async def test_a_reload_in_the_background_longer_than_reload_for_is_cancelled_an
     clock.now += 60.01
     version = 2
 
-    assert await get_version() == 1  # stale, while the reload starts in the background
-    await cache.aclose()  # waits for the reload, which revalidate_for cut short
+    assert await get_version() == 1
+    await cache.aclose()
 
     assert [(failure.operation, type(failure.error)) for failure in failures] == [
         (Operation.REVALIDATION, TimeoutError)
@@ -715,7 +716,7 @@ async def test_stale_if_error_answers_a_failing_function(new_process_cache: NewC
 
     assert user == {"id": 1, "version": 1}
     assert results(outcomes)[-1] is CacheStatus.STALE_IF_ERROR
-    assert isinstance(failures[-1].error, RuntimeError)  # as the function raised it, for the hooks
+    assert isinstance(failures[-1].error, RuntimeError)
 
 
 async def test_stale_if_error_lets_other_errors_through(new_process_cache: NewCache, clock: Clock) -> None:
@@ -741,7 +742,7 @@ async def test_stale_if_error_takes_a_timedelta(clock: Clock) -> None:
 
     user = await get_user(1)
 
-    assert user == {"id": 1, "version": 1}  # within the window of Stale.if_error
+    assert user == {"id": 1, "version": 1}
 
 
 async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: Clock) -> None:
@@ -800,7 +801,8 @@ async def test_revalidate_early_reloads_a_fresh_result_in_its_last_seconds(
     clock.now += 15
     due = await call(get_user, 1)
     await close(cache)
-    later = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])  # a closed backend takes no calls
+    # a closed backend takes no calls
+    later = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])
     reloaded = await call(cached_function(later, source, **options), 1)
 
     assert (early["version"], due["version"], reloaded["version"]) == (1, 1, 2)
@@ -814,10 +816,11 @@ async def test_xfetch_reloads_a_fresh_result_as_its_paper_says(side: Side, beta:
     source = Source()
     stampede = Stampede(revalidate_early=XFetch(beta=beta) if beta else 0)
     get_user = cached_function(cache, source, ttl=60, stampede=stampede)
-    await call(get_user, 1)  # a load of a few microseconds: a beta this large reloads at once
+    # a load of a few microseconds: a beta this large reloads at once
+    await call(get_user, 1)
 
     user = await call(get_user, 1)
-    await close(cache)  # waits for the reload in the background
+    await close(cache)
 
     assert user["version"] == 1
     assert source.calls == 1 + reloads
@@ -888,14 +891,14 @@ async def test_a_timeout_counts_the_wait_for_a_place_too() -> None:
         await release.wait()
         return user_id
 
-    holder = asyncio.create_task(get_user(1))  # holds the one place until released
+    holder = asyncio.create_task(get_user(1))
     await asyncio.sleep(0)
     with pytest.raises(LoadTimeoutError):
-        await get_user(2)  # waits for the place past the timeout
+        await get_user(2)
 
     release.set()
     with pytest.raises(LoadTimeoutError):
-        await holder  # its own load ran past the timeout too
+        await holder
     await cache.aclose()
 
 
@@ -1022,9 +1025,9 @@ async def test_a_waiter_loads_when_the_caller_it_waited_for_is_cancelled(new_pro
         return loads
 
     first = asyncio.create_task(get_user(1))
-    await loading.wait()  # it leads the shared load, past the read of the store
+    await loading.wait()
     waiter = asyncio.create_task(get_user(1))
-    await asyncio.sleep(0)  # the waiter joins the shared load
+    await asyncio.sleep(0)
 
     first.cancel()
     loaded = await waiter
@@ -1071,7 +1074,7 @@ async def test_a_call_after_an_invalidation_shares_no_load_started_before_it(new
         return read
 
     before = asyncio.create_task(get_version())
-    await loading.wait()  # it read version 1
+    await loading.wait()
     version = 2
     await cache.invalidate_tags("users")
     after = await get_version()
@@ -1095,7 +1098,7 @@ async def test_a_load_that_started_before_invalidate_is_neither_shared_nor_store
         return read
 
     before = asyncio.create_task(get_version(1))
-    await loading.wait()  # it read version 1
+    await loading.wait()
     version = 2
     await get_version.delete(1)
     after = await get_version(1)
@@ -1158,7 +1161,7 @@ async def test_jitter_spreads_when_results_expire(new_process_cache: NewCache, c
     for user_id in range(20):
         await get_user(user_id)
 
-    clock.now += 100  # past the TTL without the jitter: some of them are fresh still
+    clock.now += 100
     for user_id in range(20):
         await get_user(user_id)
 
@@ -1238,10 +1241,10 @@ async def test_an_entry_of_the_fallback_past_its_windows_is_a_miss(side: Side, c
     backend = side.failing_memory()
     cache = side.new_cache(backend, fallback=Fallback(side.memory(), ttl=600), clock=clock)
     source = Source()
-    get_user = cached_function(cache, source, ttl=0, stale=Stale(if_error=30))  # kept for the ttl of the fallback
+    get_user = cached_function(cache, source, ttl=0, stale=Stale(if_error=30))
     backend.down = True
     await call(get_user, 1)
-    clock.now += 31  # past the window of if_error, within the ttl of the fallback
+    clock.now += 31
 
     await call(get_user, 1)
 
@@ -1305,11 +1308,11 @@ def test_the_fallback_answers_a_tagged_result_whose_write_failed() -> None:
     cache = Cache(backend, hooks=[RecordingHook(outcomes=outcomes)], fallback=Fallback(MemoryBackend()))
     source = Source()
     get_user = cached_function(cache, source, ttl=60, tags=["users"])
-    get_user(1)  # the tag is known to the backend from now on
+    get_user(1)
     get_user.delete(1)
     backend.writes_broken = True
 
-    get_user(1)  # loads, and keeps the result in the fallback
+    get_user(1)
     backend.down = True
     user = get_user(1)
 
@@ -1336,7 +1339,7 @@ async def test_store_when_skips_the_results_it_refuses(new_process_cache: NewCac
 async def test_store_max_bytes_skips_a_larger_result(side: Side, max_bytes: int, loads: int) -> None:
     cache = side.new_cache(side.memory())
     source = Source()
-    get_user = cached_function(cache, source, ttl=60, store=Store(max_bytes=max_bytes))  # {"id":1,"version":1}
+    get_user = cached_function(cache, source, ttl=60, store=Store(max_bytes=max_bytes))
 
     await call(get_user, 1)
     await call(get_user, 1)
@@ -1371,7 +1374,8 @@ class _Before:
 @dataclass
 class _After:
     name: str
-    email: str = ""  # old entries decode as this type too: only the shape makes them misses
+    # old entries decode as this type too: only the shape makes them misses
+    email: str = ""
 
 
 async def test_a_changed_value_type_makes_old_entries_misses(side: Side) -> None:
@@ -1393,7 +1397,7 @@ async def test_a_changed_value_type_makes_old_entries_misses(side: Side) -> None
         await call(cache(ttl=60, key="user")(function))
         await close(cache)
 
-    assert loads == ["before", "after"]  # the old entry did not decode as the new type
+    assert loads == ["before", "after"]
 
 
 async def test_a_function_without_a_return_annotation_is_cached(side: Side, new_process_cache: NewCache) -> None:
@@ -1409,7 +1413,7 @@ async def test_a_function_without_a_return_annotation_is_cached(side: Side, new_
 
     users = [await call(cached, 1), await call(cached, 1)]
 
-    assert users == [{"id": 1}] * 2  # a hit as the codec reads it back on its own
+    assert users == [{"id": 1}] * 2
     assert calls == 1
 
 
@@ -1541,7 +1545,7 @@ async def test_no_cache_loads_and_stores_what_it_loaded_for_the_calls_after_it(n
     after = await call(get_user, 1)
 
     assert reloaded == after == {"id": 1, "version": 2}
-    assert source.calls == 2  # the call after the block is answered from what the block stored
+    assert source.calls == 2
 
 
 async def test_get_finds_nothing_in_no_cache(new_process_cache: NewCache) -> None:
@@ -1651,7 +1655,7 @@ async def test_a_batch_answers_stale_results_when_its_load_fails(new_process_cac
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(failures=failures)])
     get_items = batch_function(cache, asked, stale=Stale(if_error=600), errors=errors)
     await call(get_items, [1, 2])
-    clock.now += 61  # past the ttl, within if_error
+    clock.now += 61
     errors.append(ConnectionError("the source is down"))
 
     items = await call(get_items, [1, 2])
@@ -1717,7 +1721,7 @@ def test_a_return_type_json_reads_back_as_another_is_refused_at_the_decorator(
     new_process_cache: NewCache,
     codec: Codec,
 ) -> None:
-    cache = new_process_cache(codec=codec, compressor=GzipCompressor())  # the compressor passes the check on
+    cache = new_process_cache(codec=codec, compressor=GzipCompressor())
 
     def get_plan(plan_id: int) -> _Plan:
         return _Plan(plan_id)
@@ -1838,7 +1842,8 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
     backend, source = MemoryBackend(), Source()
     cache = Cache(backend)
     get_user = cached_function(cache, source, ttl=60, key="user")
-    backend.set("user", b"\x02" + b"\x00" * 19 + b'{"id": 1}')  # as pashe wrote it before the payload had a flag
+    # as pashe wrote it before the payload had a flag
+    backend.set("user", b"\x02" + b"\x00" * 19 + b'{"id": 1}')
 
     get_user(1)
 
@@ -1905,7 +1910,7 @@ def test_locks_and_a_rate_limiter_over_a_shared_backend_are_taken_as_they_are(tm
     backend = SQLiteBackend(tmp_path / "cache.db")
 
     with warnings.catch_warnings():
-        warnings.simplefilter("error")  # any warning fails the test
+        warnings.simplefilter("error")
         Locks(backend)
         RateLimiter(backend)
 
@@ -1913,7 +1918,7 @@ def test_locks_and_a_rate_limiter_over_a_shared_backend_are_taken_as_they_are(tm
 
 
 def test_a_lock_across_processes_over_sqlite_in_memory_warns() -> None:
-    cache = Cache(SQLiteBackend(":memory:"))  # a database of this connection alone
+    cache = Cache(SQLiteBackend(":memory:"))
 
     with pytest.warns(OneProcessWarning, match="the backend lives in this process"):
         cache(ttl=60, stampede=Stampede(lock_for=5))
@@ -1932,7 +1937,7 @@ def test_a_lock_across_processes_over_a_shared_backend_is_taken_as_it_is(tmp_pat
     cache = Cache(SQLiteBackend(tmp_path / "cache.db"))
 
     with warnings.catch_warnings():
-        warnings.simplefilter("error")  # any warning fails the test
+        warnings.simplefilter("error")
         cache(ttl=60, stampede=Stampede(lock_for=5))
 
     cache.close()
@@ -1989,7 +1994,7 @@ def test_a_function_of_the_other_side_is_refused() -> None:
         return user_id
 
     with pytest.raises(TypeError, match="AsyncCache"):
-        Cache(MemoryBackend())(ttl=60)(aget_user)  # mypy cannot tell: a coroutine function is a callable
+        Cache(MemoryBackend())(ttl=60)(aget_user)
     with pytest.raises(TypeError, match="Cache"):
         AsyncCache(AsyncMemoryBackend())(ttl=60)(get_user)  # type: ignore[arg-type]
 

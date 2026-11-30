@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import AsyncCache
@@ -17,6 +16,5 @@ async def get_report(report_id: int) -> Report:
     return Report(id=report_id)  # the heavy query of yours
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await get_report(1)

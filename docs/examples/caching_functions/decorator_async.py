@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 from typing import TypedDict
 
@@ -20,6 +19,3 @@ class User(TypedDict):
 )
 async def get_user(user_id: int) -> User:  # a stored value decodes as User
     return User(id=user_id)  # your query to the database
-
-
-# --8<-- [end:show]

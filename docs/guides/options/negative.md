@@ -8,13 +8,13 @@ found" instead. List the errors that mean "there's no such data" in
 === "Sync"
 
     ```python hl_lines="21"
-    --8<-- "staleness/not_found_sync.py:show"
+    --8<-- "staleness/not_found_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="21"
-    --8<-- "staleness/not_found_async.py:show"
+    --8<-- "staleness/not_found_async.py"
     ```
 
 ```mermaid

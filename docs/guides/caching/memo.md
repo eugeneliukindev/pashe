@@ -8,14 +8,14 @@ Wrap the request in [`pashe.memo()`][pashe.memo]:
 
 === "Sync"
 
-    ```python hl_lines="25 26 27"
-    --8<-- "caching_functions/memo_sync.py:show"
+    ```python hl_lines="25-27"
+    --8<-- "caching_functions/memo_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="25 26 27"
-    --8<-- "caching_functions/memo_async.py:show"
+    ```python hl_lines="25-27"
+    --8<-- "caching_functions/memo_async.py"
     ```
 
 The first call of a key reads the backend. The other calls of that key in the block take its

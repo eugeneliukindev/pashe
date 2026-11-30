@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -16,6 +15,5 @@ def search(user_id: int, query: str, *, exact: bool) -> list[str]:
     return [query]  # the search of yours
 
 
-# --8<-- [end:show]
 def main() -> None:
     search(1, "kettle", exact=True)

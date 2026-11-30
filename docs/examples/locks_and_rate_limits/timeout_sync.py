@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -22,6 +21,5 @@ def nightly_report() -> bool:
     return True
 
 
-# --8<-- [end:show]
 def main() -> None:
     nightly_report()

@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from redis.asyncio import Redis
 
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
@@ -10,4 +9,3 @@ backend = AsyncNearCacheBackend(
     AsyncRedisBackend(client),
     bus=AsyncRedisPubSubBus(client, channel="pashe:invalidation"),  # the default channel
 )
-# --8<-- [end:show]

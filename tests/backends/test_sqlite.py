@@ -68,7 +68,8 @@ def test_get_many_reads_more_keys_than_one_statement_takes(tmp_path: Path) -> No
 
 def test_counters_hold_across_processes(tmp_path: Path) -> None:
     path = tmp_path / "cache.db"
-    SQLiteBackend(path).close()  # the table exists before the processes race to make it
+    # the table exists before the processes race to make it
+    SQLiteBackend(path).close()
     count = _COUNT.format(path=str(path), increments=_INCREMENTS)
 
     processes = [subprocess.Popen([sys.executable, "-c", count]) for _ in range(_PROCESSES)]  # noqa: S603 - this Python
@@ -99,8 +100,8 @@ async def test_an_async_call_waits_for_a_busy_file_in_a_thread_not_in_the_loop(t
     path = tmp_path / "cache.db"
     backend = AsyncSQLiteBackend(path)
     writer = sqlite3.connect(path, isolation_level=None)
-    writer.execute("BEGIN IMMEDIATE")  # another process holds the write lock
-    asyncio.get_running_loop().call_later(0.3, writer.commit)  # which the loop can run only if it is free
+    writer.execute("BEGIN IMMEDIATE")
+    asyncio.get_running_loop().call_later(0.3, writer.commit)
 
     await backend.set("k", b"v")
 

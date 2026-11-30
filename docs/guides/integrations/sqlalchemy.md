@@ -14,13 +14,13 @@ a write, and two routes.
 === "Sync"
 
     ```python hl_lines="30 45"
-    --8<-- "integrations/sqlalchemy_sync.py:show"
+    --8<-- "integrations/sqlalchemy_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="31 46"
-    --8<-- "integrations/sqlalchemy_async.py:show"
+    --8<-- "integrations/sqlalchemy_async.py"
     ```
 
 `get_session` commits after the route, so `rename` can't invalidate when it returns: the change

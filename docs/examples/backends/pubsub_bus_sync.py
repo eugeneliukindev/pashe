@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from redis import Redis
 
 from pashe.backends import MemoryBackend, NearCacheBackend
@@ -10,4 +9,3 @@ backend = NearCacheBackend(
     RedisBackend(client),
     bus=RedisPubSubBus(client, channel="pashe:invalidation"),  # the default channel
 )
-# --8<-- [end:show]

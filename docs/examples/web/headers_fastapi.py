@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from fastapi import FastAPI
 
 from pashe import AsyncCache
@@ -19,6 +18,3 @@ async def get_product(product_id: int) -> dict[str, object]:
 @app.get("/products/{product_id}")
 async def product(product_id: int) -> dict[str, object]:
     return await get_product(product_id)
-
-
-# --8<-- [end:show]

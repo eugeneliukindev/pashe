@@ -5,7 +5,7 @@ keeps the response for its TTL, even after the data changed. Let's make the CDN 
 purge it by the same tags the cache invalidates.
 
 ```python hl_lines="4 11 14"
---8<-- "web/cdn_fastapi.py:show"
+--8<-- "web/cdn_fastapi.py"
 ```
 
 A response then looks like this:

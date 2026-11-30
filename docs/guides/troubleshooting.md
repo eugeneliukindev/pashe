@@ -25,15 +25,11 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     pashe checks a template when you decorate the function: every field has to name one of the
     function's parameters. Fix the name, for example to `{user_id}`.
 
-<!-- vale Pashe.Contractions = NO -->
-
 ??? question "TypeError: get_user is not async: cache it with Cache"
 
     `AsyncCache` caches `async def` functions, and `Cache` caches `def` ones. If you decorate a
     function of the other side, the decorator refuses it. Why so early? Awaiting a sync result, or
     calling an async one without awaiting it, would fail later and less clearly.
-
-<!-- vale Pashe.Contractions = YES -->
 
 ??? question "InvalidOptionsError: JsonCodec reads User back as another type"
 
@@ -42,14 +38,10 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     that rebuilds types from the return annotation: `MsgspecJsonCodec`, `MsgspecMsgpackCodec` or
     `PydanticCodec`. See [Recommended setup](setup/recommended.md).
 
-<!-- vale Pashe.Contractions = NO -->
-
 ??? question "InvalidOptionsError: get_user is annotated with User, which is not defined yet"
 
     The cache reads a function's annotations when it decorates it, so it knows which type to
     rebuild. Define or import the class above the function, and not only under `TYPE_CHECKING`.
-
-<!-- vale Pashe.Contractions = YES -->
 
 ??? question "After a deploy that changed a type, old entries are misses"
 
@@ -103,8 +95,6 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     a stale result answers instead. A timeout far over your source's usual time means it hangs:
     see [A load that hangs](options/load.md#a-load-that-hangs).
 
-<!-- vale Pashe.Contractions = NO -->
-
 ??? question "InvalidOptionsError: Load.timeout is 2: a def load cannot be stopped in its thread"
 
     Only `AsyncCache` takes `Load(timeout=...)`: Python can't stop a thread from outside it. On
@@ -114,8 +104,6 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
 
     `delete_all` scans the keys of the backend, and memcached can't list them, nor can a near
     cache. Use `cache.invalidate_all()`: the entries are misses at once, and go with their TTL.
-
-<!-- vale Pashe.Contractions = YES -->
 
 ??? question "InvalidOptionsError: tag '__all' starts with '__', which the tags of pashe itself start with"
 

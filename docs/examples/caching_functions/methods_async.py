@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 
@@ -19,4 +18,4 @@ async def main() -> None:
     await get_user.refresh(1)  # load and store whatever is stored; an error of the function leaves it alone
     await get_user.set(user, 1)  # store user as the result of get_user(1)
     await get_user.delete(1)  # drop the stored result; True if there was one
-    # --8<-- [end:show]
+    assert await get_user.get(1) is None

@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import AsyncCache
@@ -22,7 +21,6 @@ async def after_the_prices_changed() -> None:
     await cache.invalidate_tags("catalog", invalidation=Invalidation.SOFT)  # stale, not misses
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await get_product(1)
     await after_the_prices_changed()

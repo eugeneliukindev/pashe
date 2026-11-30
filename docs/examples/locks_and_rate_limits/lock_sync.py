@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from pathlib import Path
 
@@ -14,6 +13,3 @@ def build_report() -> None: ...  # the work of yours that one process at a time 
 
 with locks.lock("report", ttl=30):
     build_report()
-
-
-# --8<-- [end:show]

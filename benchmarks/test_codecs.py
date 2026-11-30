@@ -23,7 +23,8 @@ _CODECS: dict[str, tuple[Codec, bool]] = {
     "PydanticCodec": (PydanticCodec(), True),
     "PickleCodec": (PickleCodec(secret="a secret of sixteen bytes or more"), True),
 }
-if importlib.util.find_spec("orjson") is not None:  # orjson has no build for a Python without the GIL
+# orjson has no build for a Python without the GIL
+if importlib.util.find_spec("orjson") is not None:
     from pashe.contrib.orjson import OrjsonCodec
 
     _CODECS["OrjsonCodec"] = (OrjsonCodec(), False)

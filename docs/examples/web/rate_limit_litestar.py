@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from collections.abc import MutableMapping
 from pathlib import Path
@@ -36,4 +35,3 @@ async def login() -> str:
 
 
 app = Litestar(route_handlers=[catalog, login])
-# --8<-- [end:show]

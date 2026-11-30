@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import asyncio
 from typing import TypedDict
 
@@ -20,6 +19,5 @@ async def get_quote(symbol: str) -> Quote:
     return Quote(symbol=symbol, price_cents=19_000)
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await get_quote("AAPL")

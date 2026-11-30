@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from redis import Redis
 
 from pashe import Cache
@@ -13,4 +12,3 @@ client = Redis.from_url(
 )
 breaker = CircuitBreaker(failure_threshold=5, open_for=10)  # 5 failures in a row: skip Redis for 10 s
 cache = Cache(RedisBackend(client, breaker=breaker), fallback=Fallback(MemoryBackend()))
-# --8<-- [end:show]

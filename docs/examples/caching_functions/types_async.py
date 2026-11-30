@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import AsyncCache
@@ -17,10 +16,7 @@ async def get_user(user_id: int) -> User:  # the annotation is what a stored res
     return User(id=user_id, name="Ann")
 
 
-# --8<-- [end:show]
 async def main() -> None:
-    # --8<-- [start:calls]
     user = await get_user(1)  # {'id': 1, 'name': 'Ann'}: a type checker sees a User
     cached = await get_user(1)  # decoded from the backend as a User: the same dict
-    # --8<-- [end:calls]
-    del user, cached
+    assert cached == user

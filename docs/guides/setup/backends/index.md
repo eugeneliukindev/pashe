@@ -20,10 +20,16 @@ locks and rate limits, under `prefix + "__"`.
 | Server | Supported | Notes |
 | --- | --- | --- |
 | Redis, one node, replicas, Sentinel | yes | `RedisBackend` |
-| Valkey | yes | `RedisBackend`, the same protocol; Valkey 8 and 9 |
+| Valkey | yes | `RedisBackend`, the same protocol; Valkey 7.2, 8 and 9 |
 | Dragonfly | yes, with `RedisPubSubBus` for a near cache | `RedisBackend` |
 | KeyDB | yes | `RedisBackend`; KeyDB 6.3.4, not checked with every release |
-| Garnet | yes, started with `--lua`, and with `RedisPubSubBus` for a near cache | `RedisBackend`; without `--lua` Garnet runs no scripts, which locks and rate limits take; an `incr` past 2^63 raises `WrongTypeError` instead of `OverflowError`; Garnet 2.2.14, not checked with every release |
+| Garnet | yes, started with `--lua --lua-transaction-mode`, and with `RedisPubSubBus` for a near cache | `RedisBackend`; see the warning below; an `incr` past 2^63 raises `WrongTypeError` instead of `OverflowError`; Garnet 2.2.14, not checked with every release |
 | Redis Cluster | yes, with `RedisPubSubBus` for a near cache | `RedisBackend` over a `RedisCluster` client; `AsyncRedisPubSubBus` refuses an async one of redis-py before 8, which has no pub/sub |
 | SQLite | yes | `SQLiteBackend`, with `sqlite3` of the standard library |
 | Memcached | yes, 1.6.13 or later | `MemcachedBackend`, over memcached's meta commands; no bus for a near cache, and a full memcached drops locks and rate limit counts as it drops entries |
+
+!!! warning "Garnet: both options, or two callers hold one lock"
+
+    Locks and rate limits run scripts. Without `--lua` Garnet runs none. With `--lua` alone it runs
+    two scripts of one key at once, so a lock may have two holders and a limit lets more calls
+    through, and no error tells you. `--lua-transaction-mode` runs them one at a time.

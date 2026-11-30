@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 
@@ -16,4 +15,7 @@ async def rename_user(user_id: int, name: str) -> None:
     names[user_id] = name
 
 
-# --8<-- [end:show]
+async def main() -> None:
+    await get_user(1)
+    await rename_user(1, "Bob")
+    assert await get_user(1) == {"name": "Bob"}

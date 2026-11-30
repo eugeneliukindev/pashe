@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import AsyncCache
@@ -25,6 +24,3 @@ async def get_user(user_id: int) -> User:
     if user is None:
         raise UserNotFoundError(user_id)  # kept as the answer for 30 s
     return user
-
-
-# --8<-- [end:show]

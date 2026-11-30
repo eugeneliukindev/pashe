@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import redis.asyncio
 
 from pashe import AsyncCache
@@ -13,4 +12,3 @@ client = redis.asyncio.Redis.from_url(
 )
 breaker = CircuitBreaker(failure_threshold=5, open_for=10)  # 5 failures in a row: skip Redis for 10 s
 cache = AsyncCache(AsyncRedisBackend(client, breaker=breaker), fallback=Fallback(AsyncMemoryBackend()))
-# --8<-- [end:show]

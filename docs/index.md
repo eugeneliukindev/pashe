@@ -41,17 +41,13 @@ is down.
 === "Async"
 
     ```python
-    --8<-- "index/quick_start_async.py:imports"
-    --8<-- "index/quick_start_async.py:show"
-    --8<-- "index/quick_start_async.py:calls"
+    --8<-- "index/quick_start_async.py"
     ```
 
 === "Sync"
 
     ```python
-    --8<-- "index/quick_start_sync.py:imports"
-    --8<-- "index/quick_start_sync.py:show"
-    --8<-- "index/quick_start_sync.py:calls"
+    --8<-- "index/quick_start_sync.py"
     ```
 
 <div class="grid cards" markdown>
@@ -110,7 +106,7 @@ is down.
     ---
 
     A cached function keeps your function's signature, and its result decodes as your return
-    annotation says. pashe ships `py.typed` and passes mypy, pyright and pyrefly in strict
+    annotation says. pashe ships `py.typed` and passes mypy and pyright in strict
     mode.
 
 -   :material-test-tube:{ .lg .middle } **Tested against real servers**

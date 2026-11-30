@@ -18,14 +18,14 @@ filled in.
 
 === "Sync"
 
-    ```python hl_lines="11 20 21 22"
-    --8<-- "invalidation/tags_sync.py:show"
+    ```python hl_lines="11 20-22"
+    --8<-- "invalidation/tags_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="11 20 21 22"
-    --8<-- "invalidation/tags_async.py:show"
+    ```python hl_lines="11 20-22"
+    --8<-- "invalidation/tags_async.py"
     ```
 
 Want to drop a single result? `get_user.delete(1)` deletes it by its arguments: see
@@ -40,13 +40,13 @@ A batch takes [`tags`][pashe.Cache.batch(tags)] too: templates over its item, su
 === "Sync"
 
     ```python hl_lines="16"
-    --8<-- "invalidation/batch_tags_sync.py:show"
+    --8<-- "invalidation/batch_tags_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="16"
-    --8<-- "invalidation/batch_tags_async.py:show"
+    --8<-- "invalidation/batch_tags_async.py"
     ```
 
 See [Batches](../caching/batches.md).
@@ -61,13 +61,13 @@ the cache's `key_secret`.
 === "Sync"
 
     ```python hl_lines="17"
-    --8<-- "invalidation/digest_tags_sync.py:show"
+    --8<-- "invalidation/digest_tags_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="19"
-    --8<-- "invalidation/digest_tags_async.py:show"
+    --8<-- "invalidation/digest_tags_async.py"
     ```
 
 See [`fill`](../caching/keys.md#digests-and-cachefill).
@@ -80,13 +80,13 @@ the next calls all load. Want them to keep answering while they reload? Invalida
 === "Sync"
 
     ```python hl_lines="15 21"
-    --8<-- "invalidation/soft_sync.py:show"
+    --8<-- "invalidation/soft_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="15 21"
-    --8<-- "invalidation/soft_async.py:show"
+    --8<-- "invalidation/soft_async.py"
     ```
 
 With [`Invalidation.SOFT`][pashe.options.Invalidation], the results turn stale instead.

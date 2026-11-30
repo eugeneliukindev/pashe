@@ -6,14 +6,14 @@ extra, records the same metrics as [OpenTelemetry](opentelemetry.md#metrics) thr
 
 === "Sync"
 
-    ```python hl_lines="6 7"
-    --8<-- "observability/prometheus_sync.py:show"
+    ```python hl_lines="6-7"
+    --8<-- "observability/prometheus_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="6 7"
-    --8<-- "observability/prometheus_async.py:show"
+    ```python hl_lines="6-7"
+    --8<-- "observability/prometheus_async.py"
     ```
 
 Make one hook per registry and give it to every cache and every near cache. A second hook on the

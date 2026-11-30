@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import AsyncCache
@@ -15,6 +14,3 @@ class Prices(TypedDict):
 @cache(ttl=60, stampede=Stampede(revalidate_early=10))
 async def get_prices() -> Prices:
     return Prices(id=1)  # your slow query
-
-
-# --8<-- [end:show]

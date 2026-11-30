@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 
@@ -25,4 +24,7 @@ async def check_code(
     return True
 
 
-# --8<-- [end:show]
+async def main() -> None:
+    await send_code("ada@example.com")
+    assert await check_code("ada@example.com", "482913")
+    assert not await check_code("ada@example.com", "482913")  # a code works once

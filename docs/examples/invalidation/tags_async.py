@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 
 from redis.asyncio import Redis
@@ -21,6 +20,4 @@ async def main() -> None:
     await cache.invalidate_tags("user:1")  # get_member(1, ...) reloads, get_member(2, ...) does not
     await cache.invalidate_tags("team:7")  # both reload
     await cache.invalidate_tags("users")  # every result of every member reloads
-
-
-# --8<-- [end:show]
+    assert await get_member.get(1, team_id=7) is None

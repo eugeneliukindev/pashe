@@ -6,14 +6,14 @@ a test, a [`StatsHook`][pashe.hooks.StatsHook] is enough:
 
 === "Sync"
 
-    ```python hl_lines="5 6 17"
-    --8<-- "observability/stats_sync.py:show"
+    ```python hl_lines="5-6 17"
+    --8<-- "observability/stats_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="5 6 17"
-    --8<-- "observability/stats_async.py:show"
+    ```python hl_lines="5-6 17"
+    --8<-- "observability/stats_async.py"
     ```
 
 [`stats()`][pashe.hooks.StatsHook.stats] returns a copy of the counts by function, each a

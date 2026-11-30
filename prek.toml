@@ -59,14 +59,6 @@ hooks = [
         pass_filenames = false
     },
     {
-        id = "pyrefly",
-        name = "pyrefly",
-        language = "system",
-        entry = "just pyrefly",
-        types = ["python"],
-        pass_filenames = false
-    },
-    {
         id = "import-linter",
         name = "import-linter",
         language = "system",
@@ -98,14 +90,6 @@ hooks = [
         pass_filenames = false
     },
     {
-        id = "vale",
-        name = "vale",
-        language = "system",
-        entry = "just vale",
-        files = "\\.md$",
-        pass_filenames = false
-    },
-    {
         id = "actionlint",
         name = "actionlint",
         language = "system",
@@ -127,14 +111,6 @@ hooks = [
         language = "system",
         entry = "just workflows",
         files = "^\\.github/workflows/.*\\.yml$",
-        pass_filenames = false
-    },
-    {
-        id = "format-justfile",
-        name = "just --fmt",
-        language = "system",
-        entry = "just justfile",
-        files = "^justfile$",
         pass_filenames = false
     },
     {

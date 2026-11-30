@@ -13,15 +13,13 @@ second list that has user 2 reads it from the cache.
 === "Sync"
 
     ```python hl_lines="17"
-    --8<-- "caching_functions/batches_sync.py:show"
-    --8<-- "caching_functions/batches_sync.py:calls"
+    --8<-- "caching_functions/batches_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="17"
-    --8<-- "caching_functions/batches_async.py:show"
-    --8<-- "caching_functions/batches_async.py:calls"
+    --8<-- "caching_functions/batches_async.py"
     ```
 
 The [`key`][pashe.Cache.batch(key)] is a template for one item, such as `"user:{}"`. A batch takes

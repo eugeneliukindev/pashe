@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from datetime import timedelta
 
 from pashe import AsyncCache
@@ -13,9 +12,8 @@ async def get_order(order_id: int) -> dict[str, str]:
     return {"status": "done" if order_id == 1 else "pending"}
 
 
-# --8<-- [end:show]
 async def main() -> None:
-    # --8<-- [start:calls]
     await get_order(1)  # done: stored, the next call is a hit
     await get_order(2)  # pending: answered, not stored, the next call reloads
-    # --8<-- [end:calls]
+    assert await get_order.get(1) == {"status": "done"}
+    assert await get_order.get(2) is None

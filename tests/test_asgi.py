@@ -17,7 +17,7 @@ async def _sent(*messages: Message, request_headers: list[tuple[bytes, bytes]] |
 
     async def application(
         scope: Scope,  # noqa: ARG001 - an ASGI application takes it
-        receive: Receive,  # noqa: ARG001 - as above
+        receive: Receive,  # noqa: ARG001
         send: Send,
     ) -> None:
         for message in messages:
@@ -46,7 +46,7 @@ async def test_an_error_passes_as_it_is() -> None:
 
 
 async def test_a_start_without_headers_gets_an_etag() -> None:
-    start = {"type": "http.response.start", "status": 200}  # headers may be left out, as ASGI says
+    start = {"type": "http.response.start", "status": 200}
     sent = await _sent(start, {"type": "http.response.body", "body": b"hello"})
 
     assert sent[0]["status"] == 200

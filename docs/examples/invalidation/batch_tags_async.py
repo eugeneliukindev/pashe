@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 
 from redis.asyncio import Redis
@@ -23,7 +22,6 @@ async def on_user_changed(user_id: int) -> None:
     await cache.invalidate_tags(f"user:{user_id}")  # get_user(3) and item 3 of get_users([...]) reload
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await get_user(3)
     await get_users([3, 4])

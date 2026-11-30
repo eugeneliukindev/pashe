@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from pashe import Cache
 from pashe.backends import MemoryBackend
 
@@ -16,4 +15,7 @@ def rename_user(user_id: int, name: str) -> None:
     names[user_id] = name
 
 
-# --8<-- [end:show]
+def main() -> None:
+    get_user(1)
+    rename_user(1, "Bob")
+    assert get_user(1) == {"name": "Bob"}

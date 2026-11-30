@@ -33,7 +33,7 @@ def _app(clock: Clock) -> CacheHeadersMiddleware:
         return {"id": user_id}
 
     def stream(start_response: StartResponse) -> Iterator[bytes]:
-        start_response("200 OK", [("Content-Type", "text/plain")])  # when iterated, as generators do
+        start_response("200 OK", [("Content-Type", "text/plain")])
         yield b"a"
         yield b"b"
 
@@ -168,11 +168,12 @@ def _get(
         /,
     ) -> Callable[[bytes], object]:
         started.append(sent)
-        return chunks.append  # the write of WSGI: its bytes go out in the order of the body
+        return chunks.append
 
     body = application(environ, start_response)
     try:
-        chunks.extend(body)  # a write while it iterates lands between the parts of the body, in order
+        # a write while it iterates lands between the parts of the body, in order
+        chunks.extend(body)
         whole = b"".join(chunks)
     finally:
         getattr(body, "close", lambda: None)()
@@ -180,7 +181,7 @@ def _get(
 
 
 def test_the_headers_it_adds_are_str_as_a_wsgi_server_checks(clock: Clock) -> None:
-    headers, _ = _get(validator(_app(clock)), "/users/1")  # validator asserts every name is a str
+    headers, _ = _get(validator(_app(clock)), "/users/1")
 
     assert "etag" in dict(headers)
 
@@ -226,7 +227,7 @@ def test_a_streamed_body_loads_past_the_stored_results_to_its_end() -> None:
 
     _get(CacheHeadersMiddleware(stream, hook=headers, honor_no_cache=lambda _environ: True), CACHE_CONTROL="no-cache")
 
-    assert source.calls == 3  # the first call, and both chunks of the request with no-cache
+    assert source.calls == 3
 
 
 def _tagged_client(

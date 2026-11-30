@@ -6,13 +6,13 @@ cache works around as a breadcrumb in Sentry.
 === "Sync"
 
     ```python hl_lines="6"
-    --8<-- "observability/sentry_sync.py:show"
+    --8<-- "observability/sentry_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="6"
-    --8<-- "observability/sentry_async.py:show"
+    --8<-- "observability/sentry_async.py"
     ```
 
 Such an error, like a backend that's down, raises nothing: the call is still answered. So no

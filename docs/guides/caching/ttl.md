@@ -11,13 +11,13 @@ that loads it again and stores the new result.
 === "Sync"
 
     ```python hl_lines="15"
-    --8<-- "caching_functions/ttl_sync.py:show"
+    --8<-- "caching_functions/ttl_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="15"
-    --8<-- "caching_functions/ttl_async.py:show"
+    --8<-- "caching_functions/ttl_async.py"
     ```
 
 <div class="pashe-timeline">
@@ -33,13 +33,13 @@ of the result:
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "caching_functions/ttl_from_result_sync.py:show"
+    --8<-- "caching_functions/ttl_from_result_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "caching_functions/ttl_from_result_async.py:show"
+    --8<-- "caching_functions/ttl_from_result_async.py"
     ```
 
 !!! warning "A negative TTL is an error, not a way to skip a result"

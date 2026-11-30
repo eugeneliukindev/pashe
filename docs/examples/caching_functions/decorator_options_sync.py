@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import tempfile
 from datetime import timedelta
 from pathlib import Path
@@ -68,6 +67,3 @@ def get_user(user_id: int) -> User:
 
 def main() -> None:
     get_user(1)
-
-
-# --8<-- [end:show]

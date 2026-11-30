@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from redis import Redis
 
 from pashe import Cache
@@ -12,4 +11,3 @@ backend = NearCacheBackend(
     local_ttl=5,  # how long a copy answers before it asks Redis again
 )
 cache = Cache(backend)
-# --8<-- [end:show]

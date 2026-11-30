@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 import pashe
@@ -29,6 +28,5 @@ def show_profile(user_id: int) -> str:
     return f"{user['name']}, editable: {editable}"
 
 
-# --8<-- [end:show]
 def main() -> None:
-    show_profile(1)
+    assert show_profile(1) == "Ada, editable: True"

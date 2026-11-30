@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from pashe import Cache
 from pashe.backends import MemoryBackend
 
@@ -25,4 +24,7 @@ def check_code(
     return True
 
 
-# --8<-- [end:show]
+def main() -> None:
+    send_code("ada@example.com")
+    assert check_code("ada@example.com", "482913")
+    assert not check_code("ada@example.com", "482913")  # a code works once

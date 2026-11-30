@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import functools
 from typing import TypedDict
 
@@ -25,4 +24,5 @@ async def show_user(user_id: int) -> User:
     return await users.get_or_load(key, functools.partial(load_user, user_id), tags=[key])
 
 
-# --8<-- [end:show]
+async def main() -> None:
+    assert await show_user(1) == User(id=1, name="Ada")

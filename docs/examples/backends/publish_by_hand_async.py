@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from redis.asyncio import Redis
 
 from pashe.contrib.redis import AsyncRedisPubSubBus
@@ -14,6 +13,3 @@ async def after_import(user_ids: list[int]) -> None:
 async def after_cleanup() -> None:
     """Keys were deleted by hand, such as with FLUSHDB."""
     await bus.publish(None)  # every copy of every near cache goes
-
-
-# --8<-- [end:show]

@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from collections.abc import Iterator
 from typing import Annotated
 
@@ -54,10 +53,3 @@ def read_user(user_id: int) -> str:
 @app.put("/users/{user_id}")
 def rename_user(user_id: int, name: str, session: SessionDep) -> None:
     rename(session, user_id, name)
-
-
-# --8<-- [end:show]
-def add_user() -> None:
-    Base.metadata.create_all(engine)
-    with SessionLocal.begin() as session:
-        session.add(User(id=1, name="Ada"))

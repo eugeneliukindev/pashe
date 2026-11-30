@@ -63,4 +63,4 @@ def test_one_product_grows_when_compressed() -> None:
 
     sizes = [len(one), len(ZstdCompressor(level=3).compress(one)), len(GzipCompressor(level=6).compress(one))]
 
-    assert sizes == [87, 96, 105]  # the header of the format outweighs what it saves, as the page says
+    assert sizes == [87, 96, 105]

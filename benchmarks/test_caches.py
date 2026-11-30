@@ -25,7 +25,7 @@ class User(TypedDict):
 def cache(request: pytest.FixtureRequest) -> Iterator[Cache]:
     """A cache over each store the tests run over, as a service of one process would run it."""
     connect = STORES[request.param](request, SYNC)
-    opened = SYNC.new_cache(connect(), prefix=f"{uuid.uuid4().hex}:")  # the keys of this run alone
+    opened = SYNC.new_cache(connect(), prefix=f"{uuid.uuid4().hex}:")
     assert isinstance(opened, Cache)
     yield opened
     opened.close()
@@ -49,7 +49,7 @@ def test_a_miss(cache: Cache, benchmark: BenchmarkFixture) -> None:
     def get_user(user_id: int) -> User:
         return User(id=user_id, name="Ann")
 
-    users = itertools.count()  # a new key every call: it loads and stores
+    users = itertools.count()
     benchmark.group = "caches: a call that loads and stores"
 
     answered = benchmark(lambda: get_user(next(users)))

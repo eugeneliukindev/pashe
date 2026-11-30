@@ -8,8 +8,8 @@ Add [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] from `pashe.as
 `Sharing.PUBLIC`. It uses the cached call's TTL to tell clients, proxies and CDNs how long the response
 stays fresh.
 
-```python hl_lines="17 18 20 24 25 31"
---8<-- "web/endpoint_async.py:show"
+```python hl_lines="17-18 20 24-25 31"
+--8<-- "web/endpoint_async.py"
 ```
 
 - The endpoint's parameters fill the key, as for any cached function. Put everything that

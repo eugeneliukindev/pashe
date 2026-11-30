@@ -8,7 +8,7 @@ uv run prek install
 ```
 
 The pre-commit hook runs the linters and type checkers on every commit: unasyncd, ruff,
-wemake-python-styleguide, mypy, pyright, pyrefly, import-linter, deptry, slotscheck, typos,
+wemake-python-styleguide, mypy, pyright, import-linter, deptry, slotscheck, typos,
 codespell and tombi.
 
 ## Commands
@@ -16,19 +16,18 @@ codespell and tombi.
 | Command | What it does |
 | --- | --- |
 | `just fmt` | regenerates the sync side, then formats the code |
-| `just lint` | every linter, plus the check that every test fixture is used; each one is also a recipe of its own, such as `just ruff` or `just vale` |
-| `just types` | mypy, pyright and pyrefly; each one is also a recipe of its own, such as `just mypy` |
-| `just check` | `lint`, `types` and `deps` at once |
-| `just test-fast` | the tests over memory and SQLite alone: no Docker, no coverage, one process |
-| `just test` | every test, with Redis and a Redis Cluster in Docker; reports in `coverage/` |
+| `just lint` | every linter, plus the check that every test fixture is used; each one is also a recipe of its own, such as `just ruff` |
+| `just types` | mypy and pyright; each one is also a recipe of its own, such as `just mypy` |
+| `just test` | every test, with Redis, a Redis Cluster and memcached in Docker, then the docstring and docs examples; reports in `coverage/` |
 | `just doctest` | the docstring examples |
-| `just bench` | the benchmarks in `benchmarks/`: the codecs, the compressors and a cache call over each backend, with Redis in Docker |
+| `just examples` | the docs examples |
+| `just check` | every check that takes no Docker: `lint`, `types` and `deps` |
+| `just all` | everything: the checks, the docs and their links, the examples, and every session of `nox` |
+| `just nox [session]` | the sessions of `noxfile.py`, as the jobs of CI do, or one of them |
 | `just test-flaky` | the race and timing tests, 100 times each over xdist; run it after you change them |
-| `just test-pythons [python]` | the tests on Python 3.12 to 3.15, or on one, such as `3.12`, with the locked versions and coverage, in `.nox`: the `tests-*` jobs of CI |
-| `just test-dependencies [versions]` | the tests with the lowest versions the floors in `pyproject.toml` allow, on Python 3.12 over the oldest servers of `tests/harness/servers.toml`, and with the newest the upper bounds allow, past `uv.lock`, on Python 3.15; or one of them, `lowest` or `highest`, in `.nox` |
-| `just test-servers [server]` | the tests over Redis 6.2 and 7.4, Valkey 8 and 9, and Dragonfly, each with a cluster, or over one, such as `valkey-9`, in `.nox` |
-| `just test-free-threaded [python]` | the tests on Python without the GIL, 3.14t or 3.15t or both, with the locked versions, in `.nox`; orjson has no build there |
-| `just all` | everything CI runs: the checks, the tests, and the docstring and docs examples |
+| `just bench` | the benchmarks in `benchmarks/`: the codecs, the compressors and a cache call over each backend, with Redis in Docker |
+| `just docs-links` | every link of the docs and the docstrings |
+| `just api-changes` | what breaks the public API since the last release |
 | `just docs-serve` | the documentation with live reload |
 
 Every check starts from `just`. The hooks in `prek.toml` and the CI jobs call its recipes, so a
@@ -114,23 +113,33 @@ Arrange, Act and Assert, with a blank line between the three.
 | `tests/test_cached.py`, `tests/test_cache_api.py` | most tests: the caches of both sides over every store of `stores.py`, through the fixture `new_process_cache`; a test of a failing or a closed backend, or of decoration alone, over memory |
 | `tests/backends` | the contract every backend keeps, over every store of `stores.py` and both sides |
 | `tests/test_processes.py` | the core scenarios of caches that stand for processes, over every store of `stores.py` |
+| `tests/examples` | every example of the docs runs |
 | `tests/contrib`, `test_asgi.py`, `test_wsgi.py` | the web integrations, end to end |
 | `tests/harness/helpers.py` | `Side`, the classes of each side, which the fixture `side` gives a test; fakes of a clock, a backend and a function, and calls of either side |
 | `tests/harness/stores.py` | the stores the tests run over, memory, SQLite, Redis and the cluster: a new store is one entry there |
-| `tests/harness/servers.py` | the plugin that starts a Redis and a cluster in Docker for each test process, when its first test asks for one |
-| `tests/harness/servers.toml` | the servers the tests run against, Redis and memcached, by name: the default and the oldest of each family, and the image of each server, which CI runs one by one; a new server is one table there |
-| `tests/harness/cluster.sh` | the script that starts the nodes of the cluster in their container and joins them |
+| `tests/harness/catalog.py` | the servers the tests run against, one row per container: a new server or version is one row |
+| `tests/harness/containers.py` | how a server starts in Docker, and how three make a cluster |
+| `tests/harness/servers.py` | the pytest plugin of the servers: the options that pick the servers of a run, and the fixtures that start them, when the first test of a process asks for one |
+| `tests/test_servers.py` | holds each server to its row, so a test is skipped only over a server that lacks what it needs |
 
 The tests are the package `tests`, and they import their harness as `tests.harness`, which any
 IDE finds from the project root.
 
-A test that takes the `redis_url` or `redis_cluster_url` fixture, or runs over a store with a
-server, is marked `redis`, and one that takes memcached is marked `memcached`. `-m "not redis and not memcached"` leaves
-those out, as `just test-fast` does.
+A test that takes the `redis_url`, `redis_cluster` or `memcached_address` fixture, or runs over a
+store with a server, is marked `redis`, `cluster` or `memcached`. `pytest --redis valkey-9 -m redis`
+runs the tests of Redis over another server of `catalog.py`; `--cluster` and `--memcached` pick the
+others. Without Docker, run `pytest -m "not redis and not cluster and not memcached"`.
 
-`pytest --redis-server valkey-9` runs the tests against another server from `servers.toml` and
-its cluster, as `just test-servers` does. `pytest --memcached-server memcached-1.6.13` runs them
-against the oldest memcached. The defaults are the `default` of each family in `servers.toml`.
+The sessions of `noxfile.py`, in their order:
+
+| Session | What it runs |
+| --- | --- |
+| `tests` | the tests on each Python, with `uv.lock` and the coverage |
+| `dependencies` | `lowest`: the floors of `pyproject.toml` over the oldest servers; `highest`: the newest versions, past `uv.lock` |
+| `servers` | the tests that take a server, over each one of `catalog.py` that the others leave out |
+| `free_threaded` | the tests on each Python without the GIL |
+
+`just nox "servers(valkey-9)"` runs one, such as a job of CI that failed.
 
 ## Documentation
 
@@ -142,21 +151,16 @@ A guide is a page in `docs/guides/`, in the navigation order of `zensical.toml`.
 the pages before it, and it links the API reference where it first names an object.
 
 A docs example is a file in `docs/examples/<topic>/`, one of a pair for the Sync and Async tabs.
-A page shows it, or a section of it, with `--8<-- "topic/name_sync.py:section"`. The reader
-sees where every name comes from: the page shows the imports, the cache and the types an example
-uses, in its section or in an `imports` or `setup` section before it. Only what runs the example
-stays out, such as `main()`:
+A page shows the whole file with `--8<-- "topic/name_sync.py"`, so the reader sees where every name
+comes from, and highlights the lines it talks about with `hl_lines`:
 
-```python
-# --8<-- [start:imports]
+```python hl_lines="15"
 from dataclasses import dataclass
 
 from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.options import Stale
 
-# --8<-- [end:imports]
-# --8<-- [start:show]
 cache = Cache(MemoryBackend())
 
 
@@ -170,21 +174,15 @@ def get_prices() -> Prices:
     return Prices(eur=0.92)  # your call to the source
 
 
-# --8<-- [end:show]
 def main() -> None:
-    get_prices()  # the test runs it; the page leaves it out
+    get_prices()
 ```
 
-A page that includes both shows them in one block, the imports first, and highlights the lines it
-talks about with `hl_lines`.
-
-The examples are code. ruff, mypy and pyright check them, and `just docs-check` runs each file,
-so every cache gets created and every decorator checks its options. The examples vary their
-backends, so a reader sees each: an example reads the address of its server from the environment,
-`REDIS_URL`, or `MEMCACHED_HOST` and `MEMCACHED_PORT`, and the test gives it the Redis and the
-memcached of the tests in Docker, emptied. An example that names its address, such as
-`redis://localhost:6379/0`, keeps its calls inside `main()`, which is type-checked but never run.
-A missing file or section fails the build.
+The examples are code. ruff, mypy and pyright check them, and `just examples` runs each file: it is
+imported, and its `main()` is called. The examples vary their backends, so a reader sees each: one over
+a server reads its address from the environment, `REDIS_URL`, or `MEMCACHED_HOST` and
+`MEMCACHED_PORT`, and the test gives it the Redis and the memcached of the tests in Docker.
+A missing file fails the build.
 
 ## CI
 

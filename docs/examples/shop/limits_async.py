@@ -1,5 +1,3 @@
-# ruff: noqa: ARG001 - partner_id names the key of the limit, not the query
-# --8<-- [start:imports]
 from datetime import timedelta
 
 from pashe.ratelimit import FixedWindow, SlidingWindow
@@ -7,9 +5,6 @@ from pashe.ratelimit import FixedWindow, SlidingWindow
 from examples.shop.data_async import db, start
 from examples.shop.shop_async import Product, limiter, locks
 
-# --8<-- [end:imports]
-
-# --8<-- [start:show]
 LOGINS = FixedWindow(calls=5, per=900, ban_for=3_600)  # 5 failures in 15 minutes: an hour of ban
 
 
@@ -31,11 +26,8 @@ async def nightly_export() -> None:
         ...  # export the orders of the day
 
 
-# --8<-- [end:show]
 async def main() -> None:
     await start()  # opens the database of the shop
-    # --8<-- [start:calls]
     await failed_login("ada@example.com")
     await search_catalogue("acme", "coffee")
     await nightly_export()
-    # --8<-- [end:calls]

@@ -118,15 +118,13 @@ pashe what type the stored result decodes to:
 === "Sync"
 
     ```python
-    --8<-- "getting_started/function_sync.py:function"
-    --8<-- "getting_started/function_sync.py:calls"
+    --8<-- "getting_started/function_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "getting_started/function_async.py:function"
-    --8<-- "getting_started/function_async.py:calls"
+    --8<-- "getting_started/function_async.py"
     ```
 
 The result lives in Redis under the prefix and the key, until its TTL ends:
@@ -143,16 +141,14 @@ and [Caching a function](guides/caching/decorator.md#reading-and-writing-a-resul
 
 === "Sync"
 
-    ```python hl_lines="17-19"
-    --8<-- "getting_started/function_sync.py:function"
-    --8<-- "getting_started/function_sync.py:methods"
+    ```python hl_lines="21-23"
+    --8<-- "getting_started/function_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="17-19"
-    --8<-- "getting_started/function_async.py:function"
-    --8<-- "getting_started/function_async.py:methods"
+    ```python hl_lines="21-23"
+    --8<-- "getting_started/function_async.py"
     ```
 
 ## Keep it fresh
@@ -163,13 +159,13 @@ expire:
 === "Sync"
 
     ```python
-    --8<-- "getting_started/fresh_sync.py:show"
+    --8<-- "getting_started/fresh_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "getting_started/fresh_async.py:show"
+    --8<-- "getting_started/fresh_async.py"
     ```
 
 ## Next

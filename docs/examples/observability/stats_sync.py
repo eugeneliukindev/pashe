@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.hooks import StatsHook
@@ -16,6 +15,3 @@ def main() -> list[str]:
     for _ in range(4):
         get_rate("EUR")
     return [f"{function}: {calls.calls} calls, {calls.hit_ratio:.0%} hits" for function, calls in stats.stats().items()]
-
-
-# --8<-- [end:show]

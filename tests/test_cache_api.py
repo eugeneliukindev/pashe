@@ -214,7 +214,8 @@ async def test_a_task_cancelled_as_its_lock_block_ends_still_releases_the_lock(n
 
     async def worker() -> None:
         async with locks.lock("job", ttl=30):
-            asyncio.get_running_loop().call_soon(task.cancel)  # lands while the exit waits for the extender
+            # lands while the exit waits for the extender
+            asyncio.get_running_loop().call_soon(task.cancel)
 
     task = asyncio.create_task(worker())
     with pytest.raises(asyncio.CancelledError):
@@ -276,7 +277,7 @@ def test_a_lock_lost_is_raised_after_the_block() -> None:
     lock.__enter__()
 
     backend.failure = BackendError("the backend is down")
-    time.sleep(0.1)  # an extension is due and fails
+    time.sleep(0.1)
 
     with pytest.raises(LockLostError) as raised:
         lock.__exit__(None, None, None)
@@ -300,7 +301,7 @@ def test_a_lock_the_backend_no_longer_has_is_lost_as_expired() -> None:
     lock = Locks(Forgets()).lock("job", ttl=0.06)
     lock.__enter__()
 
-    time.sleep(0.1)  # an extension is due and finds no lock
+    time.sleep(0.1)
 
     with pytest.raises(LockLostError) as raised:
         lock.__exit__(None, None, None)
@@ -314,7 +315,7 @@ def test_a_bug_of_the_extender_is_raised_after_the_block() -> None:
     lock.__enter__()
 
     backend.failure = ZeroDivisionError()
-    time.sleep(0.1)  # an extension is due and fails
+    time.sleep(0.1)
 
     with pytest.raises(ZeroDivisionError):
         lock.__exit__(None, None, None)
@@ -343,7 +344,7 @@ def test_a_lock_lost_refuses_to_be_entered_inside_its_own_block() -> None:
     lock = Locks(backend).lock("job", ttl=0.06)
     lock.__enter__()
     backend.failure = BackendError("the backend is down")
-    time.sleep(0.1)  # the extender gives up, and the block still runs
+    time.sleep(0.1)
 
     with pytest.raises(RuntimeError, match="inside its own block"):
         lock.__enter__()
@@ -437,8 +438,9 @@ async def test_locked_runs_as_many_calls_at_once_as_it_has_holders(new_process_l
         peak = max(peak, running)
         if running == 2:
             both_in.set()
-        await asyncio.wait_for(both_in.wait(), timeout=5)  # the second holder, however slow the backend
-        await asyncio.sleep(0.05)  # a third one inside, if the lock let it in, is counted meanwhile
+        await asyncio.wait_for(both_in.wait(), timeout=5)
+        # a third one inside, if the lock let it in, is counted meanwhile
+        await asyncio.sleep(0.05)
         running -= 1
         return report_id
 
@@ -452,7 +454,8 @@ def test_every_holder_of_a_lock_is_extended() -> None:
     locks = Locks(MemoryBackend())
 
     with locks.lock("export", ttl=0.15, max_holders=2), locks.lock("export", ttl=0.15, max_holders=2):
-        time.sleep(0.3)  # twice the ttl: only extensions keep both places
+        # twice the ttl: only extensions keep both places
+        time.sleep(0.3)
         held = locks.try_lock("export", ttl=1, max_holders=2)
 
     assert held is None
@@ -472,7 +475,8 @@ def test_a_lock_entered_again_is_extended_again() -> None:
         pass
 
     with lock:
-        time.sleep(0.3)  # twice the ttl: only extensions keep it
+        # twice the ttl: only extensions keep it
+        time.sleep(0.3)
         held = locks.try_lock("job", ttl=1)
 
     assert held is None
@@ -498,7 +502,7 @@ def test_a_lock_keeps_apart_from_a_cached_function_of_the_same_key() -> None:
     cache, locks = Cache(backend), Locks(backend)
     loads = 0
 
-    @locks.locked(ttl=30, timeout=0.2)  # the default keys of both are the name of the function
+    @locks.locked(ttl=30, timeout=0.2)
     @cache(ttl=60)
     def report() -> int:
         nonlocal loads
@@ -526,7 +530,7 @@ async def test_a_fixed_window_refuses_calls_over_it_for_its_ban(new_process_limi
 
 
 async def test_a_sliding_window_refuses_calls_over_it(new_process_limiter: NewLimiter, clock: Clock) -> None:
-    clock.now = 1000.0  # the start of a window of one second
+    clock.now = 1000.0
     limiter = new_process_limiter(clock=clock)
     for _ in range(3):
         await call(limiter.count, SlidingWindow.per_second(3), "api")
@@ -540,12 +544,12 @@ async def test_a_sliding_window_refuses_calls_over_it(new_process_limiter: NewLi
 async def test_a_sliding_window_lets_calls_through_once_it_passed(
     new_process_limiter: NewLimiter, clock: Clock
 ) -> None:
-    clock.now = 1000.0  # the start of a window of one second
+    clock.now = 1000.0
     limiter = new_process_limiter(clock=clock)
     for _ in range(3):
         await call(limiter.count, SlidingWindow.per_second(3), "api")
 
-    clock.now += 2  # both windows are past
+    clock.now += 2
     state = await call(limiter.count, SlidingWindow.per_second(3), "api")
 
     assert state is not None
@@ -553,7 +557,8 @@ async def test_a_sliding_window_lets_calls_through_once_it_passed(
 
 
 async def test_limits_on_one_key_count_apart(new_process_limiter: NewLimiter, clock: Clock) -> None:
-    clock.now = 1_000_000.0  # at the start of a window, so the last one does not weigh
+    # at the start of a window, so the last one does not weigh
+    clock.now = 1_000_000.0
     limiter = new_process_limiter(clock=clock)
     for _ in range(3):
         await call(limiter.count, SlidingWindow(calls=100, per=60), "ip:1")
@@ -568,7 +573,8 @@ async def test_limits_on_one_key_count_apart(new_process_limiter: NewLimiter, cl
 
 
 async def test_the_state_of_a_sliding_window(new_process_limiter: NewLimiter, clock: Clock) -> None:
-    clock.now = 1_000_000.0  # at the start of a window, so the last one does not weigh
+    # at the start of a window, so the last one does not weigh
+    clock.now = 1_000_000.0
     limiter = new_process_limiter(clock=clock)
 
     first = await call(limiter.count, SlidingWindow.per_second(3), "api")
@@ -689,7 +695,7 @@ def test_a_call_over_a_fixed_window_is_refused_when_starting_its_ban_fails() -> 
 
 
 def test_a_hook_of_on_call_and_on_error_alone_hears_rate_limits_and_near_reads() -> None:
-    hook = RecordingHook()  # leaves on_rate_limit, on_near_read and on_near_flush as Hook has them
+    hook = RecordingHook()
     limiter = RateLimiter(NearCacheBackend(MemoryBackend(), MemoryBackend(), hooks=[hook]), hooks=[hook])
 
     state = limiter.count(FixedWindow(calls=2, per=60, ban_for=60), "ip")

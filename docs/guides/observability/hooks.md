@@ -8,13 +8,13 @@ its hooks in list order, in the same task or thread as the call.
 === "Sync"
 
     ```python
-    --8<-- "observability/hooks_sync.py:show"
+    --8<-- "observability/hooks_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "observability/hooks_async.py:show"
+    --8<-- "observability/hooks_async.py"
     ```
 
 A cache calls [`on_call`][pashe.hooks.Hook.on_call] for every call and
@@ -54,13 +54,13 @@ tell you how many went each way.
 === "Sync"
 
     ```python hl_lines="14 16"
-    --8<-- "backends/near_cache_hooks_sync.py:show"
+    --8<-- "backends/near_cache_hooks_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14 16"
-    --8<-- "backends/near_cache_hooks_async.py:show"
+    --8<-- "backends/near_cache_hooks_async.py"
     ```
 
 Pass the cache's hooks to [`hooks`][pashe.backends.NearCacheBackend(hooks)], such as the metrics

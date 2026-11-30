@@ -41,7 +41,7 @@ def test_an_entry_reads_back_as_it_was_stored(entry: Entry) -> None:
 
 @given(strategies.binary())
 def test_bytes_from_the_backend_are_an_entry_or_a_codec_error(raw: bytes) -> None:
-    with contextlib.suppress(CodecError):  # what a cache reads as a miss
+    with contextlib.suppress(CodecError):
         unpack(raw)
 
 
@@ -62,7 +62,7 @@ def test_what_is_left_of_a_sliding_limit_stays_within_it(
         with contextlib.suppress(RateLimitedError):
             states.append(limiter.count(limit, "api"))
 
-    assert states  # the first call always passes
+    assert states
     assert all(state is not None and 0 <= state.remaining <= calls for state in states)
     assert all(state is not None and 0 < state.reset_after_seconds <= per for state in states)
 
@@ -86,13 +86,15 @@ def test_a_refused_call_waits_a_finite_time_that_is_not_negative(
     clock.now = now
     limiter = RateLimiter(MemoryBackend(), clock=clock)
     limit = SlidingWindow(calls=calls, per=per)
-    for _ in range(before):  # the last window, which the sliding one still overlaps
+    # the last window, which the sliding one still overlaps
+    for _ in range(before):
         with contextlib.suppress(RateLimitedError):
             limiter.count(limit, "api")
     clock.now += per
 
     waits = []
-    for cost in costs:  # calls of different costs: one may not fit in the window the others left
+    # calls of different costs: one may not fit in the window the others left
+    for cost in costs:
         try:
             limiter.count(limit, "api", cost=cost)
         except RateLimitedError as refused:
@@ -124,7 +126,7 @@ def test_a_call_made_after_its_retry_after_passes(
         except RateLimitedError as refused:
             waits.append(refused.retry_after_seconds)
             clock.now += refused.retry_after_seconds
-            limiter.count(limit, "api", cost=cost)  # raises if the wait was not enough
+            limiter.count(limit, "api", cost=cost)
 
     assert all(wait > 0 for wait in waits)
 
@@ -137,7 +139,7 @@ def test_a_call_made_after_its_retry_after_passes(
 def test_if_none_match_names_the_tag_it_was_given(digest: str) -> None:
     tag = f'"{digest}"'
     assert has_matching_etag(parse_if_none_match(tag), tag)
-    assert has_matching_etag(parse_if_none_match(f"W/{tag}"), tag)  # compared weakly, as RFC 9110 says
+    assert has_matching_etag(parse_if_none_match(f"W/{tag}"), tag)
     assert has_matching_etag(parse_if_none_match(f'"other", {tag}'), tag)
 
 
@@ -166,13 +168,13 @@ def test_a_bus_waits_longer_while_redis_keeps_failing_and_starts_over_after_a_ca
     for _ in range(8):
         waits.append(backoff.next_delay())
         clock.now += 1
-    clock.now += 600  # Redis answered for ten minutes
+    clock.now += 600
     after_calm = backoff.next_delay()
 
     assert all(earlier <= later * 2 for earlier, later in itertools.pairwise(waits))
-    assert 0.5 <= waits[0] <= 1  # the first wait, jitter applied
+    assert 0.5 <= waits[0] <= 1
     assert max(waits) <= 30
-    assert waits[-1] >= 15  # it grew to the longest, jitter applied
+    assert waits[-1] >= 15
     assert after_calm <= 1
 
 
@@ -189,7 +191,7 @@ def test_a_memory_backend_keeps_its_limit_and_the_entry_set_last(operations: lis
         match operation:
             case "set":
                 backend.set(key, key.encode())
-                assert backend.get(key) == key.encode()  # the newest entry always fits
+                assert backend.get(key) == key.encode()
             case "get":
                 backend.get(key)
             case "delete":

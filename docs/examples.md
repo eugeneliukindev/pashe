@@ -38,17 +38,13 @@ minutes:
 === "Sync"
 
     ```python
-    --8<-- "shop/slow_query_sync.py:imports"
-    --8<-- "shop/slow_query_sync.py:show"
-    --8<-- "shop/slow_query_sync.py:calls"
+    --8<-- "shop/slow_query_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "shop/slow_query_async.py:imports"
-    --8<-- "shop/slow_query_async.py:show"
-    --8<-- "shop/slow_query_async.py:calls"
+    --8<-- "shop/slow_query_async.py"
     ```
 
 ```text title="Queries to the database"
@@ -66,17 +62,13 @@ reloads it.
 === "Sync"
 
     ```python
-    --8<-- "shop/data_changes_sync.py:imports"
-    --8<-- "shop/data_changes_sync.py:show"
-    --8<-- "shop/data_changes_sync.py:calls"
+    --8<-- "shop/data_changes_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "shop/data_changes_async.py:imports"
-    --8<-- "shop/data_changes_async.py:show"
-    --8<-- "shop/data_changes_async.py:calls"
+    --8<-- "shop/data_changes_async.py"
     ```
 
 `set` stores the new product without a query. The tag drops every list of the category in one
@@ -103,17 +95,13 @@ flowchart LR
 === "Sync"
 
     ```python
-    --8<-- "shop/partner_sync.py:imports"
-    --8<-- "shop/partner_sync.py:show"
-    --8<-- "shop/partner_sync.py:calls"
+    --8<-- "shop/partner_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "shop/partner_async.py:imports"
-    --8<-- "shop/partner_async.py:show"
-    --8<-- "shop/partner_async.py:calls"
+    --8<-- "shop/partner_async.py"
     ```
 
 A call for an unknown currency raises `NotFoundError`. For the next ten minutes, that answer
@@ -146,17 +134,13 @@ sequenceDiagram
 === "Sync"
 
     ```python
-    --8<-- "shop/report_sync.py:imports"
-    --8<-- "shop/report_sync.py:show"
-    --8<-- "shop/report_sync.py:calls"
+    --8<-- "shop/report_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "shop/report_async.py:imports"
-    --8<-- "shop/report_async.py:show"
-    --8<-- "shop/report_async.py:calls"
+    --8<-- "shop/report_async.py"
     ```
 
 ## 5. A feed of many products
@@ -167,17 +151,13 @@ batch function reads them all in one and queries only the missing ones:
 === "Sync"
 
     ```python
-    --8<-- "shop/feed_sync.py:imports"
-    --8<-- "shop/feed_sync.py:show"
-    --8<-- "shop/feed_sync.py:calls"
+    --8<-- "shop/feed_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "shop/feed_async.py:imports"
-    --8<-- "shop/feed_async.py:show"
-    --8<-- "shop/feed_async.py:calls"
+    --8<-- "shop/feed_async.py"
     ```
 
 ```text title="Queries to the database"
@@ -199,17 +179,13 @@ each token that long, minus a minute of margin:
 === "Sync"
 
     ```python
-    --8<-- "shop/token_sync.py:imports"
-    --8<-- "shop/token_sync.py:show"
-    --8<-- "shop/token_sync.py:calls"
+    --8<-- "shop/token_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "shop/token_async.py:imports"
-    --8<-- "shop/token_async.py:show"
-    --8<-- "shop/token_async.py:calls"
+    --8<-- "shop/token_async.py"
     ```
 
 ## 7. Logins, quotas and a nightly job
@@ -221,17 +197,13 @@ nightly export runs in one process while the others skip it.
 === "Sync"
 
     ```python
-    --8<-- "shop/limits_sync.py:imports"
-    --8<-- "shop/limits_sync.py:show"
-    --8<-- "shop/limits_sync.py:calls"
+    --8<-- "shop/limits_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "shop/limits_async.py:imports"
-    --8<-- "shop/limits_async.py:show"
-    --8<-- "shop/limits_async.py:calls"
+    --8<-- "shop/limits_async.py"
     ```
 
 ## 8. A web service
@@ -255,16 +227,14 @@ sequenceDiagram
 
 === "Sync"
 
-    ```python hl_lines="6 14 27"
-    --8<-- "shop/web_sync.py:imports"
-    --8<-- "shop/web_sync.py:show"
+    ```python hl_lines="6 15 28"
+    --8<-- "shop/web_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="6 14 27"
-    --8<-- "shop/web_async.py:imports"
-    --8<-- "shop/web_async.py:show"
+    ```python hl_lines="6 15 28"
+    --8<-- "shop/web_async.py"
     ```
 
 Send a second request with the first one's `ETag` in `If-None-Match`, and you get `304`, with no

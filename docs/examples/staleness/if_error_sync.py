@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 from datetime import timedelta
 from typing import TypedDict
@@ -17,6 +16,8 @@ class Rates(TypedDict):
 
 @cache(ttl=60, stale=Stale(if_error=timedelta(minutes=10), if_error_on=(ConnectionError, TimeoutError)))
 def get_rates() -> Rates:
-
-    # --8<-- [end:show]
     return Rates(id=1)  # what the partner answers
+
+
+def main() -> None:
+    assert get_rates() == Rates(id=1)

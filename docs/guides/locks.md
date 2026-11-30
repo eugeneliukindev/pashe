@@ -28,13 +28,13 @@ Say only one process at a time should build a report. Wrap that block in
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "locks_and_rate_limits/lock_sync.py:show"
+    --8<-- "locks_and_rate_limits/lock_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="15"
-    --8<-- "locks_and_rate_limits/lock_async.py:show"
+    --8<-- "locks_and_rate_limits/lock_async.py"
     ```
 
 ```mermaid
@@ -78,13 +78,13 @@ arguments, the same as for `@cache`. Without a key, all calls of the function sh
 === "Sync"
 
     ```python hl_lines="11"
-    --8<-- "locks_and_rate_limits/locked_sync.py:show"
+    --8<-- "locks_and_rate_limits/locked_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="11"
-    --8<-- "locks_and_rate_limits/locked_async.py:show"
+    --8<-- "locks_and_rate_limits/locked_async.py"
     ```
 
 !!! tip "A lock for a cached function is `Stampede(lock_for=...)`"
@@ -103,13 +103,13 @@ If another process is already building the report, there's no need to wait for i
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "locks_and_rate_limits/try_lock_sync.py:show"
+    --8<-- "locks_and_rate_limits/try_lock_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="15"
-    --8<-- "locks_and_rate_limits/try_lock_async.py:show"
+    --8<-- "locks_and_rate_limits/try_lock_async.py"
     ```
 
 It never waits, so it doesn't take a `timeout`.
@@ -123,13 +123,13 @@ By default, entering a lock waits as long as someone else holds it, with no limi
 === "Sync"
 
     ```python hl_lines="17"
-    --8<-- "locks_and_rate_limits/timeout_sync.py:show"
+    --8<-- "locks_and_rate_limits/timeout_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="17"
-    --8<-- "locks_and_rate_limits/timeout_async.py:show"
+    --8<-- "locks_and_rate_limits/timeout_async.py"
     ```
 
 ## Several holders
@@ -141,13 +141,13 @@ waits while three hold it.
 === "Sync"
 
     ```python hl_lines="11 16"
-    --8<-- "locks_and_rate_limits/holders_sync.py:show"
+    --8<-- "locks_and_rate_limits/holders_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="11 16"
-    --8<-- "locks_and_rate_limits/holders_async.py:show"
+    --8<-- "locks_and_rate_limits/holders_async.py"
     ```
 
 Each holder is extended and released on its own.
@@ -163,11 +163,11 @@ Each holder is extended and released on its own.
 === "Sync"
 
     ```python
-    --8<-- "locks_and_rate_limits/lock_options_sync.py:show"
+    --8<-- "locks_and_rate_limits/lock_options_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "locks_and_rate_limits/lock_options_async.py:show"
+    --8<-- "locks_and_rate_limits/lock_options_async.py"
     ```

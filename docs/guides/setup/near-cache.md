@@ -17,13 +17,13 @@ the process's memory answers the read right there. `local` is a `MemoryBackend`,
 === "Sync"
 
     ```python hl_lines="8-12"
-    --8<-- "backends/near_cache_sync.py:show"
+    --8<-- "backends/near_cache_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="8-12"
-    --8<-- "backends/near_cache_async.py:show"
+    --8<-- "backends/near_cache_async.py"
     ```
 
 ```mermaid
@@ -71,13 +71,13 @@ When another process writes a key and no bus tells you, your copy can still be r
 === "Sync"
 
     ```python hl_lines="10"
-    --8<-- "backends/near_cache_local_ttl_sync.py:show"
+    --8<-- "backends/near_cache_local_ttl_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="10"
-    --8<-- "backends/near_cache_local_ttl_async.py:show"
+    --8<-- "backends/near_cache_local_ttl_async.py"
     ```
 
 ## Telling the other processes
@@ -116,13 +116,13 @@ side.
 === "Sync"
 
     ```python hl_lines="10"
-    --8<-- "backends/pubsub_bus_sync.py:show"
+    --8<-- "backends/pubsub_bus_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="10"
-    --8<-- "backends/pubsub_bus_async.py:show"
+    --8<-- "backends/pubsub_bus_async.py"
     ```
 
 Give every process of one cache the same channel. Two caches that shouldn't hear each other get
@@ -152,13 +152,13 @@ prefix of the cache, or publish `None` to drop every copy. `AsyncRedisPubSubBus`
 === "Sync"
 
     ```python
-    --8<-- "backends/publish_by_hand_sync.py:show"
+    --8<-- "backends/publish_by_hand_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "backends/publish_by_hand_async.py:show"
+    --8<-- "backends/publish_by_hand_async.py"
     ```
 
 Give that bus the channel and the `delivery` of the near caches.

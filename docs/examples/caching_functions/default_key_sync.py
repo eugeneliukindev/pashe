@@ -1,5 +1,3 @@
-# ruff: noqa: ARG001 - a parameter there makes the key, as the page shows
-# --8<-- [start:setup]
 import enum
 from datetime import date
 from typing import TypedDict
@@ -28,9 +26,6 @@ class Plan(enum.Enum):
     FREE = "free"
 
 
-# --8<-- [end:setup]
-__name__ = "app.users"  # the module of the page, so the keys read as it says
-# --8<-- [start:show]
 cache = Cache(MemoryBackend(), prefix="shop:")  # every key starts with the prefix
 
 
@@ -67,4 +62,3 @@ def report(day: date, plan: Plan) -> Report:
 
 
 report(date(2026, 1, 2), Plan.FREE)  # shop:app.users.report:day=datetime.date(2026, 1, 2):plan=Plan.FREE
-# --8<-- [end:show]

@@ -67,14 +67,14 @@ for a while once it has failed several times in a row:
 
 === "Sync"
 
-    ```python hl_lines="10 11 13 14"
-    --8<-- "backends/breaker_sync.py:show"
+    ```python hl_lines="10-11 13-14"
+    --8<-- "backends/breaker_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="10 11 13 14"
-    --8<-- "backends/breaker_async.py:show"
+    ```python hl_lines="10-11 13-14"
+    --8<-- "backends/breaker_async.py"
     ```
 
 | Calls | What happens |

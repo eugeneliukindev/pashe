@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import Cache
@@ -17,6 +16,5 @@ def list_products(category_id: int) -> Product:
     return Product(id=category_id)  # many entries stored together, as after a deploy
 
 
-# --8<-- [end:show]
 def main() -> None:
     list_products(1)

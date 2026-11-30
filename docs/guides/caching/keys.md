@@ -15,16 +15,14 @@ look at the keys in Redis. Each call below shows its key:
 
 === "Sync"
 
-    ```python title="app/users.py" hl_lines="32 41 51 59"
-    --8<-- "caching_functions/default_key_sync.py:setup"
-    --8<-- "caching_functions/default_key_sync.py:show"
+    ```python title="app/users.py" hl_lines="32 32 32 32"
+    --8<-- "caching_functions/default_key_sync.py"
     ```
 
 === "Async"
 
-    ```python title="app/users.py" hl_lines="32 37 43 48"
-    --8<-- "caching_functions/default_key_async.py:setup"
-    --8<-- "caching_functions/default_key_async.py:show"
+    ```python title="app/users.py" hl_lines="32 32 32 32"
+    --8<-- "caching_functions/default_key_async.py"
     ```
 
 - pashe binds the arguments to the signature first. So a positional call and a keyword call share
@@ -53,15 +51,13 @@ format spec:
 === "Sync"
 
     ```python title="app/users.py" hl_lines="31 39 50 58"
-    --8<-- "caching_functions/template_key_sync.py:setup"
-    --8<-- "caching_functions/template_key_sync.py:show"
+    --8<-- "caching_functions/template_key_sync.py"
     ```
 
 === "Async"
 
     ```python title="app/users.py" hl_lines="31 36 44 49"
-    --8<-- "caching_functions/template_key_async.py:setup"
-    --8<-- "caching_functions/template_key_async.py:show"
+    --8<-- "caching_functions/template_key_async.py"
     ```
 
 A field puts in the value's text, the way `str.format` does: no quotes, so `{lang}` is `ru`. It
@@ -103,30 +99,26 @@ Use it to find an entry yourself, such as with `redis-cli`.
 
 === "Sync"
 
-    ```python hl_lines="6 15 20 27"
-    --8<-- "caching_functions/digests_sync.py:show"
-    --8<-- "caching_functions/digests_sync.py:calls"
+    ```python hl_lines="6 15 20 28"
+    --8<-- "caching_functions/digests_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="6 15 20 27"
-    --8<-- "caching_functions/digests_async.py:show"
-    --8<-- "caching_functions/digests_async.py:calls"
+    ```python hl_lines="6 15 20 28"
+    --8<-- "caching_functions/digests_async.py"
     ```
 
 === "Sync"
 
     ```python title="app/users.py" hl_lines="16 25"
-    --8<-- "caching_functions/digest_keys_sync.py:setup"
-    --8<-- "caching_functions/digest_keys_sync.py:show"
+    --8<-- "caching_functions/digest_keys_sync.py"
     ```
 
 === "Async"
 
     ```python title="app/users.py" hl_lines="16 21"
-    --8<-- "caching_functions/digest_keys_async.py:setup"
-    --8<-- "caching_functions/digest_keys_async.py:show"
+    --8<-- "caching_functions/digest_keys_async.py"
     ```
 
 A digest hashes the value as canonical JSON, so equal values give one key in every process. The

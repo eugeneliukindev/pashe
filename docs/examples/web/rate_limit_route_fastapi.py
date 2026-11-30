@@ -1,5 +1,3 @@
-# ruff: noqa: ARG001 - a handler takes the request whether it reads it or not
-# --8<-- [start:show]
 import math
 import tempfile
 from pathlib import Path
@@ -40,6 +38,3 @@ async def catalog() -> list[str]:
 @app.get("/login", dependencies=[Depends(rate_limit(limiter, logins, key=client_key))])  # this route alone
 async def login() -> str:
     return "ok"
-
-
-# --8<-- [end:show]

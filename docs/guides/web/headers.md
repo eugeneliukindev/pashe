@@ -10,14 +10,14 @@ successful `GET` response. Use the one from `pashe.wsgi` for a sync app and the 
 
 === "Sync"
 
-    ```python hl_lines="8 9 23"
-    --8<-- "web/wsgi_sync.py:show"
+    ```python hl_lines="8-9 23"
+    --8<-- "web/wsgi_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="7 8 10"
-    --8<-- "web/headers_fastapi.py:show"
+    ```python hl_lines="7-8 10"
+    --8<-- "web/headers_fastapi.py"
     ```
 
 ## What a client sees
@@ -114,8 +114,8 @@ calls load, store what they loaded for the next requests, and answer with
 `Cache-Status: pashe; fwd=request`. Any other request with the header is answered from the cache,
 as if the header weren't there.
 
-```python hl_lines="15 16 19"
---8<-- "web/no_cache_fastapi.py:show"
+```python hl_lines="15-16 19"
+--8<-- "web/no_cache_fastapi.py"
 ```
 
 ```console hl_lines="2 4"

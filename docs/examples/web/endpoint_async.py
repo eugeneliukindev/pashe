@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from fastapi import FastAPI
 from pydantic import BaseModel
 
@@ -30,6 +29,3 @@ async def product(product_id: int, lang: str = "en") -> Product:
 async def rename(product_id: int) -> None:
     # after the write of yours:
     await cache.invalidate_tags(f"product:{product_id}")  # every language of it reloads
-
-
-# --8<-- [end:show]

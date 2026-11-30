@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 import time
 
@@ -19,4 +18,3 @@ cache = AsyncCache(
     key_secret=os.environ["CACHE_SECRET"],  # the secret of {email:hmac} in keys and tags
     clock=time.time,  # seconds of the Unix time: a fake one in tests
 )
-# --8<-- [end:show]

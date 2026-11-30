@@ -1,5 +1,3 @@
-# ruff: noqa: ARG001 - a parameter there makes the key, as the page shows
-# --8<-- [start:setup]
 import enum
 from typing import TypedDict
 
@@ -27,9 +25,6 @@ class Plan(enum.Enum):
     FREE = "free"
 
 
-# --8<-- [end:setup]
-__name__ = "app.users"  # the module of the page, so the keys read as it says
-# --8<-- [start:show]
 cache = Cache(MemoryBackend(), prefix="shop:")  # every key starts with the prefix
 
 
@@ -66,4 +61,3 @@ def price(amount: float, user: dict[str, int]) -> Price:
 
 
 price(9.9, {"id": 7})  # shop:price:9.90:7
-# --8<-- [end:show]

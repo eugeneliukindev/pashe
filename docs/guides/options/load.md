@@ -14,13 +14,13 @@ runs at the same time in one process, whatever their keys:
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/max_at_once_sync.py:show"
+    --8<-- "stampedes/max_at_once_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/max_at_once_async.py:show"
+    --8<-- "stampedes/max_at_once_async.py"
     ```
 
 ```mermaid
@@ -47,7 +47,7 @@ holds a task, and a place of `max_at_once`, for as long as it hangs. Give the ca
 with [`timeout`][pashe.options.Load(timeout)]:
 
 ```python hl_lines="16"
---8<-- "stampedes/timeout_async.py:show"
+--8<-- "stampedes/timeout_async.py"
 ```
 
 `timeout` counts the wait for a place and the load together. A call past it has its load

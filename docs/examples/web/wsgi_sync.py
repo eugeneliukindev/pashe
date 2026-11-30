@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from collections.abc import Iterable
 from wsgiref.types import StartResponse, WSGIEnvironment
 
@@ -22,6 +21,3 @@ def app(_environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[by
 
 
 application = CacheHeadersMiddleware(app, hook=headers)
-
-
-# --8<-- [end:show]

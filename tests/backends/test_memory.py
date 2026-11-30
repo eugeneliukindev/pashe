@@ -49,7 +49,8 @@ def test_evicts_an_entry_read_since_the_hand_passed_it_last() -> None:
 def test_sieve_keeps_an_entry_read_before_the_ones_read_never() -> None:
     backend = MemoryBackend(max_entries=3)
     backend.set("hot", b"1")
-    backend.get("hot")  # read once, long before the others came: an LRU would evict it first
+    # read once, long before the others came: an LRU would evict it first
+    backend.get("hot")
     for key in ("b", "c", "d", "e"):
         backend.set(key, b"1")
     assert backend.get_many(["hot", "b", "c", "d", "e"]) == [b"1", None, None, b"1", b"1"]

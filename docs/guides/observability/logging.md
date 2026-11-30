@@ -6,14 +6,14 @@ users, but it means nobody notices a backend that's down. Give the cache a
 
 === "Sync"
 
-    ```python hl_lines="7 8"
-    --8<-- "observability/logging_hook_sync.py:show"
+    ```python hl_lines="7-8"
+    --8<-- "observability/logging_hook_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="7 8"
-    --8<-- "observability/logging_hook_async.py:show"
+    ```python hl_lines="7-8"
+    --8<-- "observability/logging_hook_async.py"
     ```
 
 It logs every error the cache works around as a warning, with the traceback. It writes to the

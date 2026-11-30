@@ -32,13 +32,13 @@ Its [`key`][pashe.RateLimiter.limited(key)] is a template over the arguments, th
 === "Sync"
 
     ```python hl_lines="19 25"
-    --8<-- "locks_and_rate_limits/rate_limit_sync.py:show"
+    --8<-- "locks_and_rate_limits/rate_limit_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="19 25"
-    --8<-- "locks_and_rate_limits/rate_limit_async.py:show"
+    --8<-- "locks_and_rate_limits/rate_limit_async.py"
     ```
 
 A call over the limit raises `RateLimitedError`. Its `retry_after_seconds` is what you put in a
@@ -65,13 +65,13 @@ With [`SlidingWindow`][pashe.ratelimit.SlidingWindow], about `calls` calls pass 
 === "Sync"
 
     ```python hl_lines="11"
-    --8<-- "locks_and_rate_limits/sliding_window_sync.py:show"
+    --8<-- "locks_and_rate_limits/sliding_window_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="11"
-    --8<-- "locks_and_rate_limits/sliding_window_async.py:show"
+    --8<-- "locks_and_rate_limits/sliding_window_async.py"
     ```
 
 Refused calls aren't counted. So a client that keeps calling over the limit gets through again as
@@ -87,13 +87,13 @@ window.
 === "Sync"
 
     ```python hl_lines="11"
-    --8<-- "locks_and_rate_limits/fixed_window_sync.py:show"
+    --8<-- "locks_and_rate_limits/fixed_window_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="11"
-    --8<-- "locks_and_rate_limits/fixed_window_async.py:show"
+    --8<-- "locks_and_rate_limits/fixed_window_async.py"
     ```
 
 <div class="pashe-timeline">
@@ -110,13 +110,13 @@ Some calls cost your source more than others, such as an exact search. Give such
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "locks_and_rate_limits/cost_sync.py:show"
+    --8<-- "locks_and_rate_limits/cost_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "locks_and_rate_limits/cost_async.py:show"
+    --8<-- "locks_and_rate_limits/cost_async.py"
     ```
 
 ## When the backend fails
@@ -135,13 +135,13 @@ closed. Turn [`fail_open`][pashe.RateLimiter.count(fail_open)] off, and a failin
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "locks_and_rate_limits/fail_open_sync.py:show"
+    --8<-- "locks_and_rate_limits/fail_open_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "locks_and_rate_limits/fail_open_async.py:show"
+    --8<-- "locks_and_rate_limits/fail_open_async.py"
     ```
 
 !!! warning "`limited` always fails open"
@@ -174,8 +174,8 @@ response in your API's format.
 
 === "Starlette"
 
-    ```python hl_lines="21 22 23 32"
-    --8<-- "web/rate_limit_starlette.py:show"
+    ```python hl_lines="21-23 32"
+    --8<-- "web/rate_limit_starlette.py"
     ```
 
 === "FastAPI"
@@ -200,20 +200,20 @@ Too Many Requests
 
 === "Litestar"
 
-    ```python hl_lines="23 24 32"
-    --8<-- "web/rate_limit_litestar.py:show"
+    ```python hl_lines="23-24 32"
+    --8<-- "web/rate_limit_litestar.py"
     ```
 
 === "Starlette"
 
     ```python
-    --8<-- "web/rate_limit_route_starlette.py:show"
+    --8<-- "web/rate_limit_route_starlette.py"
     ```
 
 === "FastAPI"
 
     ```python
-    --8<-- "web/rate_limit_route_fastapi.py:show"
+    --8<-- "web/rate_limit_route_fastapi.py"
     ```
 
 !!! note "mypy and Litestar"
@@ -232,11 +232,11 @@ Too Many Requests
 === "Sync"
 
     ```python
-    --8<-- "locks_and_rate_limits/rate_limit_options_sync.py:show"
+    --8<-- "locks_and_rate_limits/rate_limit_options_sync.py"
     ```
 
 === "Async"
 
     ```python
-    --8<-- "locks_and_rate_limits/rate_limit_options_async.py:show"
+    --8<-- "locks_and_rate_limits/rate_limit_options_async.py"
     ```

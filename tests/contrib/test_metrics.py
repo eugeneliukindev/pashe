@@ -34,7 +34,6 @@ _FUNCTION = f"{_rate.__module__}.{_rate.__qualname__}"
 
 
 def _scenario(hook: Hook) -> None:
-    # A miss, a hit, and a miss whose read fails; a call a limit lets through and one it refuses.
     backend = FailingMemoryBackend()
     cache = Cache(backend, hooks=[hook])
     get_rate = cache(ttl=60)(_rate)
@@ -48,7 +47,6 @@ def _scenario(hook: Hook) -> None:
     backend.down = True
     get_rate()
 
-    # Two keys read from the shared backend and one from a copy, then every copy dropped.
     wire = MemoryBus()
     near = NearCacheBackend(MemoryBackend(), MemoryBackend(), bus=wire, hooks=[hook])
     near.set("k", b"v")
@@ -56,7 +54,6 @@ def _scenario(hook: Hook) -> None:
     near.get("k")
     wire.publish(None)
 
-    # A breaker opened by a failure, then closed by the probe that answered.
     clock = Clock()
     breaker = CircuitBreaker(failure_threshold=1, open_for=10, hooks=[hook], clock=clock)
     breaker.on_failure()

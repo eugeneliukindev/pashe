@@ -1,13 +1,9 @@
-# --8<-- [start:imports]
 from dataclasses import dataclass
 
-from examples.shop.data_async import payments
+from examples.shop.data_async import payments, start
 from examples.shop.shop_async import cache
 
-# --8<-- [end:imports]
 
-
-# --8<-- [start:show]
 @dataclass
 class Token:
     access_token: str
@@ -20,11 +16,6 @@ async def get_token() -> Token:
     return Token(**response.json())
 
 
-# --8<-- [end:show]
 async def main() -> None:
-    from examples.shop.data_async import start  # noqa: PLC0415 - the setup of the run: the imports the page shows leave it out
-
     await start()  # opens the database of the shop
-    # --8<-- [start:calls]
     await get_token()
-    # --8<-- [end:calls]

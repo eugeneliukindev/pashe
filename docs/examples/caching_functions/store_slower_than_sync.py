@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 from typing import TypedDict
 
 from pashe import Cache
@@ -17,6 +16,5 @@ def get_product(product_id: int) -> Product:
     return Product(id=product_id)  # a query the source answers fast, cheap to repeat
 
 
-# --8<-- [end:show]
 def main() -> None:
     get_product(1)

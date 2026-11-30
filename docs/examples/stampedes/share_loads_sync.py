@@ -1,4 +1,3 @@
-# --8<-- [start:show]
 import os
 from typing import TypedDict
 
@@ -25,7 +24,6 @@ def get_quote(product_id: int) -> Product:
     return Product(id=product_id)  # a result each caller changes
 
 
-# --8<-- [end:show]
 def main() -> None:
     get_product(1)
     get_quote(1)

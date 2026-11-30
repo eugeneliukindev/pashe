@@ -1,5 +1,3 @@
-# ruff: noqa: ARG001 - a handler takes the request whether it reads it or not
-# --8<-- [start:imports]
 import math
 
 from fastapi import FastAPI, Request
@@ -12,9 +10,6 @@ from pashe.ratelimit import SlidingWindow
 from examples.shop.shop_sync import Product, headers, limiter
 from examples.shop.slow_query_sync import get_product
 
-# --8<-- [end:imports]
-
-# --8<-- [start:show]
 app = FastAPI()
 app.add_middleware(CacheHeadersMiddleware, hook=headers)  # ETag, Cache-Control and Cache-Status
 
@@ -31,6 +26,3 @@ def product_page(product_id: int, request: Request) -> Product:
     client = request.client.host if request.client else "unknown"
     limiter.count(SlidingWindow.per_minute(600), f"client:{client}")
     return get_product(product_id)
-
-
-# --8<-- [end:show]

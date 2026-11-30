@@ -118,7 +118,7 @@ def _locked(cache: Cache) -> Callable[[], object]:
 @pytest.mark.parametrize(
     ("make", "warm", "calls"),
     [
-        (_plain, False, {"get_many": 1, "set_if_absent": 2, "set": 1}),  # the counters of the function and the cache
+        (_plain, False, {"get_many": 1, "set_if_absent": 2, "set": 1}),
         (_plain, True, {"get_many": 1}),
         (_tagged, False, {"get_many": 1, "set_if_absent": 4, "set": 1}),
         (_tagged, True, {"get_many": 1}),
