@@ -70,7 +70,7 @@ class AsyncValues[R]:
             key: the key.
 
         Returns:
-            The value, decoded as the type of the values; None if none is fresh.
+            The value, decoded as the type of the values; None if none is fresh, and for a stored None too.
 
         Raises:
             BackendError: the backend failed, and the cache has no fallback to answer.
@@ -158,6 +158,9 @@ class AsyncValues[R]:
         ttl: Duration | None = None,
     ) -> None:
         """Store value under key.
+
+        A load of the same key that runs in this process stores nothing over it. One that runs in another
+        process may: after a write to the source, invalidate a tag, which reaches the loads of every process.
 
         Args:
             key: the key.
@@ -282,6 +285,8 @@ class AsyncValues[R]:
 
     async def delete(self, key: str, /) -> bool:
         """Delete the value of key from the backend.
+
+        A load that runs in another process may store it again, as of set.
 
         Args:
             key: the key.

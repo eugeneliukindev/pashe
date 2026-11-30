@@ -108,7 +108,8 @@ class AsyncCachedFunction[**P, R]:
             **kwargs: the keyword arguments of the function.
 
         Returns:
-            The result, decoded as the return annotation of the function; None if none is fresh.
+            The result, decoded as the return annotation of the function; None if none is fresh, and for
+            a cached None too.
 
         Raises:
             BackendError: the backend failed, and the cache has no fallback to answer.
@@ -136,6 +137,9 @@ class AsyncCachedFunction[**P, R]:
         """Store value as the result of the call, with the TTL and the tags of the decorator.
 
         A value Store.when rejects deletes the stored one instead.
+
+        A load of the same key that runs in this process stores nothing over it. One that runs in another
+        process may: after a write to the source, invalidate a tag, which reaches the loads of every process.
 
         Args:
             value: the result to store.
@@ -186,6 +190,8 @@ class AsyncCachedFunction[**P, R]:
 
     async def delete(self, *args: P.args, **kwargs: P.kwargs) -> bool:
         """Delete the stored result of the call from the backend.
+
+        A load that runs in another process may store it again, as of set.
 
         Args:
             *args: the arguments of the function.

@@ -57,6 +57,14 @@ A [batch](batches.md) has `set`, `refresh` and `delete` too, and they take what 
 | you want them loaded now | `get_users.refresh([1, 2])` | replaced; **removed** for an item your function leaves out | the new results |
 | some results are wrong | `get_users.delete([1, 2])` | **removed** | a load |
 
+!!! warning "A load in another process may store the old result after your `set` or `delete`"
+
+    A load that started before your write read the old data. In the same process pashe knows of your
+    write, and that load stores nothing. A load in another process doesn't know, and stores the old
+    result over yours, until its TTL ends. A tag has no such gap: a load stores its result under the
+    versions of the tags it read first, so one that started before `invalidate_tags` is a miss in
+    every process. With more than one process, invalidate after a write to the source.
+
 !!! tip "Not sure? Invalidate by tag"
 
     One write often makes several results wrong: the user, the list of users, the page of a team. A

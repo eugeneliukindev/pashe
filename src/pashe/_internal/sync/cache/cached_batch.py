@@ -128,6 +128,9 @@ class CachedBatchFunction[K: Hashable, R]:
 
         A value Store.when rejects deletes the stored one instead.
 
+        A load of the same key that runs in this process stores nothing over it. One that runs in another
+        process may: after a write to the source, invalidate a tag, which reaches the loads of every process.
+
         Args:
             values: the results to store, by their items.
 
@@ -178,6 +181,8 @@ class CachedBatchFunction[K: Hashable, R]:
 
     def delete(self, items: Iterable[K], /) -> int:
         """Delete the cached results of items from the backend, in one call where it has one, as Redis does.
+
+        A load that runs in another process may store them again, as of set.
 
         Args:
             items: the items.
