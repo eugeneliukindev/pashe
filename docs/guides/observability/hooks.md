@@ -1,7 +1,20 @@
 # How hooks work
 
-Want metrics or logs? A cache tells its hooks how it answered each call, and about each error it
-worked around. To write a hook, subclass [`Hook`][pashe.hooks.Hook] and override the methods you
+A cache tells its hooks how it answered each call, and about each error it worked around.
+
+## Choosing
+
+| You have | Take | See |
+| --- | --- | --- |
+| logs only | `LoggingHook`: without it, nobody sees a backend that's down | [Logging](ready-hooks.md#logginghook) |
+| Prometheus | `PrometheusMetricsHook` | [Prometheus](ready-hooks.md#prometheusmetricshook) |
+| OpenTelemetry | `OtelMetricsHook`, and `OtelSpanEventsHook` for traces | [OpenTelemetry](opentelemetry.md) |
+| Sentry | `SentryHook` | [Sentry](ready-hooks.md#sentryhook) |
+| HTTP caches in front of you, a CDN or a browser | `CacheHeadersMiddleware` | [HTTP caching headers](../web/headers.md) |
+
+## Usage
+
+To write a hook, subclass [`Hook`][pashe.hooks.Hook] and override the methods you
 need. The others do nothing, so your hook keeps working when pashe adds new events. A cache calls
 its hooks in list order, in the same task or thread as the call.
 
@@ -17,11 +30,15 @@ its hooks in list order, in the same task or thread as the call.
     --8<-- "observability/hooks_async.py"
     ```
 
+## Events
+
 A cache calls [`on_call`][pashe.hooks.Hook.on_call] for every call and
 [`on_error`][pashe.hooks.Hook.on_error] for every error it works around. A rate limit calls
 [`on_rate_limit`][pashe.hooks.Hook.on_rate_limit]. A near cache calls
 [`on_near_read`][pashe.hooks.Hook.on_near_read] and `on_near_flush`. A circuit breaker calls
 [`on_circuit`][pashe.hooks.Hook.on_circuit].
+
+### Labels
 
 Which fields make good metric labels? The ones with only a few values: a
 [`RateLimitDecision`][pashe.hooks.RateLimitDecision]'s `label`, a
@@ -33,30 +50,23 @@ doing. Its `error_type`, such as `httpx.ConnectError` for a function that failed
 
 A near cache is a backend, not a cache, so it takes its own hooks for its reads and flushes. Give
 it the same hooks as the cache on top of it: see
-[The hooks of a near cache](#the-hooks-of-a-near-cache).
+[Near cache](#near-cache).
 
-!!! warning "An error a hook raises goes up"
+### Errors
 
-    A cache doesn't catch what its hooks raise. Such an error is a bug in the hook, and it fails
-    the call it was raised in.
+A cache doesn't catch what its hooks raise. Such an error is a bug in the hook, and it fails
+the call it was raised in.
 
-pashe comes with ready hooks: [`LoggingHook`](logging.md) for errors,
-[OpenTelemetry](opentelemetry.md) and [`PrometheusMetricsHook`](prometheus.md) for metrics, and the
+## Ready hooks
+
+pashe comes with ready hooks: [`LoggingHook`](ready-hooks.md#logginghook) for errors,
+[OpenTelemetry](opentelemetry.md) and
+[`PrometheusMetricsHook`](ready-hooks.md#prometheusmetricshook) for metrics, and the
 `CacheHeadersHook` of [`CacheHeadersMiddleware`](../web/headers.md).
 A hit ratio with no metrics server, for development and tests, is a
-[`StatsHook`](stats.md).
+[`StatsHook`](ready-hooks.md#statshook).
 
-## Which to take
-
-| You have | Take | See |
-| --- | --- | --- |
-| logs only | `LoggingHook`: without it, nobody sees a backend that's down | [Logging](logging.md) |
-| Prometheus | `PrometheusMetricsHook` | [Prometheus](prometheus.md) |
-| OpenTelemetry | `OtelMetricsHook`, and `OtelSpanEventsHook` for traces | [OpenTelemetry](opentelemetry.md) |
-| Sentry | `SentryHook` | [Sentry](sentry.md) |
-| HTTP caches in front of you, a CDN or a browser | `CacheHeadersMiddleware` | [HTTP caching headers](../web/headers.md) |
-
-## The hooks of a near cache
+## Near cache
 
 A near cache answers some reads from memory and sends the rest to the shared backend. Its hooks
 tell you how many went each way.
@@ -76,8 +86,12 @@ tell you how many went each way.
 Pass the cache's hooks to [`hooks`][pashe.backends.NearCacheBackend(hooks)], such as the metrics
 from `pashe.contrib.opentelemetry`. A near cache with no hooks tells you nothing.
 
+### Flushes
+
 A near cache drops every copy when it starts listening to its bus, and again whenever bus messages
 may have been lost. Each time, it calls [`on_near_flush`][pashe.hooks.Hook.on_near_flush].
+
+### Failures
 
 If an error other than a lost connection happens while the near cache follows its bus, such as a
 `NOPERM` of Redis or a bug of your own bus, the near cache calls `on_error` with
@@ -86,8 +100,4 @@ connection is the bus's own: it reconnects and drops every copy. A hook that rai
 near cache drops its copies is a bug of the hook: following the bus stops, and closing the near
 cache raises the error.
 
-## Recap
-
-- A hook hears how each call was answered and each error the cache worked around.
-- Give every cache at least a `LoggingHook`.
-- Next: [Stats in development](stats.md).
+Next: [Ready hooks](ready-hooks.md).

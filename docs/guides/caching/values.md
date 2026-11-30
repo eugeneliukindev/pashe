@@ -2,7 +2,11 @@
 
 Some data has no function to compute it. Your code writes it in one place and reads it later in
 another: a session, a one-time code, the result of a background job. That's what
-[`cache.values(...)`][pashe.Cache.values] is for. Make it once, and work with keys of your own:
+[`cache.values(...)`][pashe.Cache.values] is for.
+
+## Usage
+
+Make it once, and work with keys of your own:
 
 === "Sync"
 
@@ -16,9 +20,15 @@ another: a session, a one-time code, the result of a background job. That's what
     --8<-- "caching_functions/values_async.py"
     ```
 
-You give it a name, the type of a value and how long a value is fresh. A miss is `None`, and
-nothing loads. The name is what the hooks call these values, and `invalidate_all` drops every
-value of that name. The type tells pashe what to decode.
+You give it three things:
+
+1. A name: what the hooks call these values. `invalidate_all` drops every value of that name.
+2. The type of a value: what pashe decodes.
+3. How long a value is fresh.
+
+A miss is `None`, and nothing loads.
+
+### Keys
 
 A key is a string. In the backend it's the cache's `prefix`, the name and your key, such as
 `shop:login_codes:ada@example.com`. So values of two names never share a key, and a name can't
@@ -42,13 +52,13 @@ such as `cache.fill("user:{email:hmac}", email=email)`.
 The [API reference](../../reference/caches.md#values) tells what each returns and raises,
 and [What a call costs](../../deep-dive/cost.md#values) what it costs over Redis.
 
-!!! tip "`add` or a lock?"
+### `add` or a lock
 
-    `add` stores a value that calls read later, such as the first of several results: of two
-    processes that add one key, one stores. To run a job in one process at a time, take a
-    [lock](../locks.md): it's extended while the job runs and freed when it ends.
+`add` stores a value that calls read later, such as the first of several results: of two
+processes that add one key, one stores. To run a job in one process at a time, take a
+[lock](../locks.md): it's extended while the job runs and freed when it ends.
 
-## How long a value is fresh
+## TTL
 
 | What knows the time | Give it |
 | --- | --- |
@@ -68,7 +78,7 @@ Give the [`tags`][pashe.Cache.values(tags)] once, when you make the values. Each
 [`cache.invalidate_tags("user:1")`](../invalidation/tags.md) drops that value, and every cached
 result with the tag `user:1` too.
 
-## Loading on a miss
+## Loading
 
 Does a miss have a source, but no function to decorate? Say, the key comes from a request, or the
 load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get_or_load]:
@@ -95,7 +105,7 @@ share their loads, as the calls of one cached function do. Two `Values` share no
     If a function loads the data, decorate it with `@cache(...)`. It builds the key and the tags
     from its arguments, and type checkers check the arguments.
 
-## When the backend fails
+## Failures
 
 While the backend fails, a cache with a [fallback](../setup/fallback.md) answers `get` and keeps
 `set` there, and the error goes to `on_error`. Without one, they raise
@@ -104,8 +114,4 @@ While the backend fails, a cache with a [fallback](../setup/fallback.md) answers
 Think of a one-time code: "there's no code" and "we couldn't read the code" have to look different
 to your code, so give such a cache no fallback.
 
-## Recap
-
-- `cache.values(name, type, ttl=...)` keeps what your code writes, by keys of yours.
-- A miss is `None`, unless you call `get_or_load`.
-- Next: [One read per request](memo.md).
+Next: [One read per request](memo.md).

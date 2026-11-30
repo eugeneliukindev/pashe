@@ -5,6 +5,8 @@
 function and stores its result. Later calls with the same arguments get it from the backend, until
 its TTL ends.
 
+## Usage
+
 === "Sync"
 
     ```python
@@ -23,25 +25,26 @@ What happened:
 2. The function ran, and its result was stored for `ttl` seconds.
 3. The next call made the same key, found the entry, and the function didn't run: a hit.
 
-That's the core of pashe. Every other option of `@cache(...)` has its own page, and
-[Every option](#every-option) lists them all.
-
 !!! warning "Don't change a result in place"
 
     When several calls miss the same key at once, they share one load and get the same object.
     So if one caller changes it, the others see the change. Copy a result before you change it.
-    See [Sharing a load within a process](../options/stampede.md#sharing-a-load-within-a-process).
+    See [Sharing a load](../options/stampede.md#sharing-a-load).
+
+## What a function gets
 
 A cached function keeps its signature and gets methods, such as `get_user.get(1)` and
 `get_user.delete(1)`: see [Writing and dropping a result](writing.md).
 
-## A cached method
+## Methods of a class
+
+You can cache a method too.
 
 !!! warning "Cached methods share one entry across instances"
 
-    You can cache a method too. The default key leaves out `self` and `cls`, so all instances
-    share one entry for the same arguments. If the result depends on the instance, put it in the
-    template, such as `key="user:{self.id}"`.
+    The default key leaves out `self` and `cls`, so all instances share one entry for the same
+    arguments. If the result depends on the instance, put it in the template, such as
+    `key="user:{self.id}"`.
 
 ## Every option
 
@@ -61,8 +64,4 @@ Each option has its own page: [`ttl`](ttl.md), [`key`](keys.md), [`tags`](../inv
 [`stale`](../options/stale.md), [`stampede`](../options/stampede.md), [`load`](../options/load.md),
 [`store`](../options/store.md) and [`negative`](../options/negative.md).
 
-## Recap
-
-- `@cache(ttl=60)` on a function stores what it returns, by its arguments.
-- Every option has a page of its own; a method names its instance in `key=`.
-- Next: [Keys](keys.md).
+Next: [Keys](keys.md).

@@ -7,7 +7,7 @@ in with the arguments.
 The keys below come from a cache with `prefix="shop:"` and functions in the file `app/users.py`,
 the module `app.users`.
 
-## The default key
+## Default key
 
 Without `key=`, the key is the module and the function's qualified name, then each argument as
 its name and its `repr`, `name=repr`, joined by `:`. The names tell which part is which when you
@@ -25,6 +25,8 @@ look at the keys in Redis. Each call below shows its key:
     --8<-- "caching_functions/default_key_async.py"
     ```
 
+### Arguments
+
 - pashe binds the arguments to the signature first. So a positional call and a keyword call share
   a key, and a default value goes in the key as if you'd passed it.
 - A string is quoted by its `repr`, so `get_page(1, "2")` and `get_page(1, 2)` don't share a key.
@@ -35,14 +37,13 @@ look at the keys in Redis. Each call below shows its key:
   `argument 'filters' is a dict: pass key= with a template to name it, or to hash it, such as
   "{filters:blake2b}"`.
 
-!!! note "Renaming a function changes its keys"
+### Renames
 
-    The default key holds the function's name and module. After a deploy that renames or moves
-    it, its old entries become misses and expire with their TTL. Use a template, such as
-    `key="user:{user_id}"`, when the key has to survive a rename, or when another service or
-    `redis-cli` reads it. A template is shorter in the backend too.
+The default key holds the function's name and module. After a deploy that renames or moves
+it, its old entries become misses and expire with their TTL. A [template](#template) survives a
+rename, and is shorter in the backend too.
 
-## A template
+## Template
 
 When a key has to survive a rename, or another service reads it, use a template. `key=` is a
 `str.format` template over the arguments by name. A field can reach into an argument and take a
@@ -60,6 +61,8 @@ format spec:
     --8<-- "caching_functions/template_key_async.py"
     ```
 
+### Fields
+
 A field puts in the value's text, the way `str.format` does: no quotes, so `{lang}` is `ru`. It
 only takes values whose text is the same in every process: `str`, `int`, `float`, `bool`, `None`,
 `date`, `time`, `datetime`, `UUID`, `Decimal` and enums of those.
@@ -67,22 +70,29 @@ only takes values whose text is the same in every process: `str`, `int`, `float`
 Any other value raises `TypeError` when you call the function. Why? An object's text may be its
 memory address, and a set's order differs between processes. Each call or each process would then
 store its own entry. Name a plain part of the value, such as `{user.id}`, or
-[hash it](#digests-and-cachefill).
+[hash it](#digests).
 
 !!! warning "A template names everything the result depends on"
 
     With `key="orders"` on `get_orders(user_id)`, all users share one entry, and the second user
     gets the first user's orders. A key holds what the template names and nothing else.
 
+### Separators
+
 A template puts a value in the key as it is. With `key="doc:{owner}:{name}"`, the calls
 `("a:b", "c")` and `("a", "b:c")` share one entry. If a part comes from users and may hold the
 separator, hash it, such as `{name:blake2b}`, so each call gets its own key.
 
-pashe checks a template when you decorate the function. Each of these raises
-`InvalidOptionsError` right away: a field that isn't a parameter, such as `{usr_id}` for
-`user_id`; an unknown digest, such as `{query:hsah}`; and `hmac` on a cache without `key_secret`.
+### Checks
 
-## Digests and `cache.fill`
+pashe checks a template when you decorate the function. Each of these raises
+`InvalidOptionsError` right away:
+
+1. A field that isn't a parameter, such as `{usr_id}` for `user_id`.
+2. An unknown digest, such as `{query:hsah}`.
+3. `hmac` on a cache without `key_secret`.
+
+## Digests
 
 Some arguments shouldn't go in a key as they are: they're too long, they have no plain form, or
 they must not be readable in the backend. Put a digest of them in the key instead:
@@ -94,20 +104,6 @@ they must not be readable in the backend. Put a digest of them in the key instea
 | `{email:hmac}` | 128 bits of HMAC-SHA256 under `key_secret` | data that must not be readable in the backend |
 
 `hmac` needs the cache's [`key_secret`][pashe.Cache(key_secret)], 16 bytes or more.
-[`cache.fill`][pashe.Cache.fill] fills in a template the way the cache does, digests too.
-Use it to find an entry yourself, such as with `redis-cli`.
-
-=== "Sync"
-
-    ```python hl_lines="6 15 20 28"
-    --8<-- "caching_functions/digests_sync.py"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="6 15 20 28"
-    --8<-- "caching_functions/digests_async.py"
-    ```
 
 === "Sync"
 
@@ -120,6 +116,13 @@ Use it to find an entry yourself, such as with `redis-cli`.
     ```python title="app/users.py" hl_lines="16 21"
     --8<-- "caching_functions/digest_keys_async.py"
     ```
+
+!!! warning "A plain digest doesn't hide data"
+
+    Someone can find an email from its digest by hashing a list of emails. For personal data, use
+    `hmac`: without the secret, the digest tells nothing.
+
+### Canonical JSON
 
 A digest hashes the value as canonical JSON, so equal values give one key in every process. The
 second call passes the set in another order and still gets the same key, because a set is sorted
@@ -142,13 +145,21 @@ Any other value raises `TypeError`, and so does a dataclass whose fields point b
     to the database, and they may point back to it. Put its id in the key, `key="orders:{user.id}"`.
     Better yet, pass the id itself to the cached function: `get_orders(user_id: int)`.
 
-!!! warning "A plain digest doesn't hide data"
+### `cache.fill`
 
-    Someone can find an email from its digest by hashing a list of emails. For personal data, use
-    `hmac`: without the secret, the digest tells nothing.
+[`cache.fill`][pashe.Cache.fill] fills in a template the way the cache does, digests too.
+Use it to find an entry yourself, such as with `redis-cli`.
 
-## Recap
+=== "Sync"
 
-- With no `key=`, the key is the function's name and its arguments.
-- `key="user:{user_id}"` names it yourself; a digest, such as `{filters:blake2b}`, takes any value.
-- Next: [TTL](ttl.md).
+    ```python hl_lines="6 15 20 28"
+    --8<-- "caching_functions/digests_sync.py"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="6 15 20 28"
+    --8<-- "caching_functions/digests_async.py"
+    ```
+
+Next: [TTL](ttl.md).

@@ -2,7 +2,11 @@
 
 Someone asks for user 7, and there's no user 7. Without a cache, every request for user 7 asks the
 source again, and gets the same answer. [`Negative`][pashe.options.Negative] caches that "not
-found" instead. List the errors that mean "there's no such data" in
+found" instead.
+
+## Usage
+
+List the errors that mean "there's no such data" in
 [`on`][pashe.options.Negative(on)], and pashe keeps each one for [`ttl`][pashe.options.Negative(ttl)].
 
 === "Sync"
@@ -29,11 +33,14 @@ flowchart LR
     class load,stored fromSource
 ```
 
+## Errors
+
 While a "not found" is kept, the cached function raises
 [`NotFoundError`][pashe.errors.NotFoundError]. When the call has loaded right now, your function's
-error is its cause. A stale result never hides a "not found".
+error is its cause.
 
-## Recap
+## Stale results
 
-- `Negative(on=(UserNotFoundError,), ttl=30)` keeps "not found" as an answer, for its own TTL.
-- Next: [Creating a cache](../setup/cache.md).
+A stale result never hides a "not found".
+
+Next: [Creating a cache](../setup/cache.md).

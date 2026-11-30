@@ -5,7 +5,7 @@ in loads of different keys, or hang on one of them. Let's say how much a load ma
 [`Load`][pashe.options.Load] takes two options: how many loads run at once, and how long a call
 waits for one.
 
-## Loads at once
+## Limit
 
 Some sources can only handle so many requests at once, such as a database with a pool of ten
 connections. [`max_at_once`][pashe.options.Load(max_at_once)] limits how many loads one function
@@ -36,11 +36,17 @@ sequenceDiagram
     C->>DB: load 3, in the freed place
 ```
 
+### Over the limit
+
 A call over the limit waits for a free place. If there's a stale result for it, the call returns
 that result right away instead, and your hooks get an `OverloadedError`. A batch counts as one
-load. The limit is per process: eight workers with `max_at_once=10` send up to 80 loads at once.
+load.
 
-## A load that hangs
+### Processes
+
+The limit is per process: eight workers with `max_at_once=10` send up to 80 loads at once.
+
+## Timeout
 
 `Stale(if_slow=...)` answers a slow call, but the load still runs to its end. A source that hangs
 holds a task, and a place of `max_at_once`, for as long as it hangs. Give the call a hard limit
@@ -59,8 +65,4 @@ cancelled and raises [`LoadTimeoutError`][pashe.errors.LoadTimeoutError], with t
     A `def` load can't be stopped from outside its thread, so `Cache` refuses a `timeout` when you
     decorate the function.
 
-## Recap
-
-- `Load(max_at_once=...)` keeps a function from taking the whole source.
-- `Load(timeout=...)` bounds a call of `AsyncCache`: its wait and its load.
-- Next: [Store](store.md).
+Next: [Store](store.md).

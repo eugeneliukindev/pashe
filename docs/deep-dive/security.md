@@ -1,5 +1,7 @@
 # Security
 
+What pashe protects in a cache, and what it leaves to you.
+
 ## Pickle
 
 Unpickling runs code that the bytes choose. So anyone who can write to Redis could run code in
@@ -9,11 +11,13 @@ That's why `PickleCodec` signs every value with HMAC-SHA256 under its secret. If
 signature doesn't match, you get a `CodecError`, and the value is never unpickled. Keep the
 secret out of Redis, and use the same one in every process.
 
+### Decompression
+
 The signature is checked after the compressor has decompressed the value, and decompression has
 no limit. So anyone who can write to Redis can still make a reader decompress a few kilobytes
 into gigabytes. Let only your own services write to it.
 
-## Personal data in keys
+## Personal data
 
 Anyone who can run `SCAN` or `MONITOR` on Redis sees your keys, and keys end up in Redis logs. An
 email, a phone number or a token in a key is personal data stored in the clear.
@@ -41,7 +45,7 @@ the call then raises `BackendError`.
 You choose the key of a limit. Behind a proxy, the connection's address is the proxy's address,
 so take the client from a header your proxy sets.
 
-## Services that share a Redis
+## Shared Redis
 
 A cache puts its prefix in front of every key, including its own internal ones. So services that
 share a Redis don't see each other's entries. The cache's own keys live under `prefix + "__"`, so

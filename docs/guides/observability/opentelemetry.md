@@ -5,6 +5,8 @@ two hooks. [`OtelMetricsHook`][pashe.contrib.opentelemetry.OtelMetricsHook] reco
 [`OtelSpanEventsHook`][pashe.contrib.opentelemetry.OtelSpanEventsHook] adds every cached call to
 the current span.
 
+## Usage
+
 === "Sync"
 
     ```python hl_lines="10-11"
@@ -17,6 +19,8 @@ the current span.
     --8<-- "observability/opentelemetry_async.py"
     ```
 
+### SDK
+
 The extra installs only the API, as OpenTelemetry asks libraries to do. Your app sets up the SDK
 and its exporters. Without them, the hooks record nothing and cost next to nothing.
 
@@ -24,7 +28,7 @@ and its exporters. Without them, the hooks record nothing and cost next to nothi
 
 OpenTelemetry has no semantic convention for caches yet, so the names follow its general rules
 under the `pashe` namespace. OpenTelemetry's Prometheus exporter turns them into the names in the
-Prometheus column. [`PrometheusMetricsHook`](prometheus.md) writes the same names, so one
+Prometheus column. [`PrometheusMetricsHook`](ready-hooks.md#prometheusmetricshook) writes the same names, so one
 dashboard works with either.
 
 | OpenTelemetry | Prometheus | What it counts | By |
@@ -36,6 +40,8 @@ dashboard works with either.
 | `pashe.near.reads`, `{read}` | `pashe_near_reads_total` | every key a near cache read, given the hook | source: `local`, `shared` |
 | `pashe.near.flushes`, `{flush}` | `pashe_near_flushes_total` | every time such a near cache dropped every copy | |
 | `pashe.circuit.changes`, `{change}` | `pashe_circuit_changes_total` | every time a `CircuitBreaker` given the hook opened or closed | state: `open`, `closed` |
+
+### Labels
 
 A call's key is never a label, because each key would create its own series. The same goes for a
 rate limit's key, so rate limit calls count by result only.
@@ -53,7 +59,4 @@ answer.
     If a key template holds personal data, use a digest, such as `{email:hmac}`. The trace goes
     to whatever service stores your traces.
 
-## Recap
-
-- `OtelMetricsHook` counts and times the calls, `OtelSpanEventsHook` puts them in the trace.
-- Next: [Prometheus](prometheus.md).
+Next: [What to choose](../choosing.md).

@@ -22,8 +22,6 @@ The groups of options of `@cache(...)` and of a cache. What `Cache(...)`, `@cach
 
 ::: pashe.options.Fallback
 
-::: pashe.options.Invalidation
-
 ::: pashe.options.Tags
 
 ::: pashe.options.TTL

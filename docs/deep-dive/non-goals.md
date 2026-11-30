@@ -3,8 +3,12 @@
 pashe caches function results for services that run as many processes. It also brings what such a
 cache needs around it: locks, rate limits, near caches, tags and HTTP caching headers.
 
+## Scope
+
 A cache can lose what it keeps, and that's fine: a miss only costs a load. Anything that needs
 more than that belongs to a tool made for it.
+
+## Use instead
 
 | Not in pashe | Why | Use instead |
 | --- | --- | --- |
@@ -18,9 +22,10 @@ more than that belongs to a tool made for it.
 | Redis data structures: queues, Bloom filters, leaderboards | Each one has its own guarantees and commands | redis-py, pottery |
 | Strong consistency between the cache and the database | A cache that returns results without asking the database lags behind it for a moment. Tags and short TTLs keep that moment short | read from the database where the data has to be current |
 
-!!! tip "Locks and rate limits are best effort too"
+## Best effort
 
-    A lock expires if its holder dies. A rate limit lets calls through when the backend fails,
-    unless you pass `fail_open=False`. They protect you from doing the same work twice and from
-    floods of calls. They don't protect you from a race that would corrupt data: use a database
-    transaction for that.
+Locks and rate limits are best effort too. A lock expires if its holder dies. A rate limit lets
+calls through when the backend fails,
+unless you pass `fail_open=False`. They protect you from doing the same work twice and from
+floods of calls. They don't protect you from a race that would corrupt data: use a database
+transaction for that.

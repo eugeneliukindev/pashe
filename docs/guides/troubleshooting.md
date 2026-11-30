@@ -3,6 +3,8 @@
 These are the errors you'll likely meet first, and what they mean. Every error pashe raises is
 a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches them all.
 
+## Keys and tags
+
 ??? question "TypeError: argument 'filters' is a dict: pass key= with a template"
 
     Without a template, the key is the function's name and the `repr` of its arguments. That
@@ -14,7 +16,7 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     --8<-- "troubleshooting/keys.py"
     ```
 
-??? question "TypeError: a value of User has no text that is the same in every process"
+??? question "TypeError: a value of User has no stable text for a key"
 
     A template field without a digest, such as `{user}`, accepts the same types as the default
     key. An object's text may be its memory address, so every call would store its own entry. Name
@@ -25,11 +27,12 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     pashe checks a template when you decorate the function: every field has to name one of the
     function's parameters. Fix the name, for example to `{user_id}`.
 
-??? question "TypeError: get_user is not async: cache it with Cache"
+??? question "InvalidOptionsError: tag '__all' starts with '__', which the tags of pashe itself start with"
 
-    `AsyncCache` caches `async def` functions, and `Cache` caches `def` ones. If you decorate a
-    function of the other side, the decorator refuses it. Why so early? Awaiting a sync result, or
-    calling an async one without awaiting it, would fail later and less clearly.
+    Keys and tags that start with `__` are the cache's own: the versions of its tags, locks and rate limits.
+    Name yours without the two underscores.
+
+## Types
 
 ??? question "InvalidOptionsError: JsonCodec reads User back as another type"
 
@@ -55,6 +58,14 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     one load, so they get the same object. Copy a result before you change it, or pass
     `stampede=Stampede(share_loads=False)` for that function.
 
+??? question "TypeError: get_user is not async: cache it with Cache"
+
+    `AsyncCache` caches `async def` functions, and `Cache` caches `def` ones. If you decorate a
+    function of the other side, the decorator refuses it. Why so early? Awaiting a sync result, or
+    calling an async one without awaiting it, would fail later and less clearly.
+
+## Options
+
 ??? question "InvalidOptionsError: ttl is 0 and no Stale window is set"
 
     `ttl=0` keeps a result only for its stale windows. Without any window, nothing would ever be
@@ -67,6 +78,13 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     `Stale(while_revalidate=...)`, `Stale(if_slow=...)`, `Stampede(lock_for=...)` and
     `Stampede(refresh_early=...)`. The error names the ones you gave it.
     `Stale(if_error=...)` works.
+
+??? question "InvalidOptionsError: Load.timeout is 2: a def load cannot be stopped in its thread"
+
+    Only `AsyncCache` takes `Load(timeout=...)`: Python can't stop a thread from outside it. On
+    `Cache`, give the source a timeout of its own, such as the `timeout` of its HTTP client.
+
+## Backends
 
 ??? question "InvalidOptionsError: redis: a backend needs a client without decode_responses"
 
@@ -88,27 +106,19 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     ACL of the user. A near cache that meets it while it follows its bus tells `on_error` with
     `Operation.LISTEN` and tries again ever less often.
 
-??? question "LoadTimeoutError: the load of 'shop:quote:AAPL' ran past its timeout of 2.0s"
-
-    The call waited for a place under `Load(max_at_once=...)` and for its load longer than
-    `Load(timeout=...)`, so its load was cancelled. Give the function `Stale(if_error=...)`, and
-    a stale result answers instead. A timeout far over your source's usual time means it hangs:
-    see [A load that hangs](options/load.md#a-load-that-hangs).
-
-??? question "InvalidOptionsError: Load.timeout is 2: a def load cannot be stopped in its thread"
-
-    Only `AsyncCache` takes `Load(timeout=...)`: Python can't stop a thread from outside it. On
-    `Cache`, give the source a timeout of its own, such as the `timeout` of its HTTP client.
-
 ??? question "TypeError: MemcachedBackend cannot find its keys: delete_all needs a subclass of ScanningBackend"
 
     `delete_all` scans the keys of the backend, and memcached can't list them, nor can a near
     cache. Use `cache.invalidate_all()`: the entries are misses at once, and go with their TTL.
 
-??? question "InvalidOptionsError: tag '__all' starts with '__', which the tags of pashe itself start with"
+## Errors of calls
 
-    Keys and tags that start with `__` are the cache's own: its counters, locks and rate limits.
-    Name yours without the two underscores.
+??? question "LoadTimeoutError: the load of 'shop:quote:AAPL' ran past its timeout of 2.0s"
+
+    The call waited for a place under `Load(max_at_once=...)` and for its load longer than
+    `Load(timeout=...)`, so its load was cancelled. Give the function `Stale(if_error=...)`, and
+    a stale result answers instead. A timeout far over your source's usual time means it hangs:
+    see [Timeout](options/load.md#timeout).
 
 ??? question "OverloadedError"
 
@@ -131,3 +141,5 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     The function raised one of the errors in `Negative.on`, either now or when the answer was
     cached. When it has just loaded, the function's error is the `__cause__`. A cached "not
     found" has none.
+
+Next: [Migrating from cashews and aiocache](migrating.md).

@@ -8,7 +8,19 @@ keys stop loading one Redis node, and reads keep working for a while when Redis 
 Each process has its own copies. The bus tells every process that uses the shared backend when to
 drop them: see [Where each feature works](../choosing.md#where-each-feature-works).
 
-## A near cache in front of Redis
+## Choosing
+
+| You have | Take | See |
+| --- | --- | --- |
+| a key read by most requests, such as settings or a catalog | `NearCacheBackend` in front of Redis | [Usage](#usage) |
+| keys written as often as read, or no tolerance for a copy up to `local_ttl` old | no near cache | |
+| a near cache, writes only through pashe | `RedisPubSubBus` | [Bus](#bus) |
+| a near cache over a Redis Cluster | `RedisPubSubBus`, with `delivery=PubSubDelivery.SHARDED` on Redis 7 or later | [Cluster delivery](#cluster-delivery) |
+| a near cache, and other services or people write the same keys | `RedisPubSubBus`, and they publish what they wrote | [Writes past pashe](#writes-past-pashe) |
+| one process, or copies that may live out `local_ttl` | `NoOpBus`, the default | [Copy lifetime](#copy-lifetime) |
+| sync code over one Redis node, no near cache of pashe | the client-side cache of redis-py | [Redis and Valkey](backends/redis.md) |
+
+## Usage
 
 Without a near cache, every read of a hot key goes to the same Redis node. With one, a copy in
 the process's memory answers the read right there. `local` is a `MemoryBackend`, and
@@ -50,7 +62,7 @@ flowchart LR
     style shared fill:#f7b5002e,stroke:#c98f00
 ```
 
-How it reads and writes:
+### Reads and writes
 
 1. A read looks in local memory first. If there's a copy, you get it right away.
 2. If there's no copy, the read goes to the shared backend, and the value is copied to local memory
@@ -62,19 +74,7 @@ How it reads and writes:
    `local_ttl`: that's how stale a near cache can get. With a bus, they hear about the write right
    away.
 
-## Whether to take one, and which bus
-
-| You have | Take | See |
-| --- | --- | --- |
-| a key read by most requests, such as settings or a catalog | `NearCacheBackend` in front of Redis | Near cache |
-| keys written as often as read, or no tolerance for a copy up to `local_ttl` old | no near cache | |
-| a near cache, writes only through pashe | `RedisPubSubBus` | [Telling the other processes](#telling-the-other-processes) |
-| a near cache over a Redis Cluster | `RedisPubSubBus`, with `delivery=PubSubDelivery.SHARDED` on Redis 7 or later | [Writes through pashe](#writes-through-pashe) |
-| a near cache, and other services or people write the same keys | `RedisPubSubBus`, and they publish what they wrote | [Writes past the near cache](#writes-past-the-near-cache) |
-| one process, or copies that may live out `local_ttl` | `NoOpBus`, the default | [How long a copy lives](#how-long-a-copy-lives) |
-| sync code over one Redis node, no near cache of pashe | the client-side cache of redis-py | [Redis and Valkey](backends/redis.md) |
-
-## How long a copy lives
+## Copy lifetime
 
 When another process writes a key and no bus tells you, your copy can still be returned for
 [`local_ttl`][pashe.backends.NearCacheBackend(local_ttl)], 5 seconds by default. A shorter
@@ -92,7 +92,7 @@ When another process writes a key and no bus tells you, your copy can still be r
     --8<-- "backends/near_cache_local_ttl_async.py"
     ```
 
-## Telling the other processes
+## Bus
 
 A [`bus`][pashe.backends.NearCacheBackend(bus)] carries "these keys changed" between the near
 caches in every process. Only key names travel, never values. A near cache starts listening to its
@@ -145,6 +145,8 @@ Near caches can share a bus and its client. The async Redis Cluster client has p
 redis-py 8 on. With an older redis-py, `AsyncRedisPubSubBus` refuses it with
 `InvalidOptionsError`.
 
+### Cluster delivery
+
 On a Redis Cluster, a plain `PUBLISH` reaches every node, so each write costs every node of the
 cluster a message. Pass
 [`delivery=PubSubDelivery.SHARDED`][pashe.contrib.redis.RedisPubSubBus(delivery)] to send with
@@ -154,7 +156,7 @@ raises the `ResponseError` of redis-py. When the cluster moves the slot of the c
 caches subscribe again and drop every copy, as after a lost connection. Give every process of one
 cache the same `delivery`, as the same channel.
 
-### Writes past the near cache
+### Writes past pashe
 
 A write that skips every near cache isn't published: a worker that caches without one, a script,
 a `DEL` or `FLUSHDB` by hand. The copies of those keys live out their `local_ttl`. To drop them at
@@ -175,11 +177,13 @@ prefix of the cache, or publish `None` to drop every copy. `AsyncRedisPubSubBus`
 
 Give that bus the channel and the `delivery` of the near caches.
 
-### When messages are lost
+### Lost messages
 
 A message sent while a process is disconnected never reaches it. So whenever a bus can't be sure
 it heard everything, say after a connection error, the near cache drops all its copies and starts
 listening again on its own.
+
+### Reconnecting
 
 How long it waits before it listens again is
 [`reconnect`][pashe.contrib.redis.RedisPubSubBus(reconnect)], a
@@ -198,10 +202,12 @@ client = Redis.from_url("redis://localhost:6379/0")
 bus = RedisPubSubBus(client, reconnect=Backoff(first=0.5, longest=10))
 ```
 
-A publish that fails because Redis is down isn't raised, because the write itself succeeded. The other processes then drop
-their copies within `local_ttl` at the latest.
+### Failed publishes
 
-## Writing your own bus
+A publish that fails because Redis is down isn't raised, because the write itself succeeded. The
+other processes then drop their copies within `local_ttl` at the latest.
+
+## Custom bus
 
 Using another transport, such as NATS or Kafka? Subclass
 [`InvalidationBus`][pashe.buses.InvalidationBus], or `AsyncInvalidationBus`, from
@@ -215,8 +221,4 @@ your bus, or of its hooks, never mixes with the other's. On the sync side, yield
 least once a second while nothing changes, so the near cache can stop reading when it closes.
 A generator that keeps failing is opened again ever less often, up to 30 seconds apart.
 
-## Recap
-
-- `NearCacheBackend` keeps copies of hot keys in each process, for `local_ttl` at most.
-- A bus drops them at once when a write goes through pashe, or when you publish the key.
-- Next: [Fallback and breaker](fallback.md).
+Next: [Fallback and breaker](fallback.md).

@@ -1,7 +1,10 @@
 # Options
 
-You can cache a function now. Let's tune how it behaves. `@cache(...)` takes its options in
-groups, from `pashe.options`, in this order:
+`@cache(...)` takes its options in five groups, from `pashe.options`.
+
+## Groups
+
+The decorator takes them in this order:
 
 ```python
 from typing import TypedDict
@@ -40,40 +43,46 @@ Each group is optional: one you leave out takes its defaults. Every duration is 
 | [`Store`][pashe.options.Store] | which results are worth storing? | [Store](store.md) |
 | [`Negative`][pashe.options.Negative] | "there's no such user": should that be cached too? | [Negative](negative.md) |
 
+### Order
+
 Inside a group, the options go the same way: from what protects one process to what protects
-them all. A group checks its options when you create it, and raises `InvalidOptionsError` for
+them all.
+
+### Checks
+
+A group checks its options when you create it, and raises `InvalidOptionsError` for
 options that can't work together. So a mistake fails at import, not at the first call.
 
-## Which to take
+## Choosing
 
-### A result that may be old
+### Old results
 
 | You have | Take | See |
 | --- | --- | --- |
 | a result that may be a little old, and calls that must be fast | `Stale(while_revalidate=...)`: calls get the old result at once while one call refreshes | [Stale while revalidate](stale.md#stale-while-revalidate) |
 | a source that fails now and then | `Stale(if_error=...)`: calls get the old result instead of its errors | [Stale if error](stale.md#stale-if-error) |
 | a source that's sometimes slow, and a deadline | `Stale(if_slow=..., slow_after=...)`: calls get the old result while the slow load goes on | [Stale if slow](stale.md#stale-if-slow) |
-| a hot key that nobody should ever see stale | `Stampede(refresh_early=...)`: it refreshes in the last seconds of its TTL | [Refresh before the TTL](stampede.md#refresh-before-the-ttl) |
-| a TTL that depends on the result, such as a token | `ttl=` a function of the result | [TTL from the result](../caching/ttl.md#ttl-from-the-result) |
+| a hot key that nobody should ever see stale | `Stampede(refresh_early=...)`: it refreshes in the last seconds of its TTL | [Refresh early](stampede.md#refresh-early) |
+| a TTL that depends on the result, such as a token | `ttl=` a function of the result | [From the result](../caching/ttl.md#from-the-result) |
 | results not worth keeping, such as an order not done yet | `Store(when=...)` or `Store(slower_than=...)` | [Storing only some results](store.md) |
-| a hot key whose best window you don't know | `Stampede(refresh_early=XFetch())`: it picks the moment from how long the load took | [Refresh early by chance](stampede.md#refresh-early-by-chance) |
+| a hot key whose best window you don't know | `Stampede(refresh_early=XFetch())`: it picks the moment from how long the load took | [XFetch](stampede.md#xfetch) |
 
 To drop results when the data changes, see
-[Writing and dropping a result](../caching/writing.md#which-one-to-take).
+[Writing and dropping a result](../caching/writing.md#choosing).
 
-### A source that must not drown
+### Source load
 
 | You have | Take | See |
 | --- | --- | --- |
-| calls of the same key at once, in one process | nothing: `Stampede(share_loads=True)` is the default | [Sharing a load within a process](stampede.md#sharing-a-load-within-a-process) |
-| an expensive load, and many processes that miss the key at once | `Stampede(lock_for=...)`: one process loads, the others wait and take its result | [Locking a load across processes](stampede.md#locking-a-load-across-processes) |
-| a source that takes only so many loads at once | `Load(max_at_once=...)` | [Loads at once](load.md#loads-at-once) |
-| a source that may hang, and a call that must end | `Load(timeout=...)`, on `AsyncCache` | [A load that hangs](load.md#a-load-that-hangs) |
+| calls of the same key at once, in one process | nothing: `Stampede(share_loads=True)` is the default | [Sharing a load](stampede.md#sharing-a-load) |
+| an expensive load, and many processes that miss the key at once | `Stampede(lock_for=...)`: one process loads, the others wait and take its result | [Locking a load](stampede.md#locking-a-load) |
+| a source that takes only so many loads at once | `Load(max_at_once=...)` | [Limit](load.md#limit) |
+| a source that may hang, and a call that must end | `Load(timeout=...)`, on `AsyncCache` | [Timeout](load.md#timeout) |
 | a request that reads the same keys in several places | `with pashe.memo():` around it | [One read per request](../caching/memo.md) |
-| many entries stored at once, such as after a deploy | `Stampede(jitter=0.1)`, so they don't expire together | [Spreading out when entries expire](stampede.md#spreading-out-when-entries-expire) |
+| many entries stored at once, such as after a deploy | `Stampede(jitter=0.1)`, so they don't expire together | [Jitter](stampede.md#jitter) |
 | the same "not found" asked for again and again, such as for unknown ids | `Negative(on=(UserNotFoundError,), ttl=...)` | [Negative caching](negative.md) |
 
-### Four ways to run less at once
+### Running less at once
 
 | What | Who waits | For what | Where it works |
 | --- | --- | --- | --- |
@@ -82,12 +91,9 @@ To drop results when the data changes, see
 | `Load(max_at_once=10)` | loads of any keys of one function | a free place, then each loads its own | one process |
 | `@locks.locked(ttl=10)` | calls of a function, cached or not | the lock, then each does its own work | every process of the backend |
 
-!!! tip "Share a group"
+## Sharing a group
 
-    A group is a frozen value. Create one, such as `SLOW_API = Stale(if_error=600)`, and give it
-    to every function that calls that API.
+A group is a frozen value. Create one, such as `SLOW_API = Stale(if_error=600)`, and give it
+to every function that calls that API.
 
-## Recap
-
-- Options come in five groups, in the order of the decorator.
-- Next: [Stale](stale.md).
+Next: [Stale](stale.md).

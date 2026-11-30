@@ -1,19 +1,29 @@
 # Rate limits in FastAPI
 
-You know [rate limits](../rate-limits.md) now. Let's put one on a FastAPI route.
-
 [`rate_limit`][pashe.contrib.fastapi.rate_limit] from `pashe.contrib.fastapi`, in the `fastapi`
 extra, is a dependency. It counts a route's requests with an
-[`AsyncRateLimiter`][pashe.AsyncRateLimiter] from `pashe`.
+[`AsyncRateLimiter`][pashe.AsyncRateLimiter] from `pashe`. [Rate limits](../rate-limits.md) tells
+which limits there are.
+
+## Usage
 
 ```python hl_lines="12 30 32 34 37-38 41"
 --8<-- "web/fastapi_async.py"
 ```
 
+!!! warning "`key` is required"
+
+    Behind a proxy, the connection's address is the proxy's address. Make
+    [`key`][pashe.contrib.fastapi.rate_limit(key)] read the client from a header your proxy sets.
+
+## Behavior
+
 `rate_limit` counts every request to the route. It tells the client what's left in
 `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. Over the limit, it raises
 [`RateLimitedError`][pashe.errors.RateLimitedError]. Answer it with your own handler, in the
 error format your API already uses. Above, it's a `429` with `Retry-After`.
+
+## Responses
 
 A request within the limit shows how much is left:
 
@@ -41,17 +51,9 @@ content-type: application/json
 {"detail":"rate limited, retry after 18.351s"}
 ```
 
-!!! tip "The whole application"
+## Whole application
 
-    To limit every request, add `RateLimitMiddleware` from `pashe.asgi` with
-    `app.add_middleware(...)`: see [Rate limits of HTTP requests](../rate-limits.md#rate-limits-of-http-requests).
+To limit every request, add `RateLimitMiddleware` from `pashe.asgi` with
+`app.add_middleware(...)`: see [HTTP requests](../rate-limits.md#http-requests).
 
-!!! warning "`key` is required"
-
-    Behind a proxy, the connection's address is the proxy's address. Make
-    [`key`][pashe.contrib.fastapi.rate_limit(key)] read the client from a header your proxy sets.
-
-## Recap
-
-- `rate_limit` limits one route, by a `key` you read from the request or a dependency.
-- Next: [Django](../integrations/django.md).
+Next: [Django](../integrations/django.md).

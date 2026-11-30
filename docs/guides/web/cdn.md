@@ -4,9 +4,13 @@ A CDN keeps a response close to your users, so most requests never reach your se
 keeps the response for its TTL, even after the data changed. Let's make the CDN keep it, and
 purge it by the same tags the cache invalidates.
 
+## Usage
+
 ```python hl_lines="4 11 14"
 --8<-- "web/cdn_fastapi.py"
 ```
+
+### Response
 
 A response then looks like this:
 
@@ -21,7 +25,7 @@ The CDN keeps it for its TTL, and answers stale while it fetches a new one, as
 `Stale(while_revalidate=30)` says. The client gets `no-cache` and asks the CDN each time, so a
 purge reaches it at once.
 
-## Who keeps a response
+## Sharing
 
 | [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] | Who keeps a response, and by which header |
 | --- | --- |
@@ -30,7 +34,7 @@ purge reaches it at once.
 | `Sharing.CDN` | a CDN, by `CDN-Cache-Control` of RFC 9213: Cloudflare, Akamai |
 | `Sharing.SURROGATE` | a CDN, by `Surrogate-Control`: Fastly, Varnish |
 
-## Tags for a purge
+## Tags
 
 | [`tag_header`][pashe.asgi.CacheHeadersMiddleware(tag_header)] | Header | Tags apart by |
 | --- | --- | --- |
@@ -46,7 +50,7 @@ The tags are those of the cached calls, as `invalidate_tags` takes them.
     A tag with a space or a comma, or tags past 16 KB, can't go in the header. Then the response
     is kept by no shared cache: a CDN could never purge it.
 
-## Purging by tags
+## Purge
 
 The cache and the CDN are two places that keep old data. `invalidate_tags` reaches the cache alone,
 so purge the same tags from the CDN after it. pashe has adapters for Cloudflare and Fastly; they
@@ -72,22 +76,20 @@ make the requests, and your HTTP client sends them:
 - `zone.purge_tags(...)` purges them by hand. Not every invalidation needs it: only tags of the
   responses the CDN keeps.
 
+### Fastly
+
 With Fastly it's [`FastlyService`][pashe.contrib.cdn.fastly.FastlyService], with a `service_id` in
 place of the `zone_id`. The methods are the same.
 
-!!! warning "A purge can fail, and a soft invalidation undoes it"
+### Failures
 
-    When the CDN refuses or doesn't answer, the call raises `PurgeError`, after the write is done.
-    The CDN keeps the old response until its TTL ends, so retry the purge: doing it twice does no
-    harm. And don't purge after a [soft invalidation](../invalidation/tags.md#a-soft-invalidation):
-    the cache still answers with the old result, and the CDN would keep it.
+When the CDN refuses or doesn't answer, the call raises `PurgeError`, after the write is done.
+The CDN keeps the old response until its TTL ends, so retry the purge: doing it twice does no
+harm.
+
+### Transactions
 
 When the write runs in a transaction, purge after the commit, as you
-[invalidate after it](../invalidation/writes.md#writes-in-a-transaction).
+[invalidate after it](../invalidation/writes.md#transactions).
 
-## Recap
-
-- `sharing=Sharing.CDN` or `Sharing.SURROGATE`: the CDN keeps the response, the client asks again.
-- `tag_header=` names the tags, and a purge by tag drops the responses of a tag.
-- `@zone.purges` above `@cache.invalidates`: a write drops its tags from both.
-- Next: [Rate limits in FastAPI](fastapi.md).
+Next: [Rate limits in FastAPI](fastapi.md).

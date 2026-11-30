@@ -1,10 +1,10 @@
 # Recommended setup
 
 Here's what to install and configure for the common cases. The numbers behind these choices are
-on the [codecs](codecs.md#how-they-compare) and [compressors](compressors.md#how-they-compare)
+on the [codecs](codecs.md#comparison) and [compressors](compressors.md#comparison)
 pages.
 
-## In short
+## Setups
 
 === "Python services only"
 
@@ -60,6 +60,8 @@ pages.
         --8<-- "recommended_setup/pydantic_async.py"
         ```
 
+## Extras
+
 | Extra | Take it when | Recommendation |
 | --- | --- | --- |
 | `redis` | more than one process serves the same data | :material-star:{ .recommended } production backend; Valkey works too |
@@ -69,12 +71,9 @@ pages.
 | `orjson` | your functions return plain `dict`s and `list`s | the fastest for them, but it doesn't rebuild types |
 | `fastapi` | you serve FastAPI | rate limits of routes and their HTTP errors |
 
-## Backends and buses
+## Everything else
 
 Which backend, near cache and bus should you take? That and every other choice is on
 [What to choose](../choosing.md).
 
-## Recap
-
-- Redis with msgspec and zstd fits most services of Python alone.
-- Next: [Locks](../locks.md).
+Next: [Locks](../locks.md).

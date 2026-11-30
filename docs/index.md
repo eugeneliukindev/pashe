@@ -77,8 +77,7 @@ is down.
 
     ---
 
-    Invalidating a tag costs two calls to the backend, no matter how many entries it covers.
-    A soft one keeps them answering while they refresh.
+    Invalidating tags costs one call to the backend, no matter how many entries they cover.
 
 </div>
 

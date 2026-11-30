@@ -3,7 +3,7 @@
 A backend stores bytes. The cache encodes values with its codec. It keeps its own keys, for tags,
 locks and rate limits, under `prefix + "__"`.
 
-## Which to take
+## Choosing
 
 | You have | Take |
 | --- | --- |
@@ -15,7 +15,7 @@ locks and rate limits, under `prefix + "__"`.
 | a near cache | [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus]; a service that writes past pashe publishes what it wrote |
 | sync code and Redis 6 or later | the client-side cache of redis-py, see [`RedisBackend`](redis.md) |
 
-## Four things that keep data in memory
+## Memory
 
 They sound alike, and do different jobs:
 
@@ -45,7 +45,4 @@ They sound alike, and do different jobs:
     two scripts of one key at once, so a lock may have two holders and a limit lets more calls
     through, and no error tells you. `--lua-transaction-mode` runs them one at a time.
 
-## Recap
-
-- Memory for one process, SQLite for one machine, Redis or memcached for several.
-- Next: [Memory](memory.md).
+Next: [Memory](memory.md).

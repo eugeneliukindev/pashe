@@ -45,7 +45,6 @@ nav = [
             { "Memory" = "guides/setup/backends/memory.md" },
             { "SQLite" = "guides/setup/backends/sqlite.md" },
             { "Redis and Valkey" = "guides/setup/backends/redis.md" },
-            { "Redis Cluster" = "guides/setup/backends/cluster.md" },
             { "Memcached" = "guides/setup/backends/memcached.md" },
             { "Writing your own backend" = "guides/setup/backends/your-own.md" },
         ] },
@@ -69,11 +68,8 @@ nav = [
     ] },
     { "Observability" = [
         { "How hooks work" = "guides/observability/hooks.md" },
-        { "Stats in development" = "guides/observability/stats.md" },
-        { "Logging" = "guides/observability/logging.md" },
+        { "Ready hooks" = "guides/observability/ready-hooks.md" },
         { "OpenTelemetry" = "guides/observability/opentelemetry.md" },
-        { "Prometheus" = "guides/observability/prometheus.md" },
-        { "Sentry" = "guides/observability/sentry.md" },
     ] },
     { "In production" = [
         { "What to choose" = "guides/choosing.md" },

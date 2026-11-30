@@ -122,7 +122,6 @@ reaches a backend, and `Storage` knows no time. import-linter holds the layers.
 | `cache/entry.py` | what lies under a key, and its bytes |
 | `cache/entry_format.py` | how a result becomes an entry, and how an entry answers a call |
 | `cache/result_codec.py` | how a result becomes the payload of an entry |
-| `cache/tag_versions.py` | what the version of a tag says of an entry |
 | `async_/side.py` | what a side is: the functions its decorators take |
 | `async_/cache/cache.py` | the options of a cache, checked, and the parts made of them |
 | `async_/cache/cached.py`, `cached_batch.py`, `values.py` | what a user calls |
@@ -212,11 +211,12 @@ comes after it, and what a class or a function needs to be defined comes before 
 | `__enter__` and `__exit__`, `__iter__` and `__next__`, `__get__`; then `__str__` and `__repr__` |
 | private properties, then private methods, as they are first used |
 
-Data is a frozen dataclass with `slots=True` and `kw_only=True`, made and read by name; a `NamedTuple` is
+Data is a frozen dataclass with `slots=True` and `kw_only=True`, made and read by name. One made on every
+read, such as `Entry`, is not frozen: a frozen one takes twice as long to make, and a hit shows it. A `NamedTuple` is
 equal to any tuple of the same values, and unpacks in an order nothing checks.
 
 A choice between kinds is an enum, such as `Place` or `EntryKind`, so a third kind is one more member. A bool
-stays where the answer is yes or no, such as `compressed`.
+stays where the answer is yes or no, such as `fail_open`.
 
 ## Type parameters
 
@@ -281,6 +281,20 @@ just docs-serve
 
 A guide is a page in `docs/guides/`, in the navigation order of `zensical.toml`. It builds on
 the pages before it, and it links the API reference where it first names an object.
+
+### Pages
+
+- The first line says what the thing is. A pitfall stands in a box next to what it spoils.
+- "On this page" tells what's on the page: three headings or more, each a topic of one to four words.
+  An option or a class is named as in the code.
+- Two levels: `##` is a topic, `###` one option or one case of it.
+- The order is: choose, use, the options, failures, batches, every option, testing. A page has the
+  ones it needs, under the same words: `Choosing`, `Usage`, `Failures`, `Batches`, `Every option`.
+- What happens step by step is a numbered list.
+- A page ends with a link to the next one in the navigation, `Next: ...`, and has no recap.
+- Troubleshooting alone is made of questions, under topics.
+
+### Examples
 
 A docs example is a file in `docs/examples/<topic>/`, one of a pair for the Sync and Async tabs.
 A page shows the whole file with `--8<-- "topic/name_sync.py"`, so the reader sees where every name

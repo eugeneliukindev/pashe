@@ -20,9 +20,9 @@ objects are `AsyncCache`, `AsyncCachedFunction`, `AsyncCachedBatchFunction`, `As
 | [`__call__`][pashe.Cache.__call__] | `@cache(ttl, key=..., tags=..., stale=..., stampede=..., load=..., store=..., negative=...)` | a decorator that makes a `CachedFunction` | `InvalidOptionsError` |
 | [`batch`][pashe.Cache.batch] | `@cache.batch(ttl, key=..., tags=..., stale=..., stampede=..., load=..., store=...)` | a decorator that makes a `CachedBatchFunction` | `TypeError`, `InvalidOptionsError` |
 | [`values`][pashe.Cache.values] | `cache.values(name, value_type, ttl=..., tags=..., stale=..., stampede=..., load=..., store=..., negative=...)` | `Values` | `InvalidOptionsError` |
-| [`invalidates`][pashe.Cache.invalidates] | `@cache.invalidates(tags=[...], invalidation=...)` | a decorator of a function that writes | `TypeError` |
-| [`invalidate_tags`][pashe.Cache.invalidate_tags] | `cache.invalidate_tags(*tags, invalidation=...)` | `None` | `TypeError`, `BackendError` |
-| [`invalidate_all`][pashe.Cache.invalidate_all] | `cache.invalidate_all(invalidation=...)` | `None` | `TypeError`, `BackendError` |
+| [`invalidates`][pashe.Cache.invalidates] | `@cache.invalidates(tags=[...])` | a decorator of a function that writes | `TypeError` |
+| [`invalidate_tags`][pashe.Cache.invalidate_tags] | `cache.invalidate_tags(*tags)` | `None` | `TypeError`, `BackendError` |
+| [`invalidate_all`][pashe.Cache.invalidate_all] | `cache.invalidate_all()` | `None` | `BackendError` |
 | [`delete_all`][pashe.Cache.delete_all] | `cache.delete_all(starting_with=...)` | how many keys went | `TypeError`, `InvalidOptionsError`, `BackendError` |
 | [`fill`][pashe.Cache.fill] | `cache.fill(template, *args, **kwargs)` | the filled template | `InvalidOptionsError`, `TypeError` |
 | [`ping`][pashe.Cache.ping] | `cache.ping()` | `None` | `BackendError` |
@@ -40,7 +40,7 @@ function raises.
 | [`set`][pashe.CachedFunction.set] | `get_user.set(user, 1)` | `None` | `BackendError` |
 | [`delete`][pashe.CachedFunction.delete] | `get_user.delete(1)` | whether there was a result | `BackendError` |
 | [`refresh`][pashe.CachedFunction.refresh] | `get_user.refresh(1)` | the result, loaded now | `LoadTimeoutError` |
-| [`invalidate_all`][pashe.CachedFunction.invalidate_all] | `get_user.invalidate_all(invalidation=...)` | `None` | `TypeError`, `BackendError` |
+| [`invalidate_all`][pashe.CachedFunction.invalidate_all] | `get_user.invalidate_all()` | `None` | `BackendError` |
 
 ### [`CachedBatchFunction`][pashe.CachedBatchFunction]
 
@@ -49,11 +49,11 @@ Made by `@cache.batch(...)`. A load raises what the function raises.
 | Method | Call | Returns | Raises |
 | --- | --- | --- | --- |
 | [`__call__`][pashe.CachedBatchFunction.__call__] | `get_users([1, 2])` | `{item: result}` of the items found | `TypeError`, `LoadTimeoutError` |
-| [`get`][pashe.CachedBatchFunction.get] | `get_users.get([1, 2])` | `{item: result}` of the items with a fresh one; loads nothing | `BackendError` |
+| [`get`][pashe.CachedBatchFunction.get] | `get_users.get([1, 2])` | `{item: result}` of the items with a fresh one; loads nothing | `BackendError`, `NotFoundError` |
 | [`set`][pashe.CachedBatchFunction.set] | `get_users.set({1: user})` | `None` | `BackendError` |
 | [`delete`][pashe.CachedBatchFunction.delete] | `get_users.delete([1, 2])` | how many results there were | `BackendError` |
 | [`refresh`][pashe.CachedBatchFunction.refresh] | `get_users.refresh([1, 2])` | `{item: result}` of the items found, loaded now | `BackendError`, `LoadTimeoutError` |
-| [`invalidate_all`][pashe.CachedBatchFunction.invalidate_all] | `get_users.invalidate_all(invalidation=...)` | `None` | `TypeError`, `BackendError` |
+| [`invalidate_all`][pashe.CachedBatchFunction.invalidate_all] | `get_users.invalidate_all()` | `None` | `BackendError` |
 
 ### [`Values`][pashe.Values]
 
@@ -62,7 +62,7 @@ one that starts with `__` with `InvalidOptionsError`.
 
 | Method | Call | Returns | Raises |
 | --- | --- | --- | --- |
-| [`get_or_load`][pashe.Values.get_or_load] | `users.get_or_load(key, load)` | the cached value, or the loaded one | `NotFoundError`, `LoadTimeoutError` |
+| [`get_or_load`][pashe.Values.get_or_load] | `users.get_or_load(key, load)` | the cached value, or the loaded one | `InvalidOptionsError`, `NotFoundError`, `LoadTimeoutError` |
 | [`get`][pashe.Values.get] | `users.get(key)` | the fresh value, or `None` | `BackendError` |
 | [`get_many`][pashe.Values.get_many] | `users.get_many(keys)` | `{key: value}` of the keys found | `BackendError` |
 | [`set`][pashe.Values.set] | `users.set(key, value, ttl=...)` | `None` | `InvalidOptionsError`, `BackendError` |
@@ -71,7 +71,7 @@ one that starts with `__` with `InvalidOptionsError`.
 | [`touch`][pashe.Values.touch] | `users.touch(key, ttl=...)` | whether there was a value | `InvalidOptionsError`, `BackendError` |
 | [`delete`][pashe.Values.delete] | `users.delete(key)` | whether there was a value | `BackendError` |
 | [`delete_many`][pashe.Values.delete_many] | `users.delete_many(keys)` | how many values there were | `BackendError` |
-| [`invalidate_all`][pashe.Values.invalidate_all] | `users.invalidate_all(invalidation=...)` | `None` | `TypeError`, `BackendError` |
+| [`invalidate_all`][pashe.Values.invalidate_all] | `users.invalidate_all()` | `None` | `BackendError` |
 
 `BackendError` of `get`, `set` and their `_many` comes only from a cache with no fallback; with one,
 the fallback answers and keeps them. `add` raises it either way.

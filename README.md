@@ -72,9 +72,8 @@ For `def` code, use `Cache`: it has the same methods, without `await`.
   it across processes. A result refreshes before its TTL, in a window you pick or as XFetch says.
 - **A source that stays up.** `Load` bounds how many loads run at once and how long a call waits,
   and a fallback in memory answers while the backend is down.
-- **Tags without scans.** Invalidating a tag costs two backend calls, however many entries it
-  covers. Invalidate it softly, and its results answer stale while they refresh; or drop every
-  result of a function or of the cache at once.
+- **Tags without scans.** Invalidating tags costs one backend call, however many entries they
+  cover. Drop every result of a function or of the cache at once, the same way.
 - **Near caches.** A small cache in process memory sits in front of Redis. Pub/sub, classic or
   sharded, keeps it coherent, on one node and on a cluster.
 - **Locks, rate limits, web.** You get distributed locks, sliding and fixed window limits, and

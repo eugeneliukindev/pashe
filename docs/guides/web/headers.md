@@ -8,6 +8,8 @@ successful `GET` response. Use the one from `pashe.wsgi` for a sync app and the 
 - when the endpoint made cached calls, `Cache-Control` from their shortest TTL, and
   `Cache-Status` as RFC 9211 describes.
 
+## Usage
+
 === "Sync"
 
     ```python hl_lines="8-9 23"
@@ -20,7 +22,7 @@ successful `GET` response. Use the one from `pashe.wsgi` for a sync app and the 
     --8<-- "web/headers_fastapi.py"
     ```
 
-## What a client sees
+## Responses
 
 Here's how the FastAPI service from the Async tab answers: one endpoint with one cached function
 behind it. The first request runs `get_product`. It's a miss, fresh for its 60-second TTL, minus
@@ -64,6 +66,14 @@ cache-status: pashe; hit; ttl=59
 
 The ASGI server adds its own headers, such as `date` and `server`. They're left out here.
 
+### 304 responses
+
+The ETag is a hash of the body, so the endpoint has to run to compute it. A `304` only saves
+the transfer. A streamed response passes through as it is, and so does a WSGI response without
+`Content-Length`.
+
+## Cache-Control
+
 When the endpoint sets no `Cache-Control`, the middleware picks one like this:
 
 ```mermaid
@@ -78,20 +88,22 @@ flowchart LR
     class stale fromSource
 ```
 
+### Cached calls
+
 How does the middleware know about a request's cached calls? Through a
-[`CacheHeadersHook`][pashe.asgi.CacheHeadersHook] from `pashe.asgi`, or `pashe.wsgi`. Give the same hook to every
-cache your app calls and to the middleware. Your endpoint code doesn't change.
+[`CacheHeadersHook`][pashe.asgi.CacheHeadersHook] from `pashe.asgi`, or
+`pashe.wsgi`. Give the same hook to every cache your app calls and to the middleware. Your endpoint code doesn't change.
 
 Calls to a cache without the hook are left out of `Cache-Control` and `Cache-Status`. `ETag` and
 `304` work either way. The ETag is a hash of the response, not of a cached value, so it's correct
 whatever else the response holds.
 
-!!! warning "Responses are private by default"
+### Sharing
 
-    The default [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)], `Sharing.PRIVATE`,
-    lets only the client keep a response, since cached data may belong to one user. Set
-    `sharing=Sharing.PUBLIC` only when responses are the same for everyone. Then shared caches
-    and proxies keep them too.
+The default [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)], `Sharing.PRIVATE`,
+lets only the client keep a response, since cached data may belong to one user. Set
+`sharing=Sharing.PUBLIC` only when responses are the same for everyone. Then shared caches
+and proxies keep them too.
 
 ## Stale windows
 
@@ -100,13 +112,17 @@ with `stale=Stale(while_revalidate=30, if_error=600)` gets
 `cache-control: private, max-age=59, stale-while-revalidate=30, stale-if-error=600`. A response of
 several results takes the shortest window of each kind, and a window under a second is left out.
 
+### CDN
+
 Behind a CDN, the headers can keep the freshness for the CDN alone, and name tags for its purge:
 see [Behind a CDN](cdn.md).
 
-## A request that asks for fresh data
+## No-cache requests
 
 A browser on a hard refresh, or `curl -H 'Cache-Control: no-cache'`, asks to skip every stored
 response. So does HTTP/1.0's `Pragma: no-cache`.
+
+### Allowing
 
 The middleware lets such a request through to the source only if
 [`honor_no_cache`][pashe.asgi.CacheHeadersMiddleware(honor_no_cache)] allows it. Then its cached
@@ -125,6 +141,8 @@ $ curl -si http://localhost:8000/products/1 -H 'Cache-Control: no-cache' -H 'X-R
 cache-status: pashe; fwd=request; ttl=60
 ```
 
+### Other ways
+
 `Cache-Control: max-age=0`, which a browser sends on a plain refresh, doesn't count. In code,
 `with` [`pashe.no_cache()`][pashe.no_cache] does the same for every cached call in the block.
 
@@ -134,13 +152,4 @@ cache-status: pashe; fwd=request; ttl=60
     whenever it wants. By default no one is allowed. Allow only those you trust, such as staff
     behind your login.
 
-!!! note "A 304 still runs the endpoint"
-
-    The ETag is a hash of the body, so the endpoint has to run to compute it. A `304` only saves
-    the transfer. A streamed response passes through as it is, and so does a WSGI response without
-    `Content-Length`.
-
-## Recap
-
-- `CacheHeadersMiddleware` writes `Cache-Control` and `ETag` from the cached calls of a request.
-- Next: [Caching an endpoint](endpoint.md).
+Next: [Caching an endpoint](endpoint.md).

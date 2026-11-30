@@ -2,23 +2,12 @@
 
 When a popular key expires, every caller misses at the same moment, and they all ask the source.
 That's a stampede. [`Stampede`][pashe.options.Stampede], from `pashe.options`, keeps your source
-from getting all those calls at once. You can:
-
-- [share a load](#sharing-a-load-within-a-process) inside a process;
-- [lock it](#locking-a-load-across-processes) across processes;
-- [refresh a key](#refresh-before-the-ttl) before its TTL ends, in a window you pick or as
-  [XFetch](#refresh-early-by-chance) says;
-- [spread out when entries expire](#spreading-out-when-entries-expire) if they were stored together.
-
-How many loads run at once, and for how long, is the next page: [Load](load.md).
-
-A [batch](../caching/batches.md) takes `jitter`, but it refuses `lock_for` and
-`refresh_early`. Why? A batch waits for its own load and never loads in the background.
+from getting all those calls at once. How many loads run at once, and for how long, is the next page: [Load](load.md).
 
 Some options work in the memory of one process. Others hold a lock in the backend, so they cover
 every process that uses it: see [Where each feature works](../choosing.md#where-each-feature-works).
 
-## Sharing a load within a process
+## Sharing a load
 
 When several calls in one process miss the same key at the same time, they share one load. The
 first call loads, and the others wait for it and get its result. This is on by default. Set
@@ -50,12 +39,12 @@ sequenceDiagram
     Note over DB: one load
 ```
 
-!!! warning "Callers that wait together get one object"
+### Shared objects
 
-    Everyone who waited for the same load gets the same object. Copy a result before you change
-    it. If your callers change what the function returns, turn `share_loads` off for it.
+Everyone who waited for the same load gets the same object. Copy a result before you change
+it. If your callers change what the function returns, turn `share_loads` off for it.
 
-## Locking a load across processes
+## Locking a load
 
 `share_loads` still leaves one load per process. With ten processes, that's ten loads. Take a
 lock in the backend with [`lock_for`][pashe.options.Stampede(lock_for)], and you're down to one
@@ -93,10 +82,12 @@ sequenceDiagram
     Note over DB: one load for every process
 ```
 
+### Lock time
+
 `lock_for` is the longest time the lock is held. If a process dies while it holds the lock, the
 lock frees itself after that time. Set it higher than your slowest load.
 
-## Refresh before the TTL
+## Refresh early
 
 Even a key you read all the time expires, and the calls right after that miss or get a stale
 result. With [`refresh_early`][pashe.options.Stampede(refresh_early)], pashe refreshes the
@@ -121,6 +112,8 @@ one caller refreshes it in the background.
 <div class="pashe-timeline__fresh" style="flex: 60" data-start="60 s"><b>HIT</b><br>the refreshed result, fresh for 60 s more</div>
 </div>
 
+### Failures
+
 The refresh holds a lock in the backend, so only one process refreshes a key at a time. If a refresh
 fails, the error goes to `on_error`. The old result is still returned until its TTL ends, and
 after that `Stale` decides.
@@ -129,7 +122,7 @@ If nobody reads the key in those last seconds, it expires as usual. Compare this
 `Stale(while_revalidate=...)`: here no call ever gets a result past its TTL. The price is a load a
 little more often.
 
-## Refresh early by chance
+### XFetch
 
 Which window fits `refresh_early`? It depends on how long the load takes, and you pick it for
 each function. Give it [`XFetch`][pashe.options.XFetch] instead of a number, and it picks the
@@ -157,7 +150,7 @@ A `beta` of `1` is the paper's choice, and more refreshes earlier. One of the ca
 moments refreshes, and the processes don't all pick the same moment. A result set by hand took no
 load, so it refreshes at the TTL.
 
-## Which refresh is which
+## Choosing a refresh
 
 | Option | When it acts | What a call gets |
 | --- | --- | --- |
@@ -166,7 +159,7 @@ load, so it refreshes at the TTL.
 | [`Stale(while_revalidate=30)`](stale.md#stale-while-revalidate) | in the 30 seconds after the `ttl` | a stale result, and a refresh runs |
 | `Stampede(jitter=0.1)` | when the entry is stored | nothing different: its `ttl` is up to 10% shorter or longer |
 
-## Spreading out when entries expire
+## Jitter
 
 Entries stored together, say after a deploy or a cold start, also expire together. Then your
 source gets all their loads at once. [`jitter`][pashe.options.Stampede(jitter)] gives each entry a
@@ -193,8 +186,9 @@ TTL of its own, a little shorter or longer. It applies to the TTL of `Negative` 
 With `jitter=0.1` and `ttl=60`, an entry lives between 54 and 66 seconds. Entries stored together
 now refresh over 12 seconds instead of all in the same moment.
 
-## Recap
+## Batches
 
-- `share_loads`, on by default, shares a load in a process; `lock_for` shares it across them.
-- `refresh_early` refreshes before the TTL, in a window or as `XFetch` says; `jitter` spreads TTLs.
-- Next: [Load](load.md).
+A [batch](../caching/batches.md) takes `jitter`, but it refuses `lock_for` and
+`refresh_early`. Why? A batch waits for its own load and never loads in the background.
+
+Next: [Load](load.md).

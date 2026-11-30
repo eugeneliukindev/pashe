@@ -1,13 +1,17 @@
 # Stale
 
-A stored result past its TTL is stale. Often a stale result is better than none:
-[`Stale`][pashe.options.Stale], from `pashe.options`, lets calls get it for a while longer. Each
-stale window covers one case: while the result is [refreshed](#stale-while-revalidate), when the
-source [fails](#stale-if-error), and when it's [slow](#stale-if-slow).
+[`Stale`][pashe.options.Stale], from `pashe.options`, lets calls get a result past its TTL for a
+while longer. Every window is off until you set it.
 
-Every window is off until you set it. The backend keeps a result long enough for each window, so a
-stale result works in every process. See
-[How long the backend keeps a result](#how-long-the-backend-keeps-a-result).
+## Windows
+
+| A call gets the stale result | Window | Who loads |
+| --- | --- | --- |
+| at once, while the result is refreshed | [`while_revalidate`](#stale-while-revalidate) | one caller, in the background |
+| when the source fails | [`if_error`](#stale-if-error) | the call, which then gets the stale result |
+| when the source is slow | [`if_slow`](#stale-if-slow) | the call, which stops waiting after `slow_after` |
+
+Windows compose: set any of them on one function. Each starts at the end of the TTL.
 
 ## Stale while revalidate
 
@@ -34,13 +38,18 @@ away, and one caller refreshes it in the background.
 </div>
 
 While the window lasts, no caller waits for the source. Want to refresh before the result goes
-stale? See [Refresh before the TTL](stampede.md#refresh-before-the-ttl).
+stale? See [Refresh early](stampede.md#refresh-early).
 
-A refresh in the background runs for at most
-[`refresh_for`][pashe.options.Stale(refresh_for)], 60 seconds by default. A slower one is cancelled
-on the async side and goes to `on_error`, and the result stays stale; a thread can't be
-interrupted, so the sync side lets it run out. As long, no other process refreshes the key, should
-the one that does die. Give a slow function a longer `refresh_for`.
+### Refresh time
+
+[`refresh_for`][pashe.options.Stale(refresh_for)] is how long a refresh in the background may take,
+60 seconds by default. Past it:
+
+1. On the async side the refresh is cancelled and goes to `on_error`, and the result stays stale.
+   A thread can't be interrupted, so the sync side lets it run out.
+2. Another process may refresh the key, should the one that did have died.
+
+Give a slow function a longer `refresh_for`.
 
 ## Stale if error
 
@@ -67,16 +76,22 @@ error goes to `on_error`.
 <div class="pashe-timeline__source" data-start="11 min"><b>the error</b><br>reaches the caller</div>
 </div>
 
-!!! warning "Narrow `if_error_on` to the errors of your source"
+### Errors
 
-    By default it covers every `Exception`, so a stale result would hide your own bugs too. Name
-    your source's errors, like `ConnectionError` and `TimeoutError` above.
+[`if_error_on`][pashe.options.Stale(if_error_on)] names the errors a stale result stands for. Any
+other error reaches the caller.
 
-### Stale items of a batch
+!!! warning "Name the errors of your source"
 
-When a [batch](../caching/batches.md) function raises, the call can get the items' stale results
-instead, within `if_error`. But only if every item the function loads has one. If even one item
-has no stale result, the call raises, since the items are one call.
+    By default `if_error_on` covers every `Exception`, so a stale result would hide your own bugs
+    too. Name your source's errors, like `ConnectionError` and `TimeoutError` above.
+
+### Batches
+
+When a [batch](../caching/batches.md) function raises, the items are one call:
+
+1. If every item the function loads has a stale result within `if_error`, the call gets them.
+2. If even one item has none, the call raises.
 
 === "Sync"
 
@@ -93,10 +108,10 @@ has no stale result, the call raises, since the items are one call.
 A batch waits for its load and never loads in the background. So it refuses `while_revalidate` and
 `if_slow`.
 
-!!! tip "A circuit breaker composes with it"
+### Circuit breaker
 
-    Decorate the function with a breaker from another library, under the cache. While the breaker
-    is open, the call gets the stale result for its error, without waiting for the source.
+Decorate the function with a breaker from another library, under the cache. While the breaker
+is open, the call gets the stale result for its error, without waiting for the source.
 
 ## Stale if slow
 
@@ -123,7 +138,7 @@ background for the calls after it. You need to set both: pashe refuses one witho
 <div class="pashe-timeline__fresh" data-start="the load ends"><b>stored</b><br>for the next calls</div>
 </div>
 
-## How long the backend keeps a result
+## Storage time
 
 A result is fresh for `ttl`. The backend keeps it longer, by the longest window of `Stale`, so
 the stale result is still there when a call needs it. With `@cache(ttl=60,
@@ -136,8 +151,4 @@ stale=Stale(while_revalidate=30, if_error=600))`, the backend keeps it for 11 mi
 <div class="pashe-timeline__source" data-start="11 min"><b>gone</b><br>the backend drops it</div>
 </div>
 
-## Recap
-
-- `while_revalidate` answers at once while a refresh runs; `if_error` answers when the load fails;
-  `if_slow` answers when it's slow.
-- Next: [Stampede](stampede.md).
+Next: [Stampede](stampede.md).

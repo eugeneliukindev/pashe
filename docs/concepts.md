@@ -39,14 +39,14 @@ A decorator is for a function, an object is for keys. Here's what to take:
 | a function that can compute the data again | [`@cache(...)`](guides/caching/decorator.md) | the function runs |
 | a function that loads many items at once | [`@cache.batch(...)`](guides/caching/batches.md) | it runs for the missing items |
 | data your code writes, such as a session or a one-time code | [`cache.values(...)`](guides/caching/values.md) | `None` |
-| a key and a load, but no function to decorate | [`cache.values(...).get_or_load`](guides/caching/values.md#loading-on-a-miss) | the load runs |
+| a key and a load, but no function to decorate | [`cache.values(...).get_or_load`](guides/caching/values.md#loading) | the load runs |
 | a request that reads the same keys in several places | [`pashe.memo()`](guides/caching/memo.md) around it | the cached function answers |
 | data that changed | [`cache.invalidate_tags(...)`](guides/invalidation/tags.md), or [`@cache.invalidates(...)`](guides/invalidation/writes.md) on the function that changes it | |
 
 Functions and values share their tags: one `invalidate_tags("user:1")` drops both what
 `@cache(...)` stored with that tag and what `cache.values(...)` did.
 
-## How a cached call is answered
+## Cached call
 
 Each time you call a cached function, pashe reads its entry and decides how to answer:
 
@@ -68,7 +68,7 @@ A result is **fresh** for its `ttl`. After that it's **stale**. The stale window
 (`while_revalidate`, `if_error` and `if_slow`) let the call return it for a while longer, each in
 its own case. Once every window has passed, the entry is gone, and the call loads.
 
-## The life of an entry
+## Entry lifetime
 
 An entry goes through the same states whoever reads it. Here's one of `@cache(ttl=60,
 stale=Stale(while_revalidate=30))`:
@@ -87,13 +87,12 @@ You can end it earlier, at any moment:
 | stale | past its `ttl`, within a window of `Stale`: a call may still answer with it |
 | expired | past its `ttl`: stale if `Stale` keeps it, or gone |
 | a miss | a call that found nothing it may answer with, so it loads |
-| invalidated, hard | still in the backend, and never answers again: a call is a miss |
-| invalidated, soft | stale from this moment, whatever its `ttl` |
+| invalidated | still in the backend, and never answers again: a call is a miss |
 | deleted | removed from the backend now |
 
 [Writing and dropping a result](guides/caching/writing.md) shows the call for each.
 
-## How a call tells what it did
+## Call status
 
 The cache's hooks hear how each call was answered: `on_call` gets a `CacheStatus`, one of `HIT`,
 `MISS`, `STALE_WHILE_REVALIDATE`, `STALE_IF_ERROR`, `STALE_IF_SLOW`, `NOT_FOUND` or `FALLBACK`.
@@ -118,8 +117,8 @@ into misses instead of decoding into the wrong shape.
 ## Tags
 
 `invalidate_tags("users")` turns every result stored with the tag `users` into a miss, no matter
-how many there are. It costs two calls to the backend and scans no keys.
-[What is in Redis](deep-dive/storage.md#the-keys-of-the-cache) shows how.
+how many there are. It costs one call to the backend and scans no keys.
+[What is in Redis](deep-dive/storage.md#keys) shows how.
 
 ## Where each feature works
 

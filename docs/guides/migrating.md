@@ -13,17 +13,17 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `@cache(ttl=...)` | [`@cache(ttl=...)`][pashe.Cache.__call__] | [Caching a function](caching/decorator.md) |
 | `key="user:{user_id}"` | [`key`][pashe.Cache.__call__(key)], the same braces | [Keys](caching/keys.md) |
 | `prefix=` on each decorator | [`prefix`][pashe.Cache(prefix)], once for the whole cache | [Keys](caching/keys.md) |
-| `@cache.early(early_ttl=...)` | [`refresh_early`][pashe.options.Stampede(refresh_early)] | [Refresh before the TTL](options/stampede.md#refresh-before-the-ttl) |
+| `@cache.early(early_ttl=...)` | [`refresh_early`][pashe.options.Stampede(refresh_early)] | [Refresh early](options/stampede.md#refresh-early) |
 | `@cache.soft(soft_ttl=...)`, `@cache.failover(exceptions=...)` | [`if_error`][pashe.options.Stale(if_error)] with [`if_error_on`][pashe.options.Stale(if_error_on)] | [Stale if error](options/stale.md#stale-if-error) |
-| `@cache(lock=True)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [Locking a load across processes](options/stampede.md#locking-a-load-across-processes) |
-| concurrent calls of one key share a task | [`share_loads`][pashe.options.Stampede(share_loads)], on by default | [Sharing a load within a process](options/stampede.md#sharing-a-load-within-a-process) |
+| `@cache(lock=True)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [Locking a load](options/stampede.md#locking-a-load) |
+| concurrent calls of one key share a task | [`share_loads`][pashe.options.Stampede(share_loads)], on by default | [Sharing a load](options/stampede.md#sharing-a-load) |
 | `@cache.locked(...)` | [`Locks.lock`][pashe.Locks.lock] | [Locks](locks.md) |
 | `tags=[...]` and `cache.delete_tags(...)` | [`tags`][pashe.Cache.__call__(tags)] and [`invalidate_tags`][pashe.Cache.invalidate_tags] | [Tags](invalidation/tags.md) |
 | `@cache.delete("key template")` | [`@cache.invalidates(tags=[...])`][pashe.Cache.invalidates]: it drops tags, not keys | [Writes that invalidate](invalidation/writes.md) |
-| `@cache.rate_limit(limit, period, ttl)` | [`RateLimiter`][pashe.RateLimiter] with a [`FixedWindow`][pashe.ratelimit.FixedWindow]; cashews' `ttl` ban is `ban_for` | [A fixed window and a ban](rate-limits.md#a-fixed-window-and-a-ban) |
-| `@cache.slice_rate_limit(limit, period)` | [`SlidingWindow`][pashe.ratelimit.SlidingWindow] | [A sliding window](rate-limits.md#a-sliding-window) |
+| `@cache.rate_limit(limit, period, ttl)` | [`RateLimiter`][pashe.RateLimiter] with a [`FixedWindow`][pashe.ratelimit.FixedWindow]; cashews' `ttl` ban is `ban_for` | [Fixed window](rate-limits.md#fixed-window) |
+| `@cache.slice_rate_limit(limit, period)` | [`SlidingWindow`][pashe.ratelimit.SlidingWindow] | [Sliding window](rate-limits.md#sliding-window) |
 | `condition=` | [`when`][pashe.options.Store(when)] | [Storing only some results](options/store.md) |
-| `time_condition=` | [`slower_than`][pashe.options.Store(slower_than)] | [A load that was fast](options/store.md#a-load-that-was-fast) |
+| `time_condition=` | [`slower_than`][pashe.options.Store(slower_than)] | [Load time](options/store.md#load-time) |
 | `pickle_type=` | a [`codec`][pashe.Cache(codec)], such as [`PickleCodec`][pashe.codecs.PickleCodec] | [Codecs](setup/codecs.md) |
 | `"redis://...?client_side=true"` | [`NearCacheBackend`][pashe.backends.NearCacheBackend] with a [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] | [Near cache](setup/near-cache.md) |
 | `cache.get(key)`, `cache.set(key, ...)`, `cache.delete(key)` | `get`, `set` and `delete` of the cached function, with its arguments; or [`cache.values`][pashe.Cache.values] for keys of yours | [Writing and dropping a result](caching/writing.md) |
@@ -44,7 +44,7 @@ shows.
 | `key=` or `key_builder=` | [`key`][pashe.Cache.__call__(key)], a template over the arguments | [Keys](caching/keys.md) |
 | `namespace=` | [`prefix`][pashe.Cache(prefix)] | [Keys](caching/keys.md) |
 | `noself=True` | nothing to do: `self` and `cls` stay out of the default key | [Caching a function](caching/decorator.md) |
-| `@cached_stampede(lease=...)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [Locking a load across processes](options/stampede.md#locking-a-load-across-processes) |
+| `@cached_stampede(lease=...)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [Locking a load](options/stampede.md#locking-a-load) |
 | `@multi_cached(keys_from_attr=...)` | [`@cache.batch(...)`][pashe.Cache.batch] | [Batches](caching/batches.md) |
 | `skip_cache_func=` | [`when`][pashe.options.Store(when)], with the meaning flipped: it says what to store | [Storing only some results](options/store.md) |
 | `serializer=` | a [`codec`][pashe.Cache(codec)] | [Codecs](setup/codecs.md) |
@@ -55,25 +55,35 @@ aiocache has no tags, stale results, near cache or rate limits. pashe adds them 
 them: [Tags](invalidation/tags.md), [Stale results](options/stale.md), [Near cache](setup/near-cache.md),
 [Rate limits](rate-limits.md).
 
-## What works differently
+## Differences
 
-**Your cache starts empty.** pashe builds its own keys and stores its own entry format, so it
+### Empty cache
+
+Your cache starts empty. pashe builds its own keys and stores its own entry format, so it
 can't read what cashews or aiocache wrote. Deploy it with an empty cache, or with a new
 `prefix`, and expect a burst of misses at first.
 
-**`ttl` is required.** aiocache keeps a result forever when you leave `ttl` out. pashe makes you
+### Required TTL
+
+`ttl` is required. aiocache keeps a result forever when you leave `ttl` out. pashe makes you
 choose one on every decorator: [TTL](caching/ttl.md).
 
-**The return annotation decides the type.** cashews pickles values in Redis by default, and
+### Types
+
+The return annotation decides the type. cashews pickles values in Redis by default, and
 aiocache's `RedisCache` uses JSON. pashe's default [`JsonCodec`][pashe.codecs.JsonCodec] stores
 what JSON holds, such as dicts and `TypedDict`s, and refuses a type it can't give back when you
 decorate the function; the msgspec and pydantic codecs rebuild dataclasses and models. Pick a
 codec that fits your types: [Codecs](setup/codecs.md).
 
-**A `None` result is a hit.** aiocache reads a stored `None` as a miss, so a function that
+### None results
+
+A `None` result is a hit. aiocache reads a stored `None` as a miss, so a function that
 returns `None` reaches its source on every call. pashe stores it like any other result. For
 "there's no such thing", raise an error and keep it with [Negative caching](options/negative.md).
 
-**Sync code works too.** cashews and aiocache are async only. pashe has a [`Cache`][pashe.Cache]
+### Sync code
+
+Sync code works too. cashews and aiocache are async only. pashe has a [`Cache`][pashe.Cache]
 for `def` functions and an [`AsyncCache`][pashe.AsyncCache] for `async def` ones, with the same
 options.
