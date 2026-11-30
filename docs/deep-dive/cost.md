@@ -75,6 +75,6 @@ tags, so a read is one `MGET` with their counters, as a call of a cached functio
 
 ## What an entry takes
 
-An entry is its key, with the cache's prefix, plus a 25-byte header, 8 bytes per tag and the
+An entry is its key, with the cache's prefix, plus a 24-byte header, 8 bytes per tag and the
 codec's payload. Each tag is one more key with a counter, shared by every entry with that tag.
 [What is in Redis](storage.md) shows each byte and each key.

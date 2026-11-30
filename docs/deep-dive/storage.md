@@ -17,25 +17,24 @@ Every key starts with the cache's `prefix`; the examples use `prefix="shop:"`.
     --8<-- "storage/cached_result_async.py"
     ```
 
-Called at the moment `1764000000`, `get_user(1)` stores 70 bytes under `shop:user:1`:
+Called at the moment `1764000000`, `get_user(1)` stores 69 bytes under `shop:user:1`:
 
 ```text
-05 | 41 da 49 20 8b 00 00 00 | 00 00 00 00 | 00 | 00 | 96 87 df b8 c0 ce 34 23 | 00 03 | 0b e3 ab 06 f1 d5 cb 80 | 2a 52 43 39 90 c0 d3 00 | 1d 94 6d 7d 1a 33 5a c0 | {"id":1,"name":"Ada"}
+01 | 41 da 49 20 8b 00 00 00 | 00 00 00 00 | 00 | 96 87 df b8 c0 ce 34 23 | 00 03 | 0b e3 ab 06 f1 d5 cb 80 | 2a 52 43 39 90 c0 d3 00 | 1d 94 6d 7d 1a 33 5a c0 | {"id":1,"name":"Ada"}
 ```
 
 | Bytes | Field | Here | What it is |
 | ---: | --- | --- | --- |
-| 1 | version | `5` | the entry's format; an entry with another version is a miss |
+| 1 | version | `1` | the entry's format; an entry with another version is a miss |
 | 8 | `stale_at` | `1764000300.0` | when the result stops being fresh: the moment of the call plus `ttl` |
 | 4 | `load_seconds` | `0.0` | how long the load took, a 32-bit float; `Stampede(revalidate_early=XFetch())` reloads that much earlier |
-| 1 | `negative` | `false` | whether it's a "not found" kept by `Negative` |
-| 1 | `compressed` | `false` | whether the payload went through the compressor |
+| 1 | flags | `0` | bit 1, `negative`: it's a "not found" kept by `Negative`; bit 2, `compressed`: the payload went through the compressor |
 | 8 | `type_fingerprint` | `0x9687dfb8c0ce3423` | a hash of the return type and its fields; when a deploy changes it, the entry is a miss |
 | 2 | tags | `3` | how many tag generations follow: of `users`, then of the function and of the cache |
 | 8 each | `tag_generations` | `856716400446000000` | each tag's generation when the result was stored |
 | the rest | payload | `{"id":1,"name":"Ada"}` | the value, as the codec wrote it and the compressor shrank it |
 
-The numbers are big-endian. The header is 49 bytes here, and the payload follows it unchanged. So
+The numbers are big-endian. The header is 48 bytes here, and the payload follows it unchanged. So
 `redis-cli GET` shows a few unreadable bytes, then the value.
 
 The key lives 360 seconds in Redis: 300 for `ttl` plus 60 for the longest `Stale` window. During

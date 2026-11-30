@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pashe._internal.cache.entry import Entry
-from pashe._internal.cache.wire import pack, unpack
+from pashe._internal.cache.entry import Entry, pack, unpack
 from pashe._internal.keys import KeyFormat
 
 if TYPE_CHECKING:
@@ -19,7 +18,6 @@ def _entry() -> Entry:
         negative=False,
         compressed=False,
         type_fingerprint=2**63,
-        tag_generations=_GENERATIONS,
         payload=b'{"id":1,"name":"Ann"}',
     )
 
@@ -54,4 +52,4 @@ def test_unpack(benchmark: BenchmarkFixture) -> None:
 
     read = benchmark(unpack, raw)
 
-    assert read == entry
+    assert read == (entry, _GENERATIONS)

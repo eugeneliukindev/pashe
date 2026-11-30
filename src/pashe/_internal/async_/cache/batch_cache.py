@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
     from pashe._internal.async_.cache.storage import AsyncStorage
     from pashe._internal.cache.call import Answer, CallReporter
-    from pashe._internal.cache.entry import Lookup, Stored
+    from pashe._internal.cache.entry import Encoded, Lookup, Stored
     from pashe._internal.cache.entry_format import EntryFormat
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys import KeyAndTags
@@ -76,7 +76,7 @@ class AsyncBatchCache[K: Hashable, R]:
         self,
         missing: list[_Pending[K]],
         load: AsyncBatchFunction[K, R],
-    ) -> list[tuple[Lookup, Stored]]:
+    ) -> list[tuple[Lookup, Encoded]]:
         """Load the missing items in one call and answer them with what it returned.
 
         Every item takes the result whole; what it returns is to be kept.
@@ -94,14 +94,14 @@ class AsyncBatchCache[K: Hashable, R]:
             return []
 
         now = self._clock()
-        to_store: list[tuple[Lookup, Stored]] = []
+        to_store: list[tuple[Lookup, Encoded]] = []
         for pending in missing:
             key = pending.lookup.key
             if pending.item not in loaded:
                 self._reporter.report(key, pending.tags, CacheStatus.MISS, now=now, load_seconds=stopwatch.seconds)
                 continue
             result = loaded[pending.item]
-            stored = self._entry_format.encode_loaded(result, load_seconds=stopwatch.seconds, key=key, now=now)
+            encoded = self._entry_format.encode_loaded(result, load_seconds=stopwatch.seconds, key=key, now=now)
             pending.answer(result)
             self._reporter.report(
                 key,
@@ -109,10 +109,10 @@ class AsyncBatchCache[K: Hashable, R]:
                 CacheStatus.MISS,
                 now=now,
                 load_seconds=stopwatch.seconds,
-                stale_at=None if stored is None else stored.entry.stale_at,
+                stale_at=None if encoded is None else encoded.entry.stale_at,
             )
-            if stored is not None:
-                to_store.append((pending.lookup, stored))
+            if encoded is not None:
+                to_store.append((pending.lookup, encoded))
         return to_store
 
     def _answer_stale(

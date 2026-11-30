@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from pashe._internal.async_.locks.locking import AsyncLoadLocks
     from pashe._internal.async_.tasks import AsyncBackgroundTasks
     from pashe._internal.cache.call import CallReporter
-    from pashe._internal.cache.entry import Lookup, Stored
+    from pashe._internal.cache.entry import Encoded, Lookup, Stored
     from pashe._internal.cache.entry_format import EntryFormat
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys import KeyAndTags
@@ -92,7 +92,7 @@ class AsyncFunctionCache[R]:
         if remembered is not None:
             return self._answer_with(key, tags, remembered._replace(answered_at=now))
 
-        call = Call(key, tags, now, self._changes, Stopwatch())
+        call = Call(key, tags, now, self._changes)
         try:
             if in_no_cache():
                 answer = await self._load_and_store(call, await self._storage.lookup(key, tags, now), load)
@@ -106,7 +106,7 @@ class AsyncFunctionCache[R]:
             else:
                 answer = await self._serve(call, load)
         except Exception:
-            self._reporter.report(key, tags, CacheStatus.MISS, now=now, load_seconds=call.stopwatch.seconds)
+            self._reporter.report(key, tags, CacheStatus.MISS, now=now, load_seconds=call.load_seconds)
             raise
         if memo is not None:
             kept = answer if answer.status is CacheStatus.NOT_FOUND else answer._replace(status=CacheStatus.HIT)
@@ -120,17 +120,16 @@ class AsyncFunctionCache[R]:
         load: AsyncLoad[R],
     ) -> R:
         now = self._clock()
-        call = Call(key, tags, now, self._changes, Stopwatch())
+        call = Call(key, tags, now, self._changes)
         lookup = await self._storage.lookup(key, tags, now)
-        result = await self._load_limit.run(load, call.stopwatch, key=self._key_prefix + key, when_full=WhenFull.WAIT)
+        stopwatch = Stopwatch()
+        result = await self._load_limit.run(load, stopwatch, key=self._key_prefix + key, when_full=WhenFull.WAIT)
         self._storage.forget(key)
-        stored = self._entry_format.encode_loaded(
-            result, load_seconds=call.stopwatch.seconds, key=key, now=self._clock()
-        )
+        encoded = self._entry_format.encode_loaded(result, load_seconds=stopwatch.seconds, key=key, now=self._clock())
         if self._changed_since(call):
             return result
-        if stored is not None:
-            await self._storage.store(lookup, stored)
+        if encoded is not None:
+            await self._storage.store(lookup, encoded)
         elif lookup.place is Place.BACKEND:
             # the old result must not answer after a refresh; the fallback keeps none
             await self._storage.delete(key)
@@ -169,11 +168,11 @@ class AsyncFunctionCache[R]:
         """``ttl``: seconds in place of the ttl of the policy."""
         # before the write: a load that ends after it must not overwrite it
         self._changes += 1
-        stored = self._entry_format.encode(result, key=key, now=self._clock(), ttl=ttl)
-        if stored is None:
+        encoded = self._entry_format.encode(result, key=key, now=self._clock(), ttl=ttl)
+        if encoded is None:
             await self._storage.delete(key)
             return
-        await self._storage.set(key, tags, stored)
+        await self._storage.set(key, tags, encoded)
 
     async def set_many(
         self,
@@ -185,12 +184,12 @@ class AsyncFunctionCache[R]:
         """As set for each key, in one write of the backend."""
         self._changes += 1
         now = self._clock()
-        encoded = {
+        every = {
             key_and_tags: self._entry_format.encode(result, key=key_and_tags.key, now=now, ttl=ttl)
             for key_and_tags, result in by_key_and_tags.items()
         }
-        kept = {key_and_tags: stored for key_and_tags, stored in encoded.items() if stored is not None}
-        unstored = [key for key, _ in encoded.keys() - kept.keys()]
+        kept = {key_and_tags: encoded for key_and_tags, encoded in every.items() if encoded is not None}
+        unstored = [key for key, _ in every.keys() - kept.keys()]
         if unstored:
             await self._storage.delete_many(unstored)
         if kept:
@@ -206,11 +205,11 @@ class AsyncFunctionCache[R]:
     ) -> bool:
         """Store result unless a call would answer from key now; whether it stored. ``ttl`` as in set."""
         now = self._clock()
-        stored = self._entry_format.encode(result, key=key, now=now, ttl=ttl)
-        if stored is None:
+        encoded = self._entry_format.encode(result, key=key, now=now, ttl=ttl)
+        if encoded is None:
             return False
         self._changes += 1
-        return await self._storage.add(key, tags, stored, now=now, is_live=functools.partial(self._answers, now=now))
+        return await self._storage.add(key, tags, encoded, now=now, is_live=functools.partial(self._answers, now=now))
 
     async def touch(
         self,
@@ -301,21 +300,22 @@ class AsyncFunctionCache[R]:
         *,
         when_full: WhenFull = WhenFull.WAIT,
     ) -> Answer:
+        stopwatch = Stopwatch()
         try:
-            result = await self._load_limit.run(
-                load, call.stopwatch, key=self._key_prefix + call.key, when_full=when_full
-            )
+            result = await self._load_limit.run(load, stopwatch, key=self._key_prefix + call.key, when_full=when_full)
         except Exception as error:
             if not self._policy.is_negative(error):
                 raise
             await self._store_unless_changed(call, lookup, self._entry_format.encode_not_found(self._clock()))
             raise NotFoundError(self._key_prefix + call.key) from error
+        finally:
+            call.load_seconds = stopwatch.seconds
 
         now = self._clock()
-        stored = self._entry_format.encode_loaded(result, load_seconds=call.stopwatch.seconds, key=call.key, now=now)
-        kept = await self._store_unless_changed(call, lookup, stored)
-        stale_at = stored.entry.stale_at if kept and stored is not None else None
-        return Answer(result, CacheStatus.MISS, now, call.stopwatch.seconds, stale_at)
+        encoded = self._entry_format.encode_loaded(result, load_seconds=call.load_seconds, key=call.key, now=now)
+        kept = await self._store_unless_changed(call, lookup, encoded)
+        stale_at = encoded.entry.stale_at if kept and encoded is not None else None
+        return Answer(result, CacheStatus.MISS, now, call.load_seconds, stale_at)
 
     def _changed_since(self, call: Call) -> bool:
         """Whether a set or a delete by hand came while call loaded: what it loaded is old then."""
@@ -325,12 +325,12 @@ class AsyncFunctionCache[R]:
         self,
         call: Call,
         lookup: Lookup,
-        stored: Stored | None,
+        encoded: Encoded | None,
     ) -> bool:
-        """Whether it kept stored."""
-        if stored is None or self._changed_since(call):
+        """Whether it kept encoded."""
+        if encoded is None or self._changed_since(call):
             return False
-        return await self._storage.store(lookup, stored)
+        return await self._storage.store(lookup, encoded)
 
     async def _load_under_lock(  # noqa: WPS231 - the lock, the read after it and the load in one place
         self,
@@ -380,7 +380,7 @@ class AsyncFunctionCache[R]:
                 loaded = await load_and_store(call)
         except Exception as error:
             stale_answer = self._policy.stale_answer(
-                stored, error, self._clock(), windows=windows, load_seconds=call.stopwatch.seconds, when_full=when_full
+                stored, error, self._clock(), windows=windows, load_seconds=call.load_seconds, when_full=when_full
             )
             if stale_answer is None:
                 raise
@@ -388,7 +388,7 @@ class AsyncFunctionCache[R]:
             return stale_answer
         if loaded is None:
             return Answer.of(
-                stored, CacheStatus.STALE_IF_SLOW, answered_at=self._clock(), load_seconds=call.stopwatch.seconds
+                stored, CacheStatus.STALE_IF_SLOW, answered_at=self._clock(), load_seconds=call.load_seconds
             )
         return loaded
 

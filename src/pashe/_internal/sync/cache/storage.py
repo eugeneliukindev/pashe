@@ -5,9 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.cache.call import active_memo
-from pashe._internal.cache.entry import Lookup, Place
+from pashe._internal.cache.entry import Lookup, Place, pack, unpack
 from pashe._internal.cache.generations import Validity, validity
-from pashe._internal.cache.wire import pack, unpack
 from pashe._internal.sync.cache.fallback_store import FallbackStore
 from pashe._internal.sync.cache.tag_counters import TagCounters
 from pashe.errors import BackendError, CodecError, ValueTooLargeError
@@ -17,7 +16,7 @@ from pashe.options import Invalidation
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from pashe._internal.cache.entry import Stored
+    from pashe._internal.cache.entry import Encoded
     from pashe._internal.cache.generations import Generations
     from pashe._internal.keys import KeyAndTags
     from pashe._internal.sync.backends.backend import Backend
@@ -76,36 +75,36 @@ class Storage:
             self._hooks.on_error(Failure(Operation.GET_MANY, "", error))
             return [self._read_fallback(key, now) for key, _ in keys_and_tags]  # noqa: WPS476 - memory, nothing to win at once
 
-    def store(self, lookup: Lookup, stored: Stored) -> bool:
-        """Whether stored is kept, in the backend or in the fallback."""
+    def store(self, lookup: Lookup, encoded: Encoded) -> bool:
+        """Whether encoded is kept, in the backend or in the fallback."""
         if lookup.place is Place.FALLBACK:
-            return self._store_in_fallback(lookup.key, stored)
+            return self._store_in_fallback(lookup.key, encoded)
         try:
-            self._backend.set(lookup.key, pack(stored.entry, lookup.tag_generations), ttl=stored.storage_seconds)
+            self._backend.set(lookup.key, pack(encoded.entry, lookup.tag_generations), ttl=encoded.storage_seconds)
         except ValueTooLargeError as error:
             # the backend is up: the fallback would never answer it
             self._hooks.on_error(Failure(Operation.SET, lookup.key, error))
             return False
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.SET, lookup.key, error))
-            return self._store_in_fallback(lookup.key, stored)
+            return self._store_in_fallback(lookup.key, encoded)
         return True
 
-    def store_many(self, loaded: Sequence[tuple[Lookup, Stored]]) -> None:
-        in_fallback = {lookup.key: stored for lookup, stored in loaded if lookup.place is Place.FALLBACK}
-        in_backend = {lookup.key: stored for lookup, stored in loaded if lookup.place is Place.BACKEND}
+    def store_many(self, loaded: Sequence[tuple[Lookup, Encoded]]) -> None:
+        in_fallback = {lookup.key: encoded for lookup, encoded in loaded if lookup.place is Place.FALLBACK}
+        in_backend = {lookup.key: encoded for lookup, encoded in loaded if lookup.place is Place.BACKEND}
         if in_backend:
             tag_generations = {lookup.key: lookup.tag_generations for lookup, _ in loaded}
-            raws = {key: pack(stored.entry, tag_generations[key]) for key, stored in in_backend.items()}
+            raws = {key: pack(encoded.entry, tag_generations[key]) for key, encoded in in_backend.items()}
             try:
-                self._backend.set_many(raws, ttl=max(stored.storage_seconds for stored in in_backend.values()))
+                self._backend.set_many(raws, ttl=max(encoded.storage_seconds for encoded in in_backend.values()))
             except ValueTooLargeError as error:
                 self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
             except BackendError as error:
                 self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
                 in_fallback.update(in_backend)
-        for key, stored in in_fallback.items():
-            self._store_in_fallback(key, stored)  # noqa: WPS476 - memory, nothing to win at once
+        for key, encoded in in_fallback.items():
+            self._store_in_fallback(key, encoded)  # noqa: WPS476 - memory, nothing to win at once
 
     # By hand: a failing backend raises, as there is no load to answer with, unless the cache has
     # a fallback, which answers and keeps then. add alone needs the backend: one write of one process.
@@ -129,30 +128,30 @@ class Storage:
         self,
         key: str,
         tags: tuple[str, ...],
-        stored: Stored,
+        encoded: Encoded,
     ) -> None:
         self.forget(key)
         try:
             tag_generations = self._counters.read(tags)
-            self._backend.set(key, pack(stored.entry, tag_generations), ttl=stored.storage_seconds)
+            self._backend.set(key, pack(encoded.entry, tag_generations), ttl=encoded.storage_seconds)
         except BackendError as error:
             if self._fallback is None:
                 raise
             self._hooks.on_error(Failure(Operation.SET, key, error))
-            self._store_in_fallback(key, stored)
+            self._store_in_fallback(key, encoded)
 
-    def set_many(self, entries: Mapping[KeyAndTags, Stored]) -> None:
+    def set_many(self, entries: Mapping[KeyAndTags, Encoded]) -> None:
         """One write of the backend for every key."""
         for written, _ in entries:
             self.forget(written)
-        ttl = max(stored.storage_seconds for stored in entries.values())
+        ttl = max(encoded.storage_seconds for encoded in entries.values())
         every_tag = list(dict.fromkeys(tag for _, tags in entries for tag in tags))
         try:
             generations = dict(zip(every_tag, self._counters.read(every_tag), strict=True))
             self._backend.set_many(
                 {
-                    key: pack(stored.entry, tuple(generations[tag] for tag in tags))
-                    for (key, tags), stored in entries.items()
+                    key: pack(encoded.entry, tuple(generations[tag] for tag in tags))
+                    for (key, tags), encoded in entries.items()
                 },
                 ttl=ttl,
             )
@@ -160,30 +159,30 @@ class Storage:
             if self._fallback is None:
                 raise
             self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
-            for (key, _), stored in entries.items():
-                self._store_in_fallback(key, stored)  # noqa: WPS476 - memory, nothing to win at once
+            for (key, _), encoded in entries.items():
+                self._store_in_fallback(key, encoded)  # noqa: WPS476 - memory, nothing to win at once
 
     def add(
         self,
         key: str,
         tags: tuple[str, ...],
-        stored: Stored,
+        encoded: Encoded,
         *,
         now: float,
         is_live: Callable[[Lookup], bool],
     ) -> bool:
-        """Store stored unless key holds an entry is_live accepts; whether it stored, atomic as SET NX.
+        """Store encoded unless key holds an entry is_live accepts; whether it stored, atomic as SET NX.
 
         An entry no call would answer with, such as an expired one or one of an old generation of
         a tag, still holds the key in the backend: it is deleted, if it is still the same, and the
         write is tried again.
         """
         tag_generations = self._counters.read(tags)
-        raw = pack(stored.entry, tag_generations)
+        raw = pack(encoded.entry, tag_generations)
         self.forget(key)
 
         for _ in range(_ADD_TRIES):
-            if self._backend.set_if_absent(key, raw, ttl=stored.storage_seconds):  # noqa: WPS476 - a write, then one after a dead entry goes
+            if self._backend.set_if_absent(key, raw, ttl=encoded.storage_seconds):  # noqa: WPS476 - a write, then one after a dead entry goes
                 return True
             held = self._backend.get(key)  # noqa: WPS476
             if held is not None and is_live(self._lookup(key, held, tag_generations, now=now)):
@@ -231,11 +230,11 @@ class Storage:
         if raw is None:
             return Lookup(key, None, tag_generations, place)
         try:
-            entry = unpack(raw)
+            entry, stored_under = unpack(raw)
         except CodecError as error:
             self._hooks.on_error(Failure(Operation.DECODE, key, error))
             return Lookup(key, None, tag_generations, place)
-        match validity(entry.tag_generations, tag_generations):
+        match validity(stored_under, tag_generations):
             case Validity.VALID:
                 return Lookup(key, entry, tag_generations, place)
             case Validity.INVALIDATED_SOFTLY:
@@ -269,5 +268,5 @@ class Storage:
         raw = None if self._fallback is None else self._fallback.get(key)
         return self._lookup(key, raw, (), now=now, place=Place.FALLBACK)
 
-    def _store_in_fallback(self, key: str, stored: Stored) -> bool:
-        return self._fallback is not None and self._fallback.store(key, stored)
+    def _store_in_fallback(self, key: str, encoded: Encoded) -> bool:
+        return self._fallback is not None and self._fallback.store(key, encoded)

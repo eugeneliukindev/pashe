@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, final
 
-from pashe._internal.cache.entry import Entry, Stored
+from pashe._internal.cache.entry import Encoded, Entry, Stored
 from pashe._internal.cache.value_types import fingerprint
 from pashe.errors import CodecError, InvalidOptionsError
 from pashe.hooks import Failure, Operation
@@ -49,7 +49,7 @@ class EntryFormat:
         load_seconds: float,
         key: str,
         now: float,
-    ) -> Stored | None:
+    ) -> Encoded | None:
         """``key`` names a failure for the hooks."""
         if not self._policy.should_store_loaded(result, load_seconds):
             return None
@@ -62,13 +62,13 @@ class EntryFormat:
         key: str,
         now: float,
         ttl: float | None = None,
-    ) -> Stored | None:
+    ) -> Encoded | None:
         """A result set by hand: how long a load takes does not count; ``ttl`` in place of the policy's."""
         if not self._policy.should_store(result):
             return None
         return self._encode(result, key=key, load_seconds=0, ttl=ttl, now=now)
 
-    def encode_not_found(self, now: float) -> Stored | None:
+    def encode_not_found(self, now: float) -> Encoded | None:
         fresh_seconds = self._policy.negative_fresh_seconds()
         if fresh_seconds is None:
             return None
@@ -78,10 +78,9 @@ class EntryFormat:
             negative=True,
             compressed=False,
             type_fingerprint=self._type_fingerprint,
-            tag_generations=(),
             payload=b"",
         )
-        return Stored(entry, None, fresh_seconds, storage_seconds=fresh_seconds)
+        return Encoded(entry, fresh_seconds, storage_seconds=fresh_seconds)
 
     def decode(self, lookup: Lookup) -> Stored | None:
         """None for no entry, or one stored as another type, such as before a deploy changed it."""
@@ -105,7 +104,7 @@ class EntryFormat:
         load_seconds: float,
         ttl: float | None,
         now: float,
-    ) -> Stored | None:
+    ) -> Encoded | None:
         try:
             fresh_seconds = self._policy.fresh_seconds(result, ttl=ttl)
         except InvalidOptionsError as error:
@@ -134,7 +133,6 @@ class EntryFormat:
             negative=False,
             compressed=payload is not data,
             type_fingerprint=self._type_fingerprint,
-            tag_generations=(),
             payload=payload,
         )
-        return Stored(entry, result, fresh_seconds, self._policy.storage_seconds(fresh_seconds))
+        return Encoded(entry, fresh_seconds, self._policy.storage_seconds(fresh_seconds))

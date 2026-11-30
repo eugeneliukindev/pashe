@@ -11,8 +11,7 @@ from hypothesis import assume, given, strategies
 
 from pashe import RateLimiter
 from pashe._internal.backoff import Backoff, Retries
-from pashe._internal.cache.entry import Entry
-from pashe._internal.cache.wire import pack, unpack
+from pashe._internal.cache.entry import Entry, pack, unpack
 from pashe._internal.keys import canonical
 from pashe._internal.web.headers import has_matching_etag, parse_if_none_match
 from pashe.backends import MemoryBackend
@@ -30,14 +29,35 @@ _ENTRIES = strategies.builds(
     negative=strategies.booleans(),
     compressed=strategies.booleans(),
     type_fingerprint=strategies.integers(0, 2**64 - 1),
-    tag_generations=strategies.lists(_INT64, max_size=4).map(tuple),
     payload=strategies.binary(),
 )
 
 
-@given(_ENTRIES)
-def test_an_entry_reads_back_as_it_was_stored(entry: Entry) -> None:
-    assert unpack(pack(entry, entry.tag_generations)) == entry
+_GENERATIONS = strategies.lists(_INT64, max_size=4).map(tuple)
+
+
+@given(_ENTRIES, _GENERATIONS)
+def test_an_entry_reads_back_as_it_was_stored(entry: Entry, generations: tuple[int, ...]) -> None:
+    assert unpack(pack(entry, generations)) == (entry, generations)
+
+
+def test_the_bytes_of_an_entry_are_the_format_in_backends() -> None:
+    """After the release these bytes lie in backends: they change only together with the version, the first byte."""
+    entry = Entry(
+        stale_at=1764000300.0,
+        load_seconds=0.25,
+        negative=False,
+        compressed=True,
+        type_fingerprint=0x9687DFB8C0CE3423,
+        payload=b"{}",
+    )
+
+    raw = pack(entry, (856716400446000000, 3045112904115639552))
+
+    assert raw.hex(" ") == (
+        "01 41 da 49 20 8b 00 00 00 3e 80 00 00 02 96 87 df b8 c0 ce 34 23 00 02 "
+        "0b e3 ab 06 f1 d5 cb 80 2a 42 6a 0d 76 c5 55 00 7b 7d"
+    )
 
 
 @given(strategies.binary())

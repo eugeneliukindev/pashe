@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.cache.wire import pack
+from pashe._internal.cache.entry import pack
 from pashe.errors import BackendError, ValueTooLargeError
 from pashe.hooks import Failure, Operation
 
 if TYPE_CHECKING:
     from pashe._internal.async_.backends.backend import AsyncBackend
-    from pashe._internal.cache.entry import Stored
+    from pashe._internal.cache.entry import Encoded
     from pashe.hooks import Hook
     from pashe.options import Fallback
 
@@ -30,11 +30,11 @@ class AsyncFallbackStore:
             self._hooks.on_error(Failure(Operation.FALLBACK_GET, key, error))
             return None
 
-    async def store(self, key: str, stored: Stored) -> bool:
-        """Keep stored while it is fresh, or for the ttl of the fallback if that is shorter; whether it is kept."""
-        ttl = min(stored.fresh_seconds, self._fallback.ttl) if stored.fresh_seconds > 0 else self._fallback.ttl
+    async def store(self, key: str, encoded: Encoded) -> bool:
+        """Keep encoded while it is fresh, or for the ttl of the fallback if that is shorter; whether it is kept."""
+        ttl = min(encoded.fresh_seconds, self._fallback.ttl) if encoded.fresh_seconds > 0 else self._fallback.ttl
         try:
-            await self._fallback.backend.set(key, pack(stored.entry, ()), ttl=ttl)
+            await self._fallback.backend.set(key, pack(encoded.entry, ()), ttl=ttl)
         except (BackendError, ValueTooLargeError) as error:
             self._hooks.on_error(Failure(Operation.FALLBACK_SET, key, error))
             return False

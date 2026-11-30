@@ -4,6 +4,7 @@ import contextlib
 import contextvars
 import enum
 import time
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final, NamedTuple, Self, final
 
 from pashe._internal.keys import OWN
@@ -95,17 +96,18 @@ def active_memo() -> Memo | None:
 
 
 @final
-class Call(NamedTuple):
+@dataclass(slots=True)
+class Call:
     # one call of a cached function, as it goes from the read to the store
     key: str
     tags: tuple[str, ...]
     now: float
     changes_at_start: int
-    stopwatch: Stopwatch
+    load_seconds: float = 0  # how long the function ran for it, a failed load included
 
     def restarted(self) -> Self:
         """The same call for a load apart from it, which times itself."""
-        return self._replace(stopwatch=Stopwatch())
+        return replace(self, load_seconds=0)
 
 
 @final
