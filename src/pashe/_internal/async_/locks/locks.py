@@ -8,7 +8,7 @@ from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
 from pashe._internal.async_.locks.lock import AsyncLock
 from pashe._internal.async_.locks.locking import atry_take
-from pashe._internal.async_.tasks import validate_async
+from pashe._internal.async_.side import validate_async
 from pashe._internal.checks import validate_type
 from pashe._internal.hooks import Hooks
 from pashe._internal.keys.function import KeyFormat
@@ -19,7 +19,7 @@ from pashe.errors import OneProcessWarning
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from pashe._internal.async_.tasks import AsyncDecorator
+    from pashe._internal.async_.side import AsyncDecorator
     from pashe.hooks import Hook
     from pashe.options import Duration
 

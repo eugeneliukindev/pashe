@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Final, assert_never, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
-from pashe._internal.async_.tasks import validate_async
+from pashe._internal.async_.side import validate_async
 from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.hooks import Hooks
 from pashe._internal.keys.function import KeyFormat
@@ -21,7 +21,7 @@ from pashe.ratelimit import FixedWindow, Limit, RateLimitState, SlidingWindow
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from pashe._internal.async_.tasks import AsyncDecorator
+    from pashe._internal.async_.side import AsyncDecorator
     from pashe.hooks import Hook
 
 _WINDOWS_KEPT: Final = 2

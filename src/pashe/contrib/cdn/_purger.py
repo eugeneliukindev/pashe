@@ -3,16 +3,16 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, Protocol
 
-from pashe._internal.async_.tasks import validate_async
+from pashe._internal.async_.side import validate_async
 from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.keys.function import KeyFormat
-from pashe._internal.sync.threads import validate_sync
+from pashe._internal.sync.side import validate_sync
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
 
-    from pashe._internal.async_.tasks import AsyncDecorator
-    from pashe._internal.sync.threads import Decorator
+    from pashe._internal.async_.side import AsyncDecorator
+    from pashe._internal.sync.side import Decorator
     from pashe.contrib.cdn import AsyncSend, HttpRequest, HttpResponse, Send
     from pashe.options import Tags
 

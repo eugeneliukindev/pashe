@@ -8,7 +8,7 @@ import time
 import warnings
 from typing import TYPE_CHECKING, Any, Self, final, override
 
-from pashe._internal.cache.call import CallReporter
+from pashe._internal.cache.answer import CallReporter
 from pashe._internal.cache.context import forget_every_answer
 from pashe._internal.cache.policy import Policy
 from pashe._internal.cache.result_format import ResultFormat
@@ -24,10 +24,11 @@ from pashe._internal.sync.cache.cached import CachedFunction
 from pashe._internal.sync.cache.cached_batch import CachedBatchFunction
 from pashe._internal.sync.cache.entries import Entries
 from pashe._internal.sync.cache.function_cache import FunctionCache
+from pashe._internal.sync.cache.loads import BackgroundTasks
 from pashe._internal.sync.cache.storage import Storage
 from pashe._internal.sync.cache.values import Values
 from pashe._internal.sync.locks.locking import LoadLocks
-from pashe._internal.sync.threads import BackgroundTasks, check_load_timeout, validate_sync
+from pashe._internal.sync.side import check_load_timeout, validate_sync
 from pashe.codecs import Codec, JsonCodec
 from pashe.compressors import Compressor, NoOpCompressor
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
@@ -41,7 +42,7 @@ if TYPE_CHECKING:
     from pashe._internal.sync.cache.batch_cache import BatchFunction
     from pashe._internal.sync.cache.cached import CachedFunctionDecorator
     from pashe._internal.sync.cache.cached_batch import CachedBatchFunctionDecorator
-    from pashe._internal.sync.threads import Decorator
+    from pashe._internal.sync.side import Decorator
     from pashe.hooks import Hook
     from pashe.options import TTL, Tags
 

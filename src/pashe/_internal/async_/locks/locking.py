@@ -6,7 +6,7 @@ import secrets
 import time
 from typing import TYPE_CHECKING, Final, final
 
-from pashe._internal.async_.tasks import ashield
+from pashe._internal.async_.side import ashield
 from pashe._internal.layout import KeyPrefix
 from pashe.errors import BackendError
 from pashe.hooks import Failure, Operation

@@ -13,11 +13,12 @@ from pashe._internal.async_.cache.cached import AsyncCachedFunction
 from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunction
 from pashe._internal.async_.cache.entries import AsyncEntries
 from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
+from pashe._internal.async_.cache.loads import AsyncBackgroundTasks
 from pashe._internal.async_.cache.storage import AsyncStorage
 from pashe._internal.async_.cache.values import AsyncValues
 from pashe._internal.async_.locks.locking import AsyncLoadLocks
-from pashe._internal.async_.tasks import AsyncBackgroundTasks, acheck_load_timeout, validate_async
-from pashe._internal.cache.call import CallReporter
+from pashe._internal.async_.side import acheck_load_timeout, validate_async
+from pashe._internal.cache.answer import CallReporter
 from pashe._internal.cache.context import forget_every_answer
 from pashe._internal.cache.policy import Policy
 from pashe._internal.cache.result_format import ResultFormat
@@ -39,7 +40,7 @@ if TYPE_CHECKING:
     from pashe._internal.async_.cache.batch_cache import AsyncBatchFunction
     from pashe._internal.async_.cache.cached import AsyncCachedFunctionDecorator
     from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunctionDecorator
-    from pashe._internal.async_.tasks import AsyncDecorator
+    from pashe._internal.async_.side import AsyncDecorator
     from pashe.hooks import Hook
     from pashe.options import TTL, Tags
 

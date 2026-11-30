@@ -15,9 +15,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from pashe._internal.cache.answer import Answer
-    from pashe._internal.cache.call import Call
+    from pashe._internal.sync.cache.loads import BackgroundTasks
     from pashe._internal.sync.locks.locking import Lease, LoadLocks
-    from pashe._internal.sync.threads import BackgroundTasks
     from pashe.hooks import Hook
 
 
@@ -42,34 +41,39 @@ class Revalidation[R]:
         self._revalidate_for = revalidate_for
         self._hooks = hooks
 
-    def start(self, call: Call, load_and_keep: LoadAndKeep[R]) -> None:
+    def start(self, key: str, load: LoadAndKeep[R]) -> None:
         """Revalidate in the background, unless another call does already; the call answers at once."""
         # held as long as a load in the background may take, not the window: a slow load still stores
         try:
-            lease = self._load_locks.try_take_revalidation(call.key, self._revalidate_for)
+            lease = self._load_locks.try_take_revalidation(key, self._revalidate_for)
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, call.key, error))
+            self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, key, error))
             return
         if lease is None:
             return
 
-        task = self._background.add_task(
-            self._load, call.restarted(), load_and_keep, lease=lease, within=self._revalidate_for
-        )
+        task = self._background.add_task(self._load, key, load, lease=lease, timeout_seconds=self._revalidate_for)
         if task is None:
             lease.release()
 
-    def wait_at_most_slow_after(self, call: Call, load_and_keep: LoadAndKeep[R]) -> Answer[R] | None:
+    def wait_at_most_slow_after(
+        self,
+        key: str,
+        *,
+        apart: LoadAndKeep[R],
+        within: LoadAndKeep[R],
+    ) -> Answer[R] | None:
         """The load, if it ends within Stale.slow_after.
 
         None when it is slower or another call revalidates already, and the stale result
-        answers. A slower load goes on in the background.
+        answers. A slower load goes on in the background. ``within``: the load when there is no
+        background to run apart in.
         """
         lease: Lease | None
         try:
-            lease = self._load_locks.try_take_revalidation(call.key, self._revalidate_for)
+            lease = self._load_locks.try_take_revalidation(key, self._revalidate_for)
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, call.key, error))
+            self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, key, error))
             lease = None
         else:
             if lease is None:
@@ -78,15 +82,15 @@ class Revalidation[R]:
         answered = threading.Event()
         task = self._background.add_task(
             self._load,
-            call.restarted(),
-            load_and_keep,
+            key,
+            apart,
             lease=lease,
-            within=self._revalidate_for,
+            timeout_seconds=self._revalidate_for,
             answered=answered,
         )
 
         if task is None:
-            return self._load(call, load_and_keep, lease=lease, within=None, answered=answered)
+            return self._load(key, within, lease=lease, timeout_seconds=None, answered=answered)
 
         read = False
         try:
@@ -96,26 +100,26 @@ class Revalidation[R]:
             if not read:
                 answered.set()
                 # a load that fails as the caller stops waiting may raise into the task: nobody reads it there
-                task.add_done_callback(functools.partial(self._report_unread, call.key))
+                task.add_done_callback(functools.partial(self._report_unread, key))
         return task.result() if read else None
 
     def _load(
         self,
-        call: Call,
-        load_and_keep: LoadAndKeep[R],
+        key: str,
+        load: LoadAndKeep[R],
         *,
         lease: Lease | None,
-        within: float | None,
+        timeout_seconds: float | None,
         answered: threading.Event | None = None,
     ) -> Answer[R] | None:
         try:
             # A background load must not outlive its lock; a thread cannot be interrupted, so the sync side waits.
-            with contextlib.nullcontext(within):
-                return load_and_keep(call)
+            with contextlib.nullcontext(timeout_seconds):
+                return load()
         except Exception as error:
             if answered is not None and not answered.is_set():
                 raise
-            self._hooks.on_error(Failure(Operation.REVALIDATION, call.key, error))
+            self._hooks.on_error(Failure(Operation.REVALIDATION, key, error))
             return None
         finally:
             if lease is not None:
@@ -129,4 +133,4 @@ class Revalidation[R]:
             self._hooks.on_error(Failure(Operation.REVALIDATION, key, error))
 
 
-type LoadAndKeep[R] = Callable[[Call], Answer[R]]
+type LoadAndKeep[R] = Callable[[], Answer[R]]

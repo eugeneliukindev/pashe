@@ -211,8 +211,9 @@ per-file-ignores = [
     "src/pashe/_internal/async_/locks/locks.py: WPS201",
     # deep bodies: a follower is a restart around a stream around an item, and a call of memcached a send
     # and the read of each answer
-    "src/pashe/_internal/async_/tasks.py: WPS220, WPS231",
-    "src/pashe/_internal/sync/threads.py: WPS220, WPS231",
+    "src/pashe/_internal/async_/cache/loads.py: WPS220, WPS231",  # the deadline around the wait for a place around the load
+    "src/pashe/_internal/async_/backends/near/follower.py: WPS220, WPS231",
+    "src/pashe/_internal/sync/backends/near/follower.py: WPS220, WPS231",
     "src/pashe/_internal/async_/backends/memcached/connections.py: WPS220",
     "src/pashe/_internal/sync/backends/memcached/connections.py: WPS231",
     "src/pashe/errors.py: WPS202",
@@ -258,10 +259,10 @@ type = "independence"
 modules = ["pashe._internal.async_", "pashe._internal.sync"]
 
 [[tool.importlinter.contracts]]
-name = "On each side the cache over the locks and the limiter over the backends over the tasks"
+name = "On each side the cache over the locks and the limiter over the backends over what the side is"
 type = "layers"
 containers = ["pashe._internal.async_", "pashe._internal.sync"]
-layers = ["cache", "locks | limiter", "backends", "(tasks)", "(threads)"]  # tasks.py is threads.py on the sync side
+layers = ["cache", "locks | limiter", "backends", "side"]
 
 [[tool.importlinter.contracts]]
 name = "Each extra stands alone"
@@ -349,7 +350,7 @@ ignore_missing_imports = true
 # Docstrings in Google style must agree with the signatures they document.
 [tool.pydoclint]
 style = "google"
-exclude = '_internal/sync/(?!threads\.py|locks/lock\.py|backends/redis/listeners\.py)'  # generated from async_, checked there; these three are written by hand
+exclude = '_internal/sync/(?!side\.py|cache/loads\.py|locks/lock\.py|backends/near/follower\.py|backends/redis/listeners\.py)'  # generated from async_, checked there; these five are written by hand
 arg-type-hints-in-docstring = false
 check-return-types = false
 check-yield-types = false
@@ -513,8 +514,8 @@ transform_docstrings = true
 ruff_fix = true
 ruff_format = true
 
-# Every module of the async side but those written by hand for each side, tasks.py (threads.py on the
-# sync side), locks/lock.py, backends/redis/listeners.py and backends/memcached/connections.py: they do what
+# Every module of the async side but those written by hand for each side, side.py, cache/loads.py, locks/lock.py,
+# backends/near/follower.py, backends/redis/listeners.py and backends/memcached/connections.py: they do what
 # asyncio and threads do their own ways. A new module of the async side goes here.
 [tool.unasyncd.files]
 "src/pashe/_internal/async_/__init__.py" = "src/pashe/_internal/sync/__init__.py"
@@ -589,25 +590,25 @@ aclassic_changes = "classic_changes"
 asharded_changes = "sharded_changes"
 "pashe._internal.async_.backends.redis.listeners.asharded_changes" = "pashe._internal.sync.backends.redis.listeners.sharded_changes"
 AsyncFollower = "Follower"
-"pashe._internal.async_.tasks.AsyncFollower" = "pashe._internal.sync.threads.Follower"
+"pashe._internal.async_.backends.near.follower.AsyncFollower" = "pashe._internal.sync.backends.near.follower.Follower"
 AsyncLoadLocks = "LoadLocks"
 AsyncLocks = "Locks"
 "pashe._internal.async_.locks.locks.AsyncLocks" = "pashe._internal.sync.locks.locks.Locks"
 AsyncDecorator = "Decorator"
-"pashe._internal.async_.tasks.AsyncDecorator" = "pashe._internal.sync.threads.Decorator"
+"pashe._internal.async_.side.AsyncDecorator" = "pashe._internal.sync.side.Decorator"
 "pashe._internal.async_.locks.locking.AsyncLoadLocks" = "pashe._internal.sync.locks.locking.LoadLocks"
 AsyncBackgroundTasks = "BackgroundTasks"
-"pashe._internal.async_.tasks.AsyncBackgroundTasks" = "pashe._internal.sync.threads.BackgroundTasks"
+"pashe._internal.async_.cache.loads.AsyncBackgroundTasks" = "pashe._internal.sync.cache.loads.BackgroundTasks"
 AsyncSharedLoads = "SharedLoads"
-"pashe._internal.async_.tasks.AsyncSharedLoads" = "pashe._internal.sync.threads.SharedLoads"
+"pashe._internal.async_.cache.loads.AsyncSharedLoads" = "pashe._internal.sync.cache.loads.SharedLoads"
 AsyncLoadLimit = "LoadLimit"
-"pashe._internal.async_.tasks.AsyncLoadLimit" = "pashe._internal.sync.threads.LoadLimit"
+"pashe._internal.async_.cache.loads.AsyncLoadLimit" = "pashe._internal.sync.cache.loads.LoadLimit"
 ashield = "shield"
-"pashe._internal.async_.tasks.ashield" = "pashe._internal.sync.threads.shield"
+"pashe._internal.async_.side.ashield" = "pashe._internal.sync.side.shield"
 acheck_load_timeout = "check_load_timeout"
-"pashe._internal.async_.tasks.acheck_load_timeout" = "pashe._internal.sync.threads.check_load_timeout"
+"pashe._internal.async_.side.acheck_load_timeout" = "pashe._internal.sync.side.check_load_timeout"
 validate_async = "validate_sync"
-"pashe._internal.async_.tasks.validate_async" = "pashe._internal.sync.threads.validate_sync"
+"pashe._internal.async_.side.validate_async" = "pashe._internal.sync.side.validate_sync"
 AbstractAsyncContextManager = "AbstractContextManager"
 AsyncLock = "Lock"
 "pashe._internal.async_.locks.lock.AsyncLock" = "pashe._internal.sync.locks.lock.Lock"

@@ -15,13 +15,13 @@ from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.prefixed import PrefixedBackend
 from pashe._internal.sync.locks.lock import Lock
 from pashe._internal.sync.locks.locking import try_take
-from pashe._internal.sync.threads import validate_sync
+from pashe._internal.sync.side import validate_sync
 from pashe.errors import OneProcessWarning
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pashe._internal.sync.threads import Decorator
+    from pashe._internal.sync.side import Decorator
     from pashe.hooks import Hook
     from pashe.options import Duration
 

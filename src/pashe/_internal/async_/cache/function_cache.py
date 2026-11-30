@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, final
+from typing import TYPE_CHECKING, Self, final
 
+from pashe._internal.async_.cache.loads import AsyncBackgroundTasks, AsyncLoadLimit, AsyncSharedLoads
 from pashe._internal.async_.cache.revalidation import AsyncRevalidation
-from pashe._internal.async_.tasks import AsyncBackgroundTasks, AsyncLoadLimit, AsyncSharedLoads
-from pashe._internal.cache.answer import Answer, Expired, Found, Missed, NotFound
-from pashe._internal.cache.call import Call, CallReporter, Stopwatch, WhenFull
+from pashe._internal.cache.answer import Answer, CallReporter, Expired, Found, Missed, NotFound
 from pashe._internal.cache.context import active_memo, forget_answers, forget_every_answer, in_no_cache
 from pashe._internal.cache.entry import OnOutage
+from pashe._internal.cache.loads import Stopwatch, WhenFull
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Hook, Operation
 from pashe.options import Invalidation
@@ -75,7 +75,7 @@ class AsyncFunctionCache[R]:
         tags: tuple[str, ...],
         load: AsyncLoad[R],
     ) -> R:
-        call = Call(key, tags, self._clock(), self._entries.writes)
+        call = _Call(key, tags, now=self._clock(), writes_at_start=self._entries.writes)
         answer: Answer[R] | NotFound | Missed | None = None
         try:
             answer = await self._answer(call, load)
@@ -96,7 +96,7 @@ class AsyncFunctionCache[R]:
         load: AsyncLoad[R],
     ) -> R:
         now = self._clock()
-        call = Call(key, tags, now, self._entries.writes)
+        call = _Call(key, tags, now=now, writes_at_start=self._entries.writes)
         found = await self._entries.pass_over(key, tags, now)
         stopwatch = Stopwatch()
         result = await self._load_limit.run(load, stopwatch, key=self._key_prefix + key, when_full=WhenFull.WAIT)
@@ -209,7 +209,7 @@ class AsyncFunctionCache[R]:
             raise NotFoundError(self._key_prefix + key)
         return answer.result
 
-    async def _answer(self, call: Call, load: AsyncLoad[R]) -> Answer[R] | NotFound:
+    async def _answer(self, call: _Call, load: AsyncLoad[R]) -> Answer[R] | NotFound:
         storage = self._entries.storage
         if in_no_cache():
             return await self._load_and_keep(call, await self._entries.pass_over(call.key, call.tags, call.now), load)
@@ -229,7 +229,7 @@ class AsyncFunctionCache[R]:
             memo.keep(storage, call.key, answer)
         return answer
 
-    async def _serve(self, call: Call, load: AsyncLoad[R]) -> Answer[R] | NotFound:
+    async def _serve(self, call: _Call, load: AsyncLoad[R]) -> Answer[R] | NotFound:
         found = await self._entries.find(call.key, call.tags, call.now, on_outage=OnOutage.WORK_AROUND)
         answer = found.answer
         if answer is not None:
@@ -245,18 +245,18 @@ class AsyncFunctionCache[R]:
 
     async def _revalidate(
         self,
-        call: Call,
+        call: _Call,
         found: Found[R],
         load: AsyncLoad[R],
     ) -> None:
         # apart from _serve, where what the lambda closes over would cost every hit
         await self._revalidation.start(
-            call, lambda apart: self._load_and_keep(apart, found, load, when_full=WhenFull.REFUSE)
+            call.key, lambda: self._load_and_keep(call.restarted(), found, load, when_full=WhenFull.REFUSE)
         )
 
     async def _load_and_keep(
         self,
-        call: Call,
+        call: _Call,
         found: Found[R],
         load: AsyncLoad[R],
         *,
@@ -280,13 +280,13 @@ class AsyncFunctionCache[R]:
             stale_at = await self._entries.keep(found, result, load_seconds=call.load_seconds, now=now)
         return Answer(result, CacheStatus.MISS, now, call.load_seconds, stale_at)
 
-    def _written_since(self, call: Call) -> bool:
+    def _written_since(self, call: _Call) -> bool:
         """Whether a set or a delete by hand came while call loaded: what it loaded is old then."""
         return call.writes_at_start != self._entries.writes
 
     async def _load_under_lock(  # noqa: WPS231 - the lock, the read after it and the load in one place
         self,
-        call: Call,
+        call: _Call,
         found: Found[R],
         load: AsyncLoad[R],
     ) -> Answer[R] | NotFound:
@@ -315,7 +315,7 @@ class AsyncFunctionCache[R]:
 
     async def _serve_expired_or_load(
         self,
-        call: Call,
+        call: _Call,
         found: Found[R],
         load: AsyncLoad[R],
         *,
@@ -327,7 +327,9 @@ class AsyncFunctionCache[R]:
         try:
             if windows.within_if_slow:
                 loaded = await self._revalidation.wait_at_most_slow_after(
-                    call, lambda apart: self._load_and_keep(apart, found, load, when_full=when_full)
+                    call.key,
+                    apart=lambda: self._load_and_keep(call.restarted(), found, load, when_full=when_full),
+                    within=lambda: self._load_and_keep(call, found, load, when_full=when_full),
                 )
             else:
                 loaded = await self._load_and_keep(call, found, load, when_full=when_full)
@@ -345,3 +347,29 @@ class AsyncFunctionCache[R]:
 
 
 type AsyncLoad[R] = Callable[[], Awaitable[R]]
+
+
+@final
+class _Call:
+    # one call of a cached function, as it goes from the read to the store
+    __slots__ = ("key", "load_seconds", "now", "tags", "writes_at_start")
+
+    def __init__(
+        self,
+        key: str,
+        tags: tuple[str, ...],
+        *,
+        now: float,
+        writes_at_start: int,
+    ) -> None:
+        self.key = key
+        self.tags = tags
+        self.now = now
+        self.writes_at_start = writes_at_start
+
+        # how long the function ran for it, a failed load included
+        self.load_seconds: float = 0
+
+    def restarted(self) -> Self:
+        """The same call for a load apart from it, which times itself."""
+        return type(self)(self.key, self.tags, now=self.now, writes_at_start=self.writes_at_start)

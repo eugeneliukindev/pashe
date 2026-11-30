@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Final, final, override
 from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.memory import AsyncMemoryBackend
 from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus, AsyncNoOpBus
-from pashe._internal.async_.tasks import AsyncFollower
+from pashe._internal.async_.backends.near.follower import AsyncFollower
 from pashe._internal.checks import parse_positive_seconds, validate_type
 from pashe._internal.hooks import Hooks
 from pashe.errors import BackendError, OneProcessWarning, ValueTooLargeError

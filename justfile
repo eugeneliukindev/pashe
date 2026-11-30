@@ -66,7 +66,7 @@ ruff:
 [doc('Run wemake-python-styleguide and the plugins of flake8 that ruff has no rules for')]
 [group('lint: code')]
 flake8:
-    uv run flake8 src src/pashe/_internal/sync/threads.py src/pashe/_internal/sync/locks/lock.py src/pashe/_internal/sync/backends/redis/listeners.py src/pashe/_internal/sync/backends/memcached/connections.py
+    uv run flake8 src src/pashe/_internal/sync/side.py src/pashe/_internal/sync/cache/loads.py src/pashe/_internal/sync/locks/lock.py src/pashe/_internal/sync/backends/near/follower.py src/pashe/_internal/sync/backends/redis/listeners.py src/pashe/_internal/sync/backends/memcached/connections.py
 
 [doc('Check that the docstrings match the signatures')]
 [group('lint: code')]
@@ -167,7 +167,7 @@ doctest:
     # an example over memory stands for a shared server, as in the tests; with no coverage, -W may import pashe
     uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe --ignore=src/pashe/_internal/async_
     # the modules of the async side written by hand have no generated twin to check them in
-    uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe/_internal/async_/locks/lock.py src/pashe/_internal/async_/tasks.py
+    uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe/_internal/async_/locks/lock.py src/pashe/_internal/async_/side.py src/pashe/_internal/async_/cache/loads.py src/pashe/_internal/async_/backends/near/follower.py
 
 [doc('Run every example of the docs')]
 [group('test')]

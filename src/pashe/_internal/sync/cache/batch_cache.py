@@ -5,11 +5,11 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.cache.answer import Answer, Found, Missed
-from pashe._internal.cache.call import CallReporter, Stopwatch, WhenFull
+from pashe._internal.cache.answer import Answer, CallReporter, Found, Missed
 from pashe._internal.cache.context import forget_answers, forget_every_answer, in_no_cache
 from pashe._internal.cache.entry import OnOutage
-from pashe._internal.sync.threads import LoadLimit
+from pashe._internal.cache.loads import Stopwatch, WhenFull
+from pashe._internal.sync.cache.loads import LoadLimit
 from pashe.hooks import CacheStatus, Failure, Hook, Operation
 from pashe.options import Invalidation
 

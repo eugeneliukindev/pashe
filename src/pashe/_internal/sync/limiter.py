@@ -15,7 +15,7 @@ from pashe._internal.layout import KeyPrefix
 from pashe._internal.limits import LIMIT, parse_cost
 from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.prefixed import PrefixedBackend
-from pashe._internal.sync.threads import validate_sync
+from pashe._internal.sync.side import validate_sync
 from pashe.errors import BackendError, OneProcessWarning, RateLimitedError, WrongTypeError
 from pashe.hooks import Failure, Operation, RateLimitDecision
 from pashe.ratelimit import FixedWindow, Limit, RateLimitState, SlidingWindow
@@ -23,7 +23,7 @@ from pashe.ratelimit import FixedWindow, Limit, RateLimitState, SlidingWindow
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pashe._internal.sync.threads import Decorator
+    from pashe._internal.sync.side import Decorator
     from pashe.hooks import Hook
 
 _WINDOWS_KEPT: Final = 2

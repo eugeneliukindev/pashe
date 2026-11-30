@@ -42,11 +42,12 @@ also writes `coverage.xml` and `junit.xml`.
 one. Edit `src/pashe/_internal/async_` and run `just fmt`. When you add a module to `async_`, add
 it to `[tool.unasyncd.files]` in `pyproject.toml`.
 
-Four modules do things that asyncio and threads each do their own way, so each side has its own
+Six modules do things that asyncio and threads each do their own way, so each side has its own
 hand-written copy:
 
-- `tasks.py` (`threads.py` on the sync side): the tasks, waits, shared loads and the follower of a
-  near cache's bus;
+- `side.py`: what a side is, such as which functions its decorators take;
+- `cache/loads.py`: the shared loads, the load limit and the background tasks;
+- `backends/near/follower.py`: the follower of a near cache's bus;
 - `locks/lock.py`: the lock of `with` blocks;
 - `backends/redis/listeners.py`: the streams of changes the Redis buses hear;
 - `backends/memcached/connections.py`: the connections to memcached.

@@ -13,7 +13,7 @@ from pashe._internal.hooks import Hooks
 from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.memory import MemoryBackend
 from pashe._internal.sync.backends.near.bus import InvalidationBus, NoOpBus
-from pashe._internal.sync.threads import Follower
+from pashe._internal.sync.backends.near.follower import Follower
 from pashe.errors import BackendError, OneProcessWarning, ValueTooLargeError
 from pashe.hooks import Failure, Hook, NearRead, Operation
 

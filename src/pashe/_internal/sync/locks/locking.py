@@ -8,7 +8,7 @@ import time
 from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.layout import KeyPrefix
-from pashe._internal.sync.threads import shield
+from pashe._internal.sync.side import shield
 from pashe.errors import BackendError
 from pashe.hooks import Failure, Operation
 
