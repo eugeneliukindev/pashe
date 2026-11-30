@@ -4,7 +4,7 @@ import random
 from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.cache.generations import invalidation_step, random_start
-from pashe._internal.keys import OWN, KeyPrefix
+from pashe._internal.layout import OWN, KeyPrefix
 from pashe.errors import CodecError
 
 if TYPE_CHECKING:

@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from pashe._internal.cache.entry import Lookup
     from pashe._internal.cache.policy import Policy
     from pashe._internal.cache.result_format import ResultFormat
-    from pashe._internal.keys import KeyAndTags
+    from pashe._internal.keys.function import KeyAndTags
     from pashe.hooks import Hook
 
 

@@ -24,12 +24,8 @@ from pashe._internal.cache.result_format import ResultFormat
 from pashe._internal.cache.value_types import batch_value_type, return_type
 from pashe._internal.checks import FUNCTION, validate_item_types, validate_type
 from pashe._internal.hooks import Hooks
-from pashe._internal.keys import (
-    OWN,
-    KeyFormat,
-    OwnTag,
-    qualified_name,
-)
+from pashe._internal.keys.function import KeyFormat, qualified_name
+from pashe._internal.layout import OWN, OwnTag
 from pashe.codecs import Codec, JsonCodec
 from pashe.compressors import Compressor, NoOpCompressor
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
@@ -240,7 +236,7 @@ class AsyncCache:
             validate_async(function, "cache", self)
             return AsyncCachedFunction(
                 function,
-                self._key_format.call_keys(function, key_template, tag_templates),
+                self._key_format.entry_keys(function, key_template, tag_templates),
                 self._function_cache(qualified_name(function), policy, return_type(function)),
             )
 

@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING, final, override
 
 from pashe._internal.checks import validate_type
 from pashe._internal.hooks import Hooks
-from pashe._internal.keys import KeyFormat, KeyPrefix
+from pashe._internal.keys.function import KeyFormat
+from pashe._internal.layout import KeyPrefix
 from pashe._internal.locks.lock import lock_slots, parse_lock_max_holders, parse_lock_timeout, parse_lock_ttl
 from pashe._internal.sync.backends.backend import Backend
 from pashe._internal.sync.backends.prefixed import PrefixedBackend
@@ -213,7 +214,7 @@ class Locks:
 
         def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
             validate_sync(function, "decorate", self)
-            keys = self._key_format.shared_keys(function, key_template)
+            keys = self._key_format.shared_key(function, key_template)
 
             @functools.wraps(function)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:

@@ -11,7 +11,8 @@ from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
 from pashe._internal.async_.tasks import validate_async
 from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.hooks import Hooks
-from pashe._internal.keys import KeyFormat, KeyPrefix
+from pashe._internal.keys.function import KeyFormat
+from pashe._internal.layout import KeyPrefix
 from pashe._internal.limits import LIMIT, parse_cost
 from pashe.errors import BackendError, OneProcessWarning, RateLimitedError, WrongTypeError
 from pashe.hooks import Failure, Operation, RateLimitDecision
@@ -197,7 +198,7 @@ class AsyncRateLimiter:
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> Callable[P, Awaitable[R]]:
             validate_async(function, "decorate", self)
-            keys = self._key_format.shared_keys(function, key_template)
+            keys = self._key_format.shared_key(function, key_template)
 
             @functools.wraps(function)
             async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:

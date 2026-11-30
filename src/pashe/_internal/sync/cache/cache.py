@@ -15,12 +15,8 @@ from pashe._internal.cache.result_format import ResultFormat
 from pashe._internal.cache.value_types import batch_value_type, return_type
 from pashe._internal.checks import FUNCTION, validate_item_types, validate_type
 from pashe._internal.hooks import Hooks
-from pashe._internal.keys import (
-    OWN,
-    KeyFormat,
-    OwnTag,
-    qualified_name,
-)
+from pashe._internal.keys.function import KeyFormat, qualified_name
+from pashe._internal.layout import OWN, OwnTag
 from pashe._internal.sync.backends.backend import Backend, ScanningBackend
 from pashe._internal.sync.backends.prefixed import PrefixedBackend
 from pashe._internal.sync.cache.batch_cache import BatchCache
@@ -242,7 +238,7 @@ class Cache:
             validate_sync(function, "cache", self)
             return CachedFunction(
                 function,
-                self._key_format.call_keys(function, key_template, tag_templates),
+                self._key_format.entry_keys(function, key_template, tag_templates),
                 self._function_cache(qualified_name(function), policy, return_type(function)),
             )
 

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.keys import OwnTag, parse_entry_key
+from pashe._internal.layout import OwnTag, parse_entry_key
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
     from pashe._internal.cache.policy import Policy
-    from pashe._internal.keys import CallKeys, KeyAndTags
+    from pashe._internal.keys.function import EntryKeys, KeyAndTags
     from pashe._internal.sync.cache.function_cache import FunctionCache
     from pashe.options import Duration
 
@@ -40,7 +40,7 @@ class Values[R]:
     def __init__(
         self,
         name: str,
-        keys: CallKeys,
+        keys: EntryKeys,
         function_cache: FunctionCache[R],
         *,
         policy: Policy,

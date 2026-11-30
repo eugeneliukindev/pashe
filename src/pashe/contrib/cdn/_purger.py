@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from pashe._internal.async_.tasks import validate_async
 from pashe._internal.checks import FUNCTION, validate_type
-from pashe._internal.keys import KeyFormat
+from pashe._internal.keys.function import KeyFormat
 from pashe._internal.sync.threads import validate_sync
 
 if TYPE_CHECKING:

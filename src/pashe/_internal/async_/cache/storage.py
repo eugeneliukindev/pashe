@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from pashe._internal.async_.backends.backend import AsyncBackend
     from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
-    from pashe._internal.keys import KeyAndTags
+    from pashe._internal.keys.function import KeyAndTags
 
 _ADD_TRIES: Final = 3  # a write after a dead entry goes; a third try finds a live one or gives up
 

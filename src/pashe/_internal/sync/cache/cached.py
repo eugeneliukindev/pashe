@@ -6,13 +6,13 @@ import functools
 from typing import TYPE_CHECKING, Concatenate, Protocol, Self, final, overload, override
 
 from pashe._internal.checks import validate_type
-from pashe._internal.keys import function_tag
+from pashe._internal.keys.function import function_tag
 from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from pashe._internal.keys import CallKeys
+    from pashe._internal.keys.function import EntryKeys
     from pashe._internal.sync.cache.function_cache import FunctionCache, Load
 
 
@@ -42,7 +42,7 @@ class CachedFunction[**P, R]:
     def __init__(
         self,
         function: Callable[P, R],
-        keys: CallKeys,
+        keys: EntryKeys,
         function_cache: FunctionCache[R],
         *,
         instance: object | None = None,

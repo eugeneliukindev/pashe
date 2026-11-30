@@ -6,13 +6,13 @@ import functools
 from typing import TYPE_CHECKING, Protocol, final, override
 
 from pashe._internal.checks import validate_type
-from pashe._internal.keys import function_tag
+from pashe._internal.keys.function import function_tag
 from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable
 
-    from pashe._internal.keys import CallKeys
+    from pashe._internal.keys.function import EntryKeys
     from pashe._internal.sync.cache.batch_cache import BatchCache, BatchFunction
 
 
@@ -38,7 +38,7 @@ class CachedBatchFunction[K: Hashable, R]:
     def __init__(
         self,
         function: BatchFunction[K, R],
-        keys: CallKeys,
+        keys: EntryKeys,
         batch_cache: BatchCache[K, R],
     ) -> None:
         """Made by the batch decorator of a cache, not by hand.

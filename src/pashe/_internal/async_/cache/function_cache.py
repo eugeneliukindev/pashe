@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from pashe._internal.async_.cache.entries import AsyncEntries
     from pashe._internal.async_.locks.locking import AsyncLoadLocks
     from pashe._internal.cache.policy import Policy
-    from pashe._internal.keys import KeyAndTags
+    from pashe._internal.keys.function import KeyAndTags
 
 
 @final

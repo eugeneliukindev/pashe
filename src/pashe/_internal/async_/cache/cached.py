@@ -4,14 +4,14 @@ import functools
 from typing import TYPE_CHECKING, Concatenate, Protocol, Self, final, overload, override
 
 from pashe._internal.checks import validate_type
-from pashe._internal.keys import function_tag
+from pashe._internal.keys.function import function_tag
 from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from pashe._internal.async_.cache.function_cache import AsyncFunctionCache, AsyncLoad
-    from pashe._internal.keys import CallKeys
+    from pashe._internal.keys.function import EntryKeys
 
 
 @final
@@ -40,7 +40,7 @@ class AsyncCachedFunction[**P, R]:
     def __init__(
         self,
         function: Callable[P, Awaitable[R]],
-        keys: CallKeys,
+        keys: EntryKeys,
         function_cache: AsyncFunctionCache[R],
         *,
         instance: object | None = None,

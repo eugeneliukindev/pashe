@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Self, final
 
 from pashe._internal.cache.answer import Answer
-from pashe._internal.keys import OWN
+from pashe._internal.layout import OWN
 from pashe.hooks import Outcome
 
 if TYPE_CHECKING:

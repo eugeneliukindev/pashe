@@ -233,3 +233,28 @@ def test_a_template_that_mixes_numbered_and_bare_fields_is_refused_as_str_format
 
     with pytest.raises(ValueError, match="numbering"):
         cache.fill("{}:{0}", 1)
+
+
+async def test_the_keys_and_tags_are_the_format_in_backends(side: Side) -> None:
+    """After the release these keys lie in backends: a change of one makes every result under it a miss."""
+    outcomes: list[Outcome] = []
+    cache = side.new_cache(hooks=[RecordingHook(outcomes=outcomes)])
+
+    def by_default(user_id: int, name: str, color: _Color) -> str:
+        return f"{user_id} {name} {color}"
+
+    def by_digest(user_id: int, filters: dict[str, int]) -> str:
+        return f"{user_id} {filters}"
+
+    by_default.__qualname__ = "get_user"
+    users = cache.values("users", int, ttl=60)
+
+    await call(cache(ttl=60)(side.function(by_default)), 1, "Ann", _Color.RED)
+    await call(cache(ttl=60, key="s:{filters:blake2b}", tags=["u:{user_id}"])(side.function(by_digest)), 1, {"a": 1})
+    await call(users.get, "1")
+
+    assert [(outcome.key, outcome.tags) for outcome in outcomes] == [
+        (f"{__name__}.get_user:user_id=1:name='Ann':color=_Color.RED", ()),
+        ("s:2c6b113b8dd15ffbded9860b43eb0c6c", ("u:1",)),
+        ("users:1", ()),
+    ]

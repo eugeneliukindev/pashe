@@ -12,7 +12,7 @@ from hypothesis import assume, given, strategies
 from pashe import RateLimiter
 from pashe._internal.backoff import Backoff, Retries
 from pashe._internal.cache.entry import Entry, pack, unpack
-from pashe._internal.keys import canonical
+from pashe._internal.keys.template import canonical
 from pashe._internal.web.headers import has_matching_etag, parse_if_none_match
 from pashe.backends import MemoryBackend
 from pashe.errors import CodecError, RateLimitedError

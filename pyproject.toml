@@ -217,7 +217,6 @@ per-file-ignores = [
     "src/pashe/_internal/sync/backends/memcached/connections.py: WPS231",
     "src/pashe/errors.py: WPS202",
     "src/pashe/_internal/checks.py: WPS202",
-    "src/pashe/_internal/keys.py: WPS202, WPS204",
     "src/pashe/_internal/async_/cache/values.py: WPS204",
     "src/pashe/options.py: WPS204",
     "src/pashe/_internal/sqlite.py: WPS201",
@@ -247,6 +246,7 @@ layers = [
     "pashe._internal.sqlite",
     # the engine, apart from its checks, which the public types below take too
     "pashe._internal.async_ : pashe._internal.sync : pashe._internal.backoff : pashe._internal.breakers : pashe._internal.cache : pashe._internal.counters : pashe._internal.keys : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.memcached : pashe._internal.redis : pashe._internal.web",
+    "pashe._internal.layout",
     "pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.ratelimit",
     "pashe._internal.checks | pashe._internal.json_types",
     "pashe.errors",

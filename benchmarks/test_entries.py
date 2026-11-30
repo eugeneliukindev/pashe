@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from pashe._internal.cache.entry import Entry, pack, unpack
-from pashe._internal.keys import KeyFormat
+from pashe._internal.keys.function import KeyFormat
 
 if TYPE_CHECKING:
     from pytest_benchmark.fixture import BenchmarkFixture
@@ -28,7 +28,7 @@ def test_the_key_and_tags_of_a_call(benchmark: BenchmarkFixture) -> None:
 
     key_format = KeyFormat(None, owner="Cache")
     tag_templates = key_format.parse_tags(["users", "user:{user_id}"])
-    keys = key_format.call_keys(get_user, key_format.parse_key("user:{user_id}:{name}"), tag_templates)
+    keys = key_format.entry_keys(get_user, key_format.parse_key("user:{user_id}:{name}"), tag_templates)
     benchmark.group = "entries: the key and the tags of a call"
 
     key_and_tags = benchmark(keys.key_and_tags, (1, "Ann"), {})

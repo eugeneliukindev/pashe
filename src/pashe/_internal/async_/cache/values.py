@@ -2,14 +2,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.keys import OwnTag, parse_entry_key
+from pashe._internal.layout import OwnTag, parse_entry_key
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable, Mapping
 
     from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
     from pashe._internal.cache.policy import Policy
-    from pashe._internal.keys import CallKeys, KeyAndTags
+    from pashe._internal.keys.function import EntryKeys, KeyAndTags
     from pashe.options import Duration
 
 
@@ -38,7 +38,7 @@ class AsyncValues[R]:
     def __init__(
         self,
         name: str,
-        keys: CallKeys,
+        keys: EntryKeys,
         function_cache: AsyncFunctionCache[R],
         *,
         policy: Policy,
