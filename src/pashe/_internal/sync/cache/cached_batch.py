@@ -192,7 +192,7 @@ class CachedBatchFunction[K: Hashable, R]:
             >>> get_users.delete([1, 2])
             1
         """
-        return self._manual_results.delete_many([key for key, _ in self._entry_keys(items).values()])
+        return self._manual_results.delete_many([entry_key.key for entry_key in self._entry_keys(items).values()])
 
     def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make the cached result of every item a miss at once; no scan, the entries go with their TTL.

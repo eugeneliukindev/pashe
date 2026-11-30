@@ -4,7 +4,8 @@ import contextlib
 import functools
 import time
 import warnings
-from typing import TYPE_CHECKING, Any, NamedTuple, Self, final, override
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Self, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend, AsyncScanningBackend
 from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
@@ -670,7 +671,7 @@ class AsyncCache:
             reporter=reporter,
             clock=self._clock,
         )
-        return _Parts(manual_results, cached_results, reporter)
+        return _Parts(manual_results=manual_results, cached_results=cached_results, reporter=reporter)
 
     def _function_calls(self, policy: Policy, parts: _Parts) -> AsyncFunctionCalls[Any]:
         return AsyncFunctionCalls(
@@ -699,7 +700,8 @@ class AsyncCache:
 
 
 @final
-class _Parts(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Parts:
     # what one cached function, batch function or values is made of
     manual_results: AsyncManualResults[Any]
     cached_results: AsyncCachedResults[Any]

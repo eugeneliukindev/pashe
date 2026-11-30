@@ -51,7 +51,7 @@ class AsyncBatchCalls[K: Hashable, R]:
             stopwatch = Stopwatch()
             loaded = await self._load(missing, load, stopwatch)
             for missed in missing:
-                self._reporter.report(entry_keys[missed], loaded.get(missed, Miss(stopwatch.seconds)))
+                self._reporter.report(entry_keys[missed], loaded.get(missed, Miss(load_seconds=stopwatch.seconds)))
             answers.update(loaded)
 
         for to_remember, answer in answers.items():

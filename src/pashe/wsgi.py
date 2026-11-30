@@ -151,7 +151,7 @@ class CacheHeadersMiddleware:
             finally:
                 _close(app_iter)
 
-            code, headers, body = add_cache_headers(
+            response = add_cache_headers(
                 code,
                 started.headers,
                 body,
@@ -160,8 +160,8 @@ class CacheHeadersMiddleware:
                 header_policy=self._header_policy,
                 refresh=refresh,
             )
-        start_response(f"{code} {HTTPStatus(code).phrase}", headers, started.exc_info)
-        return [body]
+        start_response(f"{response.status} {HTTPStatus(response.status).phrase}", response.headers, started.exc_info)
+        return [response.body]
 
 
 @final

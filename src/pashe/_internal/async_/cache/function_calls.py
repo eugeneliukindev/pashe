@@ -1,9 +1,18 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.async_.cache.loads import AsyncLoadLimit, AsyncSharedLoads
-from pashe._internal.cache.answer import Answer, CachedResult, Miss, NotFound, StaleResult, result_of
+from pashe._internal.cache.answer import (
+    Answer,
+    CachedResult,
+    CallReporter,
+    Miss,
+    NotFound,
+    StaleResult,
+    result_of,
+)
 from pashe._internal.cache.context import in_no_cache
 from pashe._internal.cache.entry import OnError
 from pashe._internal.cache.loads import Stopwatch, WhenFull
@@ -16,7 +25,6 @@ if TYPE_CHECKING:
     from pashe._internal.async_.cache.background_refresh import AsyncBackgroundRefresh
     from pashe._internal.async_.cache.cached_results import AsyncCachedResults
     from pashe._internal.async_.locks.leases import AsyncLeases
-    from pashe._internal.cache.answer import CallReporter
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys.function import EntryKey
 
@@ -64,12 +72,12 @@ class AsyncFunctionCalls[R]:
         self._load_limit = AsyncLoadLimit(policy.load)
 
     async def get_or_load(self, entry_key: EntryKey, load: AsyncLoad[R]) -> R:
-        call = _Call(entry_key, load)
+        call = _Call(entry_key=entry_key, load=load)
         answer: Answer[R] | NotFound | Miss | None = None
         try:
             answer = await self._answer(call)
         except Exception:
-            answer = Miss(call.load_seconds)
+            answer = Miss(load_seconds=call.load_seconds)
             raise
         else:
             return result_of(answer)
@@ -204,13 +212,9 @@ type AsyncLoad[R] = Callable[[], Awaitable[R]]
 
 
 @final
+@dataclass(slots=True, kw_only=True)
 class _Call[R]:
     # one call of a cached function
-    __slots__ = ("entry_key", "load", "load_seconds")
-
-    def __init__(self, entry_key: EntryKey, load: AsyncLoad[R]) -> None:
-        self.entry_key = entry_key
-        self.load = load
-
-        # how long the function ran for it, a failed load included
-        self.load_seconds: float = 0
+    entry_key: EntryKey
+    load: AsyncLoad[R]
+    load_seconds: float = 0  # how long the function ran for it, a failed load included

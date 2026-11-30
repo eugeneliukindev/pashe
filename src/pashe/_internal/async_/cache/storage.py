@@ -50,7 +50,7 @@ class AsyncStorage:
         *,
         on_error: OnError,
     ) -> StoredEntry:
-        key, tags = entry_key
+        key, tags = entry_key.key, entry_key.tags
         try:
             raw, *raw_versions = await self._backend.get_many([key, *self._tag_versions.keys(tags)])
             tag_versions = await self._tag_versions.parse(tags, raw_versions)
@@ -67,22 +67,24 @@ class AsyncStorage:
         on_error: OnError,
     ) -> list[StoredEntry]:
         """As get for each, in one call to the backend."""
-        every_tag = list(dict.fromkeys(tag for _, tags in entry_keys for tag in tags))
+        every_tag = list(dict.fromkeys(tag for entry_key in entry_keys for tag in entry_key.tags))
         try:
-            raws = await self._backend.get_many([*(key for key, _ in entry_keys), *self._tag_versions.keys(every_tag)])
+            raws = await self._backend.get_many(
+                [*(entry_key.key for entry_key in entry_keys), *self._tag_versions.keys(every_tag)]
+            )
             tag_versions = await self._tag_versions.parse(every_tag, raws[len(entry_keys) :])
         except BackendError as error:
             self._raise_or_report(Failure(Operation.GET_MANY, "", error), on_error)
-            return [await self._get_from_fallback(key, now) for key, _ in entry_keys]  # noqa: WPS476 - a local backend, nothing to win at once
+            return [await self._get_from_fallback(entry_key.key, now) for entry_key in entry_keys]  # noqa: WPS476 - a local backend, nothing to win at once
         by_tag = dict(zip(every_tag, tag_versions, strict=True))
         return [
-            self._parse(key, raw, tuple(by_tag[tag] for tag in tags), now=now)
-            for (key, tags), raw in zip(entry_keys, raws, strict=False)
+            self._parse(entry_key.key, raw, tuple(by_tag[tag] for tag in entry_key.tags), now=now)
+            for entry_key, raw in zip(entry_keys, raws, strict=False)
         ]
 
     async def set(self, entry_key: EntryKey, new: NewEntry) -> None:
         """Store an entry given by hand, under the versions of now; a failing backend with no fallback raises."""
-        key, tags = entry_key
+        key, tags = entry_key.key, entry_key.tags
         try:
             tag_versions = await self._tag_versions.get(tags)
             await self._backend.set(key, new.entry.to_bytes(tag_versions), ttl=new.storage_seconds)
@@ -91,18 +93,18 @@ class AsyncStorage:
 
     async def set_many(self, new_entries: Mapping[EntryKey, NewEntry]) -> None:
         """As set for each, in one write of the backend."""
-        every_tag = list(dict.fromkeys(tag for _, tags in new_entries for tag in tags))
+        every_tag = list(dict.fromkeys(tag for entry_key in new_entries for tag in entry_key.tags))
         try:
             by_tag = dict(zip(every_tag, await self._tag_versions.get(every_tag), strict=True))
             await self._backend.set_many(
                 {
-                    key: new.entry.to_bytes(tuple(by_tag[tag] for tag in tags))
-                    for (key, tags), new in new_entries.items()
+                    entry_key.key: new.entry.to_bytes(tuple(by_tag[tag] for tag in entry_key.tags))
+                    for entry_key, new in new_entries.items()
                 },
                 ttl=max(new.storage_seconds for new in new_entries.values()),
             )
         except (BackendError, ValueTooLargeError) as error:
-            by_key = [(key, new) for (key, _), new in new_entries.items()]
+            by_key = [(entry_key.key, new) for entry_key, new in new_entries.items()]
             await self._set_in_fallback(by_key, Failure(Operation.SET_MANY, "", error), OnError.RAISE)
 
     async def set_loaded(self, stored: StoredEntry, new: NewEntry) -> bool:
@@ -145,7 +147,7 @@ class AsyncStorage:
         tag, still holds the key in the backend: it is deleted, if it is still the same, and the
         write is tried again.
         """
-        key, tags = entry_key
+        key, tags = entry_key.key, entry_key.tags
         tag_versions = await self._tag_versions.get(tags)
         raw = new.entry.to_bytes(tag_versions)
 

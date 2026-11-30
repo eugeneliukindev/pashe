@@ -6,7 +6,8 @@ import contextlib
 import functools
 import time
 import warnings
-from typing import TYPE_CHECKING, Any, NamedTuple, Self, final, override
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Self, final, override
 
 from pashe._internal.cache.answer import CallReporter
 from pashe._internal.cache.entry_format import EntryFormat
@@ -672,7 +673,7 @@ class Cache:
             reporter=reporter,
             clock=self._clock,
         )
-        return _Parts(manual_results, cached_results, reporter)
+        return _Parts(manual_results=manual_results, cached_results=cached_results, reporter=reporter)
 
     def _function_calls(self, policy: Policy, parts: _Parts) -> FunctionCalls[Any]:
         return FunctionCalls(
@@ -701,7 +702,8 @@ class Cache:
 
 
 @final
-class _Parts(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Parts:
     # what one cached function, batch function or values is made of
     manual_results: ManualResults[Any]
     cached_results: CachedResults[Any]

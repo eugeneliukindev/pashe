@@ -48,7 +48,7 @@ class EntryFormat[R]:
         if entry is None or not self._result_codec.matches(entry):
             return CachedResult(None, None, stored, writes)
         if entry.not_found:
-            not_found = NotFound(self._key_prefix + stored.key, now) if now < entry.stale_at else None
+            not_found = NotFound(key=self._key_prefix + stored.key) if now < entry.stale_at else None
             return CachedResult(not_found, None, stored, writes)
 
         try:
@@ -99,7 +99,7 @@ class EntryFormat[R]:
             type_fingerprint=self._result_codec.type_fingerprint,
             payload=b"",
         )
-        return NewEntry(entry, fresh_seconds, storage_seconds=fresh_seconds)
+        return NewEntry(entry=entry, fresh_seconds=fresh_seconds, storage_seconds=fresh_seconds)
 
     def _encode(
         self,
@@ -134,4 +134,5 @@ class EntryFormat[R]:
             type_fingerprint=self._result_codec.type_fingerprint,
             payload=payload,
         )
-        return NewEntry(entry, fresh_seconds, self._policy.storage_seconds(fresh_seconds))
+        storage_seconds = self._policy.storage_seconds(fresh_seconds)
+        return NewEntry(entry=entry, fresh_seconds=fresh_seconds, storage_seconds=storage_seconds)

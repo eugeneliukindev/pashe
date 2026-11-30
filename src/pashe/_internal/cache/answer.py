@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple, final
 
 from pashe._internal.layout import OWN
@@ -26,10 +27,10 @@ class Answer[R](NamedTuple):
 
 
 @final
-class NotFound(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NotFound:
     # the answer of an entry that keeps a "not found": it has no result; key: with the prefix of the cache
     key: str
-    answered_at: float
 
     @property
     def status(self) -> CacheStatus:
@@ -41,7 +42,8 @@ class NotFound(NamedTuple):
 
 
 @final
-class Miss(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Miss:
     # a call with no result: nothing answered a get, or the load failed
     load_seconds: float = 0
 
@@ -58,7 +60,8 @@ def result_of[R](answer: Answer[R] | NotFound) -> R:
 
 
 @final
-class StaleResult[R](NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StaleResult[R]:
     # a result past every window that answers on its own, for Stale.if_error and Stale.if_slow
     result: R
     stale_at: float

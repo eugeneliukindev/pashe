@@ -332,7 +332,7 @@ class _HeldResponse:
 
     async def _finish(self, start: Message, whole: bytes) -> None:
         self._start = None
-        status, headers, body = add_cache_headers(
+        response = add_cache_headers(
             start["status"],
             _decoded(start.get("headers", [])),
             whole,
@@ -342,10 +342,10 @@ class _HeldResponse:
             refresh=self._refresh,
         )
 
-        start["status"] = status
-        start["headers"] = _encoded(headers)
+        start["status"] = response.status
+        start["headers"] = _encoded(response.headers)
         await self._send(start)
-        await self._send({"type": _BODY, "body": body})
+        await self._send({"type": _BODY, "body": response.body})
 
 
 @final

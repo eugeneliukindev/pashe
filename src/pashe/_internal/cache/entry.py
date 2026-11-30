@@ -5,6 +5,7 @@ from __future__ import annotations
 import enum
 import functools
 import struct
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, NamedTuple, Self, final, override
 
 from pashe.errors import CodecError
@@ -58,7 +59,8 @@ class Entry(NamedTuple):
 
 
 @final
-class NewEntry(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NewEntry:
     # an entry to store: fresh for so long, and stored for longer, while a window of Stale may answer with it
     entry: Entry
     fresh_seconds: float

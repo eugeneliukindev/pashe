@@ -3,8 +3,9 @@ from __future__ import annotations
 import enum
 import hashlib
 import math
+from dataclasses import dataclass
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Final, NamedTuple, assert_never, final
+from typing import TYPE_CHECKING, Final, assert_never, final
 
 from pashe._internal.checks import validate_type
 from pashe.hooks import CacheStatus
@@ -80,7 +81,8 @@ class TagHeader(enum.Enum):
 
 
 @final
-class HeaderPolicy(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HeaderPolicy:
     # what a middleware was told of the headers of caching it adds
     sharing: Sharing
     tag_header: TagHeader | None
@@ -119,9 +121,11 @@ def add_cache_headers(
 
     if has_matching_etag(client_etags, etag):
         return Response(
-            HTTPStatus.NOT_MODIFIED, [(name, value) for name, value in full if name.lower() not in _BODY_HEADERS], b""
+            status=HTTPStatus.NOT_MODIFIED,
+            headers=[(name, value) for name, value in full if name.lower() not in _BODY_HEADERS],
+            body=b"",
         )
-    return Response(status, full, body)
+    return Response(status=status, headers=full, body=body)
 
 
 def refreshes[R](
@@ -150,7 +154,7 @@ def is_cacheable(status: int) -> bool:
 def parse_header_policy(sharing: object, tag_header: object) -> HeaderPolicy:
     validate_type("sharing", sharing, Sharing)
     validate_type("tag_header", tag_header, TagHeader | None)
-    return HeaderPolicy(sharing, tag_header)  # type: ignore[arg-type]  # both just checked
+    return HeaderPolicy(sharing=sharing, tag_header=tag_header)  # type: ignore[arg-type]  # both just checked
 
 
 def parse_if_none_match(if_none_match: str | None) -> frozenset[str]:
@@ -177,7 +181,8 @@ type Headers = list[tuple[str, str]]
 
 
 @final
-class Response(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Response:
     # a response with the headers of caching added, or turned into a 304
     status: int
     headers: Headers

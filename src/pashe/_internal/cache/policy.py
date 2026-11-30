@@ -196,9 +196,9 @@ class Policy:
         """``result``: what entry keeps; the windows of Stale count from now, not from the end of a load after it."""
         since = now - entry.stale_at
         return StaleResult(
-            result,
-            entry.stale_at,
-            entry.load_seconds,
+            result=result,
+            stale_at=entry.stale_at,
+            load_seconds=entry.load_seconds,
             within_if_error=since < self.stale.if_error,
             within_if_slow=since < self.stale.if_slow,
         )

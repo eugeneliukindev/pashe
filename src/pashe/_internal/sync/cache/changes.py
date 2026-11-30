@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, final
 
+from pashe._internal.cache.answer import Answer
 from pashe._internal.cache.context import active_memo, in_no_cache
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
-    from pashe._internal.cache.answer import Answer, NotFound
+    from pashe._internal.cache.answer import NotFound
     from pashe._internal.keys.function import EntryKey
     from pashe._internal.sync.cache.storage import Storage
 
@@ -41,7 +42,7 @@ class Changes:
         """What the memo block around keeps of key; None outside one, and inside no_cache."""
         memo = None if in_no_cache() else active_memo()
         answer = None if memo is None else memo.get(self._storage, entry_key.key)
-        return None if answer is None else answer._replace(answered_at=self._clock())
+        return answer._replace(answered_at=self._clock()) if isinstance(answer, Answer) else answer
 
     def remember(
         self,

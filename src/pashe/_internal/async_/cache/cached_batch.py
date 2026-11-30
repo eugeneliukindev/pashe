@@ -190,7 +190,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             >>> await get_users.delete([1, 2])
             1
         """
-        return await self._manual_results.delete_many([key for key, _ in self._entry_keys(items).values()])
+        return await self._manual_results.delete_many([entry_key.key for entry_key in self._entry_keys(items).values()])
 
     async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make the cached result of every item a miss at once; no scan, the entries go with their TTL.
