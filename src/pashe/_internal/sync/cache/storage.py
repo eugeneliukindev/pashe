@@ -5,24 +5,20 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.cache.call import active_memo
-from pashe._internal.cache.entry import Lookup, Place, pack, unpack
-from pashe._internal.cache.generations import Validity, validity
+from pashe._internal.cache.entry import Encoded, Lookup, OnOutage, Place, pack, unpack
+from pashe._internal.cache.generations import Generations, Validity, validity
 from pashe._internal.sync.cache.fallback_store import FallbackStore
 from pashe._internal.sync.cache.tag_counters import TagCounters
 from pashe.errors import BackendError, CodecError, ValueTooLargeError
-from pashe.hooks import Failure, Operation
-from pashe.options import Invalidation
+from pashe.hooks import Failure, Hook, Operation
+from pashe.options import Fallback, Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from pashe._internal.cache.entry import Encoded
-    from pashe._internal.cache.generations import Generations
     from pashe._internal.keys import KeyAndTags
     from pashe._internal.sync.backends.backend import Backend
     from pashe._internal.sync.backends.prefixed import PrefixedBackend
-    from pashe.hooks import Hook
-    from pashe.options import Fallback
 
 _ADD_TRIES: Final = 3  # a write after a dead entry goes; a third try finds a live one or gives up
 
@@ -30,8 +26,7 @@ _ADD_TRIES: Final = 3  # a write after a dead entry goes; a third try finds a li
 @final
 class Storage:
     # The entries of a cache: in the backend, each under the generations of its tags, or in the fallback
-    # while the backend fails. What a call reads and stores works around a failing backend and tells the
-    # hooks; what is read and written by hand raises, unless there is a fallback to answer.
+    # while the backend fails. add, delete and invalidate_tags need the backend: no fallback stands for them.
     __slots__ = ("_backend", "_counters", "_fallback", "_hooks", "_invalidations")
 
     def __init__(
@@ -53,114 +48,98 @@ class Storage:
     def invalidations(self) -> int:
         return self._invalidations
 
-    # On the way of a call
-
-    def lookup(
+    def read(
         self,
         key: str,
         tags: tuple[str, ...],
         now: float,
+        *,
+        on_outage: OnOutage,
     ) -> Lookup:
         try:
-            return self._read(key, tags, now)
+            raw, *counters = self._backend.get_many([key, *self._counters.keys(tags)])
+            generations = self._counters.generations(tags, counters)
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.GET, key, error))
+            self._work_around(Failure(Operation.GET, key, error), on_outage)
             return self._read_fallback(key, now)
+        return self._lookup(key, raw, generations, now=now)
 
-    def lookup_many(self, keys_and_tags: Sequence[KeyAndTags], now: float) -> list[Lookup]:
-        """The entries of a batch and the generations of their tags, in one call to the backend."""
+    def read_many(
+        self,
+        keys_and_tags: Sequence[KeyAndTags],
+        now: float,
+        *,
+        on_outage: OnOutage,
+    ) -> list[Lookup]:
+        """As read for each, in one call to the backend."""
+        every_tag = list(dict.fromkeys(tag for _, tags in keys_and_tags for tag in tags))
         try:
-            return self._read_many(keys_and_tags, now)
+            raws = self._backend.get_many([*(key for key, _ in keys_and_tags), *self._counters.keys(every_tag)])
+            generations = self._counters.generations(every_tag, raws[len(keys_and_tags) :])
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.GET_MANY, "", error))
+            self._work_around(Failure(Operation.GET_MANY, "", error), on_outage)
             return [self._read_fallback(key, now) for key, _ in keys_and_tags]  # noqa: WPS476 - memory, nothing to win at once
+        by_tag = dict(zip(every_tag, generations, strict=True))
+        return [
+            self._lookup(key, raw, tuple(by_tag[tag] for tag in tags), now=now)
+            for (key, tags), raw in zip(keys_and_tags, raws, strict=False)
+        ]
 
-    def store(self, lookup: Lookup, encoded: Encoded) -> bool:
-        """Whether encoded is kept, in the backend or in the fallback."""
+    def write(self, lookup: Lookup, encoded: Encoded) -> bool:
+        """Store what a load after the read of lookup returned, under the generations of that read; whether it is kept."""
+        key = lookup.key
         if lookup.place is Place.FALLBACK:
-            return self._store_in_fallback(lookup.key, encoded)
+            return self._store_in_fallback(key, encoded)
         try:
-            self._backend.set(lookup.key, pack(encoded.entry, lookup.tag_generations), ttl=encoded.storage_seconds)
-        except ValueTooLargeError as error:
-            # the backend is up: the fallback would never answer it
-            self._hooks.on_error(Failure(Operation.SET, lookup.key, error))
-            return False
-        except BackendError as error:
-            self._hooks.on_error(Failure(Operation.SET, lookup.key, error))
-            return self._store_in_fallback(lookup.key, encoded)
+            self._backend.set(key, pack(encoded.entry, lookup.tag_generations), ttl=encoded.storage_seconds)
+        except (BackendError, ValueTooLargeError) as error:
+            kept = self._rescue([(key, encoded)], Failure(Operation.SET, key, error), OnOutage.WORK_AROUND)
+            return kept[0]
         return True
 
-    def store_many(self, loaded: Sequence[tuple[Lookup, Encoded]]) -> None:
-        in_fallback = {lookup.key: encoded for lookup, encoded in loaded if lookup.place is Place.FALLBACK}
-        in_backend = {lookup.key: encoded for lookup, encoded in loaded if lookup.place is Place.BACKEND}
-        if in_backend:
-            tag_generations = {lookup.key: lookup.tag_generations for lookup, _ in loaded}
-            raws = {key: pack(encoded.entry, tag_generations[key]) for key, encoded in in_backend.items()}
-            try:
-                self._backend.set_many(raws, ttl=max(encoded.storage_seconds for encoded in in_backend.values()))
-            except ValueTooLargeError as error:
-                self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
-            except BackendError as error:
-                self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
-                in_fallback.update(in_backend)
-        for key, encoded in in_fallback.items():
-            self._store_in_fallback(key, encoded)  # noqa: WPS476 - memory, nothing to win at once
+    def write_many(self, loaded: Sequence[tuple[Lookup, Encoded]]) -> list[bool]:
+        """As write for each, in one write of the backend: the lookups are of one read, so of one place."""
+        entries = [(lookup.key, encoded) for lookup, encoded in loaded]
+        if not loaded or loaded[0][0].place is Place.FALLBACK:
+            return [self._store_in_fallback(key, encoded) for key, encoded in entries]  # noqa: WPS476 - memory, nothing to win at once
+        raws = {lookup.key: pack(encoded.entry, lookup.tag_generations) for lookup, encoded in loaded}
+        try:
+            self._backend.set_many(raws, ttl=_longest(entries))
+        except (BackendError, ValueTooLargeError) as error:
+            return self._rescue(entries, Failure(Operation.SET_MANY, "", error), OnOutage.WORK_AROUND)
+        return [True for _ in entries]
 
-    # By hand: a failing backend raises, as there is no load to answer with, unless the cache has
-    # a fallback, which answers and keeps then. add alone needs the backend: one write of one process.
-
-    def get(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        now: float,
-    ) -> Lookup:
-        if self._fallback is not None:
-            return self.lookup(key, tags, now)
-        return self._read(key, tags, now)
-
-    def get_many(self, keys_and_tags: Sequence[KeyAndTags], now: float) -> list[Lookup]:
-        if self._fallback is not None:
-            return self.lookup_many(keys_and_tags, now)
-        return self._read_many(keys_and_tags, now)
-
-    def set(
+    def put(
         self,
         key: str,
         tags: tuple[str, ...],
         encoded: Encoded,
     ) -> None:
+        """Store an entry given by hand, under the generations of now; a failing backend with no fallback raises."""
         self.forget(key)
         try:
             tag_generations = self._counters.read(tags)
             self._backend.set(key, pack(encoded.entry, tag_generations), ttl=encoded.storage_seconds)
-        except BackendError as error:
-            if self._fallback is None:
-                raise
-            self._hooks.on_error(Failure(Operation.SET, key, error))
-            self._store_in_fallback(key, encoded)
+        except (BackendError, ValueTooLargeError) as error:
+            self._rescue([(key, encoded)], Failure(Operation.SET, key, error), OnOutage.RAISE)
 
-    def set_many(self, entries: Mapping[KeyAndTags, Encoded]) -> None:
-        """One write of the backend for every key."""
+    def put_many(self, by_key_and_tags: Mapping[KeyAndTags, Encoded]) -> None:
+        """As put for each, in one write of the backend."""
+        entries = [(key, encoded) for (key, _), encoded in by_key_and_tags.items()]
         for written, _ in entries:
             self.forget(written)
-        ttl = max(encoded.storage_seconds for encoded in entries.values())
-        every_tag = list(dict.fromkeys(tag for _, tags in entries for tag in tags))
+        every_tag = list(dict.fromkeys(tag for _, tags in by_key_and_tags for tag in tags))
         try:
-            generations = dict(zip(every_tag, self._counters.read(every_tag), strict=True))
+            by_tag = dict(zip(every_tag, self._counters.read(every_tag), strict=True))
             self._backend.set_many(
                 {
-                    key: pack(encoded.entry, tuple(generations[tag] for tag in tags))
-                    for (key, tags), encoded in entries.items()
+                    key: pack(encoded.entry, tuple(by_tag[tag] for tag in tags))
+                    for (key, tags), encoded in by_key_and_tags.items()
                 },
-                ttl=ttl,
+                ttl=_longest(entries),
             )
-        except BackendError as error:
-            if self._fallback is None:
-                raise
-            self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
-            for (key, _), encoded in entries.items():
-                self._store_in_fallback(key, encoded)  # noqa: WPS476 - memory, nothing to win at once
+        except (BackendError, ValueTooLargeError) as error:
+            self._rescue(entries, Failure(Operation.SET_MANY, "", error), OnOutage.RAISE)
 
     def add(
         self,
@@ -244,29 +223,35 @@ class Storage:
             case Validity.INVALIDATED:
                 return Lookup(key, None, tag_generations, place)
 
-    def _read(
+    def _rescue(
         self,
-        key: str,
-        tags: Sequence[str],
-        now: float,
-    ) -> Lookup:
-        raw, *counters = self._backend.get_many([key, *self._counters.keys(tags)])
-        return self._lookup(key, raw, self._counters.generations(tags, counters), now=now)
+        entries: Sequence[tuple[str, Encoded]],
+        failure: Failure,
+        on_outage: OnOutage,
+    ) -> list[bool]:
+        """Keep in the fallback the entries a failed write did not; whether each is kept."""
+        if isinstance(failure.error, ValueTooLargeError):
+            # the backend is up: the fallback would never answer it
+            if on_outage is OnOutage.RAISE:
+                raise failure.error
+            self._hooks.on_error(failure)
+            return [False for _ in entries]
+        self._work_around(failure, on_outage)
+        return [self._store_in_fallback(key, encoded) for key, encoded in entries]  # noqa: WPS476 - memory, nothing to win at once
 
-    def _read_many(self, keys_and_tags: Sequence[KeyAndTags], now: float) -> list[Lookup]:
-        """The entries, with the counters of all their tags, in one call to the backend."""
-        every_tag = list(dict.fromkeys(tag for _, tags in keys_and_tags for tag in tags))
-        raws = self._backend.get_many([*(key for key, _ in keys_and_tags), *self._counters.keys(every_tag)])
-        generations = self._counters.generations(every_tag, raws[len(keys_and_tags) :])
-        by_tag = dict(zip(every_tag, generations, strict=True))
-        return [
-            self._lookup(key, raw, tuple(by_tag[tag] for tag in tags), now=now)
-            for (key, tags), raw in zip(keys_and_tags, raws, strict=False)
-        ]
+    def _store_in_fallback(self, key: str, encoded: Encoded) -> bool:
+        return self._fallback is not None and self._fallback.store(key, encoded)
+
+    def _work_around(self, failure: Failure, on_outage: OnOutage) -> None:
+        """Raise the error of failure, unless a load or the fallback stands for the backend: then the hooks hear of it."""
+        if on_outage is OnOutage.RAISE and self._fallback is None:
+            raise failure.error
+        self._hooks.on_error(failure)
 
     def _read_fallback(self, key: str, now: float) -> Lookup:
         raw = None if self._fallback is None else self._fallback.get(key)
         return self._lookup(key, raw, (), now=now, place=Place.FALLBACK)
 
-    def _store_in_fallback(self, key: str, encoded: Encoded) -> bool:
-        return self._fallback is not None and self._fallback.store(key, encoded)
+
+def _longest(entries: Sequence[tuple[str, Encoded]]) -> float:
+    return max(encoded.storage_seconds for _, encoded in entries)

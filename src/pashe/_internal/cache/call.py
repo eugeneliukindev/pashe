@@ -5,7 +5,7 @@ import contextvars
 import enum
 import time
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Final, NamedTuple, Self, final
+from typing import TYPE_CHECKING, Any, Final, Self, final
 
 from pashe._internal.keys import OWN
 from pashe.hooks import CacheStatus, Hook, Outcome
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Generator
     from types import TracebackType
 
-    from pashe._internal.cache.entry import Stored
+    from pashe._internal.cache.answer import Answer, NotFound
     from pashe.options import Stale
 
 
@@ -58,7 +58,7 @@ def in_no_cache() -> bool:
     return _NO_CACHE.get()
 
 
-type Memo = dict[tuple[object, str], Answer]
+type Memo = dict[tuple[object, str], Answer[Any] | NotFound]
 _MEMO: Final = contextvars.ContextVar[Memo | None]("pashe_memo", default=None)
 
 
@@ -108,27 +108,6 @@ class Call:
     def restarted(self) -> Self:
         """The same call for a load apart from it, which times itself."""
         return replace(self, load_seconds=0)
-
-
-@final
-class Answer(NamedTuple):
-    result: object
-    status: CacheStatus
-    answered_at: float
-    load_seconds: float = 0
-    stale_at: float | None = None
-    stored_load_seconds: float = 0
-
-    @classmethod
-    def of(
-        cls,
-        stored: Stored,
-        status: CacheStatus,
-        *,
-        answered_at: float,
-        load_seconds: float = 0,
-    ) -> Self:
-        return cls(stored.result, status, answered_at, load_seconds, stored.entry.stale_at, stored.entry.load_seconds)
 
 
 @final

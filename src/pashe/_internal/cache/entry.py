@@ -31,10 +31,10 @@ class Entry(NamedTuple):
 
 
 @final
-class Stored(NamedTuple):
+class Stored[R](NamedTuple):
     # an entry read from the backend, with its result
     entry: Entry
-    result: object
+    result: R
 
 
 @final
@@ -50,6 +50,13 @@ class Place(enum.Enum):
     # where an entry was read, and where the result of a load after it goes; FALLBACK: the backend failed
     BACKEND = enum.auto()
     FALLBACK = enum.auto()
+
+
+@final
+class OnOutage(enum.Enum):
+    # what a read does when the backend fails and the cache has no fallback
+    RAISE = enum.auto()  # read by hand: there is no load to answer with
+    WORK_AROUND = enum.auto()  # on the way of a call: tell the hooks, find nothing, the load answers
 
 
 @final

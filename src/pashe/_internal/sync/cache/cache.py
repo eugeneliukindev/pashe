@@ -9,8 +9,8 @@ import warnings
 from typing import TYPE_CHECKING, Any, Self, final, override
 
 from pashe._internal.cache.call import CallReporter
-from pashe._internal.cache.entry_format import EntryFormat
 from pashe._internal.cache.policy import Policy
+from pashe._internal.cache.result_format import ResultFormat
 from pashe._internal.cache.value_types import batch_value_type, return_type
 from pashe._internal.checks import FUNCTION, validate_item_types, validate_type
 from pashe._internal.hooks import Hooks
@@ -25,6 +25,7 @@ from pashe._internal.sync.backends.prefixed import PrefixedBackend
 from pashe._internal.sync.cache.batch_cache import BatchCache
 from pashe._internal.sync.cache.cached import CachedFunction
 from pashe._internal.sync.cache.cached_batch import CachedBatchFunction
+from pashe._internal.sync.cache.entries import Entries
 from pashe._internal.sync.cache.function_cache import FunctionCache
 from pashe._internal.sync.cache.storage import Storage
 from pashe._internal.sync.cache.values import Values
@@ -308,15 +309,11 @@ class Cache:
 
         def decorator[K: Hashable, R](function: BatchFunction[K, R], /) -> CachedBatchFunction[K, R]:
             validate_sync(function, "cache", self)
-            entry_format, reporter = self._format_and_reporter(
-                qualified_name(function), policy, batch_value_type(function)
-            )
             keys = self._key_format.item_keys(function, key_template, tag_templates)
             batch_cache = BatchCache[K, R](
                 policy,
-                storage=self._storage,
-                entry_format=entry_format,
-                reporter=reporter,
+                entries=self._entries(policy, batch_value_type(function)),
+                reporter=CallReporter(qualified_name(function), policy.stale, hooks=self._hooks),
                 hooks=self._hooks,
                 clock=self._clock,
             )
@@ -654,32 +651,22 @@ class Cache:
         value_type: object,
     ) -> FunctionCache[Any]:
         """What the results named name are found and kept with."""
-        entry_format, reporter = self._format_and_reporter(name, policy, value_type)
         return FunctionCache(
             policy,
-            storage=self._storage,
-            entry_format=entry_format,
+            entries=self._entries(policy, value_type),
             load_locks=self._load_locks,
             background=self._background,
-            reporter=reporter,
+            reporter=CallReporter(name, policy.stale, hooks=self._hooks),
             hooks=self._hooks,
             key_prefix=self._backend.prefix,
             clock=self._clock,
         )
 
-    def _format_and_reporter(
-        self,
-        name: str,
-        policy: Policy,
-        value_type: object,
-    ) -> tuple[EntryFormat, CallReporter]:
-        """How the results named name are stored and reported; value_type is of a result, or of an item of a batch."""
+    def _entries(self, policy: Policy, value_type: object) -> Entries[Any]:
+        """``value_type``: of a result, or of an item of a batch."""
         self._codec.validate(value_type)
-        entry_format = EntryFormat(
-            policy, value_type, codec=self._codec, compressor=self._compressor, hooks=self._hooks
-        )
-        reporter = CallReporter(name, policy.stale, hooks=self._hooks)
-        return entry_format, reporter
+        result_format = ResultFormat[Any](value_type, codec=self._codec, compressor=self._compressor)
+        return Entries(policy, storage=self._storage, result_format=result_format, hooks=self._hooks)
 
     def _invalidate_after_write(self, tags: tuple[str, ...], invalidation: Invalidation) -> None:
         """A failing backend goes to on_error: the write returns or raises as it would without it."""

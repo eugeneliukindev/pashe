@@ -12,12 +12,13 @@ if TYPE_CHECKING:
 
     from pashe._internal.async_.locks.locking import AsyncLease, AsyncLoadLocks
     from pashe._internal.async_.tasks import AsyncBackgroundTasks
-    from pashe._internal.cache.call import Answer, Call
+    from pashe._internal.cache.answer import Answer
+    from pashe._internal.cache.call import Call
     from pashe.hooks import Hook
 
 
 @final
-class AsyncRevalidation:
+class AsyncRevalidation[R]:
     # The loads of an entry that run apart from the call it answers: one per key across processes,
     # under a lock in the backend, in the background tasks of the cache.
     __slots__ = ("_background", "_hooks", "_load_locks", "_revalidate_for", "_slow_after")
@@ -37,7 +38,7 @@ class AsyncRevalidation:
         self._revalidate_for = revalidate_for
         self._hooks = hooks
 
-    async def start(self, call: Call, load_and_store: AsyncLoadAndStore) -> None:
+    async def start(self, call: Call, load_and_keep: AsyncLoadAndKeep[R]) -> None:
         """Revalidate in the background, unless another call does already; the call answers at once."""
         # held as long as a load in the background may take, not the window: a slow load still stores
         try:
@@ -49,12 +50,12 @@ class AsyncRevalidation:
             return
 
         task = self._background.add_task(
-            self._load, call.restarted(), load_and_store, lease=lease, within=self._revalidate_for
+            self._load, call.restarted(), load_and_keep, lease=lease, within=self._revalidate_for
         )
         if task is None:
             await lease.release()
 
-    async def wait_at_most_slow_after(self, call: Call, load_and_store: AsyncLoadAndStore) -> Answer | None:
+    async def wait_at_most_slow_after(self, call: Call, load_and_keep: AsyncLoadAndKeep[R]) -> Answer[R] | None:
         """The load, if it ends within Stale.slow_after.
 
         None when it is slower or another call revalidates already, and the stale result
@@ -74,14 +75,14 @@ class AsyncRevalidation:
         task = self._background.add_task(
             self._load,
             call.restarted(),
-            load_and_store,
+            load_and_keep,
             lease=lease,
             within=self._revalidate_for,
             answered=answered,
         )
 
         if task is None:
-            return await self._load(call, load_and_store, lease=lease, within=None, answered=answered)
+            return await self._load(call, load_and_keep, lease=lease, within=None, answered=answered)
 
         read = False
         try:
@@ -97,16 +98,16 @@ class AsyncRevalidation:
     async def _load(
         self,
         call: Call,
-        load_and_store: AsyncLoadAndStore,
+        load_and_keep: AsyncLoadAndKeep[R],
         *,
         lease: AsyncLease | None,
         within: float | None,
         answered: asyncio.Event | None = None,
-    ) -> Answer | None:
+    ) -> Answer[R] | None:
         try:
             # A background load must not outlive its lock; a thread cannot be interrupted, so the sync side waits.
             async with asyncio.timeout(within):
-                return await load_and_store(call)
+                return await load_and_keep(call)
         except Exception as error:
             if answered is not None and not answered.is_set():
                 raise
@@ -116,7 +117,7 @@ class AsyncRevalidation:
             if lease is not None:
                 await lease.release()
 
-    def _report_unread(self, key: str, task: asyncio.Task[Answer | None]) -> None:
+    def _report_unread(self, key: str, task: asyncio.Task[Answer[R] | None]) -> None:
         if task.cancelled():
             return
         error = task.exception()
@@ -124,4 +125,4 @@ class AsyncRevalidation:
             self._hooks.on_error(Failure(Operation.REVALIDATION, key, error))
 
 
-type AsyncLoadAndStore = Callable[[Call], Awaitable[Answer]]
+type AsyncLoadAndKeep[R] = Callable[[Call], Awaitable[Answer[R]]]

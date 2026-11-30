@@ -5,7 +5,8 @@ import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, NamedTuple, Self, final
 
-from pashe._internal.cache.call import Answer, WhenFull
+from pashe._internal.cache.answer import Answer
+from pashe._internal.cache.call import WhenFull
 from pashe._internal.checks import duration_seconds, parse_seconds, parse_ttl, validate_type
 from pashe.errors import InvalidOptionsError, NotFoundError, OverloadedError
 from pashe.hooks import CacheStatus
@@ -14,6 +15,7 @@ from pashe.options import Load, Negative, Stale, Stampede, Store, XFetch
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from pashe._internal.cache.answer import Expired
     from pashe._internal.cache.entry import Stored
     from pashe.options import TTL, Duration
 
@@ -24,7 +26,7 @@ _TTL_MEANING: Final = "how long a result is fresh"
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Policy:
     # How one cached function behaves, from its options checked once, here: its function cache asks
-    # it and trusts it. Only decisions: encoding is EntryFormat's, telling the hooks the caller's.
+    # it and trusts it. Only decisions: it encodes nothing and tells no hook.
     ttl: Callable[[Any], Duration]
     stale: Stale
     stampede: Stampede
@@ -152,26 +154,27 @@ class Policy:
         """How long the backend keeps a result: fresh, then its stale windows."""
         return fresh_seconds + self.stale_seconds
 
-    def answer_for(
+    def fits(self, payload: bytes) -> bool:
+        return self.store.max_bytes is None or len(payload) <= self.store.max_bytes
+
+    def answer_for[R](
         self,
-        stored: Stored | None,
+        stored: Stored[R],
         now: float,
         *,
         fresh_status: CacheStatus = CacheStatus.HIT,
-    ) -> Answer | None:
+    ) -> Answer[R] | None:
         """``fresh_status``: the status of a fresh answer, FALLBACK for an entry of the fallback."""
-        if stored is None:
-            return None
-        entry = stored.entry
-        if entry.negative:
-            return Answer(None, CacheStatus.NOT_FOUND, now) if now < entry.stale_at else None
+        entry, result = stored
         if now < entry.stale_at:
-            return Answer.of(stored, fresh_status, answered_at=now)
-        if now < entry.stale_at + self.stale.while_revalidate:
-            return Answer.of(stored, CacheStatus.STALE_WHILE_REVALIDATE, answered_at=now)
-        return None
+            status = fresh_status
+        elif now < entry.stale_at + self.stale.while_revalidate:
+            status = CacheStatus.STALE_WHILE_REVALIDATE
+        else:
+            return None
+        return Answer(result, status, now, stale_at=entry.stale_at, stored_load_seconds=entry.load_seconds)
 
-    def should_revalidate(self, answer: Answer, now: float) -> bool:
+    def should_revalidate(self, answer: Answer[Any], now: float) -> bool:
         """Whether the answer is reloaded in the background.
 
         Stale while revalidate, or fresh and due by Stampede.revalidate_early: in its last
@@ -185,30 +188,30 @@ class Policy:
         due = answer.stale_at is not None and answer.stale_at - now < ahead
         return answer.status is CacheStatus.HIT and due
 
-    def stale_windows(self, stored: Stored, now: float) -> StaleWindows:
-        since = now - stored.entry.stale_at
+    def stale_windows(self, expired: Expired[Any], now: float) -> StaleWindows:
+        since = now - expired.stale_at
         return StaleWindows(within_if_error=since < self.stale.if_error, within_if_slow=since < self.stale.if_slow)
 
-    def stale_answer(
+    def stale_answer[R](
         self,
-        stored: Stored,
+        expired: Expired[R],
         error: Exception,
         now: float,
         *,
         windows: StaleWindows,
         load_seconds: float,
         when_full: WhenFull,
-    ) -> Answer | None:
+    ) -> Answer[R] | None:
         """The stale result that answers instead of error, if a window of Stale lets it.
 
         ``when_full``: what the load that failed did at a full limit: this result answers what it refused.
         """
         if isinstance(error, OverloadedError) and when_full is WhenFull.REFUSE:
             status = CacheStatus.STALE_IF_SLOW if windows.within_if_slow else CacheStatus.STALE_IF_ERROR
-            return Answer.of(stored, status, answered_at=now, load_seconds=load_seconds)
+            return expired.answer(status, answered_at=now, load_seconds=load_seconds)
         answers = isinstance(error, self.stale.if_error_on) and not self.is_negative(error)
         if windows.within_if_error and answers and not isinstance(error, NotFoundError):
-            return Answer.of(stored, CacheStatus.STALE_IF_ERROR, answered_at=now, load_seconds=load_seconds)
+            return expired.answer(CacheStatus.STALE_IF_ERROR, answered_at=now, load_seconds=load_seconds)
         return None
 
     def _check_ttl(self, ttl: float) -> None:

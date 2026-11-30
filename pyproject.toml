@@ -207,8 +207,6 @@ per-file-ignores = [
     "src/pashe/_internal/async_/backends/redis/buses.py: WPS404",
     # each turn of a CAS loop reads the token the next write takes: one await after another
     "src/pashe/_internal/async_/backends/memcached/backend.py: WPS404, WPS476",
-    "src/pashe/_internal/async_/cache/function_cache.py: WPS201",
-    "src/pashe/_internal/async_/cache/storage.py: WPS201",  # the one place that joins the counters, the fallback and the bytes
     "src/pashe/_internal/async_/limiter.py: WPS201",
     "src/pashe/_internal/async_/locks/locks.py: WPS201",
     # deep bodies: a follower is a restart around a stream around an item, and a call of memcached a send
@@ -530,6 +528,7 @@ ruff_format = true
 "src/pashe/_internal/async_/cache/cached.py" = "src/pashe/_internal/sync/cache/cached.py"
 "src/pashe/_internal/async_/cache/cached_batch.py" = "src/pashe/_internal/sync/cache/cached_batch.py"
 "src/pashe/_internal/async_/cache/values.py" = "src/pashe/_internal/sync/cache/values.py"
+"src/pashe/_internal/async_/cache/entries.py" = "src/pashe/_internal/sync/cache/entries.py"
 "src/pashe/_internal/async_/cache/storage.py" = "src/pashe/_internal/sync/cache/storage.py"
 "src/pashe/_internal/async_/cache/fallback_store.py" = "src/pashe/_internal/sync/cache/fallback_store.py"
 "src/pashe/_internal/async_/cache/tag_counters.py" = "src/pashe/_internal/sync/cache/tag_counters.py"
@@ -563,6 +562,8 @@ AsyncRateLimiter = "RateLimiter"
 "pashe._internal.async_.limiter.AsyncRateLimiter" = "pashe._internal.sync.limiter.RateLimiter"
 AsyncFunctionCache = "FunctionCache"
 "pashe._internal.async_.cache.function_cache.AsyncFunctionCache" = "pashe._internal.sync.cache.function_cache.FunctionCache"
+AsyncEntries = "Entries"
+"pashe._internal.async_.cache.entries.AsyncEntries" = "pashe._internal.sync.cache.entries.Entries"
 AsyncStorage = "Storage"
 "pashe._internal.async_.cache.storage.AsyncStorage" = "pashe._internal.sync.cache.storage.Storage"
 AsyncLease = "Lease"
@@ -579,8 +580,8 @@ AsyncTagCounters = "TagCounters"
 "pashe._internal.async_.cache.tag_counters.AsyncTagCounters" = "pashe._internal.sync.cache.tag_counters.TagCounters"
 AsyncRevalidation = "Revalidation"
 "pashe._internal.async_.cache.revalidation.AsyncRevalidation" = "pashe._internal.sync.cache.revalidation.Revalidation"
-AsyncLoadAndStore = "LoadAndStore"
-"pashe._internal.async_.cache.revalidation.AsyncLoadAndStore" = "pashe._internal.sync.cache.revalidation.LoadAndStore"
+AsyncLoadAndKeep = "LoadAndKeep"
+"pashe._internal.async_.cache.revalidation.AsyncLoadAndKeep" = "pashe._internal.sync.cache.revalidation.LoadAndKeep"
 AsyncPrefixedBackend = "PrefixedBackend"
 "pashe._internal.async_.backends.prefixed.AsyncPrefixedBackend" = "pashe._internal.sync.backends.prefixed.PrefixedBackend"
 aclassic_changes = "classic_changes"
