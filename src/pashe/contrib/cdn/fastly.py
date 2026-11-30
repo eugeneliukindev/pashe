@@ -60,7 +60,7 @@ class FastlyService(Purger):
             key_secret: the secret of ``{name:hmac}`` in the templates of purges, the one of the cache.
 
         Raises:
-            TypeError: an argument is not of the type its annotation names.
+            TypeError: an argument is not of the type its annotation names, or send is async.
             InvalidOptionsError: key_secret is shorter than 16 bytes.
         """
         super().__init__(send, _Api(service_id, token), key_secret=key_secret)
@@ -104,7 +104,7 @@ class AsyncFastlyService(AsyncPurger):
             key_secret: the secret of ``{name:hmac}`` in the templates of purges, the one of the cache.
 
         Raises:
-            TypeError: an argument is not of the type its annotation names.
+            TypeError: an argument is not of the type its annotation names, or send is not async.
             InvalidOptionsError: key_secret is shorter than 16 bytes.
         """
         super().__init__(send, _Api(service_id, token), key_secret=key_secret)

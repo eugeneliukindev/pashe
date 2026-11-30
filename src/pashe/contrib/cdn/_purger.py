@@ -4,7 +4,7 @@ import functools
 from typing import TYPE_CHECKING, Protocol
 
 from pashe._internal.async_.side import validate_async
-from pashe._internal.checks import FUNCTION, validate_type
+from pashe._internal.checks import FUNCTION, is_async, validate_type
 from pashe._internal.keys.function import KeyFormat
 from pashe._internal.sync.side import validate_sync
 
@@ -43,6 +43,9 @@ class Purger:
     ) -> None:
         """Made by an adapter of a CDN, over the API of it."""
         validate_type("send", send, FUNCTION)
+        if is_async(send):
+            msg = f"send is async: give it to Async{type(self).__name__}"
+            raise TypeError(msg)
 
         self._send = send
         self._api = api
@@ -124,6 +127,10 @@ class AsyncPurger:
     ) -> None:
         """Made by an adapter of a CDN, over the API of it."""
         validate_type("send", send, FUNCTION)
+        if not is_async(send):
+            twin = type(self).__name__.removeprefix("Async")
+            msg = f"send is not async: give it to {twin}"
+            raise TypeError(msg)
 
         self._send = send
         self._api = api

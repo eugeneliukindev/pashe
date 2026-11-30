@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import pickle
 from typing import TYPE_CHECKING, Any, Final
@@ -261,6 +262,39 @@ def test_a_function_of_the_other_side_is_refused() -> None:
         CloudflareZone(client.send, zone_id="1", token="secret").purges(tags=[])(write)
 
 
+@pytest.mark.parametrize(
+    ("adapter", "twin", "id_name"),
+    [
+        (CloudflareZone, AsyncCloudflareZone, "zone_id"),
+        (FastlyService, AsyncFastlyService, "service_id"),
+    ],
+)
+def test_a_send_of_the_other_side_is_refused_as_the_adapter_is_made(
+    adapter: Any,
+    twin: Any,
+    id_name: str,
+    client: _Client,
+) -> None:
+    async def send(request: HttpRequest) -> HttpResponse:
+        return client.send(request)
+
+    options = {id_name: "1", "token": "secret"}
+
+    with pytest.raises(TypeError, match=f"send is async: give it to {twin.__name__}"):
+        adapter(send, **options)
+    with pytest.raises(TypeError, match=f"send is not async: give it to {adapter.__name__}"):
+        twin(client.send, **options)
+
+
+async def test_an_async_send_may_be_an_object_a_method_or_a_partial(client: _Client) -> None:
+    sender = _AsyncCallable(client)
+
+    for send in (sender, sender.send, functools.partial(sender.send)):
+        await AsyncCloudflareZone(send, zone_id="1", token="secret").purge_tags("products")
+
+    assert client.cloudflare_tags == [["products"]] * 3
+
+
 class _Client:
     """An HTTP client that keeps what was sent and answers as a CDN that takes every purge, unless told otherwise."""
 
@@ -275,3 +309,16 @@ class _Client:
     def send(self, request: HttpRequest) -> HttpResponse:
         self.requests.append(request)
         return self.response
+
+
+class _AsyncCallable:
+    """A sender that keeps state, such as a client, and is called as a function."""
+
+    def __init__(self, client: _Client) -> None:
+        self._client = client
+
+    async def __call__(self, request: HttpRequest) -> HttpResponse:
+        return self._client.send(request)
+
+    async def send(self, request: HttpRequest) -> HttpResponse:
+        return self._client.send(request)
