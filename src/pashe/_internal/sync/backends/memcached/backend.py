@@ -85,14 +85,14 @@ class MemcachedBackend(Backend):
 
     @override
     def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
-        if not keys:  # no call to memcached: the breaker has no say
+        if not keys:
             return []
         answers = self._answers([protocol.get(key, b"v") for key in keys])
         return [answer.value for answer in answers]
 
     @override
     def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
-        if not values:  # as in get_many
+        if not values:
             return
         flags = protocol.ttl_flag(ttl, self._clock())
         self._answers([protocol.store(key, value, flags) for key, value in values.items()])
@@ -106,7 +106,7 @@ class MemcachedBackend(Backend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        for _ in range(_TURNS):  # each turn again means another call changed the key meanwhile
+        for _ in range(_TURNS):
             flags = protocol.ttl_flag(ttl, self._clock())
             if (self._answer(protocol.store(key, value, b"%b ME" % flags))).code == protocol.DONE:
                 return True
@@ -136,7 +136,7 @@ class MemcachedBackend(Backend):
     ) -> int:
         validate_int64("memcached.by", by)
         # the counters of memcached hold no sign and stop at 0: pashe counts itself, under a CAS token
-        for _ in range(_TURNS):  # each turn again means another call changed the key meanwhile
+        for _ in range(_TURNS):
             current = self._answer(protocol.get(key, b"v c t"))
             if current.code == protocol.MISS:
                 new = by
@@ -144,7 +144,8 @@ class MemcachedBackend(Backend):
             else:
                 new = parse_counter("memcached", current.value or b"") + by
                 validate_int64("memcached.result", new)
-                left = current.seconds_left  # the TTL the counter has goes with the new value
+                # the TTL the counter has goes with the new value
+                left = current.seconds_left
                 ttl_left = protocol.ttl_flag(None if math.isinf(left) else left, self._clock())
                 flags = b"%b C%d" % (ttl_left, current.cas)
             if (self._answer(protocol.store(key, str(new).encode(), flags))).code == protocol.DONE:
@@ -192,7 +193,7 @@ class MemcachedBackend(Backend):
         command: Callable[[int], bytes],
     ) -> bool:
         """Send command of the CAS token of key while key holds value; whether memcached took it."""
-        for _ in range(_TURNS):  # as in set_if_absent
+        for _ in range(_TURNS):
             current = self._answer(protocol.get(key, b"v c"))
             if current.code == protocol.MISS or current.value != value:
                 return False

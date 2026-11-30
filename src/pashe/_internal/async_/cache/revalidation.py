@@ -33,13 +33,14 @@ class AsyncRevalidation:
     ) -> None:
         self._load_locks = load_locks
         self._background = background
-        self._slow_after = slow_after  # Stale.slow_after, in seconds
-        self._revalidate_for = revalidate_for  # Stale.revalidate_for: bounds the reload lock and the load that holds it
+        self._slow_after = slow_after
+        self._revalidate_for = revalidate_for
         self._hooks = hooks
 
     async def start(self, call: Call, load_and_store: AsyncLoadAndStore) -> None:
         """Revalidate in the background, unless another call does already; the call answers at once."""
-        try:  # held as long as a load in the background may take, not the window: a slow load still stores
+        # held as long as a load in the background may take, not the window: a slow load still stores
+        try:
             lease = await self._load_locks.try_take_revalidation(call.key, self._revalidate_for)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, call.key, error))
@@ -51,7 +52,7 @@ class AsyncRevalidation:
             self._load, call.restarted(), load_and_store, lease=lease, within=self._revalidate_for
         )
         if task is None:
-            await lease.release()  # the cache is closing
+            await lease.release()
 
     async def wait_at_most_slow_after(self, call: Call, load_and_store: AsyncLoadAndStore) -> Answer | None:
         """The load, if it ends within Stale.slow_after.
@@ -64,12 +65,12 @@ class AsyncRevalidation:
             lease = await self._load_locks.try_take_revalidation(call.key, self._revalidate_for)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, call.key, error))
-            lease = None  # load all the same, with no lock to release
+            lease = None
         else:
             if lease is None:
                 return None
 
-        answered = asyncio.Event()  # the caller stopped waiting: a failure of the load goes to on_error
+        answered = asyncio.Event()
         task = self._background.add_task(
             self._load,
             call.restarted(),
@@ -79,15 +80,15 @@ class AsyncRevalidation:
             answered=answered,
         )
 
-        if task is None:  # the cache is closing: no background work, wait for the load
+        if task is None:
             return await self._load(call, load_and_store, lease=lease, within=None, answered=answered)
 
         read = False
-        try:  # the load goes on either way; the call waits for it at most Stale.slow_after
+        try:
             await asyncio.wait({task}, timeout=self._slow_after)
             read = task.done()
         finally:
-            if not read:  # slower, or the caller was cancelled
+            if not read:
                 answered.set()
                 # a load that fails as the caller stops waiting may raise into the task: nobody reads it there
                 task.add_done_callback(functools.partial(self._report_unread, call.key))
@@ -123,4 +124,4 @@ class AsyncRevalidation:
             self._hooks.on_error(Failure(Operation.REVALIDATION, key, error))
 
 
-type AsyncLoadAndStore = Callable[[Call], Awaitable[Answer]]  # loads the entry of a call and stores it
+type AsyncLoadAndStore = Callable[[Call], Awaitable[Answer]]

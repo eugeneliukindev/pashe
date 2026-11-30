@@ -87,13 +87,13 @@ class HeaderPolicy(NamedTuple):
 
 
 _ETAG_BYTES: Final = 16
-_WEAK: Final = "W/"  # a weak ETag, which If-None-Match compares as a strong one
-_ANY: Final = "*"  # If-None-Match of any ETag
+_WEAK: Final = "W/"
+_ANY: Final = "*"
 _FRESH_ENOUGH: Final = 1  # max-age counts whole seconds: a result fresh for less is revalidated
-_CACHE_NAME: Final = "pashe"  # how Cache-Status (RFC 9211) names this cache
+_CACHE_NAME: Final = "pashe"
 _HIT: Final = "hit"
 _MISS: Final = "fwd=miss"
-_BY_REQUEST: Final = "fwd=request"  # the request asked past the stored results, with no-cache
+_BY_REQUEST: Final = "fwd=request"
 _MAX_TAG_BYTES: Final = 16_384  # what Fastly and Cloudflare take in one header
 _BODY_HEADERS: Final = frozenset((Header.CONTENT_LENGTH, Header.CONTENT_TYPE))  # a 304 has no body they describe
 
@@ -110,7 +110,7 @@ def add_cache_headers(
 ) -> Response:
     """``status`` is one cacheable took: the transports check it before they hold the body back."""
     present = {name.lower(): value for name, value in headers}
-    etag = present.get(Header.ETAG) or _etag(body)  # hashed only when the endpoint set none
+    etag = present.get(Header.ETAG) or _etag(body)
     # .value: a WSGI server, such as wsgiref, takes a name of type str only, not a StrEnum
     full = [*headers, *([] if Header.ETAG in present else [(Header.ETAG.value, etag)])]
 
@@ -167,7 +167,7 @@ def has_matching_etag(client_etags: frozenset[str], etag: str) -> bool:
 
 def rate_limit_headers(state: RateLimitState) -> dict[str, str]:
     return {
-        Header.RATELIMIT_LIMIT.value: str(state.calls),  # .value: str, as a WSGI server takes it
+        Header.RATELIMIT_LIMIT.value: str(state.calls),
         Header.RATELIMIT_REMAINING.value: str(state.remaining),
         Header.RATELIMIT_RESET.value: str(math.ceil(state.reset_after_seconds)),
     }
@@ -201,9 +201,7 @@ def _freshness(
     tag_header = header_policy.tag_header
     named = tag_header is None or _can_name(tags)
 
-    added = (
-        [] if has_cache_control else _cache_control(outcomes, header_policy, shortest, named=named)
-    )  # the endpoint decided itself
+    added = [] if has_cache_control else _cache_control(outcomes, header_policy, shortest, named=named)
     if tag_header is not None and tags and named:
         separator = "," if tag_header in {TagHeader.CACHE_TAG, TagHeader.EDGE_CACHE_TAG} else " "
         added.append((tag_header.value, separator.join(tags)))

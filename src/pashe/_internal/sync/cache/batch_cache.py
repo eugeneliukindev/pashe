@@ -47,13 +47,13 @@ class BatchCache[K: Hashable, R]:
         self, keys_and_tags: Mapping[K, KeyAndTags], load: BatchFunction[K, R]
     ) -> dict[K, R]:
         lookups = self._storage.lookup_many(list(keys_and_tags.values()))
-        no_cache = in_no_cache()  # no entry answers: every item loads, and is kept for the calls after it
+        no_cache = in_no_cache()
         batch: list[_Pending[K]] = []
         for item, lookup in zip(keys_and_tags, lookups, strict=True):
             pending = _Pending(item, lookup, keys_and_tags[item].tags)
             stored = None if no_cache else self._entry_format.decode(lookup)
             answer = self._policy.answer_for(stored, fresh_status=lookup.fresh_status)
-            if answer is not None and answer.status is not CacheStatus.NOT_FOUND:  # a batch keeps no "not found"
+            if answer is not None and answer.status is not CacheStatus.NOT_FOUND:
                 pending.answer(answer.result)
                 self._reporter.report(lookup.key, pending.tags, answer.status, stale_at=answer.stale_at)
             elif stored is not None and not stored.entry.negative:
@@ -85,7 +85,7 @@ class BatchCache[K: Hashable, R]:
         stopwatch = Stopwatch()
         in_slot = functools.partial(self._load_in_place, [pending.item for pending in missing], load, stopwatch)
         try:
-            loaded = load_within(self._policy.load.timeout, in_slot, "")  # Load.timeout counts the wait too
+            loaded = load_within(self._policy.load.timeout, in_slot, "")
         except Exception as error:
             if not self._answer_stale(missing, error, load_seconds=stopwatch.seconds):
                 raise
@@ -94,7 +94,7 @@ class BatchCache[K: Hashable, R]:
         to_store: list[tuple[Lookup, Stored]] = []
         for pending in missing:
             key = pending.lookup.key
-            if pending.item not in loaded:  # the function left it out: absent from the result, not kept
+            if pending.item not in loaded:
                 self._reporter.report(key, pending.tags, CacheStatus.MISS, load_seconds=stopwatch.seconds)
                 continue
             result = loaded[pending.item]
@@ -160,11 +160,11 @@ type BatchFunction[K: Hashable, R] = Callable[[list[K]], Mapping[K, R]]
 class _Pending[K: Hashable]:
     # an item of a batch call and what the call learns of it, from the read to the keep
     item: K
-    lookup: Lookup  # what the read found under its key, and where a load keeps it
+    lookup: Lookup
     tags: tuple[str, ...]
     answered: bool = False
-    result: object = None  # decoded as the type of the results, once answered
-    stored: Stored | None = None  # what the backend kept past its TTL: it may answer if the load fails
+    result: object = None
+    stored: Stored | None = None
 
     def answer(self, result: object) -> None:
         self.answered = True

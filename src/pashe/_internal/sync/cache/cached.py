@@ -54,7 +54,7 @@ class CachedSlot[**P, R]:
         self._function = function
         self._keys = keys
         self._function_cache = function_cache
-        self._instance = instance  # the instance a method was read from
+        self._instance = instance
         functools.update_wrapper(self, function)  # type: ignore[arg-type]  # typeshed asks a callable: its names and docs are copied
 
     def get(self, *args: P.args, **kwargs: P.kwargs) -> R | None:
@@ -191,7 +191,7 @@ class CachedSlot[**P, R]:
         kwargs: Mapping[str, object],
     ) -> tuple[str, tuple[str, ...], Load[R]]:
         full = tuple(args) if self._instance is None else (self._instance, *args)
-        function: Callable[..., R] = self._function  # bound to the instance of a method
+        function: Callable[..., R] = self._function
         load = functools.partial(function, *full, **kwargs)
         key, tags = self._keys.key_and_tags(full, kwargs)
         return key, tags, load

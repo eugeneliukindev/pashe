@@ -87,21 +87,21 @@ class AsyncFunctionCache[R]:
 
         call = Call(key, tags, self._changes, Stopwatch())
         try:
-            if in_no_cache():  # it shares no answer: another call may answer from the backend
+            if in_no_cache():
                 answer = await self._load_and_store(call, await self._storage.lookup(key, tags), load)
             elif self._policy.stampede.share_loads:
                 share_key = (
                     key,
                     self._storage.invalidations,
                     self._changes,
-                )  # no load started before a change is shared
+                )
                 answer = await self._shared_loads.share(share_key, functools.partial(self._serve, call, load))
             else:
                 answer = await self._serve(call, load)
         except Exception:
             self._reporter.report(key, tags, CacheStatus.MISS, load_seconds=call.stopwatch.seconds)
             raise
-        if memo is not None:  # the calls after it in the block answer from memory, as from a hit
+        if memo is not None:
             kept = answer if answer.status is CacheStatus.NOT_FOUND else answer._replace(status=CacheStatus.HIT)
             memo[self._storage, key] = kept._replace(load_seconds=0)
         return self._answer_with(key, tags, answer)
@@ -121,7 +121,8 @@ class AsyncFunctionCache[R]:
             return result
         if stored is not None:
             await self._storage.store(lookup, stored)
-        elif not lookup.from_fallback:  # the old result must not answer after a refresh; the fallback keeps none
+        elif not lookup.from_fallback:
+            # the old result must not answer after a refresh; the fallback keeps none
             await self._storage.delete(key)
         return result
 
@@ -151,9 +152,10 @@ class AsyncFunctionCache[R]:
         ttl: float | None = None,
     ) -> None:
         """``ttl``: seconds in place of the ttl of the policy."""
-        self._changes += 1  # before the write: a load that ends after it must not overwrite it
+        # before the write: a load that ends after it must not overwrite it
+        self._changes += 1
         stored = self._entry_format.encode(result, key=key, ttl=ttl)
-        if stored is None:  # what the policy does not store: the result stored before goes too
+        if stored is None:
             await self._storage.delete(key)
             return
         await self._storage.set(key, tags, stored)
@@ -166,12 +168,12 @@ class AsyncFunctionCache[R]:
         ttl: float | None = None,
     ) -> None:
         """As set for each key, in one write of the backend."""
-        self._changes += 1  # as in set
+        self._changes += 1
         stored_by_key = {
             key: self._entry_format.encode(result, key=key, ttl=ttl) for key, result in result_by_key.items()
         }
         kept = {key: stored for key, stored in stored_by_key.items() if stored is not None}
-        for unstored in stored_by_key.keys() - kept.keys():  # as in set
+        for unstored in stored_by_key.keys() - kept.keys():
             await self._storage.delete(unstored)  # noqa: WPS476 - rare: a result the policy does not store
         if kept:
             await self._storage.set_many(kept, tags)
@@ -186,9 +188,9 @@ class AsyncFunctionCache[R]:
     ) -> bool:
         """Store result unless a call would answer from key now; whether it stored. ``ttl`` as in set."""
         stored = self._entry_format.encode(result, key=key, ttl=ttl)
-        if stored is None:  # the policy stores nothing of it
+        if stored is None:
             return False
-        self._changes += 1  # as in set
+        self._changes += 1
         return await self._storage.add(key, tags, stored, is_live=self._answers)
 
     async def touch(
@@ -206,7 +208,7 @@ class AsyncFunctionCache[R]:
         return True
 
     async def delete(self, key: str) -> bool:
-        self._changes += 1  # before the delete, as in set
+        self._changes += 1
         return await self._storage.delete(key)
 
     async def invalidate_tags(self, tags: tuple[str, ...]) -> None:
@@ -237,7 +239,7 @@ class AsyncFunctionCache[R]:
     ) -> R:
         self._reporter.report(key, tags, answer.status, load_seconds=answer.load_seconds, stale_at=answer.stale_at)
         if answer.status is CacheStatus.NOT_FOUND:
-            raise NotFoundError(self._key_prefix + key)  # kept by an earlier call, as Negative says
+            raise NotFoundError(self._key_prefix + key)
         return answer.result  # type: ignore[return-value]  # decoded as the return type
 
     async def _serve(self, call: Call, load: AsyncLoad[R]) -> Answer:
@@ -249,7 +251,7 @@ class AsyncFunctionCache[R]:
                 load_and_store = functools.partial(
                     self._load_and_store, lookup=lookup, load=load, has_stale_answer=True
                 )
-                await self._revalidation.start(call, load_and_store)  # the old result answered: a full limit skips it
+                await self._revalidation.start(call, load_and_store)
             return answer
 
         if stored is not None and not stored.entry.negative:
@@ -293,14 +295,12 @@ class AsyncFunctionCache[R]:
         except Exception as error:
             if not self._policy.is_negative(error):
                 raise
-            await self._store_unless_changed(
-                call, lookup, self._entry_format.encode_not_found()
-            )  # the answer of the calls after it
+            await self._store_unless_changed(call, lookup, self._entry_format.encode_not_found())
             raise NotFoundError(self._key_prefix + call.key) from error
 
         stored = self._entry_format.encode_loaded(result, load_seconds=call.stopwatch.seconds, key=call.key)
         kept = await self._store_unless_changed(call, lookup, stored)
-        stale_at = stored.entry.stale_at if kept and stored is not None else None  # how long it answers, once kept
+        stale_at = stored.entry.stale_at if kept and stored is not None else None
         return Answer(result, CacheStatus.MISS, call.stopwatch.seconds, stale_at)
 
     def _changed_since(self, call: Call) -> bool:
@@ -338,12 +338,12 @@ class AsyncFunctionCache[R]:
                 self._hooks.on_error(Failure(Operation.GET, call.key, error))
             else:
                 answer = self._policy.answer_for(self._entry_format.decode(lookup))
-                if answer is not None:  # a "not found" the load before this one kept answers as it is
+                if answer is not None:
                     hit = answer.status is not CacheStatus.NOT_FOUND
                     return answer._replace(status=CacheStatus.HIT) if hit else answer
             return await self._load_and_store(call, lookup, load)
         finally:
-            if lease is not None:  # with no timeout it waits until it takes the lock
+            if lease is not None:
                 await lease.release()
 
     async def _serve_stale_or_load(
@@ -361,7 +361,7 @@ class AsyncFunctionCache[R]:
             self._load_and_store, lookup=lookup, load=load, has_stale_answer=has_stale_answer
         )
         try:
-            if within_if_slow:  # waits at most slow_after, and the load goes on in the background
+            if within_if_slow:
                 loaded = await self._revalidation.wait_at_most_slow_after(call, load_and_store)
             else:
                 loaded = await load_and_store(call)
@@ -373,9 +373,9 @@ class AsyncFunctionCache[R]:
                 raise
             self._hooks.on_error(Failure(Operation.LOAD, call.key, error))
             return stale_answer
-        if loaded is None:  # too slow to wait for
+        if loaded is None:
             return Answer.of(stored, CacheStatus.STALE_IF_SLOW, call.stopwatch.seconds)
         return loaded
 
 
-type AsyncLoad[R] = Callable[[], Awaitable[R]]  # a call of the cached function with its arguments, run on a miss
+type AsyncLoad[R] = Callable[[], Awaitable[R]]

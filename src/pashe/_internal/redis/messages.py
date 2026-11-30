@@ -12,10 +12,10 @@ _KEYS: Final = "keys"
 class PubSubMessage(TypedDict):
     """What get_message of the pub/sub of redis-py gives: a message, or a reply to subscribing."""
 
-    type: str  # such as "message", "smessage" or "sunsubscribe"
+    type: str
     pattern: bytes | None
     channel: bytes | str
-    data: bytes | int  # what was published; the count of subscriptions in a reply to subscribing
+    data: bytes | int
 
 
 def encode_message(keys: Sequence[str] | None) -> str:

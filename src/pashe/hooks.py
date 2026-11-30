@@ -224,7 +224,7 @@ class StatsHook(Hook):
     def __init__(self) -> None:
         """Create the hook, with nothing counted."""
         self._counts: dict[str, collections.Counter[CacheStatus]] = {}
-        self._lock = threading.Lock()  # the calls of every thread count here
+        self._lock = threading.Lock()
 
     @override
     def on_call(self, outcome: Outcome, /) -> None:

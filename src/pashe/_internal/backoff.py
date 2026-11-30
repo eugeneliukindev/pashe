@@ -75,7 +75,7 @@ class Retries:
 
     def next_delay(self) -> float:
         now = self._clock()
-        calm = now - self._failed_at > 2 * self._backoff.longest  # no failure for long enough
+        calm = now - self._failed_at > 2 * self._backoff.longest
         self._delay = self._backoff.first if calm else min(self._delay * 2, self._backoff.longest)
         self._failed_at = now
         return self._delay * random.uniform(1 - _JITTER, 1)  # noqa: S311 - jitter, not a secret

@@ -194,7 +194,7 @@ class FixedWindow:
     @property
     def ban_seconds(self) -> float:
         """How long the first call over the limit blocks the key."""
-        return self.ban_for or self.per  # ban_for is positive, or None
+        return self.ban_for or self.per
 
     @classmethod
     def per_second(cls, calls: int, /, *, ban_for: Duration | None = None) -> Self:

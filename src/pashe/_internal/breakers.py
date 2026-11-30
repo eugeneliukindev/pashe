@@ -122,10 +122,12 @@ class Breaker(ABC):
             self.on_failure()
             raise
         except Exception:
-            self.on_success()  # an error the server answered, such as WrongTypeError, tells it is up too
+            # an error the server answered, such as WrongTypeError, tells it is up too
+            self.on_success()
             raise
         except BaseException:
-            self.on_cancel()  # such as a cancelled task: the server told nothing
+            # such as a cancelled task: the server told nothing
+            self.on_cancel()
             raise
         self.on_success()
 
@@ -207,10 +209,10 @@ class CircuitBreaker(Breaker):
         self._hooks = Hooks(hooks)
         self._clock = clock
 
-        self._lock = threading.Lock()  # the calls of threads and of tasks change it at once
+        self._lock = threading.Lock()
         self._consecutive_failures = 0
-        self._opened_at: float | None = None  # None while closed
-        self._half_open = False  # one call tries the backend once open_for passed
+        self._opened_at: float | None = None
+        self._half_open = False
 
     @override
     def before_call(self) -> None:
@@ -234,7 +236,7 @@ class CircuitBreaker(Breaker):
     @override
     def on_cancel(self) -> None:
         with self._lock:
-            self._half_open = False  # the next call tries the backend instead
+            self._half_open = False
 
     @override
     def on_failure(self) -> None:

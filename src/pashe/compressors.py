@@ -155,4 +155,5 @@ class NoOpCompressor(Compressor):
 
     @override
     def decompress(self, data: bytes, /) -> bytes:
-        return data  # a payload another cache compressed then fails in the codec: a miss
+        # a payload another cache compressed then fails in the codec: a miss
+        return data

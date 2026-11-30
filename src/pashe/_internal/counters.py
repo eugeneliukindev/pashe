@@ -27,6 +27,6 @@ def parse_counter(backend_name: str, data: bytes) -> int:
     parsed = int(data)
     try:
         validate_int64(f"{backend_name}.value", parsed)
-    except OverflowError as error:  # a value out of the range is not a counter
+    except OverflowError as error:
         raise WrongTypeError(str(error)) from error
     return parsed

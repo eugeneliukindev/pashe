@@ -273,7 +273,8 @@ class RateLimitMiddleware:
         except RateLimitedError as error:
             await _refuse(send, error.retry_after_seconds)
             return
-        if state is None:  # the backend failed and the request goes through uncounted
+        # the backend failed and the request goes through uncounted
+        if state is None:
             await self._app(scope, receive, send)
             return
         told = _RateLimitHeadersSender(send, _encoded(rate_limit_headers(state).items()))
@@ -284,10 +285,10 @@ type ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 
 # The types of the ASGI specification, by the names starlette.types gives them.
-type Scope = MutableMapping[str, Any]  # what the server tells of a connection: its type, method, path and headers
+type Scope = MutableMapping[str, Any]
 
 
-type Message = MutableMapping[str, Any]  # an event of the connection, such as http.response.start
+type Message = MutableMapping[str, Any]
 
 
 type Receive = Callable[[], Awaitable[Message]]
@@ -311,7 +312,7 @@ class _HeldResponse:
     ) -> None:
         self._send = send
         self._client_etags = client_etags
-        self._outcomes = outcomes  # filled while the endpoint runs, read when the body is whole
+        self._outcomes = outcomes
         self._header_policy = header_policy
         self._reload = reload
 
@@ -323,8 +324,8 @@ class _HeldResponse:
             self._start = message
         elif kind == _BODY and self._start is not None and not message.get("more_body", False):
             await self._finish(self._start, message.get("body", b""))
-        else:  # a streamed body, an error or an extension such as pathsend: no ETag for it
-            if self._start is not None:  # the start held back goes first
+        else:
+            if self._start is not None:
                 await self._send(self._start)
                 self._start = None
             await self._send(message)

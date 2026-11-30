@@ -84,7 +84,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         self._oldest: str | None = None
         self._newest: str | None = None
         self._hand: str | None = None
-        self._used_bytes = 0  # bytes of all keys and values
+        self._used_bytes = 0
 
     @property
     @override
@@ -370,17 +370,18 @@ class AsyncMemoryBackend(AsyncScanningBackend):
             self._max_bytes is not None and self._used_bytes > self._max_bytes
         ):
             victim = self._victim(now)
-            self._hand = victim  # removed, it moves on to the next newer one
+            self._hand = victim
             self._remove(victim)
 
     def _victim(self, now: float) -> str:
         """The entry the hand stops at: the first one not read since it passed, nor live state."""
         key = self._oldest if self._hand is None else self._hand
-        for _ in range(2 * len(self._entries)):  # two rounds clear every mark: then only state is left
+        # two rounds clear every mark: then only state is left
+        for _ in range(2 * len(self._entries)):
             entry = self._entries[key]  # type: ignore[index]  # a key of the list: it links only those
             spared = entry.read or (entry.pinned and not _is_expired(entry, now))
             if key != self._newest and not spared:
-                return key  # type: ignore[return-value]  # as above
+                return key  # type: ignore[return-value]
             entry.read = False
             key = self._oldest if entry.newer is None else entry.newer
         return self._oldest  # type: ignore[return-value]  # more entries than the limit: one at least
@@ -388,7 +389,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
     def _remove(self, key: str) -> None:
         entry = self._entries.pop(key)
         self._used_bytes -= _size(key, entry.value)
-        if self._hand == key:  # SIEVE goes on from the next newer one
+        if self._hand == key:
             self._hand = entry.newer
         if entry.older is None:
             self._oldest = entry.newer
@@ -411,11 +412,11 @@ class AsyncMemoryBackend(AsyncScanningBackend):
 @dataclass(slots=True)
 class _Entry:
     value: bytes
-    expires_at: float | None  # a reading of the clock; None means no expiry
-    pinned: bool = False  # set_if_absent or incr with a TTL: state, not a copy, so it is evicted last
-    read: bool = False  # read since SIEVE last passed it
-    older: str | None = None  # the key of the entry that came before it
-    newer: str | None = None  # the key of the entry that came after it
+    expires_at: float | None
+    pinned: bool = False
+    read: bool = False
+    older: str | None = None
+    newer: str | None = None
 
 
 def _is_expired(entry: _Entry, now: float) -> bool:

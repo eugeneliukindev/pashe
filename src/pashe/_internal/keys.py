@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     from pashe.options import Tags
 
-_PARSER: Final = string.Formatter()  # the parser of str.format, as a class we can call
+_PARSER: Final = string.Formatter()
 _DIGEST_BYTES: Final = 16  # 128 bits: no two values of a cache collide in practice
 _COMPACT: Final = (",", ":")
 
@@ -111,7 +111,7 @@ class KeyFormat:
         if spec == _Digest.HMAC and not self._key_secret:
             msg = f"{template!r} uses hmac: give {self._owner} a key_secret"
             raise InvalidOptionsError(msg)
-        if "{" in spec:  # a width from another argument: no key needs one
+        if "{" in spec:
             msg = f"{template!r} puts a field into the spec {spec!r}: a key takes a plain spec"
             raise InvalidOptionsError(msg)
         if spec not in _Digest and spec.isidentifier() and len(spec) > 1:
@@ -152,20 +152,21 @@ class KeyFormat:
                 return hashlib.blake2b(data, digest_size=_DIGEST_BYTES).hexdigest()
             case _Digest.SHA256:
                 return hashlib.sha256(data).digest()[:_DIGEST_BYTES].hex()
-            case _Digest.HMAC:  # check_spec refused it without a secret
+            case _Digest.HMAC:
                 return hmac.digest(self._key_secret, data, _Digest.SHA256)[:_DIGEST_BYTES].hex()
 
     def _repr(self, value: object, name: str) -> str:
         """The text of {name!r}: the repr of a value with a stable text, an enum by its name."""
         if not _has_stable_text(value):
-            argument = name or "item"  # {} of a batch names an item
+            argument = name or "item"
             msg = (
                 f"argument {argument!r} is a {type(value).__name__}: pass key= with a template to name it,"
                 f' or to hash it, such as "{{{name}:blake2b}}"'
             )
             raise TypeError(msg)
         if isinstance(value, enum.Enum):
-            return f"{type(value).__qualname__}.{value.name}"  # apart from its value, which another argument may be
+            # apart from its value, which another argument may be
+            return f"{type(value).__qualname__}.{value.name}"
         return repr(value)
 
 
@@ -251,7 +252,7 @@ class CallKeys:
         return (*(tag.render(*fields) for tag in self._tag_templates), *self._own_tags)
 
     def key_and_tags(self, args: Sequence[object], kwargs: Mapping[str, object]) -> KeyAndTags:
-        fields = self._bound_arguments(args, kwargs)  # bound once for the key and every tag
+        fields = self._bound_arguments(args, kwargs)
         tags = (*(tag.render(*fields) for tag in self._tag_templates), *self._own_tags)
         return KeyAndTags(self._key_template.render(*fields), tags)
 
@@ -276,10 +277,10 @@ class KeyAndTags(NamedTuple):
 class KeyPrefix(enum.StrEnum):
     # What the cache puts before a key of its own, under the prefix of the cache. The values are
     # the format of keys already in backends: renaming a member is fine, changing a value is not.
-    TAG = "__tag:"  # the generation counter of a tag
+    TAG = "__tag:"
     STAMPEDE_LOCK = "__stampede:"
     REVALIDATION_LOCK = "__revalidation:"
-    LOCK = "__lock:"  # a lock of Locks
+    LOCK = "__lock:"
     SLIDING_WINDOW = "__rate:sliding:"
     FIXED_WINDOW = "__rate:fixed:"
 
@@ -289,8 +290,8 @@ class KeyPrefix(enum.StrEnum):
 class OwnTag(enum.StrEnum):
     # The tags pashe gives every entry besides those of tags=, so invalidate_all is one more
     # generation and no scan. The values are the format of keys already in backends, as in KeyPrefix.
-    ALL = "__all"  # of every entry of a cache
-    FUNCTION = "__function:"  # of every entry of one function, by its qualified name, or of entries, by their name
+    ALL = "__all"
+    FUNCTION = "__function:"
 
 
 OWN: Final = "__"  # what every KeyPrefix and OwnTag starts with, and no key or tag of yours may
@@ -307,7 +308,7 @@ def parse_entry_key(key: str) -> str:
 
 def parse_entry_tags(tags: Tags) -> tuple[str, ...]:
     """Tags of yours, or their templates: a list or a tuple of str, none like a tag of pashe's own."""
-    validate_type("tags", tags, list | tuple)  # pyrefly: ignore[implicit-any-type-argument] - isinstance takes it bare
+    validate_type("tags", tags, list | tuple)
     validate_item_types("tags", tags, str)
     own = next((tag for tag in tags if tag.startswith(OWN)), None)
     if own is not None:
@@ -350,14 +351,14 @@ def canonical(value: object) -> bytes:
 @final
 class _Field(NamedTuple):
     # one {field} of a template, as Template read it
-    literal: str  # the text before it
-    field_name: str  # as str.format names it, such as user.id; a bare {} gets its position
-    name: str  # the argument it reads, such as user of user.id; "0" for {0}, "" for {}
-    argument: str | int  # that argument by name, or by position
-    has_path: bool  # whether it reads a part of the argument, such as .id or [0]
+    literal: str
+    field_name: str
+    name: str
+    argument: str | int
+    has_path: bool
     conversion: str | None
     spec: str
-    digest: _Digest | None  # the spec, when it names one
+    digest: _Digest | None
 
     @classmethod
     def of(cls, literal: str, field_name: str, /, *, conversion: str | None, spec: str) -> _Field:
@@ -392,11 +393,12 @@ class _Arguments:
         self._signature = signature
         kinds = [parameter.kind for parameter in signature.parameters.values()]
         plain = all(kind is inspect.Parameter.POSITIONAL_OR_KEYWORD for kind in kinds)
-        self._positional = tuple(signature.parameters) if plain else None  # what every argument by position binds to
+        self._positional = tuple(signature.parameters) if plain else None
 
     def bind(self, args: Sequence[object], kwargs: Mapping[str, object]) -> dict[str, object]:
         if self._positional is not None and not kwargs and len(args) == len(self._positional):
-            return dict(zip(self._positional, args, strict=True))  # what bind makes of it, at a fraction of its cost
+            # what bind makes of it, at a fraction of its cost
+            return dict(zip(self._positional, args, strict=True))
         bound = self._signature.bind(*args, **kwargs)
         bound.apply_defaults()
         return bound.arguments
@@ -413,9 +415,9 @@ def _bound_parameter(function: Callable[..., object], signature: inspect.Signatu
 @final
 @enum.unique
 class _Digest(enum.StrEnum):
-    BLAKE2B = "blake2b"  # fast
-    SHA256 = "sha256"  # for where only FIPS algorithms are allowed
-    HMAC = "hmac"  # HMAC-SHA256 under the secret of the cache
+    BLAKE2B = "blake2b"
+    SHA256 = "sha256"
+    HMAC = "hmac"
 
 
 def _has_stable_text(value: object) -> bool:

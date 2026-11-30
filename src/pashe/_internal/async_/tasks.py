@@ -12,7 +12,7 @@ from pashe.errors import LoadTimeoutError, OverloadedError
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Hashable
 
-ashield: Final = asyncio.shield  # a cancelled caller still releases what it holds
+ashield: Final = asyncio.shield
 
 
 class AsyncDecorator(Protocol):
@@ -38,9 +38,10 @@ class AsyncSharedLoads:
                 load = asyncio.get_running_loop().create_future()
                 self._loads[key] = load
             try:
-                shared: T = await asyncio.shield(load)  # a waiter that is cancelled leaves alone
+                shared: T = await asyncio.shield(load)
             except _LeaderLeft:
-                continue  # the leader was cancelled: load, or wait for the one that does
+                # the leader was cancelled: load, or wait for the one that does
+                continue
             return shared
 
         self._loads[key] = None
@@ -161,12 +162,12 @@ class AsyncFollower[T]:
 
     async def _follow(self, stream: AsyncGenerator[T] | None) -> None:
         """None: open the stream again first."""
-        restarts = Retries(Backoff())  # a stream that keeps failing, such as of a bug, opens ever less often
+        restarts = Retries(Backoff())
         while True:
             try:  # noqa: WPS229 - opening a stream fails as reading it does: both open it again
                 if stream is None:
                     stream = self._open_stream()
-                async with contextlib.aclosing(stream) as opened:  # closed however reading ends
+                async with contextlib.aclosing(stream) as opened:
                     async for item in opened:
                         try:  # noqa: WPS505 - a failure of on_item goes to on_failure, and the stream goes on
                             await self._on_item(item)
@@ -204,7 +205,8 @@ async def aload_within[T](timeout_seconds: float, load: Callable[[], Awaitable[T
         async with deadline:
             return await load()
     except TimeoutError as error:
-        if not deadline.expired():  # a TimeoutError of load itself
+        # a TimeoutError of load itself
+        if not deadline.expired():
             raise
         raise LoadTimeoutError(key, timeout_seconds) from error
 
@@ -218,4 +220,5 @@ def _fail(load: asyncio.Future[Any] | None, error: BaseException) -> None:
     if load is None:
         return
     load.set_exception(error)
-    load.exception()  # retrieved, so a shared load nobody waited for logs no "never retrieved"
+    # retrieved, so a shared load nobody waited for logs no "never retrieved"
+    load.exception()

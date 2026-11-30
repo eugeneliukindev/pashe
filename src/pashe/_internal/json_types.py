@@ -28,8 +28,8 @@ if TYPE_CHECKING:
 
 # Any and object promise no type, so whatever JSON gives back is it.
 _JSON_TYPES: Final = frozenset((dict, list, str, int, float, bool, types.NoneType, Any, object))
-_JSON_VALUES: Final = (dict, list, str, int, float, bool, types.NoneType)  # what json reads back
-_JSON_KEYS: Final = frozenset((str, Any, object))  # JSON writes every key of an object as str
+_JSON_VALUES: Final = (dict, list, str, int, float, bool, types.NoneType)
+_JSON_KEYS: Final = frozenset((str, Any, object))
 _UNIONS: Final = (types.UnionType, Union)  # the origins of X | Y and of Optional[X] before 3.14
 
 
@@ -43,10 +43,10 @@ def validate_json_type(codec_name: str, form: object) -> None:  # noqa: WPS231 -
     for part in _type_parts(form):
         origin = get_origin(part)
         kind = part if origin is None else origin
-        if origin in _UNIONS or not inspect.isclass(kind) or is_typeddict(kind):  # by their parts; a Literal, a TypeVar
+        if origin in _UNIONS or not inspect.isclass(kind) or is_typeddict(kind):
             continue
         # a class one of them is, such as Sequence, which a list is
-        if kind not in _JSON_TYPES and not any(issubclass(read, kind) for read in _JSON_VALUES):  # pyrefly: ignore[implicit-any-type-argument] - issubclass takes the classes bare
+        if kind not in _JSON_TYPES and not any(issubclass(read, kind) for read in _JSON_VALUES):
             msg = (
                 f"{codec_name} reads {kind.__name__} back as another type: return dict, list, str, numbers,"
                 " bool or None, or give the cache MsgspecJsonCodec or PydanticCodec, which rebuild it"
@@ -70,14 +70,16 @@ def _type_parts(form: object) -> Iterator[object]:  # noqa: WPS231 - one walk th
     a class. A Literal holds values and Annotated metadata, not types; a class whose
     annotations name what is not defined has no parts.
     """
-    seen: dict[int, object] = {}  # by id, as an argument such as the [int] of Callable[[int], str] has no hash
+    # by id, as an argument such as the [int] of Callable[[int], str] has no hash
+    seen: dict[int, object] = {}
     stack = [form]
     while stack:
         part = stack.pop()
         if id(part) in seen:
             continue
-        seen[id(part)] = part  # kept, so its id is not reused while the walk lasts
-        if isinstance(part, TypeAliasType | NewType):  # in place of what it stands for
+        # kept, so its id is not reused while the walk lasts
+        seen[id(part)] = part
+        if isinstance(part, TypeAliasType | NewType):
             stack.append(part.__value__ if isinstance(part, TypeAliasType) else part.__supertype__)
             continue
 

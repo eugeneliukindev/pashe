@@ -3,8 +3,8 @@ from __future__ import annotations
 import enum
 from typing import Final, final
 
-POLL_SECONDS: Final = 1.0  # seconds a pub/sub bus waits for a message before it checks again
-SHARD_MESSAGE: Final = "smessage"  # a message of a shard channel, as redis-py names its type
+POLL_SECONDS: Final = 1.0
+SHARD_MESSAGE: Final = "smessage"
 SHARD_UNSUBSCRIBED: Final = "sunsubscribe"  # Redis moved the slot of a shard channel, and dropped its subscribers
 
 

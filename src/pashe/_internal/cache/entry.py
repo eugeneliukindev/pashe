@@ -14,13 +14,11 @@ if TYPE_CHECKING:
     from pashe.hooks import Hook
 
 _VERSION: Final = b"\x04"  # the format of an entry, its first byte; 4 keeps how long its load took
-_HEADER: Final = struct.Struct(
-    "!dfBQH"
-)  # stale_at, load_seconds, flags, type_fingerprint, how many generations of tags follow
-_NEGATIVE: Final = 1  # a flag: the entry keeps a "not found"
-_COMPRESSED: Final = 2  # a flag: the payload went through the compressor
+_HEADER: Final = struct.Struct("!dfBQH")
+_NEGATIVE: Final = 1
+_COMPRESSED: Final = 2
 _HEADER_END: Final = len(_VERSION) + _HEADER.size
-_GENERATION_BYTES: Final = 8  # a generation of a tag, as !q packs it
+_GENERATION_BYTES: Final = 8
 
 
 @final
@@ -85,16 +83,15 @@ class EntryFormat:
             tag_generations=(),
             payload=b"",
         )
-        return Stored(
-            entry, None, fresh_seconds, storage_seconds=fresh_seconds
-        )  # a "not found" is kept only while fresh
+        return Stored(entry, None, fresh_seconds, storage_seconds=fresh_seconds)
 
     def decode(self, lookup: Lookup) -> Stored | None:
         """None for no entry, or one stored as another type, such as before a deploy changed it."""
         entry = lookup.entry
         if entry is None or entry.type_fingerprint != self._type_fingerprint:
             return None
-        if lookup.invalidated_softly:  # stale from now on: Stale.while_revalidate answers it while it reloads
+        # stale from now on: Stale.while_revalidate answers it while it reloads
+        if lookup.invalidated_softly:
             entry = entry._replace(stale_at=min(entry.stale_at, self._policy.clock()))
         if entry.negative:
             return Stored(entry, None)
@@ -115,7 +112,7 @@ class EntryFormat:
     ) -> Stored | None:
         try:
             fresh_seconds = self._policy.fresh_seconds(result, ttl=ttl)
-        except InvalidOptionsError as error:  # a ttl of the result that is negative
+        except InvalidOptionsError as error:
             self._hooks.on_error(Failure(Operation.TTL, key, error))
             return None
         if fresh_seconds is None:
@@ -130,7 +127,7 @@ class EntryFormat:
         payload = data
         if len(data) >= self._compressor.min_bytes:
             packed = self._compressor.compress(data)
-            if len(packed) < len(data):  # kept only if that makes it smaller
+            if len(packed) < len(data):
                 payload = packed
         max_bytes = self._policy.store.max_bytes
         if max_bytes is not None and len(payload) > max_bytes:
@@ -151,9 +148,9 @@ class EntryFormat:
 class Stored(NamedTuple):
     # an entry with its result; its generations of tags are set where it is stored
     entry: Entry
-    result: object  # decoded as the return type
+    result: object
     fresh_seconds: float = 0
-    storage_seconds: float = 0  # how long the backend keeps it: fresh, then the stale windows
+    storage_seconds: float = 0
 
 
 @final
@@ -163,8 +160,9 @@ class Lookup(NamedTuple):
     key: str
     entry: Entry | None
     tag_generations: Generations = ()
-    from_fallback: bool = False  # the backend failed: the entry is of the fallback, and a store goes there
-    invalidated_softly: bool = False  # a tag of the entry was invalidated softly since: it is stale now
+    # the backend failed: the entry is of the fallback, and a store goes there
+    from_fallback: bool = False
+    invalidated_softly: bool = False
 
     @property
     def fresh_status(self) -> CacheStatus:
@@ -175,7 +173,7 @@ class Lookup(NamedTuple):
 @final
 class Entry(NamedTuple):
     stale_at: float
-    load_seconds: float  # how long the load of the result took: XFetch reloads it that much earlier
+    load_seconds: float
     negative: bool
     compressed: bool
     type_fingerprint: int
@@ -190,14 +188,14 @@ class Entry(NamedTuple):
         return f"Entry({fields}, {tags}, payload=<{len(self.payload)} bytes>)"
 
 
-type Generations = tuple[int, ...]  # of the tags of a result, in the order of its tags
+type Generations = tuple[int, ...]
 
 
 def pack(entry: Entry) -> bytes:
     count = len(entry.tag_generations)
-    flags = _NEGATIVE * entry.negative | _COMPRESSED * entry.compressed  # a bool counts as 0 or 1
+    flags = _NEGATIVE * entry.negative | _COMPRESSED * entry.compressed
     header = _HEADER.pack(entry.stale_at, entry.load_seconds, flags, entry.type_fingerprint, count)
-    generations = struct.pack(f"!{count}q", *entry.tag_generations) if count else b""  # most results have no tags
+    generations = struct.pack(f"!{count}q", *entry.tag_generations) if count else b""
     return _VERSION + header + generations + entry.payload
 
 

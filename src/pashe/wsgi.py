@@ -139,7 +139,7 @@ class CacheHeadersMiddleware:
                 head = [
                     *started.written,
                     *itertools.islice(chunks, 1),
-                ]  # an application may start the response when iterated
+                ]
                 code = int(started.status.split(maxsplit=1)[0])
 
                 # Only a whole body has an ETag: one without its length streams through as it is.
@@ -165,7 +165,7 @@ class CacheHeadersMiddleware:
 
 
 @final
-class _Started:  # what the application passed to start_response
+class _Started:
     __slots__ = ("exc_info", "headers", "status", "written")
 
     def __init__(self) -> None:

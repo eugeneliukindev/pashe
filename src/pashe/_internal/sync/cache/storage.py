@@ -49,7 +49,7 @@ class Storage:
         self._fallback = fallback
         self._hooks = hooks
 
-        self._invalidations = 0  # of this process: a call after one shares no load started before it
+        self._invalidations = 0
 
     @property
     def invalidations(self) -> int:
@@ -82,7 +82,8 @@ class Storage:
             return self._store_in_fallback(lookup.key, stored)
         try:
             self._backend.set(lookup.key, _packed(stored, lookup.tag_generations), ttl=stored.storage_seconds)
-        except ValueTooLargeError as error:  # the backend is up: the fallback would never answer it
+        except ValueTooLargeError as error:
+            # the backend is up: the fallback would never answer it
             self._hooks.on_error(Failure(Operation.SET, lookup.key, error))
             return False
         except BackendError as error:
@@ -98,7 +99,7 @@ class Storage:
             raws = {key: _packed(stored, tag_generations[key]) for key, stored in in_backend.items()}
             try:
                 self._backend.set_many(raws, ttl=max(stored.storage_seconds for stored in in_backend.values()))
-            except ValueTooLargeError as error:  # as in keep
+            except ValueTooLargeError as error:
                 self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
             except BackendError as error:
                 self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
@@ -174,7 +175,7 @@ class Storage:
         for _ in range(_ADD_TRIES):
             if self._backend.set_if_absent(key, raw, ttl=stored.storage_seconds):  # noqa: WPS476 - a write, then one after a dead entry goes
                 return True
-            held = self._backend.get(key)  # noqa: WPS476 - as above
+            held = self._backend.get(key)  # noqa: WPS476
             if held is not None and is_live(self._lookup(key, held, tag_generations)):
                 return False
             if held is not None:
@@ -195,13 +196,14 @@ class Storage:
         # an invalidation is rare: one write after another is fine
         step = 1 if invalidation is Invalidation.SOFT else 1 << _SOFT_BITS
         memo = active_memo()
-        if memo is not None:  # which of its answers carry the tags it does not keep: every one goes
+        if memo is not None:
             memo.clear()
         try:
             for counter in _counter_keys(tags):
                 self._backend.set_if_absent(counter, _random_start())  # noqa: WPS476 - INCRBY alone would start at 1
-                self._backend.incr(counter, step)  # noqa: WPS476 - as above
-        finally:  # counted after the writes: a load that started meanwhile may have read the old data
+                self._backend.incr(counter, step)  # noqa: WPS476
+        finally:
+            # counted after the writes: a load that started meanwhile may have read the old data
             self._invalidations += 1
 
     def _lookup(
@@ -223,7 +225,7 @@ class Storage:
         if entry.tag_generations == tag_generations:
             return Lookup(key, entry, tag_generations, from_fallback)
         hard = [generation >> _SOFT_BITS for generation in entry.tag_generations]
-        if hard == [generation >> _SOFT_BITS for generation in tag_generations]:  # soft invalidations alone
+        if hard == [generation >> _SOFT_BITS for generation in tag_generations]:
             return Lookup(key, entry, tag_generations, from_fallback, invalidated_softly=True)
         return Lookup(key, None, tag_generations, from_fallback)
 
@@ -262,7 +264,7 @@ class Storage:
         by_counter = dict(zip(counters, generations, strict=True))
         return [
             self._lookup(key, raw, tuple(by_counter[counter] for counter in _counter_keys(tags)))
-            for (key, tags), raw in zip(keys_and_tags, raws, strict=False)  # raws: the entries, then the counters
+            for (key, tags), raw in zip(keys_and_tags, raws, strict=False)
         ]
 
     def _generations(self, tags: Sequence[str]) -> Generations:
@@ -281,7 +283,7 @@ class Storage:
 
     def _read_or_start_generations(self, counters: Sequence[str], raws: Sequence[bytes | None]) -> Generations:
         parsed = [_parse_generation(raw) for raw in raws if raw is not None]
-        if len(parsed) == len(raws):  # every counter exists, as on almost every call: no task per tag
+        if len(parsed) == len(raws):
             return tuple(parsed)
         pairs = zip(counters, raws, strict=True)
         return tuple([self._counter_or_create(counter, raw) for counter, raw in pairs])  # noqa: WPS476 - once per new tag
@@ -292,11 +294,11 @@ class Storage:
         start = _random_start()
         if self._backend.set_if_absent(counter, start):
             return _parse_generation(start)
-        created = self._backend.get(counter)  # another caller created it first
+        created = self._backend.get(counter)
         return _parse_generation(created or start)
 
 
-type _Read = tuple[bytes | None, Generations]  # an entry as the backend keeps it, and the generations of its tags
+type _Read = tuple[bytes | None, Generations]
 
 
 def _counter_keys(tags: Sequence[str]) -> list[str]:

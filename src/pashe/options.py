@@ -43,7 +43,7 @@ __all__ = [
 ]
 
 
-_WINDOW: Final = "a window"  # what a window of Stale is, in its errors
+_WINDOW: Final = "a window"
 
 type Duration = float | timedelta
 """A span of time: seconds, or a timedelta.

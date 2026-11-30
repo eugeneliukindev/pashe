@@ -100,7 +100,8 @@ class PasheCache(BaseCache):
     ) -> bool:
         key = self.make_and_validate_key(key, version=version)
         seconds = self._seconds(timeout)
-        if seconds is None:  # Django's timeout of 0: would it have been added?
+        # Django's timeout of 0: would it have been added?
+        if seconds is None:
             return self._entries.get(key) is None
         return self._entries.add(key, [value], ttl=seconds)
 
@@ -161,7 +162,7 @@ class PasheCache(BaseCache):
                 self._entries.delete(expired)
         else:
             self._entries.set_many(values, ttl=seconds)
-        return []  # every key is written, or the backend raised
+        return []
 
     @override
     def clear(self) -> None:

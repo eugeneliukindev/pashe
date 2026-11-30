@@ -154,7 +154,8 @@ class JsonCodec(Codec):
     def decode[T](self, data: bytes, type_: type[T], /) -> T:
         try:
             decoded: T = _JSON_DECODER.decode(data.decode())
-        except ValueError as error:  # JSONDecodeError and UnicodeDecodeError are ValueErrors
+        except ValueError as error:
+            # JSONDecodeError and UnicodeDecodeError are ValueErrors
             msg = "not JSON"
             raise CodecError(msg) from error
         return decoded

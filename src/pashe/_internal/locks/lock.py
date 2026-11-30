@@ -32,7 +32,7 @@ class BaseLock:
         self._slots = lock_slots(key, max_holders)
         self._hooks = hooks
 
-        self._lost: LockLostError | None = None  # what the block raises when it raised nothing of its own
+        self._lost: LockLostError | None = None
 
     @property
     def key(self) -> str:

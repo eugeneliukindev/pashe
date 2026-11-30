@@ -39,7 +39,7 @@ __all__ = [
     "validate_type",
 ]
 
-DURATION: Final = int | float | timedelta  # what isinstance checks a Duration as
+DURATION: Final = int | float | timedelta
 _NUMBER: Final = int | float
 
 # isinstance takes Callable for any function, while the type checkers see a special form, not a type.
@@ -160,7 +160,7 @@ def parse_ttl(
         return value  # pyright: ignore[reportReturnType]  # its result is checked when it returns one
     try:
         return parse_seconds(name, value, meaning)
-    except TypeError:  # a ttl may be a function too, which the error names
+    except TypeError:
         raise type_error(name, value, DURATION | FUNCTION) from None
 
 

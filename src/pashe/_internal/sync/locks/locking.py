@@ -19,9 +19,9 @@ if TYPE_CHECKING:
     from pashe.hooks import Hook
 
 _OWNER_BYTES: Final = 16
-_FIRST_PAUSE_SECONDS: Final = 0.01  # seconds before the first new check of a busy lock
+_FIRST_PAUSE_SECONDS: Final = 0.01
 _LONGEST_PAUSE_SECONDS: Final = 0.5
-_PAUSES_PER_TTL: Final = 10  # a waiter checks at least this often within the ttl of the lock
+_PAUSES_PER_TTL: Final = 10
 _JITTER: Final = 0.5  # a pause is cut by up to this share, so waiters do not check together
 
 
@@ -78,9 +78,9 @@ class Lease:
         hooks: Hook,
     ) -> None:
         self._backend = backend
-        self._slot = slot  # the key in the backend of the slot it holds
+        self._slot = slot
         self._owner = owner
-        self._key = key  # what a failure of its release names: the key of the lock, as its caller named it
+        self._key = key
         self._hooks = hooks
 
     def take(self, ttl: float) -> bool:
@@ -89,7 +89,8 @@ class Lease:
             return self._backend.set_if_absent(self._slot, self._owner, ttl=ttl)
         except Exception:
             raise
-        except BaseException:  # cancelled, maybe after the backend stored it: given back, not held until ttl
+        except BaseException:
+            # cancelled, maybe after the backend stored it: given back, not held until ttl
             self.release()
             raise
 
@@ -100,7 +101,7 @@ class Lease:
     def release(self) -> None:
         """No caller waits for an error of a release: it goes to on_error."""
         try:
-            shield(self._backend.delete_if_equals(self._slot, self._owner))  # a cancelled caller still releases it
+            shield(self._backend.delete_if_equals(self._slot, self._owner))
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.RELEASE_LOCK, self._key, error))
 

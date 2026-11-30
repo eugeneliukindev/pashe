@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from pashe._internal.async_.tasks import AsyncDecorator
     from pashe.hooks import Hook
 
-_WINDOWS_KEPT: Final = 2  # a sliding limit reads the current and the previous fixed window
+_WINDOWS_KEPT: Final = 2
 _ROUNDING: Final = 1e-9  # calls: the weighted count of a sliding window is a float
 _PAST_THE_EDGE: Final = 4  # steps of the float of the clock: what now % per may be off by
 
@@ -187,7 +187,7 @@ class AsyncRateLimiter:
 
             @functools.wraps(function)
             async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-                await self.count(limit, keys.key(args, kwargs))  # over the limit it raises RateLimitedError
+                await self.count(limit, keys.key(args, kwargs))
                 return await function(*args, **kwargs)
 
             return wrapper
@@ -223,11 +223,13 @@ class AsyncRateLimiter:
         previous = _parse_count(await self._backend.get(f"{counters}:w{previous_window}"))
         used = previous * (1 - elapsed / limit.per) + current
 
-        if used > limit.calls + _ROUNDING:  # at the edge retry_after gave, rounding must not refuse
+        # at the edge retry_after gave, rounding must not refuse
+        if used > limit.calls + _ROUNDING:
             # refused calls are not counted; a counter evicted meanwhile comes back with its ttl, not forever
             try:
                 await self._backend.incr(current_key, -cost, ttl=_WINDOWS_KEPT * limit.per)
-            except BackendError as error:  # refused all the same: the counter is too high until the window ends
+            except BackendError as error:
+                # refused all the same: the counter is too high until the window ends
                 self._hooks.on_error(Failure(Operation.RATE_LIMIT_REFUSAL, key, error))
             raise RateLimitedError(_retry_after(limit, previous=previous, before=current - cost, now=now, cost=cost))
         return RateLimitState(limit.calls, max(0, math.floor(limit.calls - used)), limit.per - elapsed)
@@ -241,16 +243,16 @@ class AsyncRateLimiter:
         counter = f"{KeyPrefix.FIXED_WINDOW}{limit.calls}/{_seconds(limit.per)}/{_seconds(limit.ban_seconds)}:{key}"
         used = await self._backend.incr(counter, cost, ttl=limit.per)
 
-        if used - cost <= limit.calls < used:  # the first call over the limit starts the ban
+        if used - cost <= limit.calls < used:
             try:
                 await self._backend.expire(counter, limit.ban_seconds)
-            except BackendError as error:  # refused all the same: the counter is over the limit until per ends
+            except BackendError as error:
                 self._hooks.on_error(Failure(Operation.RATE_LIMIT_REFUSAL, key, error))
             raise RateLimitedError(limit.ban_seconds)
 
         reset_after = await self._backend.ttl(counter)
         if reset_after is not None and math.isinf(reset_after):
-            reset_after = None  # no expiry: the full span is left
+            reset_after = None
         if used > limit.calls:
             raise RateLimitedError(limit.ban_seconds if reset_after is None else reset_after)
         return RateLimitState(
@@ -261,7 +263,7 @@ class AsyncRateLimiter:
 def _parse_count(raw: bytes | None) -> int:
     try:
         return 0 if raw is None else int(raw)
-    except ValueError as error:  # as incr of a backend raises for the counter of the current window
+    except ValueError as error:
         msg = "a rate counter is not an integer"
         raise WrongTypeError(msg) from error
 
@@ -286,7 +288,7 @@ def _retry_after(
 
     if before > room:
         return limit.per - elapsed + max(0, limit.per * (1 - room / before)) + past_the_edge
-    share = (room - before) / previous  # how much of the previous window may still overlap
+    share = (room - before) / previous
     return max(0, limit.per * (1 - share) - elapsed) + past_the_edge
 
 

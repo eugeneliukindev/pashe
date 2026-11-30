@@ -86,7 +86,8 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
 
         """
         validate_type("client", client, redis.asyncio.Redis | redis.asyncio.cluster.RedisCluster)
-        if not hasattr(client, "pubsub"):  # what every write would raise, at once: AttributeError of publish
+        # what every write would raise, at once: AttributeError of publish
+        if not hasattr(client, "pubsub"):
             msg = "client has no pub/sub, as a RedisCluster of redis-py before 8: take redis-py 8 or later"
             raise InvalidOptionsError(msg)
         validate_type("channel", channel, str)

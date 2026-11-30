@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 
-_GLOB_SPECIAL: Final = re.compile(r"[*?[\]\\]")  # what SCAN MATCH reads as a pattern
+_GLOB_SPECIAL: Final = re.compile(r"[*?[\]\\]")
 _SCAN_PAGE: Final = 1000  # keys per SCAN and per UNLINK: a few dozen KB a round trip
 
 
@@ -120,10 +120,10 @@ class RedisBackend(ScanningBackend):
 
     @override
     def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
-        if not keys:  # no call to Redis: the breaker has no say
+        if not keys:
             return []
         with self._breaker.guarding(), translated_errors():
-            return self._get_many(keys)  # type: ignore[return-value]  # bytes, as above
+            return self._get_many(keys)  # type: ignore[return-value]
 
     @override
     def set(
@@ -139,10 +139,10 @@ class RedisBackend(ScanningBackend):
 
     @override
     def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
-        if not values:  # as in get_many
+        if not values:
             return
         with self._breaker.guarding(), translated_errors():
-            pipeline = self._client.pipeline(transaction=False)  # on a cluster, one per node
+            pipeline = self._client.pipeline(transaction=False)
             for key, value in values.items():
                 pipeline.set(key, value, px=px(ttl))
             pipeline.execute()
@@ -167,7 +167,8 @@ class RedisBackend(ScanningBackend):
     @override
     def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
         spared = sparing.encode() if sparing else None
-        escaped = _GLOB_SPECIAL.sub(r"\\\g<0>", prefix)  # the prefix as it is, not as a pattern
+        # the prefix as it is, not as a pattern
+        escaped = _GLOB_SPECIAL.sub(r"\\\g<0>", prefix)
         match = f"{escaped}*"
         removed = 0
         page: list[bytes] = []

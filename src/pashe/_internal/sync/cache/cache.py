@@ -140,7 +140,7 @@ class Cache:
         validate_type("backend", backend, Backend)
         validate_type("prefix", prefix, str)
         validate_type("codec", codec, Codec)
-        validate_type("fallback", fallback, Fallback | None)  # pyrefly: ignore[implicit-any-type-argument] - isinstance takes it bare
+        validate_type("fallback", fallback, Fallback | None)
         if fallback is not None:
             validate_type("Fallback.backend", fallback.backend, Backend)
             if fallback.backend is backend:
@@ -152,7 +152,7 @@ class Cache:
         self._backend = PrefixedBackend(backend, prefix)
         self._codec = codec
         self._hooks = Hooks(hooks, key_prefix=prefix)
-        self._fallback = (  # under the prefix of the cache, as its backend is
+        self._fallback = (
             None if fallback is None else Fallback(PrefixedBackend(fallback.backend, prefix), ttl=fallback.ttl)
         )
         self._compressor = compressor
@@ -618,7 +618,8 @@ class Cache:
                 filled = keys.tags(args, kwargs)
                 try:
                     return function(*args, **kwargs)
-                finally:  # a write that raised may have changed data all the same
+                finally:
+                    # a write that raised may have changed data all the same
                     self._invalidate_after_write(filled)
 
             return wrapper
@@ -651,7 +652,8 @@ class Cache:
             >>> cache = Cache(MemoryBackend())
             >>> cache.close()
         """
-        with contextlib.ExitStack() as closing:  # run in reverse: background, backend, fallback
+        # run in reverse: background, backend, fallback
+        with contextlib.ExitStack() as closing:
             if self._fallback is not None:
                 closing.callback(self._fallback.backend.close)
             closing.callback(self._backend.close)
@@ -723,7 +725,7 @@ class Cache:
         value_type: object,
     ) -> tuple[EntryFormat, CallReporter]:
         """How the results named name are stored and reported; value_type is of a result, or of an item of a batch."""
-        self._codec.validate(value_type)  # a type the codec gives back as another one is refused when decorated
+        self._codec.validate(value_type)
         entry_format = EntryFormat(
             policy, value_type, codec=self._codec, compressor=self._compressor, hooks=self._hooks
         )
@@ -735,5 +737,5 @@ class Cache:
         try:
             self._storage.invalidate_tags(tags)
         except BackendError as error:
-            for tag in tags:  # each with its prefix, as the backend keeps it
+            for tag in tags:
                 self._hooks.on_error(Failure(Operation.INVALIDATE, tag, error))

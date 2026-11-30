@@ -10,7 +10,7 @@ import math
 from typing import TYPE_CHECKING, Final
 
 import redis.asyncio  # noqa: WPS301 - it names redis and its asyncio package too
-import redis.exceptions  # noqa: WPS301 - as above
+import redis.exceptions  # noqa: WPS301
 from redis.connection import AbstractConnection
 
 from pashe.errors import BackendError, InvalidOptionsError, WrongTypeError
@@ -144,7 +144,7 @@ def _translated(error: redis.exceptions.RedisError) -> OverflowError | WrongType
     if isinstance(error, redis.exceptions.ResponseError) and "overflow" in msg:
         return OverflowError(msg)
     if isinstance(error, redis.exceptions.ResponseError) and ("not an integer" in msg or "WRONGTYPE" in msg):
-        return WrongTypeError(msg)  # an error a caller tells apart by its type
+        return WrongTypeError(msg)
     if is_outage(error):
         return BackendError(msg)
     return None

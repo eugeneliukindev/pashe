@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 _FINGERPRINT_BYTES: Final = 8
-_MAPPING_ARGUMENTS: Final = 2  # dict[K, R]
+_MAPPING_ARGUMENTS: Final = 2
 
 
 def return_type(function: Callable[..., object]) -> object:
@@ -67,7 +67,7 @@ def _describe(form: object, seen: frozenset[object]) -> str:  # noqa: PLR0911, W
         arguments = ",".join(_describe(argument, seen) for argument in get_args(form))
         return f"{_describe(origin, seen)}[{arguments}]"
     if not inspect.isclass(form):
-        return repr(form)  # a Literal value, a TypeVar
+        return repr(form)
 
     name = f"{form.__module__}.{form.__qualname__}"
     if form in seen:
@@ -78,7 +78,8 @@ def _describe(form: object, seen: frozenset[object]) -> str:  # noqa: PLR0911, W
     try:
         hints = get_type_hints(form)
     except NameError:
-        return name  # a name its annotations use cannot be resolved: the class is known by its name alone
+        # a name its annotations use cannot be resolved: the class is known by its name alone
+        return name
 
     inner = seen | {form}
     fields = ",".join(

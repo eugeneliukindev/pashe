@@ -12,7 +12,7 @@ try:
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "pydantic", name=error.name) from error
 
-import pydantic_core  # a dependency of pydantic
+import pydantic_core
 
 __all__ = ["PydanticCodec"]
 

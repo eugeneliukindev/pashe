@@ -93,5 +93,5 @@ class AsyncNoOpBus(AsyncInvalidationBus):
             Nothing: no message ever comes.
         """
         nothing: tuple[list[str] | None, ...] = ()
-        for keys in nothing:  # a generator that yields nothing
+        for keys in nothing:
             yield keys

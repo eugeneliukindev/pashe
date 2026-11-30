@@ -43,13 +43,14 @@ async def _reconnecting(
     retries = Retries(reconnect)
     while True:
         try:
-            async with contextlib.aclosing(session()) as changes:  # closed with this stream: its connection too
+            async with contextlib.aclosing(session()) as changes:
                 async for keys in changes:
                     yield keys
         except redis.asyncio.RedisError as error:
             if not is_outage(error):
-                raise  # not a lost connection: the follower reports it
-            yield None  # messages may have been lost meanwhile
+                raise
+            # messages may have been lost meanwhile
+            yield None
             await asyncio.sleep(retries.next_delay())
 
 
@@ -59,27 +60,28 @@ async def _classic_session(client: AsyncClient, channel: str) -> AsyncGenerator[
         client = await client.initialize()
     async with client.pubsub(ignore_subscribe_messages=True) as pubsub:
         await pubsub.subscribe(channel)
-        yield None  # a copy made before the subscription may be old
+        yield None
         while True:  # noqa: WPS457 - not listen: before redis-py 8.1 its reads fail after socket_timeout of quiet
             received = cast("PubSubMessage | None", await pubsub.get_message(timeout=POLL_SECONDS))
             if received is not None:
-                yield decode_message(received["data"])  # its own too: a copy goes, read again
+                yield decode_message(received["data"])
 
 
 async def _sharded_session(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
     if isinstance(client, redis.asyncio.RedisCluster):
-        client = await client.initialize()  # as in _classic_session
+        client = await client.initialize()
     # with the messages of subscribing: the sunsubscribe of a moved slot is one of them
     async with client.pubsub() as pubsub:
         await pubsub.ssubscribe(channel)
         cluster = isinstance(pubsub, redis.asyncio.cluster.ClusterPubSub)
         read = pubsub.get_sharded_message if cluster else pubsub.get_message
-        yield None  # a copy made before the subscription may be old
+        yield None
         while True:  # noqa: WPS457 - as in _classic_session; a moved slot ends the session
             received = cast("PubSubMessage | None", await read(timeout=POLL_SECONDS))
             if received is None:
                 continue
             if received["type"] == SHARD_UNSUBSCRIBED:
-                return  # the next session subscribes again, and every copy goes: messages of the move are lost
+                # the next session subscribes again, and every copy goes: messages of the move are lost
+                return
             if received["type"] == SHARD_MESSAGE:
                 yield decode_message(received["data"])

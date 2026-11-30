@@ -5,7 +5,7 @@ from typing import Final
 from pashe._internal.checks import parse_int
 from pashe.ratelimit import Limit
 
-LIMIT: Final = Limit.__value__  # what isinstance checks a Limit as
+LIMIT: Final = Limit.__value__
 
 
 def parse_cost(limit: Limit, cost: object) -> int:

@@ -65,7 +65,7 @@ class Lock(BaseLock):
 
         self._stop = threading.Event()
         self._extender: threading.Thread | None = None
-        self._bug: Exception | None = None  # what failed the extender, raised by __exit__ on the thread of the block
+        self._bug: Exception | None = None
 
     def __enter__(self) -> Self:
         """Take the lock, waiting while someone else holds it, and start extending it.
@@ -91,13 +91,14 @@ class Lock(BaseLock):
         self._lost = None
         self._bug = None
 
-        self._stop = threading.Event()  # the last block set the one before, and a lock may be entered again
+        self._stop = threading.Event()
         extender = threading.Thread(
             target=self._keep_extending, args=(self._lease,), name=f"pashe-lock-{self._key}", daemon=True
         )
         try:
             extender.start()
-        except BaseException:  # no thread, such as none left to start: the lock is not held without one
+        except BaseException:
+            # no thread, such as none left to start: the lock is not held without one
             self._release()
             raise
         self._extender = extender
@@ -126,7 +127,8 @@ class Lock(BaseLock):
         try:
             if extender is not None:
                 extender.join()
-        finally:  # an interrupt while it waits still releases the lock
+        finally:
+            # an interrupt while it waits still releases the lock
             self._release()
         if self._bug is not None:
             raise self._bug

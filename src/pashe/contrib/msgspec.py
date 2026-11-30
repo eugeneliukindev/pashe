@@ -59,7 +59,7 @@ class _MsgspecCodec(Codec):
         except (
             msgspec.DecodeError,
             UnicodeDecodeError,
-        ) as error:  # ValidationError is a DecodeError; a str of bad UTF-8 is not
+        ) as error:
             msg = f"cannot decode {self._name} as {type_!r}"
             raise CodecError(msg) from error
         return decoded

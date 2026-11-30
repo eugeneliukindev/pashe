@@ -13,7 +13,7 @@ from pashe.errors import BackendError
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-_CHUNK_BYTES: Final = 65536  # bytes a read asks the socket for at most
+_CHUNK_BYTES: Final = 65536
 _LINE_END: Final = b"\r\n"
 
 
@@ -37,7 +37,7 @@ class MemcachedConnections:
         self._port = port
         self._timeout = timeout
         self._idle: list[_Connection] = []
-        self._lock = threading.Lock()  # over _idle and _closed: each connection serves one thread at a time
+        self._lock = threading.Lock()
         self._closed = False
 
     def send(self, commands: Sequence[bytes]) -> list[Answer]:
@@ -52,16 +52,17 @@ class MemcachedConnections:
         answers: list[Answer] = []
         try:  # noqa: WPS229 - the call the except closes the connection of
             stream.send(b"".join(commands), deadline)
-            for _ in commands:  # one stream, read in order
+            for _ in commands:
                 answer, size = read_header(stream.read_line(deadline))
                 if size is not None:
-                    data = stream.read_exactly(size + 2, deadline)  # the value and its \r\n
+                    data = stream.read_exactly(size + 2, deadline)
                     answer = Answer(code=answer.code, flags=answer.flags, value=data[:-2])
                 answers.append(answer)
         except BaseException as error:
             # a connection left in the middle of an answer would read it as the answer of the next call
             stream.close()
-            if isinstance(error, OSError | EOFError):  # TimeoutError is an OSError
+            # TimeoutError is an OSError
+            if isinstance(error, OSError | EOFError):
                 msg = f"memcached: {error!r}"
                 raise BackendError(msg) from error
             raise
@@ -69,7 +70,8 @@ class MemcachedConnections:
             if not self._closed:
                 self._idle.append(stream)
                 return answers
-        stream.close()  # a call that ran on as the backend closed keeps nothing open
+        # a call that ran on as the backend closed keeps nothing open
+        stream.close()
         return answers
 
     def close(self) -> None:
@@ -112,7 +114,7 @@ class _Connection:
 
     def send(self, data: bytes, deadline: float) -> None:
         self._sock.settimeout(_left(deadline))
-        self._sock.sendall(data)  # the timeout bounds sendall as a whole
+        self._sock.sendall(data)
 
     def read_line(self, deadline: float) -> bytes:
         """A line with its line end; EOFError if the connection closes before its end."""

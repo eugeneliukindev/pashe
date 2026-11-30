@@ -56,7 +56,7 @@ def in_no_cache() -> bool:
     return _NO_CACHE.get()
 
 
-type Memo = dict[tuple[object, str], Answer]  # the answers of a memo block, by the storage and the key of each
+type Memo = dict[tuple[object, str], Answer]
 _MEMO: Final = contextvars.ContextVar[Memo | None]("pashe_memo", default=None)
 
 
@@ -98,7 +98,7 @@ class Call(NamedTuple):
     # one call of a cached function, as it goes from the read to the store
     key: str
     tags: tuple[str, ...]
-    changes_at_start: int  # the sets and deletes by hand of its function cache when it started
+    changes_at_start: int
     stopwatch: Stopwatch
 
     def restarted(self) -> Self:
@@ -108,11 +108,11 @@ class Call(NamedTuple):
 
 @final
 class Answer(NamedTuple):
-    result: object  # decoded as the return type
+    result: object
     status: CacheStatus
     load_seconds: float = 0
-    stale_at: float | None = None  # when the result stops being fresh; None if it was not kept
-    stored_load_seconds: float = 0  # how long the load of a stored result took
+    stale_at: float | None = None
+    stored_load_seconds: float = 0
 
     @classmethod
     def of(
@@ -137,7 +137,7 @@ class CallReporter:
         hooks: Hook,
         clock: Callable[[], float],
     ) -> None:
-        self._name = name  # qualified, of a function
+        self._name = name
         self._stale = stale
         self._hooks = hooks
         self._clock = clock

@@ -20,7 +20,7 @@ class Hooks(Hook):
         ``key_prefix``: of a cache, put in front of the keys of outcomes and failures, so the hooks see
         them as the backend keeps them.
         """
-        validate_type("hooks", hooks, list | tuple)  # pyrefly: ignore[implicit-any-type-argument] - isinstance takes it bare
+        validate_type("hooks", hooks, list | tuple)
         validate_item_types("hooks", hooks, Hook)
 
         self._hooks = tuple(hooks)

@@ -47,22 +47,23 @@ def _reconnecting(  # noqa: WPS325 - None drops every copy: a message of its own
     retries = Retries(reconnect)
     while True:
         try:
-            with contextlib.closing(session()) as changes:  # closed with this stream: its connection too
+            with contextlib.closing(session()) as changes:
                 yield from changes
         except RedisError as error:
             if not is_outage(error):
-                raise  # not a lost connection: the follower reports it
-            yield None  # messages may have been lost meanwhile
+                raise
+            # messages may have been lost meanwhile
+            yield None
             yield from _wait(retries.next_delay())
 
 
 def _classic_session(client: Client, channel: str) -> Generator[list[str] | None]:
     with client.pubsub(ignore_subscribe_messages=True) as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
         pubsub.subscribe(channel)
-        yield None  # a copy made before the subscription may be old
+        yield None
         while True:  # noqa: WPS457 - a stream of changes never ends; closing it ends the session
             received = cast("PubSubMessage | None", pubsub.get_message(timeout=POLL_SECONDS))
-            yield [] if received is None else decode_message(received["data"])  # its own too: a copy goes
+            yield [] if received is None else decode_message(received["data"])
 
 
 def _sharded_session(client: Client, channel: str) -> Generator[list[str] | None]:
@@ -70,13 +71,14 @@ def _sharded_session(client: Client, channel: str) -> Generator[list[str] | None
     with client.pubsub() as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
         pubsub.ssubscribe(channel)
         read = pubsub.get_sharded_message if isinstance(pubsub, ClusterPubSub) else pubsub.get_message
-        yield None  # a copy made before the subscription may be old
+        yield None
         while True:  # noqa: WPS457 - as in _classic_session; a moved slot ends the session
             received = cast("PubSubMessage | None", read(timeout=POLL_SECONDS))
             if received is None:
-                yield []  # quiet: the reader may stop
+                yield []
             elif received["type"] == SHARD_UNSUBSCRIBED:
-                return  # the next session subscribes again, and every copy goes: messages of the move are lost
+                # the next session subscribes again, and every copy goes: messages of the move are lost
+                return
             elif received["type"] == SHARD_MESSAGE:
                 yield decode_message(received["data"])
 

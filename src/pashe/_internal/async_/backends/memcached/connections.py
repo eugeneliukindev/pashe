@@ -47,8 +47,8 @@ class AsyncMemcachedConnections:
             async with asyncio.timeout(self._timeout):
                 writer.write(b"".join(commands))
                 await writer.drain()
-                for _ in commands:  # one stream, read in order
-                    answer, size = read_header(await reader.readline())  # noqa: WPS476 - as above
+                for _ in commands:
+                    answer, size = read_header(await reader.readline())  # noqa: WPS476
                     if size is not None:
                         data = await reader.readexactly(size + 2)  # noqa: WPS476 - the value and its \r\n
                         answer = Answer(code=answer.code, flags=answer.flags, value=data[:-2])
@@ -56,11 +56,13 @@ class AsyncMemcachedConnections:
         except BaseException as error:
             # a connection left in the middle of an answer would read it as the answer of the next call
             writer.close()
-            if isinstance(error, OSError | EOFError):  # TimeoutError is an OSError
+            # TimeoutError is an OSError
+            if isinstance(error, OSError | EOFError):
                 msg = f"memcached: {error!r}"
                 raise BackendError(msg) from error
             raise
-        if self._closed:  # a call that ran on as the backend closed keeps nothing open
+        # a call that ran on as the backend closed keeps nothing open
+        if self._closed:
             await _close(writer)
         else:
             self._idle.append((reader, writer))
@@ -93,5 +95,5 @@ class AsyncMemcachedConnections:
 
 async def _close(writer: asyncio.StreamWriter) -> None:
     writer.close()
-    with contextlib.suppress(OSError):  # a connection that broke meanwhile is closed all the same
+    with contextlib.suppress(OSError):
         await writer.wait_closed()

@@ -49,9 +49,7 @@ _FILE_FAILURES: Final = frozenset(
 _PRIMARY_CODE: Final = 0xFF  # an extended result code keeps its primary one in the low byte
 _MAX_KEYS_PER_QUERY: Final = 900  # under 999, the fewest variables a statement of an old SQLite takes
 
-_GET_MANY: Final = (  # {} takes a placeholder per key
-    "SELECT key, value FROM pashe_entries WHERE key IN ({}) AND (expires_at IS NULL OR expires_at > ?)"
-)
+_GET_MANY: Final = "SELECT key, value FROM pashe_entries WHERE key IN ({}) AND (expires_at IS NULL OR expires_at > ?)"
 _GET_WITH_EXPIRY: Final = (
     "SELECT value, expires_at FROM pashe_entries WHERE key = ? AND (expires_at IS NULL OR expires_at > ?)"
 )
@@ -59,7 +57,7 @@ _SET: Final = (
     "INSERT INTO pashe_entries VALUES (?, ?, ?)"
     " ON CONFLICT (key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at"
 )
-_SET_IF_ABSENT: Final = (  # the update runs only over an expired entry or the same value
+_SET_IF_ABSENT: Final = (
     "INSERT INTO pashe_entries VALUES (?, ?, ?)"
     " ON CONFLICT (key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at"
     " WHERE pashe_entries.value = excluded.value"
@@ -70,7 +68,7 @@ _DELETE: Final = "DELETE FROM pashe_entries WHERE key = ? AND (expires_at IS NUL
 _DELETE_IF_EQUALS: Final = (
     "DELETE FROM pashe_entries WHERE key = ? AND (expires_at IS NULL OR expires_at > ?) AND value = ?"
 )
-_DELETE_STARTING_WITH: Final = (  # an empty sparing spares nothing: every key starts with ""
+_DELETE_STARTING_WITH: Final = (
     "DELETE FROM pashe_entries WHERE substr(key, 1, ?) = ? AND (? = '' OR substr(key, 1, ?) != ?)"
     " AND (expires_at IS NULL OR expires_at > ?)"
 )
@@ -120,7 +118,7 @@ class SQLiteBackend(ScanningBackend):
             InvalidOptionsError: busy_timeout is negative.
             BackendError: the file cannot be opened or written.
         """
-        validate_type("path", path, str | os.PathLike)  # pyrefly: ignore[implicit-any-type-argument] - isinstance takes it bare
+        validate_type("path", path, str | os.PathLike)
         seconds = parse_seconds("busy_timeout", busy_timeout, "how long a call waits for the write of another process")
         validate_type("clock", clock, FUNCTION)
 
@@ -128,7 +126,7 @@ class SQLiteBackend(ScanningBackend):
         # ":memory:" and "" open a database of this connection alone, which no other process sees
         self._shared_by_processes = os.fspath(path) not in {":memory:", ""}
 
-        self._lock = threading.Lock()  # one connection for every thread: a transaction at a time
+        self._lock = threading.Lock()
         with _translated_errors():
             self._connection = sqlite3.connect(path, timeout=seconds, isolation_level=None, check_same_thread=False)
             try:
@@ -249,7 +247,7 @@ class SQLiteBackend(ScanningBackend):
     def _transaction(self) -> Generator[None]:
         """IMMEDIATE takes the write lock at once: a read and the write after it see no other writer between."""
         self._connection.execute("BEGIN IMMEDIATE")
-        with self._connection:  # commits, or rolls back when the block or the commit fails
+        with self._connection:
             yield
 
 

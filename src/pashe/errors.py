@@ -112,7 +112,8 @@ class CircuitOpenError(BackendError):
         Args:
             failures: the failures in a row that opened it.
         """
-        super().__init__(failures)  # the arguments, not the message: pickle calls it again with them
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(failures)
 
         self.failures = failures
 
@@ -156,7 +157,8 @@ class NotFoundError(PasheError, LookupError):
         Args:
             key: the key of the call, with the prefix of the cache, as the backend keeps it.
         """
-        super().__init__(key)  # the arguments, not the message: pickle calls it again with them
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(key)
 
         self.key = key
 
@@ -223,7 +225,8 @@ class ValueTooLargeError(PasheError):
             size_bytes: the bytes the key and the value take together; None when the backend does not tell.
             max_bytes: the most bytes the backend keeps; None when the backend does not tell.
         """
-        super().__init__(size_bytes, max_bytes)  # the arguments, not the message: pickle calls it again with them
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(size_bytes, max_bytes)
 
         self.size_bytes = size_bytes
         self.max_bytes = max_bytes
@@ -266,7 +269,8 @@ class LockTimeoutError(PasheError, TimeoutError):
             key: the name of the lock.
             timeout_seconds: the seconds the wait took.
         """
-        super().__init__(key, timeout_seconds)  # the arguments, not the message: pickle calls it again with them
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(key, timeout_seconds)
 
         self.key = key
         self.timeout_seconds = timeout_seconds
@@ -311,7 +315,7 @@ class LoadTimeoutError(PasheError, TimeoutError):
             key: the key of the call.
             timeout_seconds: the seconds the call could wait for its load.
         """
-        super().__init__(key, timeout_seconds)  # the arguments, as in LockTimeoutError
+        super().__init__(key, timeout_seconds)
 
         self.key = key
         self.timeout_seconds = timeout_seconds
@@ -324,8 +328,8 @@ class LoadTimeoutError(PasheError, TimeoutError):
 class LockLoss(enum.StrEnum):
     """Why a held lock was lost."""
 
-    EXPIRED = "expired"  # the backend no longer had it
-    NOT_EXTENDED = "not_extended"  # the backend failed to extend it; its error is the __cause__
+    EXPIRED = "expired"
+    NOT_EXTENDED = "not_extended"
 
 
 class LockLostError(PasheError):
@@ -352,7 +356,8 @@ class LockLostError(PasheError):
             key: the name of the lock.
             reason: why it was lost.
         """
-        super().__init__(key, reason)  # the arguments, not the message: pickle calls it again with them
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(key, reason)
 
         self.key = key
         self.reason = reason
@@ -398,7 +403,8 @@ class RateLimitedError(PasheError):
             retry_after_seconds: seconds until a call would pass again if no other calls come, for a
                 ``Retry-After`` header.
         """
-        super().__init__(retry_after_seconds)  # the arguments, not the message: pickle calls it again with them
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(retry_after_seconds)
 
         self.retry_after_seconds = retry_after_seconds
 
@@ -473,7 +479,8 @@ class MissingExtraError(PasheError, ModuleNotFoundError):
             extra: the extra of pashe the module needs.
             name: the dependency that failed to import, as ModuleNotFoundError has it.
         """
-        super().__init__(module, extra, name=name)  # the arguments, not the message: pickle calls it again with them
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(module, extra, name=name)
 
         self.module = module
         self.extra = extra

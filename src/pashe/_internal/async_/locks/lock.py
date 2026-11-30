@@ -65,7 +65,7 @@ class AsyncLock(BaseLock):
 
         self._task: asyncio.Task[object] | None = None
         self._extender: asyncio.Task[None] | None = None
-        self._cancelled = False  # the extender cancelled the block
+        self._cancelled = False
         self._exiting = False
 
     async def __aenter__(self) -> Self:
@@ -89,7 +89,7 @@ class AsyncLock(BaseLock):
             if self._lease is None:
                 raise LockTimeoutError(self._key, self._timeout)
 
-        self._lost = None  # what the last block left, as a lock may be entered again
+        self._lost = None
         self._cancelled = False
         self._exiting = False
 
@@ -115,21 +115,24 @@ class AsyncLock(BaseLock):
                 but the cancellation of the lost lock.
             Exception: the extender failed with a bug, whatever the block raised.
         """
-        self._exiting = True  # from now on the extender must not cancel this task
+        self._exiting = True
         extender = self._extender
         self._extender = None
         try:
             if extender is not None:
                 extender.cancel()
-                await asyncio.wait({extender})  # unlike await, never raises the extender's cancel
-        finally:  # a task cancelled here, or in the block, still releases the lock
+                # unlike await, never raises the extender's cancel
+                await asyncio.wait({extender})
+        finally:
+            # a task cancelled here, or in the block, still releases the lock
             await asyncio.shield(self._release())
         others_cancelled = self._cancelled and self._task is not None and self._task.uncancel() > 0
         bug = None if extender is None or extender.cancelled() else extender.exception()
         if bug is not None:
             raise bug
         if self._lost is None or others_cancelled:
-            return  # when someone else cancelled the task too, their cancellation goes on
+            # when someone else cancelled the task too, their cancellation goes on
+            return
         if exc is None or isinstance(exc, asyncio.CancelledError):
             raise self._lost
 
@@ -150,7 +153,8 @@ class AsyncLock(BaseLock):
                 self._lose(lost)
                 return
             except Exception:
-                self._stop_block()  # no longer extended, the lock expires under the block; __aexit__ raises it
+                # no longer extended, the lock expires under the block; __aexit__ raises it
+                self._stop_block()
                 raise
             if not extended:
                 self._lose(LockLostError(self._key, LockLoss.EXPIRED))
@@ -163,4 +167,5 @@ class AsyncLock(BaseLock):
     def _stop_block(self) -> None:
         if self._task is not None and not self._exiting:
             self._cancelled = True
-            self._task.cancel()  # someone else may hold the lock now
+            # someone else may hold the lock now
+            self._task.cancel()

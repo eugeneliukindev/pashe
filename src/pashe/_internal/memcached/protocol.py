@@ -19,7 +19,7 @@ _MAX_KEY_BYTES: Final = 186  # base64 of 187 bytes is 252, past the 250 memcache
 _DIGEST_MARK: Final = b"\x00"
 _DIGEST_BYTES: Final = 32
 _MAX_RELATIVE_TTL_SECONDS: Final = 2_592_000  # 30 days: memcached reads a longer TTL as a Unix time
-_NO_EXPIRY: Final = b"-1"  # what the t flag returns for an item with no TTL
+_NO_EXPIRY: Final = b"-1"
 # The clock of memcached ticks once a second, so an item of T1 may expire the moment after it is
 # stored: a TTL goes one second longer, and the t flag reads one second shorter
 _TICK_SECONDS: Final = 1
@@ -81,7 +81,8 @@ def read_header(line: bytes) -> tuple[Answer, int | None]:  # noqa: WPS238 - an 
 
     code, *tokens = line[:-2].split(b" ")
     text = line[:-2].decode(errors="replace")
-    if code == b"SERVER_ERROR" and b"too large" in line:  # over the item size memcached runs with, -I
+    # over the item size memcached runs with, -I
+    if code == b"SERVER_ERROR" and b"too large" in line:
         raise ValueTooLargeError(None, None)
     if code == b"SERVER_ERROR":
         msg = f"memcached: {text}"

@@ -37,13 +37,15 @@ class OrjsonCodec(Codec):
     def encode(self, value: object, /) -> bytes:
         try:
             return orjson.dumps(value)
-        except TypeError as error:  # orjson.JSONEncodeError is a TypeError
+        except TypeError as error:
+            # orjson.JSONEncodeError is a TypeError
             msg = f"cannot encode {type(value).__name__} as JSON"
             raise CodecError(msg) from error
 
     @override
     def validate(self, type_: object, /) -> None:
-        validate_json_type("OrjsonCodec", type_)  # it writes a dataclass, and reads it back as a dict
+        # it writes a dataclass, and reads it back as a dict
+        validate_json_type("OrjsonCodec", type_)
 
     @override
     def decode[T](self, data: bytes, type_: type[T], /) -> T:

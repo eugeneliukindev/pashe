@@ -107,10 +107,11 @@ class AsyncNearCacheBackend(AsyncBackend):
         self._hooks = Hooks(hooks)
 
         self._drops = _DropVersions()
-        self._follow_lock = threading.Lock()  # one follower, also when threads read at once
+        self._follow_lock = threading.Lock()
         self._follower: AsyncFollower[list[str] | None] | None = None
-        self._closed = False  # a read after aclose starts no follower that nothing would stop
-        self._publish_failed = False  # a drop did not reach the other near caches
+        # a read after aclose starts no follower that nothing would stop
+        self._closed = False
+        self._publish_failed = False
 
     @property
     @override
@@ -126,7 +127,8 @@ class AsyncNearCacheBackend(AsyncBackend):
         if copy is not None:
             return copy
 
-        version = self._drops.version(key)  # before the read: a drop that comes meanwhile changes it
+        # before the read: a drop that comes meanwhile changes it
+        version = self._drops.version(key)
         value = await self._shared.get(key)
         await self._keep_copy(key, value, version)
         return value
@@ -140,7 +142,7 @@ class AsyncNearCacheBackend(AsyncBackend):
             return found
 
         missing = [keys[index] for index in indexes]
-        versions = [self._drops.version(key) for key in missing]  # before the read, as in get
+        versions = [self._drops.version(key) for key in missing]
         values = await self._shared.get_many(missing)
         for index, key, version, value in zip(indexes, missing, versions, values, strict=True):
             found[index] = value
@@ -233,7 +235,7 @@ class AsyncNearCacheBackend(AsyncBackend):
             self._closed = True
             follower = self._follower
             self._follower = None
-        async with contextlib.AsyncExitStack() as closing:  # run in reverse: the bus, local, shared
+        async with contextlib.AsyncExitStack() as closing:
             closing.push_async_callback(self._shared.aclose)
             closing.push_async_callback(self._local.aclose)
             if follower is not None:
@@ -268,11 +270,13 @@ class AsyncNearCacheBackend(AsyncBackend):
             await self._local.set(key, value, ttl=self._local_ttl)
         except ValueTooLargeError:
             return
-        if self._drops.version(key) != version:  # a drop of another thread came during the copy and may have missed it
+        # a drop of another thread came during the copy and may have missed it
+        if self._drops.version(key) != version:
             await self._local.delete(key)
 
     async def _write_and_drop(self, key: str, write: Callable[[], Awaitable[bool]]) -> bool:
-        changed = True  # a write that failed may have changed key
+        # a write that failed may have changed key
+        changed = True
         try:
             changed = await write()
         finally:
@@ -287,23 +291,26 @@ class AsyncNearCacheBackend(AsyncBackend):
         if not publish:
             return
         try:
-            if self._publish_failed:  # a drop that did not reach them: they drop every copy, as after a reconnect
+            # a drop that did not reach them: they drop every copy, as after a reconnect
+            if self._publish_failed:
                 await self._bus.publish(None)
                 self._publish_failed = False
             await self._bus.publish(keys)
         except BackendError as error:
-            self._publish_failed = True  # until a publish goes through, the others keep their copies up to local_ttl
+            # until a publish goes through, the others keep their copies up to local_ttl
+            self._publish_failed = True
             self._hooks.on_error(Failure(Operation.PUBLISH, keys[0] if len(keys) == 1 else "", error))
 
     async def _on_bus_failure(self, error: Exception) -> None:
         """A failure of the bus, or of dropping what it told: every copy goes, as one may be stale."""
-        self._hooks.on_error(Failure(Operation.LISTEN, "", error))  # first: told even when clear fails
+        # first: told even when clear fails
+        self._hooks.on_error(Failure(Operation.LISTEN, "", error))
         await self._drop_every_copy()
 
     async def _on_invalidation(self, keys: list[str] | None) -> None:
         if keys is None:
             await self._drop_every_copy()
-        elif keys:  # an empty list is a heartbeat of the sync side: nothing changed
+        elif keys:
             self._drops.drop(keys)
             await self._local.delete_many(keys)
 

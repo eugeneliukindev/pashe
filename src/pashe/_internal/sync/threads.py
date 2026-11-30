@@ -40,7 +40,7 @@ class SharedLoads:
                 load = _SharedLoad()
                 self._loads[key] = load
         if not leading:
-            return load.wait()  # what run returned; raises what it raised
+            return load.wait()
         try:
             load.result = run()
         except BaseException as error:
@@ -134,9 +134,9 @@ class Follower[T]:
         self._open_stream = open_stream
         self._on_item = on_item
         self._on_failure = on_failure
-        self._stopped = threading.Event()  # also wakes the wait before a restart
+        self._stopped = threading.Event()
         self._thread: threading.Thread | None = None
-        self._failure: Exception | None = None  # what failed on_failure itself, raised by stop
+        self._failure: Exception | None = None
 
     def start(self) -> None:
         """Start following; it runs in a daemon thread, over a stream opened here.
@@ -170,12 +170,12 @@ class Follower[T]:
 
     def _follow(self, stream: Generator[T] | None) -> None:
         """None: open the stream again first."""
-        restarts = Retries(Backoff())  # a stream that keeps failing, such as of a bug, opens ever less often
+        restarts = Retries(Backoff())
         while not self._stopped.is_set():
             try:  # noqa: WPS229 - opening a stream fails as reading it does: both open it again
                 if stream is None:
                     stream = self._open_stream()
-                with contextlib.closing(stream) as opened:  # closed however reading ends
+                with contextlib.closing(stream) as opened:
                     for item in opened:
                         if self._stopped.is_set():
                             return
@@ -223,16 +223,16 @@ class _SharedLoad[T]:
     # the load of a leader its waiters take: lighter than a Future, which makes a Condition per load
     __slots__ = ("done", "error", "result")
 
-    result: T  # set by the leader before it releases done, unless it raised
+    result: T
 
     def __init__(self) -> None:
         self.done = threading.Lock()
-        self.done.acquire()  # held until the leader finished
+        self.done.acquire()
         self.error: BaseException | None = None
 
     def wait(self) -> T:
-        self.done.acquire()  # once the leader released it
-        self.done.release()  # for the other waiters
+        self.done.acquire()
+        self.done.release()
         if self.error is not None:
             raise self.error
         return self.result

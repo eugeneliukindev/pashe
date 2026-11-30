@@ -25,7 +25,7 @@ _TTL_MEANING: Final = "how long a result is fresh"
 class Policy:
     # How one cached function behaves, from its options checked once, here: its function cache asks
     # it and trusts it. Only decisions: encoding is EntryFormat's, telling the hooks the caller's.
-    ttl: Callable[[Any], Duration]  # of the result: a fixed ttl is a function that returns it
+    ttl: Callable[[Any], Duration]
     stale: Stale
     stampede: Stampede
     load: Load
@@ -63,11 +63,12 @@ class Policy:
             negative=negative,
             clock=clock,
         )
-        if ttl == 0 and policy.stale_seconds == 0:  # a function as ttl is never 0
+        if ttl == 0 and policy.stale_seconds == 0:
             msg = "ttl is 0 and no Stale window is set, so no result would ever be stored: set either"
             raise InvalidOptionsError(msg)
 
-        shortest = 0 if callable(ttl) else ttl * (1 - stampede.jitter)  # as jitter may spread it
+        # as jitter may spread it
+        shortest = 0 if callable(ttl) else ttl * (1 - stampede.jitter)
         window = stampede.revalidate_early
         if not isinstance(window, XFetch) and 0 < shortest <= window:
             msg = (
@@ -129,7 +130,7 @@ class Policy:
         return seconds * (1 + random.uniform(-jitter, jitter))  # noqa: S311 - jitter, not a secret
 
     def is_negative(self, error: Exception) -> bool:
-        return isinstance(error, self.negative.on)  # an empty tuple of Negative() matches no error
+        return isinstance(error, self.negative.on)
 
     def should_store_loaded(self, result: object, load_seconds: float) -> bool:
         """A loaded result: only if its load took Store.slower_than at least."""

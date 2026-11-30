@@ -37,14 +37,14 @@ __all__ = ["after_commit"]
 type _Callback = Callable[[], object]
 
 _logger: Final = logging.getLogger("pashe")
-_PENDING: Final = "pashe.after_commit"  # the key of session.info the callbacks of a session wait under
+_PENDING: Final = "pashe.after_commit"
 
 
 def after_commit[*Ts](
     session: Session | AsyncSession,
     callback: Callable[[*Ts], object],  # noqa: WPS356 - *Ts unpacks the types of args
     /,
-    *args: *Ts,  # noqa: WPS356 - as above
+    *args: *Ts,  # noqa: WPS356
 ) -> None:
     """Run callback(*args) after the commit of the transaction session runs in now.
 
@@ -120,15 +120,17 @@ class _Pending:
         callbacks = self._callbacks.pop(transaction, [])
         committed = transaction in self._committed
         self._committed.discard(transaction)
-        if not committed:  # rolled back, or closed with nothing to run
+        if not committed:
             return
-        if transaction.parent is not None:  # a savepoint released: its parent may still roll back
+        # a savepoint released: its parent may still roll back
+        if transaction.parent is not None:
             self._callbacks.setdefault(transaction.parent, []).extend(callbacks)
             return
         for callback in callbacks:
             try:
                 result = callback()
                 if inspect.isawaitable(result):
-                    await_only(result)  # within the greenlet of AsyncSession.commit
+                    # within the greenlet of AsyncSession.commit
+                    await_only(result)
             except BackendError:
                 _logger.exception("pashe: a callback failed after a commit: what it would change stays as it was")
