@@ -25,8 +25,8 @@ def encode_message(keys: Sequence[str] | None) -> str:
 def decode_message(data: object) -> list[str] | None:
     """The keys of a message.
 
-    None for every key, and for a message pashe cannot read, which drops every copy. A
-    message of an older pashe also names its sender: it is not read.
+    None for every key, for a reply to subscribing, whose data is a number, and for a message
+    pashe cannot read: each drops every copy. A message of an older pashe also names its sender: it is not read.
     """
     try:
         decoded: object = json.loads(data)  # type: ignore[arg-type]  # a message of another type raises TypeError

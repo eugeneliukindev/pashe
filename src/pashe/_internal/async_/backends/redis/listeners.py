@@ -15,7 +15,7 @@ import redis.asyncio.cluster  # noqa: WPS301 - it names redis, its asyncio packa
 from pashe._internal.backoff import Retries
 from pashe._internal.redis.clients import is_outage
 from pashe._internal.redis.messages import decode_message
-from pashe._internal.redis.pubsub import POLL_SECONDS, SHARD_MESSAGE, SHARD_UNSUBSCRIBED
+from pashe._internal.redis.pubsub import POLL_SECONDS, SHARD_UNSUBSCRIBED
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable
@@ -58,9 +58,9 @@ async def _classic_session(client: AsyncClient, channel: str) -> AsyncGenerator[
     if isinstance(client, redis.asyncio.RedisCluster):
         # the same client back: a cluster not used yet knows no slots, so subscribe would fail
         client = await client.initialize()
-    async with client.pubsub(ignore_subscribe_messages=True) as pubsub:
+    async with client.pubsub() as pubsub:
+        # Redis counts the subscriber once it replies: the reply is the first None, and one of every reconnect
         await pubsub.subscribe(channel)
-        yield None
         while True:  # noqa: WPS457 - not listen: before redis-py 8.1 its reads fail after socket_timeout of quiet
             received = cast("PubSubMessage | None", await pubsub.get_message(timeout=POLL_SECONDS))
             if received is not None:
@@ -75,7 +75,6 @@ async def _sharded_session(client: AsyncClient, channel: str) -> AsyncGenerator[
         await pubsub.ssubscribe(channel)
         cluster = isinstance(pubsub, redis.asyncio.cluster.ClusterPubSub)
         read = pubsub.get_sharded_message if cluster else pubsub.get_message
-        yield None
         while True:  # noqa: WPS457 - as in _classic_session; a moved slot ends the session
             received = cast("PubSubMessage | None", await read(timeout=POLL_SECONDS))
             if received is None:
@@ -83,5 +82,4 @@ async def _sharded_session(client: AsyncClient, channel: str) -> AsyncGenerator[
             if received["type"] == SHARD_UNSUBSCRIBED:
                 # the next session subscribes again, and every copy goes: messages of the move are lost
                 return
-            if received["type"] == SHARD_MESSAGE:
-                yield decode_message(received["data"])
+            yield decode_message(received["data"])

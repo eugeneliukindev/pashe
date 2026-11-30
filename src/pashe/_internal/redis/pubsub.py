@@ -4,7 +4,6 @@ import enum
 from typing import Final, final
 
 POLL_SECONDS: Final = 1.0
-SHARD_MESSAGE: Final = "smessage"
 SHARD_UNSUBSCRIBED: Final = "sunsubscribe"  # Redis moved the slot of a shard channel, and dropped its subscribers
 
 

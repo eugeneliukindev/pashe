@@ -19,7 +19,7 @@ from redis.cluster import ClusterPubSub
 from pashe._internal.backoff import Retries
 from pashe._internal.redis.clients import is_outage
 from pashe._internal.redis.messages import decode_message
-from pashe._internal.redis.pubsub import POLL_SECONDS, SHARD_MESSAGE, SHARD_UNSUBSCRIBED
+from pashe._internal.redis.pubsub import POLL_SECONDS, SHARD_UNSUBSCRIBED
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -58,9 +58,9 @@ def _reconnecting(  # noqa: WPS325 - None drops every copy: a message of its own
 
 
 def _classic_session(client: Client, channel: str) -> Generator[list[str] | None]:
-    with client.pubsub(ignore_subscribe_messages=True) as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
+    with client.pubsub() as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
+        # Redis counts the subscriber once it replies: the reply is the first None, and one of every reconnect
         pubsub.subscribe(channel)
-        yield None
         while True:  # noqa: WPS457 - a stream of changes never ends; closing it ends the session
             received = cast("PubSubMessage | None", pubsub.get_message(timeout=POLL_SECONDS))
             yield [] if received is None else decode_message(received["data"])
@@ -71,7 +71,6 @@ def _sharded_session(client: Client, channel: str) -> Generator[list[str] | None
     with client.pubsub() as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
         pubsub.ssubscribe(channel)
         read = pubsub.get_sharded_message if isinstance(pubsub, ClusterPubSub) else pubsub.get_message
-        yield None
         while True:  # noqa: WPS457 - as in _classic_session; a moved slot ends the session
             received = cast("PubSubMessage | None", read(timeout=POLL_SECONDS))
             if received is None:
@@ -79,7 +78,7 @@ def _sharded_session(client: Client, channel: str) -> Generator[list[str] | None
             elif received["type"] == SHARD_UNSUBSCRIBED:
                 # the next session subscribes again, and every copy goes: messages of the move are lost
                 return
-            elif received["type"] == SHARD_MESSAGE:
+            else:
                 yield decode_message(received["data"])
 
 

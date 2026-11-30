@@ -415,6 +415,15 @@ def test_a_sharded_listener_drops_every_copy_and_subscribes_again_once_its_slot_
     changes.close()
 
 
+def test_a_listener_is_subscribed_once_redis_says_so_and_again_after_redis_py_reconnected() -> None:
+    changes = classic_changes(_ConfirmsLate(), "c", Backoff())  # type: ignore[arg-type]
+
+    heard = [next(changes) for _ in range(4)]
+
+    assert heard == [[], None, ["k"], None]
+    changes.close()
+
+
 def test_a_pub_sub_listener_reconnects_after_a_lost_connection() -> None:
     changes = classic_changes(_Refuses(redis.ConnectionError("lost")), "c", Backoff())  # type: ignore[arg-type]
 
@@ -571,13 +580,37 @@ class _Refuses:
         raise self.error
 
 
+class _ConfirmsLate:
+    """A client of one Redis that confirms a subscription after a poll, and once more: redis-py subscribed again."""
+
+    def __init__(self) -> None:
+        self.replies: list[dict[str, object] | None] = [
+            None,
+            {"type": "subscribe", "data": 1},
+            {"type": "message", "data": '{"keys": ["k"]}'},
+            {"type": "subscribe", "data": 1},
+        ]
+
+    @contextlib.contextmanager
+    def pubsub(self) -> Generator[_ConfirmsLate]:
+        yield self
+
+    def subscribe(self, _channel: str) -> None:
+        """Send alone, as redis-py does: the reply is a message."""
+
+    def get_message(self, *, timeout: float) -> dict[str, object] | None:  # noqa: ARG002 - as redis-py takes it
+        return self.replies.pop(0)
+
+
 class _MovesTheSlot:
     """A client of one Redis whose shard channel moves once: Redis drops the subscriber with a sunsubscribe."""
 
     def __init__(self) -> None:
         self.subscribed = 0
         self.replies: list[dict[str, object]] = [
+            {"type": "ssubscribe", "data": 1},
             {"type": "sunsubscribe", "data": 0},
+            {"type": "ssubscribe", "data": 1},
             {"type": "smessage", "data": '{"keys": ["k"]}'},
         ]
 
