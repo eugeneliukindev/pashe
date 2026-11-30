@@ -8,7 +8,7 @@ from pashe._internal.cache.entry import OnError
 from pashe.hooks import CacheStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Mapping, Sequence
 
     from pashe._internal.async_.cache.cached_results import AsyncCachedResults
     from pashe._internal.async_.cache.changes import AsyncChanges
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 @final
 class AsyncManualResults[R]:
     # The results of one cached function by hand: read with no load, written, deleted and declared old.
-    __slots__ = ("_cached_results", "_changes", "_clock", "_format", "_reporter", "_storage")
+    __slots__ = ("_cached_results", "_changes", "_format", "_reporter", "_storage")
 
     def __init__(
         self,
@@ -32,14 +32,12 @@ class AsyncManualResults[R]:
         storage: AsyncStorage,
         changes: AsyncChanges,
         reporter: CallReporter,
-        clock: Callable[[], float],
     ) -> None:
         self._format = entry_format
         self._cached_results = cached_results
         self._storage = storage
         self._changes = changes
         self._reporter = reporter
-        self._clock = clock
 
     async def get(self, entry_key: EntryKey) -> R | None:
         """The fresh result alone, loading nothing; a failing backend raises unless the fallback answers."""
@@ -77,7 +75,7 @@ class AsyncManualResults[R]:
         ``ttl``: seconds in place of the ttl of the policy.
         """
         self._changes.start_write([entry_key.key])
-        new = self._format.encode(result, key=entry_key.key, ttl=ttl, now=self._clock())
+        new = self._format.encode(result, key=entry_key.key, ttl=ttl)
         if new is None:
             await self._storage.delete(entry_key.key)
         else:
@@ -86,9 +84,8 @@ class AsyncManualResults[R]:
     async def set_many(self, by_entry_key: Mapping[EntryKey, R], *, ttl: float | None = None) -> None:
         """As set for each, in one write of the backend."""
         self._changes.start_write(entry_key.key for entry_key in by_entry_key)
-        now = self._clock()
         encoded = {
-            entry_key: self._format.encode(result, key=entry_key.key, ttl=ttl, now=now)
+            entry_key: self._format.encode(result, key=entry_key.key, ttl=ttl)
             for entry_key, result in by_entry_key.items()
         }
         new = {entry_key: entry for entry_key, entry in encoded.items() if entry is not None}
@@ -106,16 +103,14 @@ class AsyncManualResults[R]:
         ttl: float | None = None,
     ) -> bool:
         """Store result unless a call would answer from key now; whether it stored. ``ttl`` as in set."""
-        now = self._clock()
-        new = self._format.encode(result, key=entry_key.key, ttl=ttl, now=now)
+        new = self._format.encode(result, key=entry_key.key, ttl=ttl)
         if new is None:
             return False
         self._changes.start_write([entry_key.key])
         return await self._storage.add(
             entry_key,
             new,
-            now=now,
-            is_live=lambda stored: self._format.decode(stored, None, now=now).answer is not None,
+            is_live=lambda stored: self._format.decode(stored, None).answer is not None,
         )
 
     async def touch(self, entry_key: EntryKey, *, ttl: float | None = None) -> bool:

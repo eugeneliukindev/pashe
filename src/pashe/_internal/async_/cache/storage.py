@@ -43,29 +43,17 @@ class AsyncStorage:
         # in this process
         self.invalidations = 0
 
-    async def get(
-        self,
-        entry_key: EntryKey,
-        now: float,
-        *,
-        on_error: OnError,
-    ) -> StoredEntry:
+    async def get(self, entry_key: EntryKey, *, on_error: OnError) -> StoredEntry:
         key, tags = entry_key.key, entry_key.tags
         try:
             raw, *raw_versions = await self._backend.get_many([key, *self._tag_versions.keys(tags)])
             tag_versions = await self._tag_versions.parse(tags, raw_versions)
         except BackendError as error:
             self._raise_or_report(Failure(Operation.GET, key, error), on_error)
-            return await self._get_from_fallback(key, now)
-        return self._parse(key, raw, tag_versions, now=now)
+            return await self._get_from_fallback(key)
+        return self._parse(key, raw, tag_versions)
 
-    async def get_many(
-        self,
-        entry_keys: Sequence[EntryKey],
-        now: float,
-        *,
-        on_error: OnError,
-    ) -> list[StoredEntry]:
+    async def get_many(self, entry_keys: Sequence[EntryKey], *, on_error: OnError) -> list[StoredEntry]:
         """As get for each, in one call to the backend."""
         every_tag = list(dict.fromkeys(tag for entry_key in entry_keys for tag in entry_key.tags))
         try:
@@ -75,10 +63,10 @@ class AsyncStorage:
             tag_versions = await self._tag_versions.parse(every_tag, raws[len(entry_keys) :])
         except BackendError as error:
             self._raise_or_report(Failure(Operation.GET_MANY, "", error), on_error)
-            return [await self._get_from_fallback(entry_key.key, now) for entry_key in entry_keys]  # noqa: WPS476 - a local backend, nothing to win at once
+            return [await self._get_from_fallback(entry_key.key) for entry_key in entry_keys]  # noqa: WPS476 - a local backend, nothing to win at once
         by_tag = dict(zip(every_tag, tag_versions, strict=True))
         return [
-            self._parse(entry_key.key, raw, tuple(by_tag[tag] for tag in entry_key.tags), now=now)
+            self._parse(entry_key.key, raw, tuple(by_tag[tag] for tag in entry_key.tags))
             for entry_key, raw in zip(entry_keys, raws, strict=False)
         ]
 
@@ -138,7 +126,6 @@ class AsyncStorage:
         entry_key: EntryKey,
         new: NewEntry,
         *,
-        now: float,
         is_live: Callable[[StoredEntry], bool],
     ) -> bool:
         """Store new unless key holds an entry is_live accepts; whether it stored, atomic as SET NX.
@@ -155,7 +142,7 @@ class AsyncStorage:
             if await self._backend.add(key, raw, ttl=new.storage_seconds):  # noqa: WPS476 - a write, then one after a dead entry goes
                 return True
             held = await self._backend.get(key)  # noqa: WPS476
-            if held is not None and is_live(self._parse(key, held, tag_versions, now=now)):
+            if held is not None and is_live(self._parse(key, held, tag_versions)):
                 return False
             if held is not None:
                 await self._backend.delete_if_equals(key, held)  # noqa: WPS476 - as above; another writer may have replaced it
@@ -183,9 +170,9 @@ class AsyncStorage:
             raise failure.error
         self._hooks.on_error(failure)
 
-    async def _get_from_fallback(self, key: str, now: float) -> StoredEntry:
+    async def _get_from_fallback(self, key: str) -> StoredEntry:
         raw = None if self._fallback is None else await self._fallback.get(key)
-        return self._parse(key, raw, (), now=now, from_fallback=True)
+        return self._parse(key, raw, (), from_fallback=True)
 
     def _parse(
         self,
@@ -193,26 +180,20 @@ class AsyncStorage:
         raw: bytes | None,
         tag_versions: Versions,
         *,
-        now: float,
         from_fallback: bool = False,
     ) -> StoredEntry:
         """An entry cut short, of another format, or of a tag invalidated after it was stored, is no entry."""
         if raw is None:
-            return StoredEntry(key, None, tag_versions, from_fallback)
+            return StoredEntry(key, None, tag_versions, invalidated_softly=False, from_fallback=from_fallback)
         try:
             entry, stored_under = Entry.from_bytes(raw)
         except CodecError as error:
             self._hooks.on_error(Failure(Operation.DECODE, key, error))
-            return StoredEntry(key, None, tag_versions, from_fallback)
-        match validity(stored_under, tag_versions):
-            case Validity.VALID:
-                return StoredEntry(key, entry, tag_versions, from_fallback)
-            case Validity.INVALIDATED_SOFTLY:
-                # stale from now on
-                stale = entry._replace(stale_at=min(entry.stale_at, now))
-                return StoredEntry(key, stale, tag_versions, from_fallback)
-            case Validity.INVALIDATED:
-                return StoredEntry(key, None, tag_versions, from_fallback)
+            return StoredEntry(key, None, tag_versions, invalidated_softly=False, from_fallback=from_fallback)
+        said = validity(stored_under, tag_versions)
+        if said is Validity.INVALIDATED:
+            return StoredEntry(key, None, tag_versions, invalidated_softly=False, from_fallback=from_fallback)
+        return StoredEntry(key, entry, tag_versions, said is Validity.INVALIDATED_SOFTLY, from_fallback)
 
     async def _set_in_fallback(
         self,

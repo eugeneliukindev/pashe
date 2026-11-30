@@ -662,17 +662,18 @@ class Cache:
         """``value_type``: of a result, or of an item of a batch."""
         self._codec.validate(value_type)
         result_codec = ResultCodec[Any](value_type, codec=self._codec, compressor=self._compressor)
-        entry_format = EntryFormat(policy, result_codec, hooks=self._hooks, key_prefix=self._backend.prefix)
+        entry_format = EntryFormat(
+            policy, result_codec, hooks=self._hooks, key_prefix=self._backend.prefix, clock=self._clock
+        )
         reporter = CallReporter(name, policy.stale, hooks=self._hooks, key_prefix=self._backend.prefix)
 
-        cached_results = CachedResults(entry_format, storage=self._storage, changes=self._changes, clock=self._clock)
+        cached_results = CachedResults(entry_format, storage=self._storage, changes=self._changes)
         manual_results = ManualResults(
             entry_format,
             cached_results=cached_results,
             storage=self._storage,
             changes=self._changes,
             reporter=reporter,
-            clock=self._clock,
         )
         return _Parts(manual_results=manual_results, cached_results=cached_results, reporter=reporter)
 

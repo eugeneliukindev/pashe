@@ -106,8 +106,9 @@ CachedFunction.get, set, delete    the key and the tags, from the arguments
 `FunctionCalls` and `ManualResults` do not know each other. `Changes`, one of a cache, joins them: it knows the
 last write of each key by hand and what a memo block remembers, so a load that started before a write of its
 key stores nothing over it, whichever function or values of the cache wrote.
-`Storage` knows no type of a result and no policy. `EntryFormat`, `Policy` and `ResultCodec` are pure: they
-take the moment as `now`, and read no clock and no backend. import-linter holds the layers.
+`Storage` knows no type of a result and no policy. `Policy` and `ResultCodec` are
+pure: they take the moment as `now`. `EntryFormat` reads it from the clock it is given; none of the three
+reaches a backend, and `Storage` knows no time. import-linter holds the layers.
 
 | File of `_internal` | What it alone knows |
 | --- | --- |

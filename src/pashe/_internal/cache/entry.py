@@ -74,8 +74,9 @@ class Entry(NamedTuple):
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class NewEntry:
-    # an entry to store: fresh for so long, and stored for longer, while a window of Stale may answer with it
+    # an entry to store, made at that moment: fresh for so long, and stored for longer, while a window of Stale may answer with it
     entry: Entry
+    made_at: float
     fresh_seconds: float
     storage_seconds: float
 
@@ -87,6 +88,7 @@ class StoredEntry(NamedTuple):
     key: str
     entry: Entry | None
     tag_versions: Versions
+    invalidated_softly: bool  # one of its tags was: it is stale from now on
     from_fallback: bool  # the backend failed: a load after it goes to the fallback too
 
 

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.cache.answer import Answer, CachedResult
+from pashe._internal.cache.answer import CachedResult
 from pashe._internal.cache.context import in_no_cache
 from pashe._internal.cache.entry import OnError
-from pashe.hooks import CacheStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
 
+    from pashe._internal.cache.answer import Answer
     from pashe._internal.cache.entry_format import EntryFormat
     from pashe._internal.keys.function import EntryKey
     from pashe._internal.sync.cache.changes import Changes
@@ -24,7 +24,7 @@ type _Loaded[R] = tuple[CachedResult[R], R]
 class CachedResults[R]:
     # The results of one cached function on the way of a call: what the cache has before a load, and what it
     # stores after one, unless a write by hand came meanwhile.
-    __slots__ = ("_clock", "_format", "_storage", "changes")
+    __slots__ = ("_format", "_storage", "changes")
 
     def __init__(
         self,
@@ -32,23 +32,20 @@ class CachedResults[R]:
         *,
         storage: Storage,
         changes: Changes,
-        clock: Callable[[], float],
     ) -> None:
         self._format = entry_format
         self._storage = storage
         self.changes = changes
-        self._clock = clock
 
     def get(self, entry_key: EntryKey, *, on_error: OnError) -> CachedResult[R]:
         # before the read: a write that comes during it is seen too
         last_write = self.changes.get_last_write(entry_key.key)
-        now = self._clock()
-        return self._format.decode(self._storage.get(entry_key, now, on_error=on_error), last_write, now=now)
+        return self._format.decode(self._storage.get(entry_key, on_error=on_error), last_write)
 
     def get_uncached(self, entry_key: EntryKey) -> CachedResult[R]:
         """Nothing, whatever is stored, which is not decoded: for a load whose result takes its place."""
         last_write = self.changes.get_last_write(entry_key.key)
-        stored = self._storage.get(entry_key, self._clock(), on_error=OnError.IGNORE)
+        stored = self._storage.get(entry_key, on_error=OnError.IGNORE)
         return CachedResult(None, None, stored, last_write)
 
     def get_many(self, entry_keys: Sequence[EntryKey], *, on_error: OnError) -> list[CachedResult[R]]:
@@ -56,15 +53,12 @@ class CachedResults[R]:
         if in_no_cache():
             return self.get_many_uncached(entry_keys)
         last_writes = [self.changes.get_last_write(entry_key.key) for entry_key in entry_keys]
-        now = self._clock()
-        stored = self._storage.get_many(entry_keys, now, on_error=on_error)
-        return [
-            self._format.decode(one, last_write, now=now) for one, last_write in zip(stored, last_writes, strict=True)
-        ]
+        stored = self._storage.get_many(entry_keys, on_error=on_error)
+        return [self._format.decode(one, last_write) for one, last_write in zip(stored, last_writes, strict=True)]
 
     def get_many_uncached(self, entry_keys: Sequence[EntryKey]) -> list[CachedResult[R]]:
         last_writes = [self.changes.get_last_write(entry_key.key) for entry_key in entry_keys]
-        stored = self._storage.get_many(entry_keys, self._clock(), on_error=OnError.IGNORE)
+        stored = self._storage.get_many(entry_keys, on_error=OnError.IGNORE)
         return [CachedResult(None, None, one, last_write) for one, last_write in zip(stored, last_writes, strict=True)]
 
     def set(
@@ -75,13 +69,12 @@ class CachedResults[R]:
         load_seconds: float,
     ) -> Answer[R]:
         """Store what a load after cached returned, unless a write by hand came since; the answer it makes."""
-        now = self._clock()
         new = None
         if self._is_current(cached):
-            new = self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds, now=now)
-        stored = new is not None and self._storage.set_loaded(cached.stored, new)
-        stale_at = new.entry.stale_at if stored and new is not None else None
-        return Answer(result, CacheStatus.MISS, now, load_seconds, stale_at)
+            new = self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds)
+        if new is not None and not self._storage.set_loaded(cached.stored, new):
+            new = None
+        return self._format.answer_loaded(result, new, load_seconds=load_seconds)
 
     def set_refreshed(
         self,
@@ -94,7 +87,7 @@ class CachedResults[R]:
         self.changes.delete_remembered([cached.stored.key])
         if not self._is_current(cached):
             return
-        new = self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds, now=self._clock())
+        new = self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds)
         if new is not None:
             self._storage.set_loaded(cached.stored, new)
         elif not cached.stored.from_fallback:
@@ -102,7 +95,7 @@ class CachedResults[R]:
 
     def set_not_found(self, cached: CachedResult[R]) -> None:
         """Keep that a load after cached found nothing, as set, if Negative keeps it."""
-        new = self._format.encode_not_found(now=self._clock()) if self._is_current(cached) else None
+        new = self._format.encode_not_found() if self._is_current(cached) else None
         if new is not None:
             self._storage.set_loaded(cached.stored, new)
 
@@ -113,9 +106,8 @@ class CachedResults[R]:
         load_seconds: float,
     ) -> list[Answer[R]]:
         """As set for each, in one write of the backend: what was cached is of one read."""
-        now = self._clock()
         new = [
-            self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds, now=now)
+            self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds)
             if self._is_current(cached)
             else None
             for cached, result in loaded
@@ -123,12 +115,8 @@ class CachedResults[R]:
         to_set = [(cached.stored, entry) for (cached, _), entry in zip(loaded, new, strict=True) if entry is not None]
         is_set = iter(self._storage.set_many_loaded(to_set))
         return [
-            Answer(
-                result,
-                CacheStatus.MISS,
-                now,
-                load_seconds,
-                entry.entry.stale_at if entry is not None and next(is_set) else None,
+            self._format.answer_loaded(
+                result, entry if entry is not None and next(is_set) else None, load_seconds=load_seconds
             )
             for (_, result), entry in zip(loaded, new, strict=True)
         ]
@@ -142,9 +130,8 @@ class CachedResults[R]:
     ) -> None:
         """As set_refreshed for each, in one write of the backend; what the load left out is deleted too."""
         self.changes.delete_remembered(cached.stored.key for cached in (*(one for one, _ in loaded), *left_out))
-        now = self._clock()
         new = [
-            (cached, self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds, now=now))
+            (cached, self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds))
             for cached, result in loaded
             if self._is_current(cached)
         ]
