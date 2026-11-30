@@ -54,6 +54,10 @@ tags, so a read is one `MGET` with their counters, as a call of a cached functio
 | `invalidate_all`, of a function or of the cache | 2, as one tag |
 | `delete_all` | one `SCAN` per 1000 keys of the backend, and one `UNLINK` per 1000 keys it removes |
 | a batch | one `MGET` of every item and their tags' counters, then one `SET` per loaded item, in one pipeline |
+| `get` of a batch | one `MGET` of every item and their tags' counters |
+| `set` of a batch | 2: `MGET` of the tags' counters, then one `SET` per item, in one pipeline |
+| `refresh` of a batch | 2: `MGET` of every item and their tags' counters, then one `SET` per item, in one pipeline; 1 more, a `DEL`, when the function leaves items out |
+| `delete` of a batch | 1: one `DEL`; on memcached and SQLite, as `delete_many` of values |
 
 ## Locks and rate limits
 

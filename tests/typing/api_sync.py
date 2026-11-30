@@ -80,7 +80,11 @@ def check() -> None:
     names.set(1, "user:1")  # type: ignore[arg-type]  # the key comes first, then a value of the type
 
     assert_type(get_names([1, 2]), dict[int, str])
-    assert_type(get_names.delete(1), bool)
+    assert_type(get_names.get([1]), dict[int, str])
+    assert_type(get_names.set({1: "Ann"}), None)
+    assert_type(get_names.refresh([1]), dict[int, str])
+    assert_type(get_names.delete([1]), int)
+    get_names.set({"1": "Ann"})  # type: ignore[dict-item]  # the items of the function, checked
     assert_type(get_names.invalidate_all(), None)
 
     assert_type(charge(1), str)

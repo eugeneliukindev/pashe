@@ -35,7 +35,7 @@ block ends, the memory goes with it: nothing lives from one request to the next.
     A [near cache](../setup/near-cache.md) keeps copies between requests, and a bus drops them
     when keys change. `memo` keeps them for one request, so it needs no bus. You can use both.
 
-A batch reads the backend as it does outside a block.
+A batch takes the items the block has from memory, and reads the others in one call.
 
 ## Recap
 

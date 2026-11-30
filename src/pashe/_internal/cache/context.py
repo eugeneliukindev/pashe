@@ -62,7 +62,7 @@ def memo() -> Generator[None]:
     For one request that asks for the same data in several places: the result lives in memory
     until the block ends. It holds for every cache and cached function, in the thread or the task
     of the block and the tasks it starts. A set, a delete or a refresh of a key, and an invalidation,
-    in the block, forget what it kept. A batch reads the backend as it does outside.
+    in the block, forget what it kept. A batch keeps and answers each item on its own.
 
     Examples:
         >>> import pashe

@@ -49,6 +49,14 @@ answers no more, and stays in the backend until its TTL ends.
 | everything in the cache is wrong | [`cache.invalidate_all()`](../invalidation/all.md) | stays, and answers no more | a load |
 | you need the space back | [`cache.delete_all()`](../invalidation/all.md#free-the-space-now) | **every one removed** | a load |
 
+A [batch](batches.md) has `set`, `refresh` and `delete` too, and they take what its call takes, items:
+
+| What happened | Call | The entries in the backend | The next call gets |
+| --- | --- | --- | --- |
+| you know the new results | `get_users.set({1: user})` | replaced | the new results |
+| you want them loaded now | `get_users.refresh([1, 2])` | replaced; **removed** for an item your function leaves out | the new results |
+| some results are wrong | `get_users.delete([1, 2])` | **removed** | a load |
+
 !!! tip "Not sure? Invalidate by tag"
 
     One write often makes several results wrong: the user, the list of users, the page of a team. A

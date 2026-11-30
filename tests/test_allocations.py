@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
     from _typeshed import TraceFunction
 
-_MOST_BLOCKS_OF_A_HIT: Final = 115  # measured 104, and a tenth more
+_MOST_BLOCKS_OF_A_HIT: Final = 108  # measured 99, and a tenth more
 
 # each version of Python allocates in its own way: the limit is of one
 _MEASURED = pytest.mark.skipif(

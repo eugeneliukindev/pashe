@@ -22,7 +22,6 @@ def get_users(user_ids: list[int]) -> dict[int, User]:
 def main() -> None:
     get_users([1, 2, 3])  # loads the three
     get_users([2, 3, 4])  # loads only 4
-    get_users.delete(2)
-    get_users.delete(3)
+    get_users.delete([2, 3])
     get_users([2, 3])  # loads both again
     assert get_users([1]) == {1: User(id=1)}

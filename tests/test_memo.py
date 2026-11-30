@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pashe
-from tests.harness.helpers import Source, cached_function, call
+from tests.harness.helpers import Source, batch_function, cached_function, call
 
 if TYPE_CHECKING:
     from tests.harness.helpers import Side
@@ -60,3 +60,41 @@ async def test_the_calls_after_a_memo_block_read_the_backend(side: Side) -> None
     await call(get_user, 1)
 
     assert source.calls == 2
+
+
+async def test_a_batch_in_a_memo_block_loads_and_reads_each_item_once(side: Side) -> None:
+    backend = side.memory()
+    asked: list[list[int]] = []
+    get_items = batch_function(side.new_cache(backend), asked)
+
+    with pashe.memo():
+        await call(get_items, [1, 2])
+        await call(backend.clear)
+        items = await call(get_items, [1, 2, 3])
+
+    assert items == {1: 10, 2: 20, 3: 30}
+    assert asked == [[1, 2], [3]]
+
+
+async def test_a_batch_inside_no_cache_takes_nothing_from_the_memo(side: Side) -> None:
+    asked: list[list[int]] = []
+    get_items = batch_function(side.new_cache(side.memory()), asked)
+
+    with pashe.memo():
+        await call(get_items, [1])
+        with pashe.no_cache():
+            await call(get_items, [1])
+
+    assert asked == [[1], [1]]
+
+
+async def test_an_invalidation_in_a_memo_block_forgets_the_items_of_a_batch(side: Side) -> None:
+    asked: list[list[int]] = []
+    get_items = batch_function(side.new_cache(side.memory()), asked)
+
+    with pashe.memo():
+        await call(get_items, [1])
+        await call(get_items.invalidate_all)
+        await call(get_items, [1])
+
+    assert asked == [[1], [1]]

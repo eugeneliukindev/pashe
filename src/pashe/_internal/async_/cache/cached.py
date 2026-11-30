@@ -20,7 +20,8 @@ class AsyncCachedFunction[**P, R]:
 
     ``get``, ``set`` and ``delete`` find its entry by the same arguments, and ``refresh`` loads it again. A method can be cached too; ``self`` and
     ``cls`` are left out of the default key, so name the instance in the template when the
-    result depends on it, such as ``"user:{self.id}"``.
+    result depends on it, such as ``"user:{self.id}"``. There is no ``touch`` or ``add``, as of
+    values: the result of a call can always be loaded again, with ``refresh``.
 
     Examples:
         >>> from pashe import AsyncCache

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final, override
 
+from pashe._internal.checks import validate_type
 from pashe._internal.layout import OwnTag, parse_entry_key
+from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable, Mapping
@@ -19,7 +21,8 @@ class AsyncValues[R]:
 
     ``cache.values(...)`` makes it once, as a decorator would be, so the loads of a key are shared
     among its calls. A key is the text you give: it is stored under the prefix of the cache and
-    the name, as ``name:key``. The tags of a value come from its key.
+    the name, as ``name:key``. The tags of a value come from its key. There is no ``refresh``, as of
+    a cached function: the loader comes with the call, ``get_or_load(key, load)``.
 
     Examples:
         >>> from pashe import AsyncCache
@@ -318,10 +321,15 @@ class AsyncValues[R]:
         """
         return await self._function_cache.delete_many([self._key_and_tags(key).key for key in keys])
 
-    async def invalidate_all(self) -> None:
+    async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make every one of these values a miss at once, whatever its key; no scan.
 
+        Args:
+            invalidation: how the values become old: Invalidation.HARD, misses at once, by
+                default; SOFT, stale, as of invalidate_tags.
+
         Raises:
+            TypeError: invalidation is not an Invalidation.
             BackendError: the backend failed.
 
         Examples:
@@ -340,7 +348,8 @@ class AsyncValues[R]:
             >>> await teams.get("1")
             {'id': 7}
         """
-        await self._function_cache.invalidate_tags((OwnTag.FUNCTION + self._name,))
+        validate_type("invalidation", invalidation, Invalidation)
+        await self._function_cache.invalidate_tags((OwnTag.FUNCTION + self._name,), invalidation=invalidation)
 
     @override
     def __repr__(self) -> str:

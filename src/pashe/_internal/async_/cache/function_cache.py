@@ -10,7 +10,6 @@ from pashe._internal.cache.entry import OnOutage
 from pashe._internal.cache.loads import Stopwatch, WhenFull
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Hook, Operation
-from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -19,6 +18,7 @@ if TYPE_CHECKING:
     from pashe._internal.async_.locks.leases import AsyncLeases
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys.function import KeyAndTags
+    from pashe.options import Invalidation
 
 
 @final
@@ -185,7 +185,7 @@ class AsyncFunctionCache[R]:
         forget_answers(self._entries.storage, keys)
         return await self._entries.delete_many(keys)
 
-    async def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation = Invalidation.HARD) -> None:
+    async def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation) -> None:
         forget_every_answer()
         await self._entries.storage.invalidate_tags(tags, invalidation=invalidation)
 

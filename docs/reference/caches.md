@@ -49,7 +49,10 @@ Made by `@cache.batch(...)`. A load raises what the function raises.
 | Method | Call | Returns | Raises |
 | --- | --- | --- | --- |
 | [`__call__`][pashe.CachedBatchFunction.__call__] | `get_users([1, 2])` | `{item: result}` of the items found | `TypeError`, `LoadTimeoutError` |
-| [`delete`][pashe.CachedBatchFunction.delete] | `get_users.delete(1)` | whether there was a result | `BackendError` |
+| [`get`][pashe.CachedBatchFunction.get] | `get_users.get([1, 2])` | `{item: result}` of the items with a fresh one; loads nothing | `BackendError` |
+| [`set`][pashe.CachedBatchFunction.set] | `get_users.set({1: user})` | `None` | `BackendError` |
+| [`delete`][pashe.CachedBatchFunction.delete] | `get_users.delete([1, 2])` | how many results there were | `BackendError` |
+| [`refresh`][pashe.CachedBatchFunction.refresh] | `get_users.refresh([1, 2])` | `{item: result}` of the items found, loaded now | `BackendError`, `LoadTimeoutError` |
 | [`invalidate_all`][pashe.CachedBatchFunction.invalidate_all] | `get_users.invalidate_all(invalidation=...)` | `None` | `TypeError`, `BackendError` |
 
 ### [`Values`][pashe.Values]
@@ -68,7 +71,7 @@ one that starts with `__` with `InvalidOptionsError`.
 | [`touch`][pashe.Values.touch] | `users.touch(key, ttl=...)` | whether there was a value | `InvalidOptionsError`, `BackendError` |
 | [`delete`][pashe.Values.delete] | `users.delete(key)` | whether there was a value | `BackendError` |
 | [`delete_many`][pashe.Values.delete_many] | `users.delete_many(keys)` | how many values there were | `BackendError` |
-| [`invalidate_all`][pashe.Values.invalidate_all] | `users.invalidate_all()` | `None` | `BackendError` |
+| [`invalidate_all`][pashe.Values.invalidate_all] | `users.invalidate_all(invalidation=...)` | `None` | `TypeError`, `BackendError` |
 
 `BackendError` of `get`, `set` and their `_many` comes only from a cache with no fallback; with one,
 the fallback answers and keeps them. `add` raises it either way.

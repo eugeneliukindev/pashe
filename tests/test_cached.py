@@ -1269,6 +1269,21 @@ async def test_a_function_that_calls_itself_loads_within_its_one_slot(side: Side
     assert found == 3
 
 
+async def test_calls_of_a_function_from_tasks_of_its_load_wait_for_no_place() -> None:
+    cache = AsyncCache(AsyncMemoryBackend())
+
+    @cache(ttl=60, load=Load(max_at_once=1))
+    async def count_nodes(depth: int) -> int:
+        if depth == 0:
+            return 1
+        below = await asyncio.gather(count_nodes(depth - 1), count_nodes(0))
+        return sum(below)
+
+    nodes = await asyncio.wait_for(count_nodes(2), timeout=5)
+
+    assert nodes == 3
+
+
 @pytest.mark.parametrize("side", ["async"], indirect=True)
 async def test_jitter_spreads_when_results_expire(new_process_cache: NewCache, clock: Clock) -> None:
     cache = new_process_cache(clock=clock)
@@ -1685,6 +1700,36 @@ async def test_a_batch_loads_every_item_in_no_cache(new_process_cache: NewCache)
         await call(get_items, [1, 2])
     await call(get_items, [1, 2])
 
+    assert asked == [[1, 2], [1, 2]]
+
+
+async def test_a_batch_does_not_keep_what_it_loaded_while_an_item_was_deleted(side: Side) -> None:
+    cache = side.new_cache()
+    asked: list[list[int]] = []
+    get_items: Any = None
+
+    def load(ids: list[int]) -> dict[int, int]:
+        asked.append(ids)
+        return {item_id: item_id * 10 for item_id in ids}
+
+    async def aload(ids: list[int]) -> dict[int, int]:
+        if not asked:
+            await get_items.delete([1])
+        return load(ids)
+
+    def load_while_deleted(ids: list[int]) -> dict[int, int]:
+        if not asked:
+            get_items.delete([1])
+        return load(ids)
+
+    batch: Any = cache.batch(ttl=60, key="item:{}")
+    get_items = batch(aload if side.is_async else load_while_deleted)
+
+    first = await call(get_items, [1, 2])
+    await call(get_items, [1, 2])
+    await call(get_items, [1, 2])
+
+    assert first == {1: 10, 2: 20}
     assert asked == [[1, 2], [1, 2]]
 
 

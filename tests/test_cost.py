@@ -15,6 +15,8 @@ from pashe.ratelimit import FixedWindow, SlidingWindow
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
+    from pashe import CachedBatchFunction
+
 
 class _Counting(MemoryBackend):
     """A memory backend that counts its calls by name: each is one round trip to Redis."""
@@ -67,6 +69,11 @@ class _Counting(MemoryBackend):
     def delete(self, key: str, /) -> bool:
         self.calls["delete"] += 1
         return super().delete(key)
+
+    @override
+    def delete_many(self, keys: Sequence[str], /) -> int:
+        self.calls["delete_many"] += 1
+        return super().delete_many(keys)
 
     @override
     def incr(
@@ -171,3 +178,31 @@ def test_a_lock_block_takes_and_releases_in_two_calls() -> None:
         pass
 
     assert backend.calls == {"set_if_absent": 1, "delete_if_equals": 1}
+
+
+def _left_out(ids: list[int]) -> dict[int, int]:
+    return {item_id: item_id for item_id in ids if item_id > 0}
+
+
+@pytest.mark.parametrize(
+    ("operation", "calls"),
+    [
+        (lambda items: items.get([1, 2]), {"get_many": 1}),
+        (lambda items: items.set({1: 1, 2: 2}), {"get_many": 1, "set_many": 1}),
+        (lambda items: items.refresh([1, 2]), {"get_many": 1, "set_many": 1}),
+        (lambda items: items.refresh([0, 1]), {"get_many": 1, "set_many": 1, "delete_many": 1}),
+        (lambda items: items.delete([1, 2]), {"delete_many": 1}),
+    ],
+    ids=["get", "set", "refresh", "refresh that leaves an item out", "delete"],
+)
+def test_a_method_of_a_batch_makes_the_calls_the_page_tells(
+    operation: Callable[[CachedBatchFunction[int, int]], object], calls: dict[str, int]
+) -> None:
+    backend = _Counting()
+    items = Cache(backend).batch(ttl=60, key="item:{}")(_left_out)
+    items([1, 2])
+    backend.calls.clear()
+
+    operation(items)
+
+    assert backend.calls == calls

@@ -6,19 +6,19 @@ import functools
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.answer import Answer, CallReporter, Found, Missed
-from pashe._internal.cache.context import forget_answers, forget_every_answer, in_no_cache
+from pashe._internal.cache.context import active_memo, forget_answers, forget_every_answer, in_no_cache
 from pashe._internal.cache.entry import OnOutage
 from pashe._internal.cache.loads import Stopwatch, WhenFull
 from pashe._internal.sync.cache.loads import LoadLimit
 from pashe.hooks import CacheStatus, Failure, Hook, Operation
-from pashe.options import Invalidation
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Hashable, Mapping
+    from collections.abc import Callable, Hashable, Mapping, Sequence
 
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys.function import KeyAndTags
     from pashe._internal.sync.cache.entries import Entries
+    from pashe.options import Invalidation
 
 
 @final
@@ -49,34 +49,99 @@ class BatchCache[K: Hashable, R]:
         load: BatchFunction[K, R],
     ) -> dict[K, R]:
         now = self._clock()
-        asked = list(keys_and_tags.values())
-        if in_no_cache():
-            every = self._entries.pass_over_many(asked, now)
-        else:
-            every = self._entries.find_many(asked, now, on_outage=OnOutage.WORK_AROUND)
-        found = dict(zip(keys_and_tags, every, strict=True))
-
-        answers = {item: one.answer for item, one in found.items() if isinstance(one.answer, Answer)}
+        writes_at_start = self._entries.writes
+        answers = self._remembered(keys_and_tags, now)
+        found = self._find({item: asked for item, asked in keys_and_tags.items() if item not in answers}, now)
+        answers.update({item: one.answer for item, one in found.items() if isinstance(one.answer, Answer)})
         self._report(keys_and_tags, answers)
 
         missing = {item: one for item, one in found.items() if item not in answers}
         if missing:
-            answers.update(self._load(keys_and_tags, missing, load))
+            answers.update(self._load(keys_and_tags, missing, load, writes_at_start=writes_at_start))
+        self._remember(keys_and_tags, answers)
         return {item: answers[item].result for item in keys_and_tags if item in answers}
 
-    def delete(self, key: str) -> bool:
-        forget_answers(self._entries.storage, [key])
-        return self._entries.delete(key)
+    def get_many(self, keys_and_tags: Mapping[K, KeyAndTags]) -> dict[K, R]:
+        """The fresh results alone, loading nothing; a failing backend raises unless the fallback answers."""
+        now = self._clock()
+        found: list[Found[R]] = []
+        if keys_and_tags and not in_no_cache():
+            asked = list(keys_and_tags.values())
+            found = self._entries.find_many(asked, now, on_outage=OnOutage.RAISE)
+        answers = {
+            item: one.answer
+            for item, one in zip(keys_and_tags, found, strict=False)
+            if isinstance(one.answer, Answer) and one.answer.status is not CacheStatus.STALE_WHILE_REVALIDATE
+        }
+        for asked_item, key_and_tags in keys_and_tags.items():
+            self._reporter.report(*key_and_tags, answers.get(asked_item, Missed(now)))
+        return {item: answer.result for item, answer in answers.items()}
 
-    def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation = Invalidation.HARD) -> None:
+    def set_many(self, by_key_and_tags: Mapping[KeyAndTags, R]) -> None:
+        forget_answers(self._entries.storage, [key for key, _ in by_key_and_tags])
+        self._entries.put_many(by_key_and_tags, self._clock())
+
+    def refresh(self, keys_and_tags: Mapping[K, KeyAndTags], load: BatchFunction[K, R]) -> dict[K, R]:
+        """Load every item whatever is stored; the stored result of one the load leaves out is deleted."""
+        if not keys_and_tags:
+            return {}
+        writes_at_start = self._entries.writes
+        asked = list(keys_and_tags.values())
+        found = dict(zip(keys_and_tags, self._entries.pass_over_many(asked, self._clock()), strict=True))
+
+        stopwatch = Stopwatch()
+        load_every = functools.partial(load, list(keys_and_tags))
+        loaded = self._load_limit.run(load_every, stopwatch, key="", when_full=WhenFull.WAIT)
+
+        forget_answers(self._entries.storage, [key for key, _ in asked])
+        if self._entries.writes == writes_at_start:
+            self._entries.replace_many(
+                [(one, loaded[item]) for item, one in found.items() if item in loaded],
+                [one for item, one in found.items() if item not in loaded],
+                load_seconds=stopwatch.seconds,
+                now=self._clock(),
+            )
+        return {item: loaded[item] for item in keys_and_tags if item in loaded}
+
+    def delete_many(self, keys: Sequence[str]) -> int:
+        forget_answers(self._entries.storage, keys)
+        return self._entries.delete_many(keys)
+
+    def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation) -> None:
         forget_every_answer()
         self._entries.storage.invalidate_tags(tags, invalidation=invalidation)
+
+    def _remembered(self, keys_and_tags: Mapping[K, KeyAndTags], now: float) -> dict[K, Answer[R]]:
+        """What the memo block around keeps of the items; nothing inside no_cache."""
+        memo = None if in_no_cache() else active_memo()
+        if memo is None:
+            return {}
+        kept = {item: memo.get(self._entries.storage, key) for item, (key, _) in keys_and_tags.items()}
+        return {item: answer._replace(answered_at=now) for item, answer in kept.items() if isinstance(answer, Answer)}
+
+    def _remember(self, keys_and_tags: Mapping[K, KeyAndTags], answers: Mapping[K, Answer[R]]) -> None:
+        memo = None if in_no_cache() else active_memo()
+        if memo is not None:
+            for item, answer in answers.items():
+                memo.keep(self._entries.storage, keys_and_tags[item].key, answer)
+
+    def _find(self, keys_and_tags: Mapping[K, KeyAndTags], now: float) -> dict[K, Found[R]]:
+        asked = list(keys_and_tags.values())
+        if not asked:
+            return {}
+        if in_no_cache():
+            every = self._entries.pass_over_many(asked, now)
+        else:
+            every = self._entries.find_many(asked, now, on_outage=OnOutage.WORK_AROUND)
+        return dict(zip(keys_and_tags, every, strict=True))
 
     def _load(
         self,
         keys_and_tags: Mapping[K, KeyAndTags],
         missing: Mapping[K, Found[R]],
         load: BatchFunction[K, R],
+        *,
+        writes_at_start: int,
     ) -> dict[K, Answer[R]]:
         """Load the missing items in one call and keep what it returned; an item it left out has no answer."""
         stopwatch = Stopwatch()
@@ -91,30 +156,33 @@ class BatchCache[K: Hashable, R]:
             self._report(keys_and_tags, stale)
             return stale
 
-        return self._keep(keys_and_tags, missing, loaded, load_seconds=stopwatch.seconds)
+        now = self._clock()
+        answers = self._keep(missing, loaded, load_seconds=stopwatch.seconds, now=now, writes_at_start=writes_at_start)
+        for item in missing:
+            answer = answers.get(item, Missed(now, stopwatch.seconds))
+            self._reporter.report(*keys_and_tags[item], answer)
+        return answers
 
     def _keep(
         self,
-        keys_and_tags: Mapping[K, KeyAndTags],
         missing: Mapping[K, Found[R]],
         loaded: Mapping[K, R],
         *,
         load_seconds: float,
+        now: float,
+        writes_at_start: int,
     ) -> dict[K, Answer[R]]:
-        now = self._clock()
+        """The answers of the items the load returned, kept unless a write by hand came meanwhile: they are old then."""
         returned = [item for item in missing if item in loaded]
-        stale_at = self._entries.keep_many(
-            [(missing[item], loaded[item]) for item in returned], load_seconds=load_seconds, now=now
-        )
-        answers = {
+        stale_at: Sequence[float | None] = [None for _ in returned]
+        if self._entries.writes == writes_at_start:
+            stale_at = self._entries.keep_many(
+                [(missing[item], loaded[item]) for item in returned], load_seconds=load_seconds, now=now
+            )
+        return {
             item: Answer(loaded[item], CacheStatus.MISS, now, load_seconds, item_stale_at)
             for item, item_stale_at in zip(returned, stale_at, strict=True)
         }
-        self._report(keys_and_tags, answers)
-        for item in missing:
-            if item not in answers:
-                self._reporter.report(*keys_and_tags[item], Missed(now, load_seconds))
-        return answers
 
     def _stale_answers(
         self,

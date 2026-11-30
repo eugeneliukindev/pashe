@@ -264,6 +264,27 @@ containers = ["pashe._internal.async_", "pashe._internal.sync"]
 layers = ["cache", "locks | limiter", "backends", "side"]
 
 [[tool.importlinter.contracts]]
+name = "Inside the cache of each side a call goes one way: the wrappers, the order, the entries, the storage"
+type = "layers"
+containers = ["pashe._internal.async_.cache", "pashe._internal.sync.cache"]
+layers = [
+    "cache",
+    "cached | cached_batch | values",
+    "function_cache | batch_cache",
+    "revalidation",
+    "entries",
+    "storage",
+    "tag_counters | fallback_store",
+    "loads",
+]
+
+[[tool.importlinter.contracts]]
+name = "What the caches of both sides share knows neither"
+type = "forbidden"
+source_modules = ["pashe._internal.cache"]
+forbidden_modules = ["pashe._internal.async_", "pashe._internal.sync"]
+
+[[tool.importlinter.contracts]]
 name = "Each extra stands alone"
 type = "independence"
 modules = [

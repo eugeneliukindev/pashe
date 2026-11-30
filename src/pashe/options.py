@@ -348,6 +348,8 @@ class Load:
         max_at_once: how many loads of the function may run at once in this process, for every
             key; 0 means no limit. A call over it waits for a place; when a stale result can
             answer it, that result answers at once instead, and the hooks hear an OverloadedError.
+            Calls of the same function from inside its load, and from tasks the load started, wait
+            for no place.
         timeout: the longest a call waits for its load, in seconds, its wait for a place under
             max_at_once counted; past it the load is cancelled and raises LoadTimeoutError, which
             Stale.if_error may answer. 0 sets no limit. Cache refuses one: a def load cannot be

@@ -127,6 +127,24 @@ class Entries[R]:
             # the fallback keeps none
             self.storage.delete(found.lookup.key)
 
+    def replace_many(
+        self,
+        loaded: Sequence[_Loaded[R]],
+        left_out: Sequence[Found[R]],
+        *,
+        load_seconds: float,
+        now: float,
+    ) -> None:
+        """As replace for each, in one write of the backend; what the load left out is deleted too."""
+        every = [
+            (found, self._encode_loaded(found, result, load_seconds=load_seconds, now=now)) for found, result in loaded
+        ]
+        self.storage.write_many([(found.lookup, encoded) for found, encoded in every if encoded is not None])
+        unstored = [*(found for found, encoded in every if encoded is None), *left_out]
+        to_delete = [found.lookup.key for found in unstored if found.lookup.place is Place.BACKEND]
+        if to_delete:
+            self.storage.delete_many(to_delete)
+
     def keep_not_found(self, found: Found[R], now: float) -> None:
         fresh_seconds = self._policy.negative_fresh_seconds()
         if fresh_seconds is None:

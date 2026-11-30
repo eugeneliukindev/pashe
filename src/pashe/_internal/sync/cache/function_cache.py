@@ -12,7 +12,6 @@ from pashe._internal.sync.cache.loads import BackgroundTasks, LoadLimit, SharedL
 from pashe._internal.sync.cache.revalidation import Revalidation
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Hook, Operation
-from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -21,6 +20,7 @@ if TYPE_CHECKING:
     from pashe._internal.keys.function import KeyAndTags
     from pashe._internal.sync.cache.entries import Entries
     from pashe._internal.sync.locks.leases import Leases
+    from pashe.options import Invalidation
 
 
 @final
@@ -187,7 +187,7 @@ class FunctionCache[R]:
         forget_answers(self._entries.storage, keys)
         return self._entries.delete_many(keys)
 
-    def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation = Invalidation.HARD) -> None:
+    def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation) -> None:
         forget_every_answer()
         self._entries.storage.invalidate_tags(tags, invalidation=invalidation)
 

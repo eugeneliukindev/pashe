@@ -26,6 +26,13 @@ The [`key`][pashe.Cache.batch(key)] is a template for one item, such as `"user:{
 the other options of `@cache(...)` too, except `negative`. Each option's page says how it works
 with a batch.
 
+## Writing and dropping items
+
+`get`, `set`, `refresh` and `delete` take items, as the call does. After a write to the source you
+can store what you know with `get_users.set({1: user})`, or load it again with
+`get_users.refresh([1])`. [Writing and dropping a result](writing.md#which-one-to-take) says which
+one to take.
+
 ## Recap
 
 - `@cache.batch(...)` caches each item, reads them in one call, and loads only the missing ones.
