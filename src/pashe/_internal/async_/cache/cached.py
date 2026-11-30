@@ -3,9 +3,7 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, Concatenate, Protocol, Self, final, overload, override
 
-from pashe._internal.checks import validate_type
 from pashe._internal.keys.function import function_tag
-from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -216,18 +214,13 @@ class AsyncCachedFunction[**P, R]:
         """
         return await self._manual_results.delete(self._entry_key(args, kwargs).key)
 
-    async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
+    async def invalidate_all(self) -> None:
         """Make every result stored for the function a miss at once, whatever its arguments; no scan.
 
         The entries stay in the backend until their TTL ends. It reaches the entries every process
         stored, as it bumps one version in the backend.
 
-        Args:
-            invalidation: how the results become old: Invalidation.HARD, misses at once, by
-                default; SOFT, stale, as of invalidate_tags.
-
         Raises:
-            TypeError: invalidation is not an Invalidation.
             BackendError: the backend failed.
 
         Examples:
@@ -242,8 +235,7 @@ class AsyncCachedFunction[**P, R]:
             >>> await get_user.get(1) is None
             True
         """
-        validate_type("invalidation", invalidation, Invalidation)
-        await self._manual_results.invalidate(function_tag(self._function), invalidation)
+        await self._manual_results.invalidate(function_tag(self._function))
 
     @overload
     def __get__(self, instance: None, owner: type[object]) -> Self: ...

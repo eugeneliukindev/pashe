@@ -46,9 +46,8 @@ def batch_value_type(function: Callable[..., object]) -> object:
 
 
 @functools.cache
-def fingerprint(form: object) -> int:
-    digest = hashlib.blake2b(_describe(form, frozenset()).encode(), digest_size=_FINGERPRINT_BYTES).digest()
-    return int.from_bytes(digest)
+def fingerprint(form: object) -> bytes:
+    return hashlib.blake2b(_describe(form, frozenset()).encode(), digest_size=_FINGERPRINT_BYTES).hexdigest().encode()
 
 
 def _name(form: object) -> str:

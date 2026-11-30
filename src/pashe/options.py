@@ -2,14 +2,13 @@
 
 The groups of ``@cache(...)`` are Stale, Stampede, Load, Store and Negative, and Fallback is of a
 cache. The values are what an option takes beyond a number or a str: XFetch for
-Stampede.refresh_early, Invalidation for invalidate_tags, and the types Duration, TTL and Tags.
+Stampede.refresh_early, and the types Duration, TTL and Tags.
 A group left out takes its defaults; a duration is seconds, or a timedelta. A group checks its
 options when it is made and raises InvalidOptionsError for options that cannot work together.
 """
 
 from __future__ import annotations
 
-import enum
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final, final
@@ -32,7 +31,6 @@ __all__ = [
     "TTL",
     "Duration",
     "Fallback",
-    "Invalidation",
     "Load",
     "Negative",
     "Stale",
@@ -97,19 +95,6 @@ Examples:
         ...
     TypeError: tags must be list or tuple, not str
 """
-
-
-@final
-@enum.unique
-class Invalidation(enum.Enum):
-    """How an invalidation makes results old."""
-
-    HARD = "hard"
-    """A miss at once: the next call loads, and waits for it."""
-    SOFT = "soft"
-    """Stale at once: within Stale.while_revalidate a call answers at once while one refresh runs
-    in the background, so a hot tag invalidated sends no stampede to the source; a function with
-    no while_revalidate takes it as HARD."""
 
 
 @final

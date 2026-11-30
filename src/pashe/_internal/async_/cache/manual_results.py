@@ -16,7 +16,6 @@ if TYPE_CHECKING:
     from pashe._internal.cache.answer import CallReporter
     from pashe._internal.cache.entry_format import EntryFormat
     from pashe._internal.keys.function import EntryKey
-    from pashe.options import Invalidation
 
 
 @final
@@ -129,8 +128,8 @@ class AsyncManualResults[R]:
         self._changes.start_write(keys)
         return await self._storage.delete_many(keys)
 
-    async def invalidate(self, tag: str, invalidation: Invalidation) -> None:
-        await self._storage.invalidate_tags((tag,), invalidation)
+    async def invalidate(self, tag: str) -> None:
+        await self._storage.invalidate_tags((tag,))
 
 
 def _fresh[R](cached: CachedResult[R]) -> Answer[R] | NotFound | Miss:

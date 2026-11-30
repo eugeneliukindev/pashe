@@ -11,7 +11,7 @@ from hypothesis import assume, given, strategies
 
 from pashe import RateLimiter
 from pashe._internal.backoff import Backoff, Retries
-from pashe._internal.cache.entry import Entry, EntryKind
+from pashe._internal.cache.entry import Entry, EntryKind, Packing
 from pashe._internal.keys.template import canonical
 from pashe._internal.web.headers import has_matching_etag, parse_if_none_match
 from pashe.backends import MemoryBackend
@@ -22,18 +22,19 @@ from tests.harness.helpers import Clock
 _INT64 = strategies.integers(-(2**63), 2**63 - 1)
 _SECONDS = strategies.floats(0.001, 1e6, allow_nan=False, allow_infinity=False)
 _NOW = strategies.floats(0, 1e10, allow_nan=False, allow_infinity=False)
+_HEX = strategies.binary(min_size=8, max_size=8).map(lambda raw: raw.hex().encode())
 _ENTRIES = strategies.builds(
     Entry,
     stale_at=strategies.floats(allow_nan=False),
-    load_seconds=strategies.floats(0, 1e6, width=32),  # kept as a 32-bit float: a load takes no longer
+    load_seconds=strategies.floats(0, 1e6),
     kind=strategies.sampled_from(EntryKind),
-    compressed=strategies.booleans(),
-    type_fingerprint=strategies.integers(0, 2**64 - 1),
+    packing=strategies.sampled_from(Packing),
+    type_fingerprint=_HEX,
     payload=strategies.binary(),
 )
 
 
-_VERSIONS = strategies.lists(_INT64, max_size=4).map(tuple)
+_VERSIONS = strategies.lists(_HEX, max_size=4)
 _OPERATIONS = strategies.lists(
     strategies.tuples(strategies.sampled_from(["set", "get", "delete", "lock"]), strategies.sampled_from("abcdef")),
     max_size=60,
@@ -41,27 +42,24 @@ _OPERATIONS = strategies.lists(
 
 
 @given(_ENTRIES, _VERSIONS)
-def test_an_entry_reads_back_as_it_was_stored(entry: Entry, versions: tuple[int, ...]) -> None:
+def test_an_entry_reads_back_as_it_was_stored(entry: Entry, versions: list[bytes]) -> None:
     assert Entry.from_bytes(entry.to_bytes(versions)) == (entry, versions)
 
 
 def test_the_bytes_of_an_entry_are_the_format_in_backends() -> None:
-    """After the release these bytes lie in backends: they change only together with the version, the first byte."""
+    """After the release these bytes lie in backends: they change only together with the version, the first word."""
     entry = Entry(
         stale_at=1764000300.0,
         load_seconds=0.25,
         kind=EntryKind.RESULT,
-        compressed=True,
-        type_fingerprint=0x9687DFB8C0CE3423,
+        packing=Packing.COMPRESSED,
+        type_fingerprint=b"9687dfb8c0ce3423",
         payload=b"{}",
     )
 
-    raw = entry.to_bytes((856716400446000000, 3045112904115639552))
+    raw = entry.to_bytes([b"0be3ab06f1d5cb80", b"2a426a0d76c55500"])
 
-    assert raw.hex(" ") == (
-        "01 41 da 49 20 8b 00 00 00 3e 80 00 00 02 96 87 df b8 c0 ce 34 23 00 02 "
-        "0b e3 ab 06 f1 d5 cb 80 2a 42 6a 0d 76 c5 55 00 7b 7d"
-    )
+    assert raw == (b"1 1764000300.0 0.25 result compressed 9687dfb8c0ce3423 0be3ab06f1d5cb80.2a426a0d76c55500\n{}")
 
 
 @given(strategies.binary())
@@ -179,7 +177,7 @@ def test_equal_values_give_one_canonical_form(values: dict[str, object]) -> None
     assert canonical(set(values)) == canonical(set(reversed_order))
 
 
-@pytest.mark.parametrize("raw", [b"", b"\x02", b"\x01" + bytes(19)])
+@pytest.mark.parametrize("raw", [b"", b"2 x", b"1 1764000300.0 0.25", b"1 soon 0.25 result plain 96 0b\n{}"])
 def test_a_cut_or_older_entry_is_a_codec_error(raw: bytes) -> None:
     with pytest.raises(CodecError):
         Entry.from_bytes(raw)

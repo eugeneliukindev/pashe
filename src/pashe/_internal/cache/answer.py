@@ -25,7 +25,7 @@ class StaleWindow(enum.Flag):
 
 
 @final
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclass(slots=True, kw_only=True)  # not frozen: made on every read, and frozen takes twice as long to make
 class Answer[R]:
     result: R
     status: CacheStatus
@@ -88,7 +88,7 @@ class StaleResult[R]:
 
 
 @final
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclass(slots=True, kw_only=True)  # not frozen: made on every read, and frozen takes twice as long to make
 class CachedResult[R]:
     # what the cache has for a call
     answer: Answer[R] | NotFound | None  # fresh, "not found", or stale while it refreshes

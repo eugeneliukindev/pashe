@@ -9,8 +9,8 @@ import pytest
 
 from pashe import AsyncCache
 from pashe.errors import BackendError, InvalidOptionsError
-from pashe.options import Fallback, Invalidation, Stale, Stampede
-from tests.harness.helpers import LOOP_BLOCK_SECONDS, Source, call, close
+from pashe.options import Fallback, Stale, Stampede
+from tests.harness.helpers import LOOP_BLOCK_SECONDS, Source, call
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -291,20 +291,6 @@ async def test_add_raises_while_the_backend_fails_even_with_a_fallback(side: Sid
 
     with pytest.raises(BackendError):
         await call(jobs.add, "export", "worker 1")
-
-
-async def test_a_soft_invalidation_of_values_answers_stale_while_one_refresh_runs(side: Side) -> None:
-    cache = side.new_cache()
-    users = cache.values("users", int, ttl=60, stale=Stale(while_revalidate=30))
-    load = side.function(lambda: 2)
-    await call(users.set, "1", 1)
-
-    await call(users.invalidate_all, invalidation=Invalidation.SOFT)
-    stale = await call(users.get_or_load, "1", load)
-    await close(cache)
-    fresh = await call(users.get_or_load, "1", load)
-
-    assert (stale, fresh) == (1, 2)
 
 
 def _load(side: Side, source: Source, user_id: int) -> Callable[[], Any]:

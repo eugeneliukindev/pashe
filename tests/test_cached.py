@@ -25,6 +25,7 @@ from pashe.compressors import Compressor, GzipCompressor
 from pashe.contrib.msgspec import MsgspecJsonCodec
 from pashe.errors import (
     BackendError,
+    CodecError,
     InvalidOptionsError,
     LoadTimeoutError,
     NotFoundError,
@@ -32,7 +33,7 @@ from pashe.errors import (
     ValueTooLargeError,
 )
 from pashe.hooks import CacheStatus, LoggingHook, Operation
-from pashe.options import Fallback, Invalidation, Load, Negative, Stale, Stampede, Store, XFetch
+from pashe.options import Fallback, Load, Negative, Stale, Stampede, Store, XFetch
 from pashe.ratelimit import SlidingWindow
 from tests.harness.helpers import (
     LOOP_BLOCK_SECONDS,
@@ -371,66 +372,7 @@ async def test_invalidating_a_tag_leaves_the_results_of_other_tags(new_process_c
     assert (users.calls, orders.calls) == (2, 1)
 
 
-async def test_a_soft_invalidation_answers_stale_while_one_refresh_runs(new_process_cache: NewCache) -> None:
-    outcomes: list[Outcome] = []
-    cache = new_process_cache(hooks=[RecordingHook(outcomes=outcomes)])
-    source = Source()
-    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
-    await call(get_user, 1)
-    source.version = 2
-
-    await call(cache.invalidate_tags, "users", invalidation=Invalidation.SOFT)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
-    stale = await call(get_user, 1)
-    await close(cache)
-
-    assert stale["version"] == 1
-    assert source.calls == 2
-    assert results(outcomes)[-1] is CacheStatus.STALE_WHILE_REVALIDATE
-
-
-async def test_a_soft_invalidation_of_a_function_with_no_stale_window_is_a_miss(new_process_cache: NewCache) -> None:
-    cache = new_process_cache()
-    source = Source()
-    get_user = cached_function(cache, source, ttl=60, tags=["users"])
-    await call(get_user, 1)
-    source.version = 2
-
-    await call(cache.invalidate_tags, "users", invalidation=Invalidation.SOFT)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
-    user = await call(get_user, 1)
-
-    assert user["version"] == 2
-
-
-async def test_a_hard_invalidation_after_a_soft_one_is_a_miss(new_process_cache: NewCache) -> None:
-    cache = new_process_cache()
-    source = Source()
-    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
-    await call(get_user, 1)
-    source.version = 2
-
-    await call(cache.invalidate_tags, "users", invalidation=Invalidation.SOFT)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
-    await call(cache.invalidate_tags, "users")
-    user = await call(get_user, 1)
-
-    assert user["version"] == 2
-
-
-async def test_a_soft_invalidation_past_a_million_is_a_miss(side: Side) -> None:
-    backend = side.memory()
-    cache = side.new_cache(backend)
-    await call(backend.set, "__tag:users", b"5999999")
-    source = Source()
-    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
-    await call(get_user, 1)
-    source.version = 2
-
-    await call(cache.invalidate_tags, "users", invalidation=Invalidation.SOFT)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
-    user = await call(get_user, 1)
-
-    assert user["version"] == 2
-
-
-async def test_a_tag_of_yours_keeps_its_counter_for_a_month_after_it_was_read(side: Side, clock: Clock) -> None:
+async def test_a_tag_of_yours_keeps_its_version_for_a_month_after_it_was_read(side: Side, clock: Clock) -> None:
     backend = side.memory(clock=clock)
     cache = side.new_cache(backend, clock=clock)
     get_user = cached_function(cache, Source(), ttl=60, tags=["user:{user_id}"])
@@ -448,18 +390,40 @@ async def test_a_tag_of_yours_keeps_its_counter_for_a_month_after_it_was_read(si
     assert await call(backend.get, "__tag:user:1") is None
 
 
-async def test_the_counters_of_pashe_have_no_end(side: Side) -> None:
+async def test_the_versions_of_pashe_have_no_end(side: Side) -> None:
     backend = side.memory()
     get_user = cached_function(side.new_cache(backend), Source(), ttl=60, tags=["users"])
     await call(get_user, 1)
 
-    counters = [key for key in backend._entries if key.startswith("__tag:__")]  # noqa: SLF001 - no call lists the keys
-    ends = [await call(backend.ttl, counter) for counter in counters]
+    versions = [key for key in backend._entries if key.startswith("__tag:__")]  # noqa: SLF001 - no call lists the keys
+    ends = [await call(backend.ttl, version) for version in versions]
 
     assert ends == [math.inf, math.inf]
 
 
-async def test_a_result_whose_counter_ended_is_a_miss(side: Side) -> None:
+async def test_each_invalidation_gives_a_tag_another_version(side: Side) -> None:
+    backend = side.memory()
+    cache = side.new_cache(backend)
+
+    versions = []
+    for _ in range(3):
+        await call(cache.invalidate_tags, "users")
+        versions.append(await call(backend.get, "__tag:users"))
+
+    assert len(set(versions)) == 3
+    assert {len(version) for version in versions if version is not None} == {16}
+
+
+async def test_what_is_no_version_under_the_key_of_a_tag_is_an_error(side: Side) -> None:
+    backend = side.memory()
+    get_user = cached_function(side.new_cache(backend), Source(), ttl=60, tags=["users"])
+    await call(backend.set, "__tag:users", b"4 2")
+
+    with pytest.raises(CodecError, match="not letters and digits"):
+        await call(get_user, 1)
+
+
+async def test_a_result_whose_version_ended_is_a_miss(side: Side) -> None:
     backend = side.memory()
     source = Source()
     get_user = cached_function(side.new_cache(backend), source, ttl=60, tags=["users"])
@@ -469,66 +433,6 @@ async def test_a_result_whose_counter_ended_is_a_miss(side: Side) -> None:
     await call(get_user, 1)
 
     assert source.calls == 2
-
-
-@pytest.mark.parametrize("whole", ["cache", "function"])
-async def test_a_soft_invalidation_of_everything_answers_stale_while_one_refresh_runs(
-    new_process_cache: NewCache, whole: str
-) -> None:
-    cache = new_process_cache()
-    source = Source()
-    get_user = cached_function(cache, source, ttl=60, stale=Stale(while_revalidate=30))
-    await call(get_user, 1)
-    source.version = 2
-
-    invalidated = cache if whole == "cache" else get_user
-    await call(invalidated.invalidate_all, invalidation=Invalidation.SOFT)
-    stale = await call(get_user, 1)
-    await close(cache)
-
-    assert stale["version"] == 1
-    assert source.calls == 2
-
-
-async def test_a_write_that_invalidates_softly_answers_stale_while_one_refresh_runs(
-    new_process_cache: NewCache, side: Side
-) -> None:
-    cache = new_process_cache()
-    source = Source()
-    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
-    await call(get_user, 1)
-
-    def write() -> None:
-        source.version = 2
-
-    await call(cache.invalidates(tags=["users"], invalidation=Invalidation.SOFT)(side.function(write)))
-    stale = await call(get_user, 1)
-    await close(cache)
-
-    assert stale["version"] == 1
-    assert source.calls == 2
-
-
-async def test_a_batch_invalidated_softly_answers_an_error_with_the_old_result(side: Side) -> None:
-    cache = side.new_cache(side.memory())
-    failing = False
-
-    def get_users(user_ids: list[int]) -> dict[int, str]:
-        if failing:
-            raise ConnectionError
-        return dict.fromkeys(user_ids, "Ada")
-
-    cached = cache.batch(ttl=60, stale=Stale(if_error=30))(side.function(get_users))
-    await call(cached, [1])
-    failing = True
-
-    await call(cached.invalidate_all, invalidation=Invalidation.SOFT)
-    softly = await call(cached, [1])
-    await call(cached.invalidate_all)
-
-    assert softly == {1: "Ada"}
-    with pytest.raises(ConnectionError):
-        await call(cached, [1])
 
 
 async def test_a_tag_template_names_a_tag_per_call(new_process_cache: NewCache) -> None:

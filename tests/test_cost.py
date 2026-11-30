@@ -73,7 +73,7 @@ def test_a_cached_call_makes_the_calls_the_page_tells(
 @pytest.mark.parametrize(
     ("operation", "calls"),
     [
-        (lambda backend: Cache(backend).invalidate_tags("user:1", "team:7"), {"add": 2, "incr": 2}),
+        (lambda backend: Cache(backend).invalidate_tags("user:1", "team:7"), {"set_many": 1}),
         (lambda backend: RateLimiter(backend).count(SlidingWindow(calls=10, per=60), "ip"), {"incr": 1, "get": 1}),
         (lambda backend: RateLimiter(backend).count(FixedWindow(calls=10, per=60), "ip"), {"incr": 1, "ttl": 1}),
         (lambda backend: Locks(backend).try_lock("job", ttl=30), {"add": 1}),

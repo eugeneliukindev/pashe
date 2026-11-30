@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import dataclasses
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.answer import Answer, CachedResult, NotFound
-from pashe._internal.cache.entry import Entry, EntryKind, NewEntry
-from pashe._internal.cache.tag_versions import Validity
+from pashe._internal.cache.entry import Entry, EntryKind, NewEntry, Packing
 from pashe.errors import CodecError, InvalidOptionsError
 from pashe.hooks import CacheStatus, Failure, Operation
 
@@ -48,8 +46,6 @@ class EntryFormat[R]:
         if entry is None or not self._result_codec.matches(entry):
             return CachedResult(answer=None, stale=None, stored=stored, last_write=last_write)
         now = self._clock()
-        if stored.validity is Validity.INVALIDATED_SOFTLY:
-            entry = dataclasses.replace(entry, stale_at=min(entry.stale_at, now))
         if entry.kind is EntryKind.NOT_FOUND:
             not_found = NotFound(key=self._key_prefix + stored.key) if now < entry.stale_at else None
             return CachedResult(answer=not_found, stale=None, stored=stored, last_write=last_write)
@@ -97,7 +93,7 @@ class EntryFormat[R]:
             stale_at=made_at + fresh_seconds,
             load_seconds=0,
             kind=EntryKind.NOT_FOUND,
-            compressed=False,
+            packing=Packing.PLAIN,
             type_fingerprint=self._result_codec.type_fingerprint,
             payload=b"",
         )
@@ -136,7 +132,7 @@ class EntryFormat[R]:
             return None
 
         try:
-            payload, compressed = self._result_codec.encode(result)
+            payload, packing = self._result_codec.encode(result)
         except CodecError as error:
             self._hooks.on_error(Failure(Operation.ENCODE, key, error))
             return None
@@ -148,7 +144,7 @@ class EntryFormat[R]:
             stale_at=made_at + fresh_seconds,
             load_seconds=load_seconds,
             kind=EntryKind.RESULT,
-            compressed=compressed,
+            packing=packing,
             type_fingerprint=self._result_codec.type_fingerprint,
             payload=payload,
         )

@@ -18,7 +18,6 @@ if TYPE_CHECKING:
     from pashe._internal.sync.cache.cached_results import CachedResults
     from pashe._internal.sync.cache.changes import Changes
     from pashe._internal.sync.cache.storage import Storage
-    from pashe.options import Invalidation
 
 
 @final
@@ -129,8 +128,8 @@ class ManualResults[R]:
         self._changes.start_write(keys)
         return self._storage.delete_many(keys)
 
-    def invalidate(self, tag: str, invalidation: Invalidation) -> None:
-        self._storage.invalidate_tags((tag,), invalidation)
+    def invalidate(self, tag: str) -> None:
+        self._storage.invalidate_tags((tag,))
 
 
 def _fresh[R](cached: CachedResult[R]) -> Answer[R] | NotFound | Miss:

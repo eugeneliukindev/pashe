@@ -37,7 +37,7 @@ from pashe.codecs import Codec, JsonCodec
 from pashe.compressors import Compressor, NoOpCompressor
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
 from pashe.hooks import Failure, Operation
-from pashe.options import Fallback, Invalidation, Load, Negative, Stale, Stampede, Store
+from pashe.options import Fallback, Load, Negative, Stale, Stampede, Store
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Hashable
@@ -480,7 +480,6 @@ class Cache:
         self,
         *,
         tags: Tags,
-        invalidation: Invalidation = Invalidation.HARD,
     ) -> Decorator:
         """Invalidate tags after every call of a function that writes, as invalidate_tags would.
 
@@ -491,15 +490,13 @@ class Cache:
 
         Args:
             tags: templates like those of ``tags=``, such as ``["user:{user_id}"]``; a list or a tuple.
-            invalidation: how the results become old: Invalidation.HARD, misses at once, by
-                default; SOFT, stale, as of invalidate_tags.
 
         Returns:
             A decorator for a function of the side of the cache; it raises InvalidOptionsError
             for a template that names no parameter of the function.
 
         Raises:
-            TypeError: tags is not a list or a tuple of str, or invalidation is not an Invalidation.
+            TypeError: tags is not a list or a tuple of str.
 
         Examples:
             >>> from pashe import Cache
@@ -515,7 +512,6 @@ class Cache:
             'Ada'
         """
         tag_templates = self._key_format.parse_tags(tags)
-        validate_type("invalidation", invalidation, Invalidation)
 
         def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
             validate_sync(function, "decorate", self)
@@ -528,19 +524,17 @@ class Cache:
                     return function(*args, **kwargs)
                 finally:
                     # a write that raised may have changed data all the same
-                    self._invalidate_after_write(filled, invalidation)
+                    self._invalidate_after_write(filled)
 
             return wrapper
 
         return decorator
 
-    def invalidate_tags(self, *tags: str, invalidation: Invalidation = Invalidation.HARD) -> None:
-        """Make every result stored with one of tags a miss: two calls to the backend per tag, no scan.
+    def invalidate_tags(self, *tags: str) -> None:
+        """Make every result stored with one of tags a miss: one call to the backend, no scan.
 
         Args:
             *tags: the tags, as the templates of ``tags=`` filled in.
-            invalidation: HARD makes the results misses; SOFT makes them stale, so
-                Stale.while_revalidate answers them while each refreshes in the background.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
@@ -556,21 +550,15 @@ class Cache:
             >>> cache.invalidate_tags("user:1")
         """
         validate_item_types("tags", tags, str)
-        validate_type("invalidation", invalidation, Invalidation)
-        self._storage.invalidate_tags(tags, invalidation)
+        self._storage.invalidate_tags(tags)
 
-    def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
+    def invalidate_all(self) -> None:
         """Make every result and value of the cache a miss at once: one version in the backend, no scan.
 
         The entries stay in the backend until their TTL ends; locks and rate limits are not entries
         and stay as they are.
 
-        Args:
-            invalidation: how the results become old: Invalidation.HARD, misses at once, by
-                default; SOFT, stale, as of invalidate_tags.
-
         Raises:
-            TypeError: invalidation is not an Invalidation.
             BackendError: the backend failed.
 
         Examples:
@@ -582,8 +570,7 @@ class Cache:
             ...     return {"id": user_id}
             >>> cache.invalidate_all()
         """
-        validate_type("invalidation", invalidation, Invalidation)
-        self._storage.invalidate_tags((OwnTag.ALL,), invalidation)
+        self._storage.invalidate_tags((OwnTag.ALL,))
 
     def ping(self) -> None:
         """Check that the backend is reachable.
@@ -694,10 +681,10 @@ class Cache:
             clock=self._clock,
         )
 
-    def _invalidate_after_write(self, tags: tuple[str, ...], invalidation: Invalidation) -> None:
+    def _invalidate_after_write(self, tags: tuple[str, ...]) -> None:
         """A failing backend goes to on_error: the write returns or raises as it would without it."""
         try:
-            self._storage.invalidate_tags(tags, invalidation)
+            self._storage.invalidate_tags(tags)
         except BackendError as error:
             for tag in tags:
                 self._hooks.on_error(Failure(Operation.INVALIDATE, tag, error))

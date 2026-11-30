@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.cache.context import clear_memo
 from pashe._internal.cache.entry import Entry, NewEntry, OnError, Place, StoredEntry
-from pashe._internal.cache.tag_versions import Validity, Versions, validity
 from pashe._internal.sync.cache.fallback_storage import FallbackStorage
 from pashe._internal.sync.cache.tag_versions import TagVersions
 from pashe.errors import BackendError, CodecError, ValueTooLargeError
@@ -18,7 +17,7 @@ if TYPE_CHECKING:
     from pashe._internal.keys.function import EntryKey
     from pashe._internal.sync.backends.backend import Backend
     from pashe._internal.sync.backends.prefixed import PrefixedBackend
-    from pashe.options import Fallback, Invalidation
+    from pashe.options import Fallback
 
 _ADD_TRIES: Final = 3  # a write after a dead entry goes; a third try finds a live one or gives up
 
@@ -68,7 +67,7 @@ class Storage:
             return [self._get_from_fallback(entry_key.key) for entry_key in entry_keys]  # noqa: WPS476 - a local backend, nothing to win at once
         by_tag = dict(zip(every_tag, tag_versions, strict=True))
         return [
-            self._parse(entry_key.key, raw, tuple(by_tag[tag] for tag in entry_key.tags))
+            self._parse(entry_key.key, raw, [by_tag[tag] for tag in entry_key.tags])
             for entry_key, raw in zip(entry_keys, raws, strict=False)
         ]
 
@@ -100,7 +99,7 @@ class Storage:
             by_tag = dict(zip(every_tag, self._tag_versions.get(every_tag), strict=True))
             self._backend.set_many(
                 {
-                    entry_key.key: new.entry.to_bytes(tuple(by_tag[tag] for tag in entry_key.tags))
+                    entry_key.key: new.entry.to_bytes([by_tag[tag] for tag in entry_key.tags])
                     for entry_key, new in new_entries.items()
                 },
                 ttl=max(new.storage_seconds for new in new_entries.values()),
@@ -156,14 +155,13 @@ class Storage:
     def delete_many(self, keys: Sequence[str]) -> int:
         return self._backend.delete_many(keys)
 
-    def invalidate_tags(self, tags: Sequence[str], invalidation: Invalidation) -> None:
+    def invalidate_tags(self, tags: Sequence[str]) -> None:
         # names no keys: whatever a memo block keeps may be of one of the tags
         clear_memo()
         try:
-            for tag in tags:
-                self._tag_versions.invalidate(tag, invalidation)  # noqa: WPS476 - rare: one write after another is fine
+            self._tag_versions.invalidate(tags)
         finally:
-            # counted after the writes: a load that started meanwhile may have read the old data
+            # counted after the write: a load that started meanwhile may have read the old data
             self.invalidations += 1
 
     def _raise_or_report(self, failure: Failure, on_error: OnError) -> None:
@@ -174,33 +172,26 @@ class Storage:
 
     def _get_from_fallback(self, key: str) -> StoredEntry:
         raw = None if self._fallback is None else self._fallback.get(key)
-        return self._parse(key, raw, (), place=Place.FALLBACK)
+        return self._parse(key, raw, [], place=Place.FALLBACK)
 
     def _parse(
         self,
         key: str,
         raw: bytes | None,
-        tag_versions: Versions,
+        tag_versions: Sequence[bytes],
         *,
         place: Place = Place.BACKEND,
     ) -> StoredEntry:
         """An entry cut short, of another format, or of a tag invalidated after it was stored, is no entry."""
         entry = None
-        said = Validity.INVALIDATED
         if raw is not None:
             try:
-                entry, stored_under = Entry.from_bytes(raw)
+                read, stored_under = Entry.from_bytes(raw)
             except CodecError as error:
                 self._hooks.on_error(Failure(Operation.DECODE, key, error))
             else:
-                said = validity(stored_under, tag_versions)
-        return StoredEntry(
-            key=key,
-            entry=None if said is Validity.INVALIDATED else entry,
-            tag_versions=tag_versions,
-            validity=said,
-            place=place,
-        )
+                entry = read if stored_under == tag_versions else None
+        return StoredEntry(key=key, entry=entry, tag_versions=tag_versions, place=place)
 
     def _set_in_fallback(
         self,

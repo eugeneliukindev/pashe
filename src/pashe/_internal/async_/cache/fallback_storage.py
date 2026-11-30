@@ -33,7 +33,7 @@ class AsyncFallbackStorage:
         """Keep new while it is fresh, or for the ttl of the fallback if that is shorter; whether it is kept."""
         ttl = min(new.fresh_seconds, self._fallback.ttl) if new.fresh_seconds > 0 else self._fallback.ttl
         try:
-            await self._fallback.backend.set(key, new.entry.to_bytes(()), ttl=ttl)
+            await self._fallback.backend.set(key, new.entry.to_bytes([]), ttl=ttl)
         except (BackendError, ValueTooLargeError) as error:
             self._hooks.on_error(Failure(Operation.FALLBACK_SET, key, error))
             return False

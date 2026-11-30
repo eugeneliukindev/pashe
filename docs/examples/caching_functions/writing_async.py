@@ -1,12 +1,11 @@
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-from pashe.options import Invalidation, Stale
 
 cache = AsyncCache(AsyncMemoryBackend())
 names = {1: "Ann", 2: "Bob"}  # your database
 
 
-@cache(ttl=60, key="user:{user_id}", tags=["users"], stale=Stale(while_revalidate=30))
+@cache(ttl=60, key="user:{user_id}", tags=["users"])
 async def get_name(user_id: int) -> str:
     return names[user_id]
 
@@ -25,8 +24,5 @@ async def main() -> None:
 
     await get_name(1)
     names[1] = "Grace"
-    await cache.invalidate_tags("users", invalidation=Invalidation.SOFT)  # old, and still answers
-    assert await get_name(1) == "Ann"  # at once; a refresh runs in the background
-
     await cache.invalidate_tags("users")  # old, and answers no more
     assert await get_name(1) == "Grace"  # loaded

@@ -3,9 +3,7 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, Protocol, final, override
 
-from pashe._internal.checks import validate_type
 from pashe._internal.keys.function import function_tag
-from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable, Mapping
@@ -205,15 +203,10 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
         """
         return await self._manual_results.delete_many([entry_key.key for entry_key in self._entry_keys(items).values()])
 
-    async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
+    async def invalidate_all(self) -> None:
         """Make the cached result of every item a miss at once; no scan, the entries go with their TTL.
 
-        Args:
-            invalidation: how the results become old: Invalidation.HARD, misses at once, by
-                default; SOFT, stale, so Stale.if_error still answers with them.
-
         Raises:
-            TypeError: invalidation is not an Invalidation.
             BackendError: the backend failed.
 
         Examples:
@@ -227,8 +220,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             {1: {'id': 1}}
             >>> await get_users.invalidate_all()
         """
-        validate_type("invalidation", invalidation, Invalidation)
-        await self._manual_results.invalidate(function_tag(self._function), invalidation)
+        await self._manual_results.invalidate(function_tag(self._function))
 
     @override
     def __repr__(self) -> str:

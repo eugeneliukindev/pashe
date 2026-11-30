@@ -1,12 +1,11 @@
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.options import Invalidation, Stale
 
 cache = Cache(MemoryBackend())
 names = {1: "Ann", 2: "Bob"}  # your database
 
 
-@cache(ttl=60, key="user:{user_id}", tags=["users"], stale=Stale(while_revalidate=30))
+@cache(ttl=60, key="user:{user_id}", tags=["users"])
 def get_name(user_id: int) -> str:
     return names[user_id]
 
@@ -25,8 +24,5 @@ def main() -> None:
 
     get_name(1)
     names[1] = "Grace"
-    cache.invalidate_tags("users", invalidation=Invalidation.SOFT)  # old, and still answers
-    assert get_name(1) == "Ann"  # at once; a refresh runs in the background
-
     cache.invalidate_tags("users")  # old, and answers no more
     assert get_name(1) == "Grace"  # loaded
