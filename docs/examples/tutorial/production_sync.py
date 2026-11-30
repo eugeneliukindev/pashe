@@ -8,7 +8,7 @@ from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.contrib.redis import RedisBackend
 from pashe.hooks import LoggingHook
-from pashe.options import Fallback, Stale, Stampede
+from pashe.options import Fallback, IfError, Stale, Stampede
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row
@@ -46,7 +46,7 @@ cache = Cache(
     ttl=60,
     key="price:{product}",
     tags=["price:{product}"],
-    stale=Stale(while_revalidate=600, if_error=3600, if_error_on=(sqlite3.OperationalError,)),
+    stale=Stale(while_revalidate=600, if_error=IfError(stale_for=3600, on=sqlite3.OperationalError)),
     stampede=Stampede(lock_for=5),  # one process loads, the others wait and take its result
 )
 def get_price(product: str) -> int:

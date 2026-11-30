@@ -53,7 +53,7 @@ class AsyncRedisBackend(AsyncScanningBackend):
         The client connects on its first command, so the backend is made without a server:
 
         >>> import redis
-        >>> from pashe.backends import CircuitBreaker
+        >>> from pashe.breakers import CircuitBreaker
         >>> from pashe.contrib.redis import AsyncRedisBackend
         >>> backend = AsyncRedisBackend(
         ...     redis.asyncio.Redis.from_url("redis://localhost:6379/0", socket_timeout=1), breaker=CircuitBreaker()

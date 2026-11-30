@@ -33,7 +33,7 @@ from pashe.errors import (
     ValueTooLargeError,
 )
 from pashe.hooks import CacheStatus, LoggingHook, Operation
-from pashe.options import Fallback, Load, Negative, Stale, Stampede, Store, XFetch
+from pashe.options import Fallback, IfError, IfSlow, Load, Negative, Stale, Stampede, Store, XFetch
 from pashe.ratelimit import SlidingWindow
 from tests.harness.helpers import (
     LOOP_BLOCK_SECONDS,
@@ -683,7 +683,7 @@ async def test_stale_if_error_answers_a_failing_function(new_process_cache: NewC
     outcomes: list[Outcome] = []
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes, failures=failures)])
     source = Source()
-    get_user = cached_function(cache, source, ttl=60, stale=Stale(if_error=600, if_error_on=(RuntimeError,)))
+    get_user = cached_function(cache, source, ttl=60, stale=Stale(if_error=IfError(stale_for=600, on=(RuntimeError,))))
     await call(get_user, 1)
     clock.now += 61
     source.error = RuntimeError("down")
@@ -717,7 +717,7 @@ async def test_a_stale_result_whose_window_ends_while_the_load_fails_still_answe
 
     decorator: Any = cache.batch if batch else cache
     function: Any = load_many if batch else load_one
-    get_items = decorator(ttl=60, stale=Stale(if_error=600))(side.function(function))
+    get_items = decorator(ttl=60, stale=Stale(if_error=IfError(stale_for=600)))(side.function(function))
     asked: Any = [1] if batch else 1
     expected: Any = {1: 1} if batch else 1
     await call(get_items, asked)
@@ -732,7 +732,7 @@ async def test_a_stale_result_whose_window_ends_while_the_load_fails_still_answe
 async def test_stale_if_error_lets_other_errors_through(new_process_cache: NewCache, clock: Clock) -> None:
     cache = new_process_cache(clock=clock)
     source = Source()
-    get_user = cached_function(cache, source, ttl=60, stale=Stale(if_error=600, if_error_on=(RuntimeError,)))
+    get_user = cached_function(cache, source, ttl=60, stale=Stale(if_error=IfError(stale_for=600, on=(RuntimeError,))))
     await call(get_user, 1)
     clock.now += 61
     source.error = ValueError("not a failure it answers")
@@ -741,10 +741,15 @@ async def test_stale_if_error_lets_other_errors_through(new_process_cache: NewCa
         await call(get_user, 1)
 
 
+def test_one_error_stands_for_a_tuple_of_it() -> None:
+    assert IfError(stale_for=60, on=KeyError) == IfError(stale_for=60, on=(KeyError,))
+    assert Negative(on=KeyError, ttl=60) == Negative(on=(KeyError,), ttl=60)
+
+
 async def test_stale_if_error_takes_a_timedelta(clock: Clock) -> None:
     cache = AsyncCache(AsyncMemoryBackend(), clock=clock)
     source = Source()
-    stale = Stale(if_error=timedelta(minutes=1))
+    stale = Stale(if_error=IfError(stale_for=timedelta(minutes=1)))
     get_user = cached_function(cache, source, ttl=timedelta(seconds=10), stale=stale)
     await get_user(1)
     clock.now += 30
@@ -763,7 +768,7 @@ async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: C
     if side is SYNC:
         cache = sync_cache = Cache(MemoryBackend(), hooks=[RecordingHook(outcomes=outcomes)], clock=clock)
 
-        @sync_cache(ttl=60, stale=Stale(if_slow=600, slow_after=0.05))
+        @sync_cache(ttl=60, stale=Stale(if_slow=IfSlow(stale_for=600, after=0.05)))
         def load_user(user_id: int) -> int:
             if slow:
                 time.sleep(0.3)
@@ -773,7 +778,7 @@ async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: C
     else:
         cache = async_cache = AsyncCache(AsyncMemoryBackend(), hooks=[RecordingHook(outcomes=outcomes)], clock=clock)
 
-        @async_cache(ttl=60, stale=Stale(if_slow=600, slow_after=0.05))
+        @async_cache(ttl=60, stale=Stale(if_slow=IfSlow(stale_for=600, after=0.05)))
         async def aload_user(user_id: int) -> int:
             if slow:
                 await asyncio.sleep(0.3)
@@ -864,7 +869,7 @@ async def test_a_load_past_its_timeout_answers_stale_if_error(clock: Clock) -> N
     cache = AsyncCache(AsyncMemoryBackend(), clock=clock)
     slow = False
 
-    @cache(ttl=60, stale=Stale(if_error=600), load=Load(timeout=0.01))
+    @cache(ttl=60, stale=Stale(if_error=IfError(stale_for=600)), load=Load(timeout=0.01))
     async def get_user(user_id: int) -> int:
         if slow:
             await asyncio.sleep(10)
@@ -1116,7 +1121,11 @@ async def test_a_load_that_started_before_invalidate_is_neither_shared_nor_store
     assert (await before, after, await get_version(1)) == (1, 2, 2)
 
 
-@pytest.mark.parametrize("stale", [Stale(if_error=60), Stale(if_slow=60, slow_after=30)], ids=["if_error", "if_slow"])
+@pytest.mark.parametrize(
+    "stale",
+    [Stale(if_error=IfError(stale_for=60)), Stale(if_slow=IfSlow(stale_for=60, after=30))],
+    ids=["if_error", "if_slow"],
+)
 def test_a_stale_result_answers_at_once_while_every_place_is_taken(clock: Clock, stale: Stale) -> None:
     cache = Cache(MemoryBackend(clock=clock), clock=clock)
     started, release = threading.Event(), threading.Event()
@@ -1295,7 +1304,7 @@ async def test_an_entry_of_the_fallback_past_its_windows_is_a_miss(side: Side, c
     backend = side.failing_memory()
     cache = side.new_cache(backend, fallback=Fallback(side.memory(), ttl=600), clock=clock)
     source = Source()
-    get_user = cached_function(cache, source, ttl=0, stale=Stale(if_error=30))
+    get_user = cached_function(cache, source, ttl=0, stale=Stale(if_error=IfError(stale_for=30)))
     backend.down = True
     await call(get_user, 1)
     clock.now += 31
@@ -1686,7 +1695,7 @@ async def test_a_batch_answers_stale_results_when_its_load_fails(new_process_cac
     errors: list[Exception] = []
     asked: list[list[int]] = []
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(failures=failures)])
-    get_items = batch_function(cache, asked, stale=Stale(if_error=600), errors=errors)
+    get_items = batch_function(cache, asked, stale=Stale(if_error=IfError(stale_for=600)), errors=errors)
     await call(get_items, [1, 2])
     clock.now += 61
     errors.append(ConnectionError("the source is down"))
@@ -1702,7 +1711,9 @@ async def test_a_batch_raises_when_an_item_it_loads_has_no_stale_result(
     clock: Clock,
 ) -> None:
     errors: list[Exception] = []
-    get_items = batch_function(new_process_cache(clock=clock), [], stale=Stale(if_error=600), errors=errors)
+    get_items = batch_function(
+        new_process_cache(clock=clock), [], stale=Stale(if_error=IfError(stale_for=600)), errors=errors
+    )
     await call(get_items, [1])
     clock.now += 61
     errors.append(ConnectionError("the source is down"))
@@ -1715,7 +1726,7 @@ async def test_a_batch_raises_when_an_item_it_loads_has_no_stale_result(
     ("stale", "stampede", "refused"),
     [
         (Stale(while_revalidate=30), Stampede(), "Stale.while_revalidate"),
-        (Stale(if_slow=30, slow_after=1), Stampede(), "Stale.if_slow"),
+        (Stale(if_slow=IfSlow(stale_for=30, after=1)), Stampede(), "Stale.if_slow"),
         (Stale(), Stampede(lock_for=5), "Stampede.lock_for"),
     ],
 )
@@ -1871,9 +1882,10 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
     [
         (lambda: Cache(MemoryBackend())(ttl=-1), "ttl is -1"),
         (lambda: Cache(MemoryBackend())(ttl=0), "no result would ever be stored"),
-        (lambda: Stale(if_slow=600), r"Stale\.if_slow is 600 and Stale\.slow_after is 0"),
-        (lambda: Stale(if_error=-1), r"Stale\.if_error is -1"),
-        (lambda: Stale(if_error_on=(KeyError,)), r"Stale\.if_error_on names errors and Stale\.if_error is 0"),
+        (lambda: IfSlow(stale_for=600, after=0), r"IfSlow\.after is 0"),
+        (lambda: IfSlow(stale_for=0, after=1), r"IfSlow\.stale_for is 0"),
+        (lambda: IfError(stale_for=-1), r"IfError\.stale_for is -1"),
+        (lambda: Stale(while_revalidate=-1), r"Stale\.while_revalidate is -1"),
         (lambda: Stampede(refresh_early=-1), r"Stampede\.refresh_early is -1"),
         (lambda: XFetch(beta=0), r"XFetch\.beta is 0"),
         (lambda: Cache(MemoryBackend())(ttl=10, stampede=Stampede(refresh_early=10)), "must be shorter"),
@@ -1975,12 +1987,23 @@ def test_a_lock_across_processes_over_a_shared_backend_is_taken_as_it_is(tmp_pat
         (lambda: Cache(MemoryBackend())(ttl=60, tags=_as_untyped(["users", 1])), r"tags\[1\] must be str, not int"),
         (lambda: Cache(MemoryBackend())(ttl=60, stale=_as_untyped({"if_error": 60})), "stale must be Stale, not dict"),
         (
-            lambda: Stale(if_error=_as_untyped("60")),
-            "Stale.if_error must be int or float or timedelta, not str",
+            lambda: IfError(stale_for=_as_untyped("60")),
+            "IfError.stale_for must be int or float or timedelta, not str",
+        ),
+        (lambda: Stale(if_error=_as_untyped(60)), "Stale.if_error must be IfError or None, not int"),
+        (
+            lambda: IfError(stale_for=60, on=_as_untyped([ValueError])),
+            "IfError.on must be a class of exceptions, such as ValueError, or a tuple of them",
         ),
         (lambda: Stampede(share_loads=_as_untyped(1)), "Stampede.share_loads must be bool, not int"),
-        (lambda: Negative(on=_as_untyped((ValueError, 1)), ttl=30), r"Negative.on\[1\] must be a class of exceptions"),
-        (lambda: Negative(on=_as_untyped([ValueError]), ttl=30), "Negative.on must be tuple, not list"),
+        (
+            lambda: Negative(on=_as_untyped((ValueError, 1)), ttl=30),
+            "Negative.on must be a class of exceptions, such as ValueError, or a tuple of them, not 1",
+        ),
+        (
+            lambda: Negative(on=_as_untyped([ValueError]), ttl=30),
+            "Negative.on must be a class of exceptions, such as ValueError, or a tuple of them",
+        ),
         (lambda: Store(when=_as_untyped("active")), "Store.when must be a function or None, not str"),
         (lambda: Cache(MemoryBackend(), hooks=[_as_untyped(print)]), r"hooks\[0\] must be Hook, not builtin"),
         (

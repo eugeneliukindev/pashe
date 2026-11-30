@@ -9,6 +9,10 @@ The groups of options of `@cache(...)` and of a cache.
 
 ::: pashe.options.Stale
 
+::: pashe.options.IfError
+
+::: pashe.options.IfSlow
+
 ::: pashe.options.Stampede
 
 ::: pashe.options.XFetch

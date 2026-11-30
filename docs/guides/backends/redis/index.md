@@ -36,18 +36,18 @@ several times in a row, so calls don't wait for its timeout:
 
 === "Sync"
 
-    ```python hl_lines="38 44"
-    --8<-- "backends/breaker_sync.py"
+    ```python hl_lines="39 45"
+    --8<-- "breakers/circuit_breaker_sync.py"
 
 
-    --8<-- "backends/breaker_sync.use"
+    --8<-- "breakers/circuit_breaker_sync.use"
     ```
 
 === "Async"
 
-    ```python hl_lines="40 46"
-    --8<-- "backends/breaker_async.py"
+    ```python hl_lines="41 47"
+    --8<-- "breakers/circuit_breaker_async.py"
 
 
-    --8<-- "backends/breaker_async.use"
+    --8<-- "breakers/circuit_breaker_async.use"
     ```

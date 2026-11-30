@@ -1,14 +1,13 @@
 # if_error
 
 Your source goes down. Without a stale result, the call raises. Within
-[`if_error`][pashe.options.Stale(if_error)], a call that hits one of the
-[`if_error_on`][pashe.options.Stale(if_error_on)] errors gets the stale result instead, and the
+[`IfError`][pashe.options.IfError], given as [`if_error`][pashe.options.Stale(if_error)], a call that hits one of the
+errors [`on`][pashe.options.IfError(on)] names gets the stale result instead, and the
 error goes to `on_error`.
 
 !!! abstract "API Reference"
 
-    [`if_error`][pashe.options.Stale(if_error)] -
-    [`if_error_on`][pashe.options.Stale(if_error_on)]
+    [`IfError`][pashe.options.IfError]
 
 === "Sync"
 
@@ -34,14 +33,18 @@ error goes to `on_error`.
 720 s   error   you ---> cache --x  partner    ConnectionError
 ```
 
-## `if_error_on`
+## `stale_for`
 
-[`if_error_on`][pashe.options.Stale(if_error_on)] names the errors a stale result stands for. Any
-other error reaches the caller.
+[`stale_for`][pashe.options.IfError(stale_for)] is how long past its TTL a result answers the errors.
+
+## `on`
+
+[`on`][pashe.options.IfError(on)] names the error a stale result stands for, or a tuple of them. Any other error
+reaches the caller.
 
 !!! warning "Name the errors of your source"
 
-    By default `if_error_on` covers every `Exception`, so a stale result would hide your own bugs
+    By default `on` covers every `Exception`, so a stale result would hide your own bugs
     too. Name your source's errors, like `ConnectionError` above.
 
 ## Batches

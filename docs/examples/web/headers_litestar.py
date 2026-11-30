@@ -23,28 +23,23 @@ async def fetch(sql, *args):
     return [dict(row) for row in rows]
 
 
-async def fetch_one(sql, *args):
-    rows = await fetch(sql, *args)
-    return rows[0] if rows else None
-
-
 # endregion
 
 headers = CacheHeadersHook()
 cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers])  # this process alone
 
 
-@cache(ttl=60, key="product:{product_id}")
-async def get_product(product_id: int) -> dict[str, object]:
-    return await fetch_one("SELECT id, name FROM products WHERE id = ?", product_id)
+@cache(ttl=60, key="products")
+async def list_products() -> list[dict[str, object]]:
+    return await fetch("SELECT id, name FROM products ORDER BY id")
 
 
-@get("/products/{product_id:int}")
-async def product(product_id: int) -> dict[str, object]:
-    return await get_product(product_id)
+@get("/products")
+async def products() -> list[dict[str, object]]:
+    return await list_products()
 
 
 app = Litestar(
-    route_handlers=[product],
+    route_handlers=[products],
     middleware=[DefineMiddleware(CacheHeadersMiddleware, hook=headers)],
 )

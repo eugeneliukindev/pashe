@@ -98,17 +98,17 @@ bus = RedisPubSubBus(client, reconnect=Backoff(first=0.5, longest=10))
 ## `breaker`
 
 Give the bus the [`breaker`][pashe.contrib.redis.RedisPubSubBus(breaker)] of the backend over the same Redis, so both
-skip it together: see [CircuitBreaker](../../circuit-breaker.md).
+skip it together: see [CircuitBreaker](../../../breakers/circuit-breaker.md).
 
 === "Sync"
 
-    ```python hl_lines="12"
+    ```python hl_lines="13"
     --8<-- "backends/bus_breaker_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="12"
+    ```python hl_lines="13"
     --8<-- "backends/bus_breaker_async.py"
     ```
 

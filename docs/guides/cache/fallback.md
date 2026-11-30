@@ -12,7 +12,7 @@ the source, and the error goes to `on_error`. But now every call hits the source
 | You have | Take | See |
 | --- | --- | --- |
 | a Redis outage shouldn't send every call to the source | `fallback=Fallback(MemoryBackend())` | [`Fallback`](#fallback) |
-| a Redis that's down makes every call wait for its timeout | `CircuitBreaker` given to `RedisBackend` | [Skip a failing backend](../backends/circuit-breaker.md) |
+| a Redis that's down makes every call wait for its timeout | `CircuitBreaker` given to `RedisBackend` | [Skip a failing backend](../breakers/circuit-breaker.md) |
 | no Redis outage worth planning for, as with memory or SQLite | neither | |
 
 ## `Fallback`

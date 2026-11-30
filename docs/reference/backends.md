@@ -44,15 +44,3 @@
 ::: pashe.backends.AsyncNearCacheBackend
     options:
       filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^get$", "!^get_many$", "!^set$", "!^set_many$", "!^add$", "!^delete$", "!^incr$", "!^expire$", "!^ttl$", "!^delete_if_equals$", "!^expire_if_equals$", "!^ping$", "!^aclose$"]  # its base tells the contract; the library calls the rest
-
-::: pashe.backends.Breaker
-    options:
-      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^guarding$"]  # the library calls it, not you
-
-::: pashe.backends.CircuitBreaker
-    options:
-      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^before_call$", "!^on_success$", "!^on_cancel$", "!^on_failure$", "!^guarding$"]  # its base tells the contract; the library calls the rest
-
-::: pashe.backends.NoOpBreaker
-    options:
-      filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^before_call$", "!^on_success$", "!^on_failure$", "!^on_cancel$", "!^guarding$"]  # its base tells the contract; the library calls the rest

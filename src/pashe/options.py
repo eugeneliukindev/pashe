@@ -1,8 +1,8 @@
 """What the decorators and a cache take: the groups of their options, and the values those take.
 
 The groups of ``@cache(...)`` are Stale, Stampede, Load, Store and Negative, and Fallback is of a
-cache. The values are what an option takes beyond a number or a str: XFetch for
-Stampede.refresh_early, and the types Duration, TTL and Tags.
+cache. The values are what an option takes beyond a number or a str: IfError and IfSlow for Stale,
+XFetch for Stampede.refresh_early, and the types Duration, TTL and Tags.
 A group left out takes its defaults; a duration is seconds, or a timedelta. A group checks its
 options when it is made and raises InvalidOptionsError for options that cannot work together.
 """
@@ -15,9 +15,9 @@ from typing import TYPE_CHECKING, Any, Final, final
 
 from pashe._internal.checks import (
     FUNCTION,
+    parse_error_classes,
     parse_positive_seconds,
     parse_seconds,
-    validate_error_classes,
     validate_type,
 )
 from pashe.errors import InvalidOptionsError
@@ -31,6 +31,8 @@ __all__ = [
     "TTL",
     "Duration",
     "Fallback",
+    "IfError",
+    "IfSlow",
     "Load",
     "Negative",
     "Stale",
@@ -50,8 +52,8 @@ Examples:
     Either form is kept as seconds:
 
     >>> from datetime import timedelta
-    >>> from pashe.options import Stale
-    >>> Stale(if_error=timedelta(minutes=10)).if_error, Stale(if_error=600).if_error
+    >>> from pashe.options import IfError
+    >>> IfError(stale_for=timedelta(minutes=10)).stale_for, IfError(stale_for=600).stale_for
     (600.0, 600.0)
 """
 
@@ -99,18 +101,95 @@ Examples:
 
 @final
 @dataclass(frozen=True, slots=True, init=False)
+class IfError:
+    """A stale result answers an error of the function (RFC 5861).
+
+    Attributes:
+        stale_for: seconds past its TTL a result answers.
+        on: the errors of the function it answers; any other reaches the caller.
+
+    Examples:
+        >>> from pashe.options import IfError
+        >>> IfError(stale_for=600, on=ConnectionError)
+        IfError(stale_for=600.0, on=(<class 'ConnectionError'>,))
+    """
+
+    stale_for: float
+    on: tuple[type[Exception], ...]
+
+    def __init__(
+        self,
+        *,
+        stale_for: Duration,
+        on: type[Exception] | tuple[type[Exception], ...] = Exception,
+    ) -> None:
+        """Check the window and keep it in seconds.
+
+        Args:
+            stale_for: seconds or a timedelta, more than 0.
+            on: the error of the function it answers, or a tuple of them; every Exception by default.
+
+        Raises:
+            TypeError: an option is not of the type its annotation names.
+            InvalidOptionsError: stale_for is not positive.
+        """
+        errors = parse_error_classes("IfError.on", on)
+        object.__setattr__(self, "stale_for", parse_positive_seconds("IfError.stale_for", stale_for, _WINDOW))
+        object.__setattr__(self, "on", errors)
+
+
+@final
+@dataclass(frozen=True, slots=True, init=False)
+class IfSlow:
+    """A stale result answers when the function is slow, while the load goes on in the background.
+
+    Attributes:
+        stale_for: seconds past its TTL a result answers.
+        after: how long a call waits for the function before the stale result answers it, in seconds.
+
+    Examples:
+        >>> from pashe.options import IfSlow
+        >>> IfSlow(stale_for=300, after=0.1)
+        IfSlow(stale_for=300.0, after=0.1)
+    """
+
+    stale_for: float
+    after: float
+
+    def __init__(
+        self,
+        *,
+        stale_for: Duration,
+        after: Duration,
+    ) -> None:
+        """Check the window and the wait, and keep them in seconds.
+
+        Args:
+            stale_for: seconds or a timedelta, more than 0.
+            after: seconds or a timedelta, more than 0.
+
+        Raises:
+            TypeError: an option is not of the type its annotation names.
+            InvalidOptionsError: stale_for or after is not positive.
+        """
+        object.__setattr__(self, "stale_for", parse_positive_seconds("IfSlow.stale_for", stale_for, _WINDOW))
+        object.__setattr__(
+            self,
+            "after",
+            parse_positive_seconds("IfSlow.after", after, "how long a call waits for the function"),
+        )
+
+
+@final
+@dataclass(frozen=True, slots=True, init=False)
 class Stale:
-    """How long after its TTL a stale result still answers, and in which cases; 0 turns a window off.
+    """How long after its TTL a stale result still answers, and in which cases; every window is off by default.
 
     Attributes:
         while_revalidate: seconds a stale result answers at once while one caller refreshes it in
             the background (RFC 5861).
-        if_error: seconds a stale result answers an error of the function of if_error_on (RFC 5861).
-        if_error_on: the errors of the function if_error answers.
-        if_slow: seconds a stale result answers a function slower than slow_after, while the load
-            goes on in the background.
-        slow_after: how long a call waits for the function before the stale result answers it, in
-            seconds; more than 0 once if_slow is.
+        if_error: when a stale result answers an error of the function; None for never.
+        if_slow: when a stale result answers a slow function; None for never.
         refresh_for: the longest a refresh in the background runs, in seconds: a slower one is
             cancelled on the async side and goes to on_error, while the result stays stale; a thread
             cannot be cancelled, so the sync side lets it run out. As long, the refreshes of its key by
@@ -121,11 +200,12 @@ class Stale:
 
         >>> from pashe import Cache
         >>> from pashe.backends import MemoryBackend
-        >>> from pashe.options import Stale
+        >>> from pashe.options import IfError, Stale
         >>> now = 0.0
         >>> cache = Cache(MemoryBackend(clock=lambda: now), clock=lambda: now)
         >>> rates = iter([1.08])
-        >>> @cache(ttl=60, key="rate:{currency}", stale=Stale(if_error=600, if_error_on=(ConnectionError,)))
+        >>> stale = Stale(if_error=IfError(stale_for=600, on=ConnectionError))
+        >>> @cache(ttl=60, key="rate:{currency}", stale=stale)
         ... def get_rate(currency: str) -> float:
         ...     for rate in rates:
         ...         return rate
@@ -143,56 +223,35 @@ class Stale:
     """
 
     while_revalidate: float
-    if_error: float
-    if_error_on: tuple[type[Exception], ...]
-    if_slow: float
-    slow_after: float
+    if_error: IfError | None
+    if_slow: IfSlow | None
     refresh_for: float
 
     def __init__(
         self,
         *,
         while_revalidate: Duration = 0,
-        if_error: Duration = 0,
-        if_error_on: tuple[type[Exception], ...] = (Exception,),
-        if_slow: Duration = 0,
-        slow_after: Duration = 0,
+        if_error: IfError | None = None,
+        if_slow: IfSlow | None = None,
         refresh_for: Duration = 60,
     ) -> None:
         """Check the windows and keep them in seconds.
 
         Args:
             while_revalidate: seconds or a timedelta.
-            if_error: seconds or a timedelta.
-            if_error_on: the errors of the function it answers; every Exception by default.
-            if_slow: seconds or a timedelta.
-            slow_after: seconds or a timedelta.
+            if_error: an IfError, or None to raise every error.
+            if_slow: an IfSlow, or None to wait for every load.
             refresh_for: seconds or a timedelta, more than 0.
 
         Raises:
             TypeError: an option is not of the type its annotation names.
-            InvalidOptionsError: a window is negative, if_error_on names errors while if_error is 0,
-                or one of if_slow and slow_after is set without the other.
+            InvalidOptionsError: while_revalidate is negative, or refresh_for is not positive.
         """
-        validate_error_classes("Stale.if_error_on", if_error_on)
-        if_error = parse_seconds("Stale.if_error", if_error, _WINDOW)
-        if_slow = parse_seconds("Stale.if_slow", if_slow, _WINDOW)
-        slow_after = parse_seconds("Stale.slow_after", slow_after, "how long a call waits for the function")
-        if if_error_on != (Exception,) and not if_error:
-            msg = "Stale.if_error_on names errors and Stale.if_error is 0: set how long the stale result answers them"
-            raise InvalidOptionsError(msg)
-        if bool(if_slow) != bool(slow_after):
-            msg = (
-                f"Stale.if_slow is {if_slow:g} and Stale.slow_after is {slow_after:g}: set both, how long the stale"
-                " result answers a slow function and how long a call waits for it"
-            )
-            raise InvalidOptionsError(msg)
-
+        validate_type("Stale.if_error", if_error, IfError | None)
+        validate_type("Stale.if_slow", if_slow, IfSlow | None)
         object.__setattr__(self, "while_revalidate", parse_seconds("Stale.while_revalidate", while_revalidate, _WINDOW))
         object.__setattr__(self, "if_error", if_error)
-        object.__setattr__(self, "if_error_on", if_error_on)
         object.__setattr__(self, "if_slow", if_slow)
-        object.__setattr__(self, "slow_after", slow_after)
         object.__setattr__(
             self,
             "refresh_for",
@@ -388,7 +447,7 @@ class Negative:
     hides it. By default no error is kept: Negative() turns it off.
 
     Attributes:
-        on: the errors of the function that mean "not found", such as ``(UserNotFoundError,)``.
+        on: the errors of the function that mean "not found".
         ttl: how long a "not found" is kept, in seconds; positive once on names an error.
 
     Examples:
@@ -401,7 +460,7 @@ class Negative:
         >>> class UserNotFoundError(LookupError):
         ...     pass
         >>> cache = Cache(MemoryBackend())
-        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(on=(UserNotFoundError,), ttl=30))
+        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(on=UserNotFoundError, ttl=30))
         ... def get_user(user_id: int) -> dict[str, int]:
         ...     print("load", user_id)
         ...     raise UserNotFoundError(user_id)
@@ -418,11 +477,16 @@ class Negative:
     on: tuple[type[Exception], ...]
     ttl: float
 
-    def __init__(self, *, on: tuple[type[Exception], ...] = (), ttl: Duration = 0) -> None:
+    def __init__(
+        self,
+        *,
+        on: type[Exception] | tuple[type[Exception], ...] = (),
+        ttl: Duration = 0,
+    ) -> None:
         """Check the options and keep ttl in seconds.
 
         Args:
-            on: the errors of the function that mean "not found".
+            on: the error of the function that means "not found", or a tuple of them.
             ttl: seconds or a timedelta.
 
         Raises:
@@ -430,16 +494,16 @@ class Negative:
             InvalidOptionsError: ttl is negative, on names errors without a positive ttl, or ttl is
                 set without errors in on.
         """
-        validate_error_classes("Negative.on", on)
+        errors = parse_error_classes("Negative.on", on)
         seconds = parse_seconds("Negative.ttl", ttl, "how long a not found is kept")
-        if on and not seconds:
-            msg = f"Negative.on names {len(on)} errors and Negative.ttl is 0: set how long a not found is kept"
+        if errors and not seconds:
+            msg = f"Negative.on names {len(errors)} errors and Negative.ttl is 0: set how long a not found is kept"
             raise InvalidOptionsError(msg)
-        if seconds and not on:
-            msg = "Negative.ttl is set and Negative.on is empty: name the errors of the function, such as (UserNotFoundError,)"
+        if seconds and not errors:
+            msg = "Negative.ttl is set and Negative.on is empty: name the errors of the function, such as UserNotFoundError"
             raise InvalidOptionsError(msg)
 
-        object.__setattr__(self, "on", on)
+        object.__setattr__(self, "on", errors)
         object.__setattr__(self, "ttl", seconds)
 
 

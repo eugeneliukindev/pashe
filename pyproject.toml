@@ -242,7 +242,7 @@ name = "Integrations over the facades over the engine over the public types"
 type = "layers"
 layers = [
     "pashe.contrib",
-    "pashe.asgi | pashe.backends | pashe.buses | pashe.locks | pashe.wsgi",
+    "pashe.asgi | pashe.backends | pashe.breakers | pashe.buses | pashe.locks | pashe.wsgi",
     "pashe._internal.sqlite",
     # the engine, apart from its checks, which the public types below take too
     "pashe._internal.async_ : pashe._internal.sync : pashe._internal.backoff : pashe._internal.breakers : pashe._internal.cache : pashe._internal.counters : pashe._internal.keys : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.memcached : pashe._internal.redis : pashe._internal.web",
@@ -314,6 +314,7 @@ type = "forbidden"
 source_modules = [
     "pashe.asgi",
     "pashe.backends",
+    "pashe.breakers",
     "pashe.codecs",
     "pashe.compressors",
     "pashe.errors",

@@ -2,7 +2,7 @@
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-from pashe.options import Stale
+from pashe.options import IfError, Stale
 
 rates = {"EUR": 0.92, "GBP": 0.79}
 
@@ -20,7 +20,7 @@ async def ask_partner(path):
 cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
-@cache(ttl=60, key="rate:{currency}", stale=Stale(if_error=600, if_error_on=(ConnectionError,)))
+@cache(ttl=60, key="rate:{currency}", stale=Stale(if_error=IfError(stale_for=600, on=ConnectionError)))
 async def get_rate(currency: str) -> float:
     return await ask_partner(f"/rates/{currency}")
 

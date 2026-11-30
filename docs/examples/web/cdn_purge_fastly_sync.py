@@ -7,22 +7,22 @@ from pashe.contrib.cdn.fastly import FastlyService
 
 cache = Cache(MemoryBackend())
 names = {1: "Kettle"}  # the database of the page
-purged: list[bytes] = []
+purged: list[str] = []
 
 
-def cloudflare(request: httpx.Request) -> httpx.Response:
-    purged.append(request.content)  # stands in for Cloudflare
+def fastly(request: httpx.Request) -> httpx.Response:
+    purged.append(request.headers["Surrogate-Key"])  # stands in for Fastly
     return httpx.Response(200, json={"success": True})
 
 
-client = httpx.Client(timeout=5, transport=httpx.MockTransport(cloudflare))  # yours has no transport
+client = httpx.Client(timeout=5, transport=httpx.MockTransport(fastly))  # yours has no transport
 
 
 def send(request: HttpRequest) -> HttpResponse:
     try:
         response = client.request(request.method, request.url, headers=dict(request.headers), content=request.body)
     except httpx.TransportError as error:
-        reason = "Cloudflare did not answer"
+        reason = "Fastly did not answer"
         raise PurgeError(reason) from error
     return HttpResponse(status=response.status_code, body=response.content)
 
@@ -47,4 +47,4 @@ def main() -> None:
     assert get_product(1) == "Teapot"
 
     service.purge_tags("products")  # by hand
-    assert purged == [b'{"tags": ["product:1"]}', b'{"tags": ["products"]}']
+    assert purged == ["product:1", "products"]

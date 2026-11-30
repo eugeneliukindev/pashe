@@ -84,7 +84,8 @@ default a stale result is gone, and the next call loads again and waits.
 
 Often an old answer is better than waiting, or than an error. [`Stale`](guides/options/stale/index.md) lets a stale
 result answer a while longer, each window in its own case. With
-`@cache(ttl=60, stale=Stale(while_revalidate=30, if_error=600))`, one call of a result stored at 0 s gets:
+`@cache(ttl=60, stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600)))`, one call of a result stored at
+0 s gets:
 
 ```text title="Who is asked"
  10 s   HIT     you ---> cache                  the result
@@ -104,7 +105,7 @@ What a call gets has a name, the same in hooks, in metrics and under the example
 | `HIT` | a fresh result | it | nobody |
 | `MISS` | nothing it may answer with | what the function returns, now stored | the caller |
 | `STALE_WHILE_REVALIDATE` | a stale result in `while_revalidate` | it, and a refresh runs behind | nobody |
-| `STALE_IF_SLOW` | a stale result in `if_slow`, and the load takes long | it, and the load goes on | the caller, for `slow_after` |
+| `STALE_IF_SLOW` | a stale result in `if_slow`, and the load takes long | it, and the load goes on | the caller, for its `after` |
 | `STALE_IF_ERROR` | a stale result in `if_error`, and the load failed | it instead of the error | the caller |
 | `NOT_FOUND` | "there's no such data", kept by [`Negative`](guides/options/negative.md) | `NotFoundError` | nobody |
 | `FALLBACK` | the backend is down, and the [fallback](guides/cache/fallback.md) has a result | it | the caller, for the backend to fail |
@@ -191,7 +192,7 @@ A call of a cached function never fails because of the cache. It runs the functi
 [hooks](guides/hooks/index.md). So give every cache a hook, or nobody notices.
 
 But then every call reaches the source. A [`Fallback`](guides/cache/fallback.md) keeps results in memory meanwhile,
-and a [`CircuitBreaker`](guides/backends/circuit-breaker.md) stops waiting for a backend that's down.
+and a [`CircuitBreaker`](guides/breakers/circuit-breaker.md) stops waiting for a backend that's down.
 
 What you do by hand is different: `set`, `delete` and `invalidate_tags` raise `BackendError`, as you have to know.
 

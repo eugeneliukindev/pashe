@@ -11,7 +11,7 @@ found" instead.
 
 ## `on` and `ttl`
 
-List the errors that mean "there's no such data" in
+Name the error that means "there's no such data", or a tuple of them, in
 [`on`][pashe.options.Negative(on)], and pashe keeps each one for [`ttl`][pashe.options.Negative(ttl)].
 
 === "Sync"

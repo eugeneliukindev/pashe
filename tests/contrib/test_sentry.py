@@ -9,7 +9,7 @@ import sentry_sdk
 from sentry_sdk.transport import Transport
 
 from pashe import Cache
-from pashe.backends import CircuitBreaker
+from pashe.breakers import CircuitBreaker
 from pashe.contrib.sentry import SentryHook
 from tests.harness.helpers import FailingMemoryBackend
 

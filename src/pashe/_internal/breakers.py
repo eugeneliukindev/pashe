@@ -29,7 +29,7 @@ class Breaker(ABC):
         A breaker of your own implements the four; this one skips the backend for good after
         limit failures in a row:
 
-        >>> from pashe.backends import Breaker
+        >>> from pashe.breakers import Breaker
         >>> from pashe.errors import CircuitOpenError
         >>> class StopAfterFailures(Breaker):
         ...     def __init__(self, limit):
@@ -96,7 +96,7 @@ class Breaker(ABC):
         Examples:
             An error the server answered leaves the breaker closed; only BackendError counts as a failure:
 
-            >>> from pashe.backends import CircuitBreaker
+            >>> from pashe.breakers import CircuitBreaker
             >>> from pashe.errors import BackendError, WrongTypeError
             >>> breaker = CircuitBreaker(failure_threshold=1)
             >>> with breaker.guarding():
@@ -146,7 +146,7 @@ class CircuitBreaker(Breaker):
         Opened by failure_threshold failures in a row, it refuses calls at once; after open_for
         seconds it lets one call try the backend, and the others still skip it meanwhile:
 
-        >>> from pashe.backends import CircuitBreaker
+        >>> from pashe.breakers import CircuitBreaker
         >>> now = 0.0
         >>> breaker = CircuitBreaker(failure_threshold=2, open_for=10, clock=lambda: now)
         >>> breaker.on_failure()
@@ -258,7 +258,7 @@ class NoOpBreaker(Breaker):
     """Lets every call reach the backend: what a backend has unless it is given another breaker.
 
     Examples:
-        >>> from pashe.backends import NoOpBreaker
+        >>> from pashe.breakers import NoOpBreaker
         >>> breaker = NoOpBreaker()
         >>> for _ in range(100):
         ...     breaker.on_failure()

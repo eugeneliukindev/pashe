@@ -165,12 +165,13 @@ class FunctionCalls[R]:
     ) -> Answer[R]:
         """A result past its TTL that a window of Stale keeps: it answers if the load fails or is slow."""
         when_full = WhenFull.REFUSE if stale.windows else WhenFull.WAIT
+        if_slow = self._policy.stale.if_slow
         try:
-            if StaleWindow.IF_SLOW in stale.windows:
+            if if_slow is not None and StaleWindow.IF_SLOW in stale.windows:
                 loaded = self._background_refresh.wait(
                     call.entry_key.key,
                     lambda: self._load(call, cached, when_full=when_full),
-                    slow_after=self._policy.stale.slow_after,
+                    slow_after=if_slow.after,
                 )
             else:
                 loaded = self._load(call, cached, when_full=when_full)

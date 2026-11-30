@@ -2,14 +2,13 @@
 import sqlite3
 
 import aiosqlite
+
 import redis.asyncio
-from redis.asyncio.retry import Retry
-from redis.backoff import NoBackoff
 
 from pashe import AsyncCache
-from pashe.backends import AsyncMemoryBackend, CircuitBreaker
+from pashe.breakers import Breaker
 from pashe.contrib.redis import AsyncRedisBackend
-from pashe.options import Fallback
+from pashe.errors import CircuitOpenError
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""
@@ -32,17 +31,30 @@ async def fetch_one(sql, *args):
 
 # endregion
 
-client = redis.asyncio.Redis(
-    host="127.0.0.1",
-    port=1,  # nothing listens there: a Redis that is down
-    socket_connect_timeout=0.1,
-    socket_timeout=0.2,
-    retry=Retry(NoBackoff(), retries=0),  # redis-py tries again for seconds by default
-)
-breaker = CircuitBreaker(failure_threshold=2, open_for=10)  # 2 failures in a row: skip Redis for 10 s
-cache = AsyncCache(AsyncRedisBackend(client, breaker=breaker), fallback=Fallback(AsyncMemoryBackend()))
+
+class SwitchBreaker(Breaker):
+    def __init__(self):
+        self.off = False
+
+    def before_call(self):
+        if self.off:
+            raise CircuitOpenError(0)  # it skips Redis: no failure opened it
+
+    def on_success(self):
+        pass
+
+    def on_failure(self):
+        pass
+
+    def on_cancel(self):
+        pass
 
 
-@cache(ttl=300, key="user:{user_id}")
-async def get_user(user_id: int) -> dict:
-    return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
+switch = SwitchBreaker()
+cache = AsyncCache(AsyncRedisBackend(redis.asyncio.Redis.from_url("redis://localhost:6379"), breaker=switch))
+
+
+@cache(ttl=60, key="name:{user_id}")
+async def get_name(user_id: int) -> str:
+    user = await fetch_one("SELECT name FROM users WHERE id = ?", user_id)
+    return user["name"]

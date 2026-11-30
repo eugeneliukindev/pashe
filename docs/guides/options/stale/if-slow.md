@@ -1,14 +1,13 @@
 # if_slow
 
 A slow source holds up every call that waits for it. Within
-[`if_slow`][pashe.options.Stale(if_slow)], once a call has waited
-[`slow_after`][pashe.options.Stale(slow_after)], it gets the stale result. The load goes on in the
+[`IfSlow`][pashe.options.IfSlow], given as [`if_slow`][pashe.options.Stale(if_slow)], once a call has waited
+[`after`][pashe.options.IfSlow(after)], it gets the stale result. The load goes on in the
 background for the calls after it.
 
 !!! abstract "API Reference"
 
-    [`if_slow`][pashe.options.Stale(if_slow)] -
-    [`slow_after`][pashe.options.Stale(slow_after)]
+    [`IfSlow`][pashe.options.IfSlow]
 
 === "Sync"
 
@@ -35,7 +34,10 @@ background for the calls after it.
 71 s   HIT     you ---> cache                  40, the new one
 ```
 
-## `slow_after`
+## `stale_for`
 
-[`slow_after`][pashe.options.Stale(slow_after)] is how long a call waits before it gets the stale result.
-You need to set both: pashe refuses `if_slow` without it, and it without `if_slow`.
+[`stale_for`][pashe.options.IfSlow(stale_for)] is how long past its TTL a result answers slow loads.
+
+## `after`
+
+[`after`][pashe.options.IfSlow(after)] is how long a call waits before it gets the stale result.

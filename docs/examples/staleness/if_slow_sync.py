@@ -4,7 +4,7 @@ import time
 
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.options import Stale
+from pashe.options import IfSlow, Stale
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row
@@ -29,7 +29,7 @@ def fetch_one(sql, *args):
 cache = Cache(MemoryBackend())  # this process alone
 
 
-@cache(ttl=60, key="price:{product}", stale=Stale(if_slow=300, slow_after=0.1))
+@cache(ttl=60, key="price:{product}", stale=Stale(if_slow=IfSlow(stale_for=300, after=0.1)))
 def get_price(product: str) -> int:
     time.sleep(0.25)  # the database is slow today
     row = fetch_one("SELECT price FROM products WHERE name = ?", product)

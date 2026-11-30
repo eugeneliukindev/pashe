@@ -1,7 +1,8 @@
 import redis.asyncio
 
 from pashe import AsyncCache
-from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend, CircuitBreaker
+from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
+from pashe.breakers import CircuitBreaker
 from pashe.contrib.redis import AsyncRedisBackend, AsyncRedisPubSubBus
 
 client = redis.asyncio.Redis.from_url("redis://localhost:6379")

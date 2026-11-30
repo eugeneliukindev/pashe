@@ -2,7 +2,7 @@
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-from pashe.options import Negative, Stale
+from pashe.options import IfError, Negative, Stale
 
 rates = {"EUR": 0.92, "GBP": 0.79}
 
@@ -27,8 +27,8 @@ class UnknownCurrencyError(LookupError):
 @cache(
     ttl=600,
     key="rate:{currency}",
-    stale=Stale(if_error=3600, if_error_on=(ConnectionError,)),
-    negative=Negative(on=(UnknownCurrencyError,), ttl=600),
+    stale=Stale(if_error=IfError(stale_for=3600, on=ConnectionError)),
+    negative=Negative(on=UnknownCurrencyError, ttl=600),
 )
 async def get_rate(currency: str) -> float:
     answer = await ask_partner(f"/rates/{currency}")

@@ -60,8 +60,8 @@ options that can't work together. So a mistake fails at import, not at the first
 | You have | Take | See |
 | --- | --- | --- |
 | a result that may be a little old, and calls that must be fast | `Stale(while_revalidate=...)`: calls get the old result at once while one call refreshes | [`while_revalidate`](stale/while-revalidate.md) |
-| a source that fails now and then | `Stale(if_error=...)`: calls get the old result instead of its errors | [`if_error`](stale/if-error.md) |
-| a source that's sometimes slow, and a deadline | `Stale(if_slow=..., slow_after=...)`: calls get the old result while the slow load goes on | [`if_slow`](stale/if-slow.md) |
+| a source that fails now and then | `Stale(if_error=IfError(...))`: calls get the old result instead of its errors | [`if_error`](stale/if-error.md) |
+| a source that's sometimes slow, and a deadline | `Stale(if_slow=IfSlow(...))`: calls get the old result while the slow load goes on | [`if_slow`](stale/if-slow.md) |
 | a hot key that nobody should ever see stale | `Stampede(refresh_early=...)`: it refreshes in the last seconds of its TTL | [`refresh_early`](stampede/refresh-early.md) |
 | a TTL that depends on the result, such as a token | `ttl=` a function of the result | [Function of the result](../cache/ttl.md#function-of-the-result) |
 | results not worth keeping, such as an order not done yet | `Store(when=...)` or `Store(slower_than=...)` | [Storing only some results](store/index.md) |
@@ -80,7 +80,7 @@ To drop results when the data changes, see
 | a source that may hang, and a call that must end | `Load(timeout=...)`, on `AsyncCache` | [`timeout`](load/timeout.md) |
 | a request that reads the same keys in several places | `with pashe.memo():` around it | [memo and no_cache](../cache/memo.md) |
 | many entries stored at once, such as after a deploy | `Stampede(jitter=0.1)`, so they don't expire together | [`jitter`](stampede/jitter.md) |
-| the same "not found" asked for again and again, such as for unknown ids | `Negative(on=(UserNotFoundError,), ttl=...)` | [Negative caching](negative.md) |
+| the same "not found" asked for again and again, such as for unknown ids | `Negative(on=UserNotFoundError, ttl=...)` | [Negative caching](negative.md) |
 
 ### Run less at once
 
@@ -93,5 +93,5 @@ To drop results when the data changes, see
 
 ## Share a group
 
-A group is a frozen value. Create one, such as `SLOW_API = Stale(if_error=600)`, and give it
+A group is a frozen value. Create one, such as `SLOW_API = Stale(if_error=IfError(stale_for=600))`, and give it
 to every function that calls that API.

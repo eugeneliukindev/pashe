@@ -13,7 +13,8 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from prometheus_client import CollectorRegistry
 
 from pashe import Cache, RateLimiter
-from pashe.backends import CircuitBreaker, MemoryBackend, NearCacheBackend
+from pashe.backends import MemoryBackend, NearCacheBackend
+from pashe.breakers import CircuitBreaker
 from pashe.contrib.opentelemetry import OtelMetricsHook, OtelSpanEventsHook
 from pashe.contrib.prometheus import PrometheusMetricsHook
 from pashe.errors import RateLimitedError

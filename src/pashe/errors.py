@@ -41,7 +41,7 @@ class PasheError(Exception):
         >>> from pashe.options import Stale
         >>> backend = MemoryBackend()
         >>> backend.set("visits", b"ada")
-        >>> for attempt in (lambda: Stale(if_error=-1), lambda: backend.incr("visits", 1)):
+        >>> for attempt in (lambda: Stale(while_revalidate=-1), lambda: backend.incr("visits", 1)):
         ...     try:
         ...         attempt()
         ...     except PasheError as error:
@@ -57,11 +57,11 @@ class InvalidOptionsError(PasheError, ValueError):
     Examples:
         It is raised where the options are made, before any call, and is a ValueError too:
 
-        >>> from pashe.options import Stale
-        >>> Stale(if_error_on=(ConnectionError,))
+        >>> from pashe.options import IfError
+        >>> IfError(stale_for=0)
         Traceback (most recent call last):
             ...
-        pashe.errors.InvalidOptionsError: Stale.if_error_on names errors and Stale.if_error is 0: set how long ...
+        pashe.errors.InvalidOptionsError: IfError.stale_for is 0: a window, more than 0 seconds
     """
 
 
@@ -73,7 +73,7 @@ class BackendError(PasheError):
     Examples:
         Catching it covers CircuitOpenError too, raised once the breaker skips the backend:
 
-        >>> from pashe.backends import CircuitBreaker
+        >>> from pashe.breakers import CircuitBreaker
         >>> from pashe.errors import BackendError
         >>> breaker = CircuitBreaker(failure_threshold=1)
         >>> for _ in range(2):
@@ -94,7 +94,7 @@ class CircuitOpenError(BackendError):
         failures: the failures in a row that opened it.
 
     Examples:
-        >>> from pashe.backends import CircuitBreaker
+        >>> from pashe.breakers import CircuitBreaker
         >>> from pashe.errors import BackendError, CircuitOpenError
         >>> breaker = CircuitBreaker(failure_threshold=3)
         >>> for _ in range(3):
@@ -146,7 +146,7 @@ class NotFoundError(PasheError, LookupError):
         >>> class UserNotFoundError(LookupError):
         ...     pass
         >>> cache = Cache(MemoryBackend(), prefix="app:")
-        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(on=(UserNotFoundError,), ttl=30))
+        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(on=UserNotFoundError, ttl=30))
         ... def get_user(user_id: int) -> dict[str, int]:
         ...     raise UserNotFoundError(user_id)
         >>> try:
@@ -423,13 +423,14 @@ class OverloadedError(PasheError):
         >>> from pashe import AsyncCache
         >>> from pashe.backends import AsyncMemoryBackend
         >>> from pashe.hooks import Failure, Hook
-        >>> from pashe.options import Load, Stale
+        >>> from pashe.options import IfError, Load, Stale
         >>> class PrintErrors(Hook):
         ...     def on_error(self, failure: Failure, /) -> None:
         ...         print(type(failure.error).__name__)
         >>> now = 0.0
         >>> cache = AsyncCache(AsyncMemoryBackend(clock=lambda: now), hooks=[PrintErrors()], clock=lambda: now)
-        >>> @cache(ttl=60, key="rate:{currency}", stale=Stale(if_error=600), load=Load(max_at_once=1))
+        >>> stale = Stale(if_error=IfError(stale_for=600))
+        >>> @cache(ttl=60, key="rate:{currency}", stale=stale, load=Load(max_at_once=1))
         ... async def get_rate(currency: str) -> float:
         ...     await asyncio.sleep(0.01)
         ...     return {"EUR": 1.08, "USD": 1.0}[currency]

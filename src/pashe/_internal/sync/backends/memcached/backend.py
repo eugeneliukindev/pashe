@@ -41,7 +41,8 @@ class MemcachedBackend(Backend):
         A cache over memcached; the backend connects at its first call:
 
         >>> from pashe import Cache
-        >>> from pashe.backends import MemcachedBackend, CircuitBreaker
+        >>> from pashe.backends import MemcachedBackend
+        >>> from pashe.breakers import CircuitBreaker
         >>> cache = Cache(MemcachedBackend("memcached.internal", port=11211, timeout=0.5, breaker=CircuitBreaker()))
     """
 

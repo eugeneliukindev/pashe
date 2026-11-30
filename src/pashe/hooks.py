@@ -295,7 +295,7 @@ class Circuit:
         failures: the failures in a row that opened it; 0 when it closed.
 
     Examples:
-        >>> from pashe.backends import CircuitBreaker
+        >>> from pashe.breakers import CircuitBreaker
         >>> from pashe.errors import BackendError
         >>> from pashe.hooks import Circuit, Hook
         >>> class PrintCircuit(Hook):

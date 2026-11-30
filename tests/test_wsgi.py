@@ -13,7 +13,7 @@ import pytest
 import pashe
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.options import Stale
+from pashe.options import IfError, Stale
 from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware, Sharing, TagHeader
 from tests.harness.helpers import Source
 
@@ -267,7 +267,7 @@ def _tagged_client(
     headers = CacheHeadersHook()
     cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
 
-    @cache(ttl=60, key="user:1", tags=[tag], stale=Stale(while_revalidate=30, if_error=600))
+    @cache(ttl=60, key="user:1", tags=[tag], stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600)))
     def get_user() -> dict[str, int]:
         return {"id": 1}
 

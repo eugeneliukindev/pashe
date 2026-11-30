@@ -43,7 +43,8 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
         The bus shares the client and the breaker of the backend, so both skip a Redis that is down:
 
         >>> import redis
-        >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend, CircuitBreaker
+        >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
+        >>> from pashe.breakers import CircuitBreaker
         >>> from pashe.contrib.redis import AsyncRedisBackend, AsyncRedisPubSubBus, PubSubDelivery
         >>> client = redis.asyncio.Redis.from_url("redis://localhost:6379/0", socket_timeout=1)
         >>> breaker = CircuitBreaker()

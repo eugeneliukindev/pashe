@@ -11,7 +11,7 @@ import pytest
 from pashe.backends import AsyncMemoryBackend, MemoryBackend
 from pashe.errors import BackendError
 from pashe.hooks import CacheStatus, Operation
-from pashe.options import Stale
+from pashe.options import IfSlow, Stale
 from tests.harness.helpers import RecordingHook, call, close
 
 if TYPE_CHECKING:
@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 
 _LOCK = "__refresh_lock:user"
 _IN_BACKGROUND = Stale(while_revalidate=600)
-_IF_SLOW = Stale(if_slow=600, slow_after=0.05)
-_PROMPT = Stale(if_slow=600, slow_after=5)
+_IF_SLOW = Stale(if_slow=IfSlow(stale_for=600, after=0.05))
+_PROMPT = Stale(if_slow=IfSlow(stale_for=600, after=5))
 
 
 @pytest.fixture

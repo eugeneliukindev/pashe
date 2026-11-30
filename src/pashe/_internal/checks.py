@@ -26,6 +26,7 @@ __all__ = [
     "FUNCTION",
     "duration_seconds",
     "is_async",
+    "parse_error_classes",
     "parse_int",
     "parse_positive_seconds",
     "parse_seconds",
@@ -33,7 +34,6 @@ __all__ = [
     "parse_timeout",
     "parse_ttl",
     "type_error",
-    "validate_error_classes",
     "validate_item_types",
     "validate_positive",
     "validate_type",
@@ -76,14 +76,16 @@ def validate_item_types(
         validate_type(f"{name}[{index}]", value, kind)
 
 
-def validate_error_classes(name: str, values: object) -> None:
-    if not isinstance(values, tuple):
-        raise type_error(name, values, tuple)
-    errors: tuple[object, ...] = values  # pyright: ignore[reportUnknownVariableType] - isinstance leaves the items unknown
-    for index, value in enumerate(errors):
-        if not (isinstance(value, type) and issubclass(value, Exception)):
-            msg = f"{name}[{index}] must be a class of exceptions, such as ValueError, not {value!r}"
+def parse_error_classes(name: str, value: object) -> tuple[type[Exception], ...]:
+    """One class of exceptions, or a tuple of them, as a tuple."""
+    given: tuple[object, ...] = value if isinstance(value, tuple) else (value,)  # pyright: ignore[reportUnknownVariableType] - isinstance leaves the items unknown
+    errors: list[type[Exception]] = []
+    for error in given:
+        if not (isinstance(error, type) and issubclass(error, Exception)):
+            msg = f"{name} must be a class of exceptions, such as ValueError, or a tuple of them, not {error!r}"
             raise TypeError(msg)
+        errors.append(error)
+    return tuple(errors)
 
 
 def validate_positive(

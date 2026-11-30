@@ -11,7 +11,7 @@ from redis import Redis
 from redis.exceptions import ResponseError
 
 from pashe import Cache
-from pashe.backends import CircuitBreaker
+from pashe.breakers import CircuitBreaker
 from pashe.contrib.redis import AsyncRedisBackend, RedisBackend
 from pashe.errors import BackendError, CircuitOpenError, InvalidOptionsError, WrongTypeError
 from pashe.hooks import Circuit, Hook, LoggingHook

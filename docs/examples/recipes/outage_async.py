@@ -7,7 +7,8 @@ from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 
 from pashe import AsyncCache
-from pashe.backends import AsyncMemoryBackend, CircuitBreaker
+from pashe.backends import AsyncMemoryBackend
+from pashe.breakers import CircuitBreaker
 from pashe.contrib.redis import AsyncRedisBackend
 from pashe.hooks import LoggingHook
 from pashe.options import Fallback

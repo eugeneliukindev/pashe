@@ -6,7 +6,8 @@ from redis.backoff import NoBackoff
 from redis.retry import Retry
 
 from pashe import Cache
-from pashe.backends import CircuitBreaker, MemoryBackend
+from pashe.backends import MemoryBackend
+from pashe.breakers import CircuitBreaker
 from pashe.contrib.redis import RedisBackend
 from pashe.hooks import LoggingHook
 from pashe.options import Fallback

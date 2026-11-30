@@ -39,7 +39,8 @@ class AsyncMemcachedBackend(AsyncBackend):
         A cache over memcached; the backend connects at its first call:
 
         >>> from pashe import AsyncCache
-        >>> from pashe.backends import AsyncMemcachedBackend, CircuitBreaker
+        >>> from pashe.backends import AsyncMemcachedBackend
+        >>> from pashe.breakers import CircuitBreaker
         >>> cache = AsyncCache(
         ...     AsyncMemcachedBackend("memcached.internal", port=11211, timeout=0.5, breaker=CircuitBreaker())
         ... )

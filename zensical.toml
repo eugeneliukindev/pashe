@@ -119,8 +119,12 @@ nav = [
                     { "Custom bus" = "guides/backends/near-cache/buses/custom.md" },
                 ] },
             ] },
-            { "CircuitBreaker" = "guides/backends/circuit-breaker.md" },
             { "Custom backend" = "guides/backends/custom.md" },
+        ] },
+        { "Breakers" = [
+            "guides/breakers/index.md",
+            { "CircuitBreaker" = "guides/breakers/circuit-breaker.md" },
+            { "Custom breaker" = "guides/breakers/custom.md" },
         ] },
         { "Locks" = [
             "guides/locks/index.md",
@@ -220,6 +224,7 @@ nav = [
         ] },
         { "pashe.options" = "reference/options.md" },
         { "pashe.backends" = "reference/backends.md" },
+        { "pashe.breakers" = "reference/breakers.md" },
         { "pashe.buses" = "reference/buses.md" },
         { "pashe.codecs" = "reference/codecs.md" },
         { "pashe.compressors" = "reference/compressors.md" },

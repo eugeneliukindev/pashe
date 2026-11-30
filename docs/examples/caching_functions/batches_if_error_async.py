@@ -2,7 +2,7 @@
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-from pashe.options import Stale
+from pashe.options import IfError, Stale
 
 rates = {"EUR": 0.92, "GBP": 0.79}
 
@@ -20,7 +20,7 @@ async def ask_partner(path):
 cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
-@cache.batch(ttl=60, key="rate:{}", stale=Stale(if_error=600, if_error_on=(ConnectionError,)))
+@cache.batch(ttl=60, key="rate:{}", stale=Stale(if_error=IfError(stale_for=600, on=ConnectionError)))
 async def get_rates(currencies: list[str]) -> dict[str, float]:
     return {currency: await ask_partner(f"/rates/{currency}") for currency in currencies}
 

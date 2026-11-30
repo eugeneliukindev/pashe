@@ -1,0 +1,5 @@
+assert get_name(1) == "Ada"  # MISS: asks the database, keeps it for 60 s
+switch.off = True            # from here on, nobody asks Redis
+assert get_name(1) == "Ada"  # MISS: asks the database
+switch.off = False
+assert get_name(1) == "Ada"  # HIT: from the cache

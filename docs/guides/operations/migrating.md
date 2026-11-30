@@ -14,7 +14,7 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `key="user:{user_id}"` | [`key`][pashe.Cache.__call__(key)], the same braces | [key](../cache/key/index.md) |
 | `prefix=` on each decorator | [`prefix`][pashe.Cache(prefix)], once for the whole cache | [key](../cache/key/index.md) |
 | `@cache.early(early_ttl=...)` | [`refresh_early`][pashe.options.Stampede(refresh_early)] | [`refresh_early`](../options/stampede/refresh-early.md) |
-| `@cache.soft(soft_ttl=...)`, `@cache.failover(exceptions=...)` | [`if_error`][pashe.options.Stale(if_error)] with [`if_error_on`][pashe.options.Stale(if_error_on)] | [`if_error`](../options/stale/if-error.md) |
+| `@cache.soft(soft_ttl=...)`, `@cache.failover(exceptions=...)` | [`if_error`][pashe.options.Stale(if_error)] with an [`IfError`][pashe.options.IfError] | [`if_error`](../options/stale/if-error.md) |
 | `@cache(lock=True)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [`lock_for`](../options/stampede/lock-for.md) |
 | concurrent calls of one key share a task | [`share_loads`][pashe.options.Stampede(share_loads)], on by default | [`share_loads`](../options/stampede/share-loads.md) |
 | `@cache.locked(...)` | [`Locks.lock`][pashe.Locks.lock] | [Locks](../locks/index.md) |
@@ -31,7 +31,7 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 
 Two cashews decorators have no counterpart. `@cache.hit` refreshes after a number of hits, and
 pashe only counts time. `@cache.circuit_breaker` wraps your function, while pashe's
-[`CircuitBreaker`][pashe.backends.CircuitBreaker] guards the backend. For your function, put a
+[`CircuitBreaker`][pashe.breakers.CircuitBreaker] guards the backend. For your function, put a
 breaker from another library under the cache, as [`if_error`](../options/stale/if-error.md)
 shows.
 

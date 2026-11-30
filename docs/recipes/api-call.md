@@ -31,6 +31,6 @@ there is no such thing is kept too, so it isn't asked for again:
 2. After that, a call asks the partner. If it fails with a `ConnectionError`, the call gets the last rate.
 3. A currency the partner doesn't know raises `NotFoundError`, for 10 minutes without asking again.
 
-Name your client's errors in `if_error_on`: the default covers your own bugs too.
+Name your client's errors in `on` of `IfError`: the default covers your own bugs too.
 
 See [Stale](../guides/options/stale/index.md) and [Negative](../guides/options/negative.md).

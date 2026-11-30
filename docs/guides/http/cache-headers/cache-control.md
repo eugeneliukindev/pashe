@@ -33,7 +33,7 @@ and proxies keep them too.
 ## Stale windows
 
 A result with [`Stale`](../../options/stale/index.md) windows tells them too, as RFC 5861 names them. A function
-with `stale=Stale(while_revalidate=30, if_error=600)` gets
+with `stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600))` gets
 `cache-control: private, max-age=59, stale-while-revalidate=30, stale-if-error=600`. A response of
 several results takes the shortest window of each kind, and a window under a second is left out.
 

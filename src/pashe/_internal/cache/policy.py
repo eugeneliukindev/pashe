@@ -106,7 +106,9 @@ class Policy:
     @property
     def stale_seconds(self) -> float:
         """How long past fresh a result may still answer: the longest window of Stale."""
-        return max(self.stale.while_revalidate, self.stale.if_error, self.stale.if_slow)
+        windows = (self.stale.if_error, self.stale.if_slow)
+        longest = max((window.stale_for for window in windows if window is not None), default=0)
+        return max(self.stale.while_revalidate, longest)
 
     def parse_call_ttl(self, ttl: Duration | None) -> float | None:
         """The seconds given with a call in place of the ttl of the policy, and checked as it was; None for none."""
@@ -203,9 +205,10 @@ class Policy:
         """``result``: what entry keeps; the windows of Stale count from now, not from the end of a load after it."""
         since = now - entry.stale_at
         windows = StaleWindow(0)
-        if since < self.stale.if_error:
+        if_error, if_slow = self.stale.if_error, self.stale.if_slow
+        if if_error is not None and since < if_error.stale_for:
             windows |= StaleWindow.IF_ERROR
-        if since < self.stale.if_slow:
+        if if_slow is not None and since < if_slow.stale_for:
             windows |= StaleWindow.IF_SLOW
         return StaleResult(
             result=result,
@@ -230,7 +233,8 @@ class Policy:
         if isinstance(error, OverloadedError) and when_full is WhenFull.REFUSE:
             status = CacheStatus.STALE_IF_SLOW if StaleWindow.IF_SLOW in stale.windows else CacheStatus.STALE_IF_ERROR
             return stale.answer(status, answered_at=now, load_seconds=load_seconds)
-        answers = isinstance(error, self.stale.if_error_on) and not self.is_not_found(error)
+        if_error = self.stale.if_error
+        answers = if_error is not None and isinstance(error, if_error.on) and not self.is_not_found(error)
         if StaleWindow.IF_ERROR in stale.windows and answers and not isinstance(error, NotFoundError):
             return stale.answer(CacheStatus.STALE_IF_ERROR, answered_at=now, load_seconds=load_seconds)
         return None

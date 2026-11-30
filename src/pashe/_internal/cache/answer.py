@@ -126,6 +126,7 @@ class CallReporter:
         seconds_left = None
         if isinstance(answer, Answer) and answer.stale_at is not None:
             seconds_left = answer.stale_at - answer.answered_at
+        if_error = self._stale.if_error
         # an Outcome leaves the own tags of pashe out
         outcome = Outcome(
             self._name,
@@ -135,7 +136,7 @@ class CallReporter:
             seconds_left,
             tags=tuple(tag for tag in entry_key.tags if not tag.startswith(OWN)),
             stale_while_revalidate_seconds=self._stale.while_revalidate,
-            stale_if_error_seconds=self._stale.if_error,
+            stale_if_error_seconds=0 if if_error is None else if_error.stale_for,
         )
         self._hooks.on_call(outcome)
 

@@ -5,7 +5,7 @@ import aiosqlite
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-from pashe.options import Stale
+from pashe.options import IfError, Stale
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""
@@ -38,7 +38,7 @@ cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 @cache(
     ttl=60,
     key="price:{product}",
-    stale=Stale(while_revalidate=600, if_error=3600, if_error_on=(sqlite3.OperationalError,)),
+    stale=Stale(while_revalidate=600, if_error=IfError(stale_for=3600, on=sqlite3.OperationalError)),
 )
 async def get_price(product: str) -> int:
     row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
