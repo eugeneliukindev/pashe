@@ -2,7 +2,7 @@
 
 A stored result past its TTL is stale. Often a stale result is better than none:
 [`Stale`][pashe.options.Stale], from `pashe.options`, lets calls get it for a while longer. Each
-stale window covers one case: while the result is [reloaded](#stale-while-revalidate), when the
+stale window covers one case: while the result is [refreshed](#stale-while-revalidate), when the
 source [fails](#stale-if-error), and when it's [slow](#stale-if-slow).
 
 Every window is off until you set it. The backend keeps a result long enough for each window, so a
@@ -11,9 +11,9 @@ stale result works in every process. See
 
 ## Stale while revalidate
 
-Right after the TTL, a call would have to wait for the reload. Within
+Right after the TTL, a call would have to wait for the refresh. Within
 [`while_revalidate`][pashe.options.Stale(while_revalidate)], the call gets the stale result right
-away, and one caller reloads it in the background.
+away, and one caller refreshes it in the background.
 
 === "Sync"
 
@@ -29,18 +29,18 @@ away, and one caller reloads it in the background.
 
 <div class="pashe-timeline">
 <div class="pashe-timeline__fresh" style="flex: 60" data-start="0"><b>HIT</b><br>fresh</div>
-<div class="pashe-timeline__stale" style="flex: 30" data-start="60 s"><b>STALE_WHILE_REVALIDATE</b><br>at once, a reload in the background</div>
+<div class="pashe-timeline__stale" style="flex: 30" data-start="60 s"><b>STALE_WHILE_REVALIDATE</b><br>at once, a refresh in the background</div>
 <div class="pashe-timeline__source" data-start="90 s"><b>MISS</b><br>the call waits for the load</div>
 </div>
 
-While the window lasts, no caller waits for the source. Want to reload before the result goes
-stale? See [Reload before the TTL](stampede.md#reload-before-the-ttl).
+While the window lasts, no caller waits for the source. Want to refresh before the result goes
+stale? See [Refresh before the TTL](stampede.md#refresh-before-the-ttl).
 
-A reload in the background runs for at most
-[`revalidate_for`][pashe.options.Stale(revalidate_for)], 60 seconds by default. A slower one is cancelled
+A refresh in the background runs for at most
+[`refresh_for`][pashe.options.Stale(refresh_for)], 60 seconds by default. A slower one is cancelled
 on the async side and goes to `on_error`, and the result stays stale; a thread can't be
-interrupted, so the sync side lets it run out. As long, no other process reloads the key, should
-the one that does die. Give a slow function a longer `revalidate_for`.
+interrupted, so the sync side lets it run out. As long, no other process refreshes the key, should
+the one that does die. Give a slow function a longer `refresh_for`.
 
 ## Stale if error
 
@@ -131,13 +131,13 @@ stale=Stale(while_revalidate=30, if_error=600))`, the backend keeps it for 11 mi
 
 <div class="pashe-timeline">
 <div class="pashe-timeline__fresh" style="flex: 60" data-start="0"><b>HIT</b><br>fresh</div>
-<div class="pashe-timeline__stale" style="flex: 30" data-start="60 s"><b>STALE_WHILE_REVALIDATE</b><br>at once, a reload in the background</div>
+<div class="pashe-timeline__stale" style="flex: 30" data-start="60 s"><b>STALE_WHILE_REVALIDATE</b><br>at once, a refresh in the background</div>
 <div class="pashe-timeline__stale" style="flex: 570" data-start="90 s"><b>STALE_IF_ERROR</b><br>only if the load raises</div>
 <div class="pashe-timeline__source" data-start="11 min"><b>gone</b><br>the backend drops it</div>
 </div>
 
 ## Recap
 
-- `while_revalidate` answers at once while a reload runs; `if_error` answers when the load fails;
+- `while_revalidate` answers at once while a refresh runs; `if_error` answers when the load fails;
   `if_slow` answers when it's slow.
 - Next: [Stampede](stampede.md).

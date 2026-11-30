@@ -5,11 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, NamedTuple, final
 
 from pashe._internal.layout import OWN
+from pashe.errors import NotFoundError
 from pashe.hooks import CacheStatus, Outcome
 
 if TYPE_CHECKING:
-    from pashe._internal.cache.entry import Lookup
+    from pashe._internal.cache.entry import StoredEntry
     from pashe._internal.hooks import Hooks
+    from pashe._internal.keys.function import EntryKey
     from pashe.options import Stale
 
 
@@ -25,7 +27,8 @@ class Answer[R](NamedTuple):
 
 @final
 class NotFound(NamedTuple):
-    # the answer of an entry that keeps a "not found": it has no result
+    # the answer of an entry that keeps a "not found": it has no result; key: with the prefix of the cache
+    key: str
     answered_at: float
 
     @property
@@ -38,9 +41,8 @@ class NotFound(NamedTuple):
 
 
 @final
-class Missed(NamedTuple):
+class Miss(NamedTuple):
     # a call with no result: nothing answered a get, or the load failed
-    answered_at: float
     load_seconds: float = 0
 
     @property
@@ -48,9 +50,16 @@ class Missed(NamedTuple):
         return CacheStatus.MISS
 
 
+def result_of[R](answer: Answer[R] | NotFound) -> R:
+    """The result, or NotFoundError."""
+    if isinstance(answer, NotFound):
+        raise NotFoundError(answer.key)
+    return answer.result
+
+
 @final
-class Expired[R](NamedTuple):
-    # a result past every window that answers, kept for Stale.if_error and Stale.if_slow
+class StaleResult[R](NamedTuple):
+    # a result past every window that answers on its own, for Stale.if_error and Stale.if_slow
     result: R
     stale_at: float
     load_seconds: float
@@ -66,16 +75,18 @@ class Expired[R](NamedTuple):
 
 
 @final
-class Found[R](NamedTuple):
-    answer: Answer[R] | NotFound | None  # fresh, "not found", or stale while it revalidates
-    expired: Expired[R] | None  # None when answer is set, when nothing is stored, or for a "not found"
-    lookup: Lookup  # what a keep after it stores under: opaque to the caller
+class CachedResult[R](NamedTuple):
+    # what the cache has for a call
+    answer: Answer[R] | NotFound | None  # fresh, "not found", or stale while it refreshes
+    stale: StaleResult[R] | None  # None when answer is set, when nothing is stored, or for a "not found"
+    stored: StoredEntry  # what a load after it is set by
+    writes: int  # by hand, before the read: one more since, and a load after it is old
 
 
 @final
 class CallReporter:
     # tells the hooks how every call of one cached function was answered
-    __slots__ = ("_hooks", "_key_prefix", "_name", "_silent", "_stale")
+    __slots__ = ("_hooks", "_key_prefix", "_name", "_stale")
 
     def __init__(
         self,
@@ -91,25 +102,24 @@ class CallReporter:
         self._hooks = hooks
         self._key_prefix = key_prefix
 
-        self._silent = hooks.empty
-
     def report(
         self,
-        key: str,
-        tags: tuple[str, ...],
-        answer: Answer[Any] | NotFound | Missed,
+        entry_key: EntryKey,
+        answer: Answer[Any] | NotFound | Miss,
     ) -> None:
-        """``tags``: as stored, with the own tags of pashe, which an Outcome leaves out."""
-        if self._silent:
+        if self._hooks.empty:
             return
-        stale_at = answer.stale_at if isinstance(answer, Answer) else None
+        seconds_left = None
+        if isinstance(answer, Answer) and answer.stale_at is not None:
+            seconds_left = answer.stale_at - answer.answered_at
+        # an Outcome leaves the own tags of pashe out
         outcome = Outcome(
             self._name,
-            self._key_prefix + key,
+            self._key_prefix + entry_key.key,
             answer.status,
             answer.load_seconds,
-            None if stale_at is None else stale_at - answer.answered_at,
-            tags=tuple(tag for tag in tags if not tag.startswith(OWN)),
+            seconds_left,
+            tags=tuple(tag for tag in entry_key.tags if not tag.startswith(OWN)),
             stale_while_revalidate_seconds=self._stale.while_revalidate,
             stale_if_error_seconds=self._stale.if_error,
         )

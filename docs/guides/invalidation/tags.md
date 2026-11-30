@@ -75,7 +75,7 @@ See [`fill`](../caching/keys.md#digests-and-cachefill).
 ## A soft invalidation
 
 A tag that a thousand results carry, such as `catalog`, turns them all into misses at once, and
-the next calls all load. Want them to keep answering while they reload? Invalidate it softly:
+the next calls all load. Want them to keep answering while they refresh? Invalidate it softly:
 
 === "Sync"
 
@@ -91,14 +91,14 @@ the next calls all load. Want them to keep answering while they reload? Invalida
 
 With [`Invalidation.SOFT`][pashe.options.Invalidation], the results turn stale instead.
 [`Stale(while_revalidate=...)`](../options/stale.md#stale-while-revalidate) answers each at once
-while one call reloads it in the background.
+while one call refreshes it in the background.
 
 The calls get the old result a little longer: fine for a catalog, wrong for a permission. A
 function with no `while_revalidate` takes a soft invalidation as a hard one, and a hard one after
 a soft one wins.
 
 [`@cache.invalidates`][pashe.Cache.invalidates(invalidation)] and `invalidate_all` of the cache, of
-a function and of a batch take `invalidation=` too. A batch reloads nothing in the background, so
+a function and of a batch take `invalidation=` too. A batch refreshes nothing in the background, so
 there the old results only answer for an error of the function, within
 [`Stale.if_error`](../options/stale.md#stale-if-error).
 
@@ -106,5 +106,5 @@ there the old results only answer for an error of the function, within
 
 - `tags=` names groups of results; `cache.invalidate_tags(...)` makes a group misses, for two
   calls to the backend per tag.
-- `Invalidation.SOFT` makes them stale instead, so they answer while they reload.
+- `Invalidation.SOFT` makes them stale instead, so they answer while they refresh.
 - Next: [Writes that invalidate](writes.md).

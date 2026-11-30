@@ -6,14 +6,14 @@ from getting all those calls at once. You can:
 
 - [share a load](#sharing-a-load-within-a-process) inside a process;
 - [lock it](#locking-a-load-across-processes) across processes;
-- [reload a key](#reload-before-the-ttl) before its TTL ends, in a window you pick or as
-  [XFetch](#reload-early-by-chance) says;
+- [refresh a key](#refresh-before-the-ttl) before its TTL ends, in a window you pick or as
+  [XFetch](#refresh-early-by-chance) says;
 - [spread out when entries expire](#spreading-out-when-entries-expire) if they were stored together.
 
 How many loads run at once, and for how long, is the next page: [Load](load.md).
 
 A [batch](../caching/batches.md) takes `jitter`, but it refuses `lock_for` and
-`revalidate_early`. Why? A batch waits for its own load and never loads in the background.
+`refresh_early`. Why? A batch waits for its own load and never loads in the background.
 
 Some options work in the memory of one process. Others hold a lock in the backend, so they cover
 every process that uses it: see [Where each feature works](../choosing.md#where-each-feature-works).
@@ -96,32 +96,32 @@ sequenceDiagram
 `lock_for` is the longest time the lock is held. If a process dies while it holds the lock, the
 lock frees itself after that time. Set it higher than your slowest load.
 
-## Reload before the TTL
+## Refresh before the TTL
 
 Even a key you read all the time expires, and the calls right after that miss or get a stale
-result. With [`revalidate_early`][pashe.options.Stampede(revalidate_early)], pashe reloads the
+result. With [`refresh_early`][pashe.options.Stampede(refresh_early)], pashe refreshes the
 result while it's still fresh. Here, calls in its last 10 seconds get it right away, as a HIT, and
-one caller reloads it in the background.
+one caller refreshes it in the background.
 
 === "Sync"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/revalidate_early_sync.py"
+    --8<-- "stampedes/refresh_early_sync.py"
     ```
 
 === "Async"
 
     ```python hl_lines="14"
-    --8<-- "stampedes/revalidate_early_async.py"
+    --8<-- "stampedes/refresh_early_async.py"
     ```
 
 <div class="pashe-timeline">
 <div class="pashe-timeline__fresh" style="flex: 50" data-start="0"><b>HIT</b><br>fresh</div>
-<div class="pashe-timeline__fresh" style="flex: 10" data-start="50 s"><b>HIT</b><br>at once, a reload in the background</div>
-<div class="pashe-timeline__fresh" style="flex: 60" data-start="60 s"><b>HIT</b><br>the reloaded result, fresh for 60 s more</div>
+<div class="pashe-timeline__fresh" style="flex: 10" data-start="50 s"><b>HIT</b><br>at once, a refresh in the background</div>
+<div class="pashe-timeline__fresh" style="flex: 60" data-start="60 s"><b>HIT</b><br>the refreshed result, fresh for 60 s more</div>
 </div>
 
-The reload holds a lock in the backend, so only one process reloads a key at a time. If a reload
+The refresh holds a lock in the backend, so only one process refreshes a key at a time. If a refresh
 fails, the error goes to `on_error`. The old result is still returned until its TTL ends, and
 after that `Stale` decides.
 
@@ -129,16 +129,16 @@ If nobody reads the key in those last seconds, it expires as usual. Compare this
 `Stale(while_revalidate=...)`: here no call ever gets a result past its TTL. The price is a load a
 little more often.
 
-## Reload early by chance
+## Refresh early by chance
 
-Which window fits `revalidate_early`? It depends on how long the load takes, and you pick it for
+Which window fits `refresh_early`? It depends on how long the load takes, and you pick it for
 each function. Give it [`XFetch`][pashe.options.XFetch] instead of a number, and it picks the
 moment for you, as the paper says (Vattani et al., VLDB 2015). Each entry keeps how long its load
-took. A call reloads it in the background with a chance that grows as the TTL comes close, sooner
+took. A call refreshes it in the background with a chance that grows as the TTL comes close, sooner
 for a slow load:
 
 ```text
-reload when  now - load_seconds * beta * ln(random())  >=  the end of the TTL
+refresh when  now - load_seconds * beta * ln(random())  >=  the end of the TTL
 ```
 
 === "Sync"
@@ -153,17 +153,17 @@ reload when  now - load_seconds * beta * ln(random())  >=  the end of the TTL
     --8<-- "stampedes/xfetch_async.py"
     ```
 
-A `beta` of `1` is the paper's choice, and more reloads earlier. One of the calls in the last
-moments reloads, and the processes don't all pick the same moment. A result set by hand took no
-load, so it reloads at the TTL.
+A `beta` of `1` is the paper's choice, and more refreshes earlier. One of the calls in the last
+moments refreshes, and the processes don't all pick the same moment. A result set by hand took no
+load, so it refreshes at the TTL.
 
-## Which reload is which
+## Which refresh is which
 
 | Option | When it acts | What a call gets |
 | --- | --- | --- |
-| `Stampede(revalidate_early=10)` | in the last 10 seconds of the `ttl` | a fresh result, and a reload runs |
-| `Stampede(revalidate_early=XFetch())` | before the end of the `ttl`, by chance | a fresh result, and one call reloads |
-| [`Stale(while_revalidate=30)`](stale.md#stale-while-revalidate) | in the 30 seconds after the `ttl` | a stale result, and a reload runs |
+| `Stampede(refresh_early=10)` | in the last 10 seconds of the `ttl` | a fresh result, and a refresh runs |
+| `Stampede(refresh_early=XFetch())` | before the end of the `ttl`, by chance | a fresh result, and one call refreshes |
+| [`Stale(while_revalidate=30)`](stale.md#stale-while-revalidate) | in the 30 seconds after the `ttl` | a stale result, and a refresh runs |
 | `Stampede(jitter=0.1)` | when the entry is stored | nothing different: its `ttl` is up to 10% shorter or longer |
 
 ## Spreading out when entries expire
@@ -191,10 +191,10 @@ TTL of its own, a little shorter or longer. It applies to the TTL of `Negative` 
 </div>
 
 With `jitter=0.1` and `ttl=60`, an entry lives between 54 and 66 seconds. Entries stored together
-now reload over 12 seconds instead of all in the same moment.
+now refresh over 12 seconds instead of all in the same moment.
 
 ## Recap
 
 - `share_loads`, on by default, shares a load in a process; `lock_for` shares it across them.
-- `revalidate_early` reloads before the TTL, in a window or as `XFetch` says; `jitter` spreads TTLs.
+- `refresh_early` refreshes before the TTL, in a window or as `XFetch` says; `jitter` spreads TTLs.
 - Next: [Load](load.md).

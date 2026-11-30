@@ -219,9 +219,9 @@ async def test_touch_makes_a_value_fresh_for_its_new_ttl(side: Side, clock: Cloc
 
 
 @pytest.mark.parametrize("write", ["set", "add", "touch", "set_many"])
-@pytest.mark.parametrize("ttl", [0, 5], ids=["stored for no time", "within revalidate_early"])
+@pytest.mark.parametrize("ttl", [0, 5], ids=["stored for no time", "within refresh_early"])
 async def test_a_ttl_the_values_would_refuse_is_refused_in_a_call(side: Side, write: str, ttl: float) -> None:
-    flags = side.new_cache(side.memory()).values("flags", str, ttl=60, stampede=Stampede(revalidate_early=10))
+    flags = side.new_cache(side.memory()).values("flags", str, ttl=60, stampede=Stampede(refresh_early=10))
     await call(flags.set, "banner", "on")
     arguments = {"set": ("banner", "off"), "add": ("promo", "on"), "touch": ("banner",), "set_many": ({"a": "b"},)}
 
@@ -308,7 +308,7 @@ async def test_add_raises_while_the_backend_fails_even_with_a_fallback(side: Sid
         await call(jobs.add, "export", "worker 1")
 
 
-async def test_a_soft_invalidation_of_values_answers_stale_while_one_reload_runs(side: Side) -> None:
+async def test_a_soft_invalidation_of_values_answers_stale_while_one_refresh_runs(side: Side) -> None:
     cache = side.new_cache()
     users = cache.values("users", int, ttl=60, stale=Stale(while_revalidate=30))
     load = side.function(lambda: 2)

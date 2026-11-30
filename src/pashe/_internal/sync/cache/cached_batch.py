@@ -12,8 +12,9 @@ from pashe.options import Invalidation
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable, Mapping
 
-    from pashe._internal.keys.function import EntryKeys, KeyAndTags
+    from pashe._internal.keys.function import EntryKey, EntryKeys
     from pashe._internal.sync.cache.batch_cache import BatchCache, BatchFunction
+    from pashe._internal.sync.cache.entries import Entries
 
 
 @final
@@ -34,12 +35,14 @@ class CachedBatchFunction[K: Hashable, R]:
         {1: {'id': 1}, 2: {'id': 2}}
     """
 
-    __slots__ = ("__dict__", "_batch_cache", "_function", "_keys")
+    __slots__ = ("__dict__", "_batch_cache", "_entries", "_function", "_keys")
 
     def __init__(
         self,
         function: BatchFunction[K, R],
         keys: EntryKeys,
+        *,
+        entries: Entries[R],
         batch_cache: BatchCache[K, R],
     ) -> None:
         """Made by the batch decorator of a cache, not by hand.
@@ -47,10 +50,12 @@ class CachedBatchFunction[K: Hashable, R]:
         Args:
             function: the batch function whose results are cached per item.
             keys: builds the key and the tags of an item.
+            entries: reads and writes the results in the backend.
             batch_cache: answers the items from the backend or by calling the function.
         """
         self._function = function
         self._keys = keys
+        self._entries = entries
         self._batch_cache = batch_cache
 
         functools.update_wrapper(self, function)
@@ -79,7 +84,7 @@ class CachedBatchFunction[K: Hashable, R]:
             >>> get_users([0, 1])
             {1: {'id': 1}}
         """
-        return self._batch_cache.get_or_load_many(self._keys_and_tags(items), self._function)
+        return self._batch_cache.get_or_load(self._entry_keys(items), self._function)
 
     def get(self, items: Iterable[K], /) -> dict[K, R]:
         """Return the fresh results of items, loading nothing, in one read of the backend.
@@ -92,6 +97,7 @@ class CachedBatchFunction[K: Hashable, R]:
 
         Raises:
             BackendError: the backend failed, and the cache has no fallback to answer.
+            NotFoundError: a cached function that shares the keys of the items keeps a "not found" for one.
 
         Examples:
             >>> from pashe import Cache
@@ -105,7 +111,9 @@ class CachedBatchFunction[K: Hashable, R]:
             >>> get_users.get([1, 2])
             {1: {'id': 1}}
         """
-        return self._batch_cache.get_many(self._keys_and_tags(items))
+        entry_keys = self._entry_keys(items)
+        fresh = self._entries.get_many(list(entry_keys.values()))
+        return {item: fresh[entry_key.key] for item, entry_key in entry_keys.items() if entry_key.key in fresh}
 
     def set(self, values: Mapping[K, R], /) -> None:
         """Store each value as the result of its item, with the TTL and the tags of the decorator, in one write.
@@ -129,8 +137,8 @@ class CachedBatchFunction[K: Hashable, R]:
             >>> get_users([1])
             {1: {'id': 7}}
         """
-        by_key_and_tags = {self._keys.key_and_tags((item,), {}): value for item, value in values.items()}
-        self._batch_cache.set_many(by_key_and_tags)
+        by_entry_key = {self._keys.entry_key((item,), {}): value for item, value in values.items()}
+        self._entries.set_many(by_entry_key)
 
     def refresh(self, items: Iterable[K], /) -> dict[K, R]:
         """Call the function with items and cache what it returns, whatever is cached.
@@ -158,7 +166,7 @@ class CachedBatchFunction[K: Hashable, R]:
             >>> get_users.refresh([1])
             {1: {'id': 1}}
         """
-        return self._batch_cache.refresh(self._keys_and_tags(items), self._function)
+        return self._batch_cache.refresh(self._entry_keys(items), self._function)
 
     def delete(self, items: Iterable[K], /) -> int:
         """Delete the cached results of items from the backend, in one call where it has one, as Redis does.
@@ -184,7 +192,7 @@ class CachedBatchFunction[K: Hashable, R]:
             >>> get_users.delete([1, 2])
             1
         """
-        return self._batch_cache.delete_many([key for key, _ in self._keys_and_tags(items).values()])
+        return self._entries.delete_many([key for key, _ in self._entry_keys(items).values()])
 
     def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make the cached result of every item a miss at once; no scan, the entries go with their TTL.
@@ -209,15 +217,15 @@ class CachedBatchFunction[K: Hashable, R]:
             >>> get_users.invalidate_all()
         """
         validate_type("invalidation", invalidation, Invalidation)
-        self._batch_cache.invalidate_tags((function_tag(self._function),), invalidation=invalidation)
+        self._entries.invalidate(function_tag(self._function), invalidation)
 
     @override
     def __repr__(self) -> str:
         """Show the batch function, by its qualified name."""
         return f"{type(self).__name__}({getattr(self._function, '__qualname__', self._function)})"
 
-    def _keys_and_tags(self, items: Iterable[K]) -> dict[K, KeyAndTags]:
-        return {item: self._keys.key_and_tags((item,), {}) for item in items}
+    def _entry_keys(self, items: Iterable[K]) -> dict[K, EntryKey]:
+        return {item: self._keys.entry_key((item,), {}) for item in items}
 
 
 class CachedBatchFunctionDecorator(Protocol):

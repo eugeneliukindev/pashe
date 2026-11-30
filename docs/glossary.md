@@ -33,14 +33,14 @@ that lives in the cache works only in its own process. See
 | entry | what the backend keeps for a key: the result, and how long it's fresh |
 | hit, miss | a call answered from an entry, or one that has to load |
 | load | running the function on a miss, to get a result and store it |
-| reload | a load that replaces a stored result: `refresh()` reloads now, and the `revalidate` options reload in the background |
+| refresh | a load that replaces a stored result: `refresh()` does it now, and `while_revalidate`, `if_slow` and `refresh_early` do it in the background |
 | fresh, stale | an entry within its `ttl`, or past it and still kept, as `Stale` allows |
 | expire | what an entry does when its `ttl` ends: it turns stale, or a miss when no window of `Stale` keeps it |
 | stale window | how long past its `ttl` a stale result is still returned, one for each case of `Stale` |
 | tag | a name for a group of results; `invalidate_tags` turns them all into misses at once |
 | own tags | the two tags pashe gives every entry besides yours, one of its function and one of the cache, so `invalidate_all` needs no scan; they start with `__` |
 | invalidate | make results misses at once, so the next calls load; the entries stay in the backend until their TTL ends: `invalidate_tags`, `invalidate_all` |
-| soft, hard | how `invalidate_tags` makes results old: hard makes them misses, soft makes them stale, so `Stale(while_revalidate=...)` answers them while they reload |
+| soft, hard | how `invalidate_tags` makes results old: hard makes them misses, soft makes them stale, so `Stale(while_revalidate=...)` answers them while they refresh |
 | delete | remove an entry from the backend now, so it takes no more space: `delete` of a cached function, `delete` and `delete_many` of values |
 | value | what `cache.values(...)` keeps by a key of yours: data your code writes, or loads with `get_or_load`; what a function returns is a result |
 | not found | an error of your function that means "there's no such data", kept as an entry by `Negative`: the next calls raise `NotFoundError` without asking the source |
@@ -50,7 +50,7 @@ that lives in the cache works only in its own process. See
 | Word | What it is |
 | --- | --- |
 | stampede | many calls that miss one key at once and all ask the source; `Stampede` shares their load |
-| early revalidation | a reload of a fresh result before its TTL ends, so a key read often never goes stale: `Stampede(revalidate_early=...)`, in a window or as `XFetch` says |
+| early refresh | a refresh of a fresh result before its TTL ends, so a key read often never goes stale: `Stampede(refresh_early=...)`, in a window or as `XFetch` says |
 | load limits | how much a load may cost the source: `Load(max_at_once=..., timeout=...)` |
 | memo | `pashe.memo()`: the answers of one request kept in memory, so it reads each key once |
 | near cache | `NearCacheBackend`: copies of hot entries in each process, in front of a shared backend |

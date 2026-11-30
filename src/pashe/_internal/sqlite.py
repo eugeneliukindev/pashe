@@ -159,7 +159,7 @@ class SQLiteBackend(ScanningBackend):
             self._connection.execute(_PURGE, (now,))
 
     @override
-    def set_if_absent(
+    def add(
         self,
         key: str,
         value: bytes,
@@ -303,7 +303,7 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
         await asyncio.to_thread(self._sync.set_many, values, ttl=ttl)
 
     @override
-    async def set_if_absent(
+    async def add(
         self,
         key: str,
         value: bytes,
@@ -311,7 +311,7 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        return await asyncio.to_thread(self._sync.set_if_absent, key, value, ttl=ttl)
+        return await asyncio.to_thread(self._sync.add, key, value, ttl=ttl)
 
     @override
     async def delete(self, key: str, /) -> bool:

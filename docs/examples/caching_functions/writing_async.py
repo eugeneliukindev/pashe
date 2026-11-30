@@ -26,7 +26,7 @@ async def main() -> None:
     await get_name(1)
     names[1] = "Grace"
     await cache.invalidate_tags("users", invalidation=Invalidation.SOFT)  # old, and still answers
-    assert await get_name(1) == "Ann"  # at once; a reload runs in the background
+    assert await get_name(1) == "Ann"  # at once; a refresh runs in the background
 
     await cache.invalidate_tags("users")  # old, and answers no more
     assert await get_name(1) == "Grace"  # loaded

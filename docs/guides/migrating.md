@@ -13,7 +13,7 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `@cache(ttl=...)` | [`@cache(ttl=...)`][pashe.Cache.__call__] | [Caching a function](caching/decorator.md) |
 | `key="user:{user_id}"` | [`key`][pashe.Cache.__call__(key)], the same braces | [Keys](caching/keys.md) |
 | `prefix=` on each decorator | [`prefix`][pashe.Cache(prefix)], once for the whole cache | [Keys](caching/keys.md) |
-| `@cache.early(early_ttl=...)` | [`revalidate_early`][pashe.options.Stampede(revalidate_early)] | [Reload before the TTL](options/stampede.md#reload-before-the-ttl) |
+| `@cache.early(early_ttl=...)` | [`refresh_early`][pashe.options.Stampede(refresh_early)] | [Refresh before the TTL](options/stampede.md#refresh-before-the-ttl) |
 | `@cache.soft(soft_ttl=...)`, `@cache.failover(exceptions=...)` | [`if_error`][pashe.options.Stale(if_error)] with [`if_error_on`][pashe.options.Stale(if_error_on)] | [Stale if error](options/stale.md#stale-if-error) |
 | `@cache(lock=True)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [Locking a load across processes](options/stampede.md#locking-a-load-across-processes) |
 | concurrent calls of one key share a task | [`share_loads`][pashe.options.Stampede(share_loads)], on by default | [Sharing a load within a process](options/stampede.md#sharing-a-load-within-a-process) |
@@ -29,7 +29,7 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `cache.get(key)`, `cache.set(key, ...)`, `cache.delete(key)` | `get`, `set` and `delete` of the cached function, with its arguments; or [`cache.values`][pashe.Cache.values] for keys of yours | [Writing and dropping a result](caching/writing.md) |
 | `cache.clear()`, `cache.delete_match("report:*")` | [`cache.invalidate_all()`][pashe.Cache.invalidate_all], with no scan; or [`cache.delete_all(starting_with="report:")`][pashe.Cache.delete_all], to free the space | [Everything at once](invalidation/all.md) |
 
-Two cashews decorators have no counterpart. `@cache.hit` reloads after a number of hits, and
+Two cashews decorators have no counterpart. `@cache.hit` refreshes after a number of hits, and
 pashe only counts time. `@cache.circuit_breaker` wraps your function, while pashe's
 [`CircuitBreaker`][pashe.backends.CircuitBreaker] guards the backend. For your function, put a
 breaker from another library under the cache, as [Stale if error](options/stale.md#stale-if-error)

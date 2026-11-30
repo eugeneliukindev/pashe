@@ -17,7 +17,7 @@ async def main() -> None:
     await get_member(1, team_id=7)
     await get_member(2, team_id=7)
 
-    await cache.invalidate_tags("user:1")  # get_member(1, ...) reloads, get_member(2, ...) does not
-    await cache.invalidate_tags("team:7")  # both reload
-    await cache.invalidate_tags("users")  # every result of every member reloads
+    await cache.invalidate_tags("user:1")  # get_member(1, ...) refreshes, get_member(2, ...) does not
+    await cache.invalidate_tags("team:7")  # both refresh
+    await cache.invalidate_tags("users")  # every result of every member refreshes
     assert await get_member.get(1, team_id=7) is None

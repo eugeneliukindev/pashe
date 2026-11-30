@@ -18,82 +18,79 @@ if TYPE_CHECKING:
 
 
 @final
-class AsyncRevalidation[R]:
+class AsyncBackgroundRefresh[R]:
     # The loads of an entry that run apart from the call it answers: one per key across processes,
     # under a lock in the backend, in the background tasks of the cache.
-    __slots__ = ("_background", "_hooks", "_leases", "_revalidate_for", "_slow_after")
+    __slots__ = ("_background", "_hooks", "_leases", "_refresh_for")
 
     def __init__(
         self,
         *,
         leases: AsyncLeases,
         background: AsyncBackgroundTasks,
-        slow_after: float,
-        revalidate_for: float,
+        refresh_for: float,
         hooks: Hook,
     ) -> None:
         self._leases = leases
         self._background = background
-        self._slow_after = slow_after
-        self._revalidate_for = revalidate_for
+        self._refresh_for = refresh_for
         self._hooks = hooks
 
-    async def start(self, key: str, load: AsyncLoadAndKeep[R]) -> None:
-        """Revalidate in the background, unless another call does already; the call answers at once."""
-        lease = await self._take(key)
-        if isinstance(lease, _NotTaken):
+    async def start(self, key: str, load: AsyncLoadApart[R]) -> None:
+        """Refresh in the background, unless another call does already; the call answers at once."""
+        lease = await self._acquire(key)
+        if isinstance(lease, _NotAcquired):
             return
 
-        task = self._background.add_task(self._run, load, lease, timeout_seconds=self._revalidate_for)
+        task = self._background.add_task(self._run, load, lease, timeout_seconds=self._refresh_for)
         if task is None:
             await lease.release()
         else:
             self._leave(key, task)
 
-    async def wait_at_most_slow_after(
+    async def wait(
         self,
         key: str,
+        load: AsyncLoadApart[R],
         *,
-        apart: AsyncLoadAndKeep[R],
-        within: AsyncLoadAndKeep[R],
+        slow_after: float,
     ) -> Answer[R] | None:
-        """The load, if it ends within Stale.slow_after.
+        """The load, if it ends within slow_after.
 
-        None when it is slower or another call revalidates already, and the stale result
-        answers. A slower load goes on in the background. ``within``: the load when there is no
-        background to run apart in.
+        None when it is slower or another call refreshes already, and the stale result
+        answers. A slower load goes on in the background.
         """
-        taken = await self._take(key)
-        if taken is _NotTaken.BUSY:
+        acquired = await self._acquire(key)
+        if acquired is _NotAcquired.BUSY:
             return None
         # with no lock to take, the call still needs its load
-        lease = None if isinstance(taken, _NotTaken) else taken
+        lease = None if isinstance(acquired, _NotAcquired) else acquired
 
-        task = self._background.add_task(self._run, apart, lease, timeout_seconds=self._revalidate_for)
+        task = self._background.add_task(self._run, load, lease, timeout_seconds=self._refresh_for)
         if task is None:
-            return await self._run(within, lease, timeout_seconds=None)
+            return await self._run(load, lease, timeout_seconds=None)
 
         read = False
         try:
-            await asyncio.wait({task}, timeout=self._slow_after)
+            await asyncio.wait({task}, timeout=slow_after)
             read = task.done()
         finally:
             if not read:
                 self._leave(key, task)
         return task.result() if read else None
 
-    async def _take(self, key: str) -> AsyncLease | _NotTaken:
-        """The lock of the revalidation of key: held as long as a load apart may take, so a slow load still stores."""
+    async def _acquire(self, key: str) -> AsyncLease | _NotAcquired:
+        """The lock of the refresh of key: held as long as a load apart may take, so a slow load still stores."""
         try:
-            lease = await self._leases.try_take_revalidation(key, self._revalidate_for)
+            lease = await self._leases.try_acquire_refresh(key, self._refresh_for)
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.REVALIDATION_LOCK, key, error))
-            return _NotTaken.UNAVAILABLE
-        return _NotTaken.BUSY if lease is None else lease
+            self._hooks.on_error(Failure(Operation.REFRESH_LOCK, key, error))
+            return _NotAcquired.UNAVAILABLE
+        return _NotAcquired.BUSY if lease is None else lease
 
     async def _run(
         self,
-        load: AsyncLoadAndKeep[R],
+        load: AsyncLoadApart[R],
         lease: AsyncLease | None,
         *,
         timeout_seconds: float | None,
@@ -115,14 +112,14 @@ class AsyncRevalidation[R]:
             return
         error = task.exception()
         if isinstance(error, Exception):
-            self._hooks.on_error(Failure(Operation.REVALIDATION, key, error))
+            self._hooks.on_error(Failure(Operation.REFRESH, key, error))
 
 
-type AsyncLoadAndKeep[R] = Callable[[], Awaitable[Answer[R]]]
+type AsyncLoadApart[R] = Callable[[], Awaitable[Answer[R]]]
 
 
 @final
-class _NotTaken(enum.Enum):
-    # why the lock of a revalidation is not held; UNAVAILABLE: the backend failed
+class _NotAcquired(enum.Enum):
+    # why the lock of a refresh is not held; UNAVAILABLE: the backend failed
     BUSY = enum.auto()
     UNAVAILABLE = enum.auto()

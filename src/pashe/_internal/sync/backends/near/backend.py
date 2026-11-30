@@ -56,7 +56,7 @@ class NearCacheBackend(Backend):
     __slots__ = (
         "_bus",
         "_closed",
-        "_drops",
+        "_copy_versions",
         "_follow_lock",
         "_follower",
         "_hooks",
@@ -108,7 +108,7 @@ class NearCacheBackend(Backend):
         self._bus = bus
         self._hooks = Hooks(hooks)
 
-        self._drops = _DropVersions()
+        self._copy_versions = _CopyVersions()
         self._follow_lock = threading.Lock()
         self._follower: Follower[list[str] | None] | None = None
         # a read after aclose starts no follower that nothing would stop
@@ -130,9 +130,9 @@ class NearCacheBackend(Backend):
             return copy
 
         # before the read: a drop that comes meanwhile changes it
-        version = self._drops.version(key)
+        version = self._copy_versions.version(key)
         value = self._shared.get(key)
-        self._keep_copy(key, value, version)
+        self._set_copy(key, value, version)
         return value
 
     @override
@@ -144,11 +144,11 @@ class NearCacheBackend(Backend):
             return found
 
         missing = [keys[index] for index in indexes]
-        versions = [self._drops.version(key) for key in missing]
+        versions = [self._copy_versions.version(key) for key in missing]
         values = self._shared.get_many(missing)
         for index, key, version, value in zip(indexes, missing, versions, values, strict=True):
             found[index] = value
-            self._keep_copy(key, value, version)  # noqa: WPS476 - memory, nothing to win at once
+            self._set_copy(key, value, version)  # noqa: WPS476 - memory, nothing to win at once
         return found
 
     @override
@@ -163,17 +163,17 @@ class NearCacheBackend(Backend):
         try:
             self._shared.set(key, value, ttl=ttl)
         finally:
-            self._drop(key)
+            self._delete_copies(key)
 
     @override
     def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
         try:
             self._shared.set_many(values, ttl=ttl)
         finally:
-            self._drop(*values)
+            self._delete_copies(*values)
 
     @override
-    def set_if_absent(
+    def add(
         self,
         key: str,
         value: bytes,
@@ -181,18 +181,18 @@ class NearCacheBackend(Backend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        return self._write_and_drop(key, functools.partial(self._shared.set_if_absent, key, value, ttl=ttl))
+        return self._change_shared(key, functools.partial(self._shared.add, key, value, ttl=ttl))
 
     @override
     def delete(self, key: str, /) -> bool:
-        return self._write_and_drop(key, functools.partial(self._shared.delete, key))
+        return self._change_shared(key, functools.partial(self._shared.delete, key))
 
     @override
     def delete_many(self, keys: Sequence[str], /) -> int:
         try:
             return self._shared.delete_many(keys)
         finally:
-            self._drop(*keys)
+            self._delete_copies(*keys)
 
     @override
     def incr(
@@ -206,11 +206,11 @@ class NearCacheBackend(Backend):
         try:
             return self._shared.incr(key, by, ttl=ttl)
         finally:
-            self._drop(key)
+            self._delete_copies(key)
 
     @override
     def expire(self, key: str, ttl: float, /) -> bool:
-        return self._write_and_drop(key, functools.partial(self._shared.expire, key, ttl))
+        return self._change_shared(key, functools.partial(self._shared.expire, key, ttl))
 
     @override
     def ttl(self, key: str, /) -> float | None:
@@ -218,7 +218,7 @@ class NearCacheBackend(Backend):
 
     @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return self._write_and_drop(key, functools.partial(self._shared.delete_if_equals, key, value))
+        return self._change_shared(key, functools.partial(self._shared.delete_if_equals, key, value))
 
     @override
     def expire_if_equals(
@@ -265,14 +265,14 @@ class NearCacheBackend(Backend):
                 follower.start()
                 self._follower = follower
 
-    def _keep_copy(
+    def _set_copy(
         self,
         key: str,
         value: bytes | None,
         version: int,
     ) -> None:
         """A copy of what the shared backend answered, unless key was dropped since version was read."""
-        if value is None or self._drops.version(key) != version:
+        if value is None or self._copy_versions.version(key) != version:
             return
         self._follow_bus()
         try:
@@ -280,22 +280,22 @@ class NearCacheBackend(Backend):
         except ValueTooLargeError:
             return
         # a drop of another thread came during the copy and may have missed it
-        if self._drops.version(key) != version:
+        if self._copy_versions.version(key) != version:
             self._local.delete(key)
 
-    def _write_and_drop(self, key: str, write: Callable[[], bool]) -> bool:
+    def _change_shared(self, key: str, write: Callable[[], bool]) -> bool:
         # a write that failed may have changed key
         changed = True
         try:
             changed = write()
         finally:
-            self._drop(key, publish=changed)
+            self._delete_copies(key, publish=changed)
         return changed
 
-    def _drop(self, *keys: str, publish: bool = True) -> None:
+    def _delete_copies(self, *keys: str, publish: bool = True) -> None:
         if not keys:
             return
-        self._drops.drop(keys)
+        self._copy_versions.advance(keys)
         self._local.delete_many(keys)
         if not publish:
             return
@@ -314,23 +314,23 @@ class NearCacheBackend(Backend):
         """A failure of the bus, or of dropping what it told: every copy goes, as one may be stale."""
         # first: told even when clear fails
         self._hooks.on_error(Failure(Operation.LISTEN, "", error))
-        self._drop_every_copy()
+        self._clear_copies()
 
     def _on_invalidation(self, keys: list[str] | None) -> None:
         if keys is None:
-            self._drop_every_copy()
+            self._clear_copies()
         elif keys:
-            self._drops.drop(keys)
+            self._copy_versions.advance(keys)
             self._local.delete_many(keys)
 
-    def _drop_every_copy(self) -> None:
-        self._drops.drop(None)
+    def _clear_copies(self) -> None:
+        self._copy_versions.advance(None)
         self._local.clear()
         self._hooks.on_near_flush()
 
 
 @final
-class _DropVersions:
+class _CopyVersions:
     __slots__ = ("_all", "_lock", "_stripes")
 
     def __init__(self) -> None:
@@ -341,7 +341,7 @@ class _DropVersions:
     def version(self, key: str) -> int:
         return self._all + self._stripes[hash(key) % _STRIPES]
 
-    def drop(self, keys: Sequence[str] | None) -> None:
+    def advance(self, keys: Sequence[str] | None) -> None:
         with self._lock:
             if keys is None:
                 self._all += 1

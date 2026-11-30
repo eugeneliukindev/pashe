@@ -1,31 +1,32 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, final
 
-from pashe._internal.async_.cache.loads import AsyncBackgroundTasks, AsyncLoadLimit, AsyncSharedLoads
-from pashe._internal.async_.cache.revalidation import AsyncRevalidation
-from pashe._internal.cache.answer import Answer, CallReporter, Expired, Found, Missed, NotFound
-from pashe._internal.cache.context import active_memo, forget_answers, forget_every_answer, in_no_cache
-from pashe._internal.cache.entry import OnOutage
+from pashe._internal.async_.cache.loads import AsyncLoadLimit, AsyncSharedLoads
+from pashe._internal.cache.answer import Answer, CachedResult, Miss, NotFound, StaleResult, result_of
+from pashe._internal.cache.context import in_no_cache
+from pashe._internal.cache.entry import OnError
 from pashe._internal.cache.loads import Stopwatch, WhenFull
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Hook, Operation
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping, Sequence
+    from collections.abc import Awaitable, Callable
 
+    from pashe._internal.async_.cache.background_refresh import AsyncBackgroundRefresh
     from pashe._internal.async_.cache.entries import AsyncEntries
     from pashe._internal.async_.locks.leases import AsyncLeases
+    from pashe._internal.cache.answer import CallReporter
     from pashe._internal.cache.policy import Policy
-    from pashe._internal.keys.function import KeyAndTags
-    from pashe.options import Invalidation
+    from pashe._internal.keys.function import EntryKey
 
 
 @final
 class AsyncFunctionCache[R]:
-    # The cache of one function: the order of what a call does. It answers from what its entries find, or
-    # loads and keeps. Its policy decides, and it tells the hooks of what it works around.
+    # The calls of one function: the order of what a call does. It answers from what its entries have, or loads
+    # and sets. Its policy decides, and the hooks hear of what it works around.
     __slots__ = (
+        "_background_refresh",
         "_clock",
         "_entries",
         "_hooks",
@@ -34,7 +35,6 @@ class AsyncFunctionCache[R]:
         "_load_limit",
         "_policy",
         "_reporter",
-        "_revalidation",
         "_shared_loads",
     )
 
@@ -44,7 +44,7 @@ class AsyncFunctionCache[R]:
         *,
         entries: AsyncEntries[R],
         leases: AsyncLeases,
-        background: AsyncBackgroundTasks,
+        background_refresh: AsyncBackgroundRefresh[R],
         reporter: CallReporter,
         hooks: Hook,
         key_prefix: str,
@@ -54,298 +54,150 @@ class AsyncFunctionCache[R]:
         self._policy = policy
         self._entries = entries
         self._leases = leases
+        self._background_refresh = background_refresh
         self._reporter = reporter
         self._hooks = hooks
         self._key_prefix = key_prefix
         self._clock = clock
 
         self._shared_loads = AsyncSharedLoads()
-        self._revalidation = AsyncRevalidation[R](
-            leases=leases,
-            background=background,
-            slow_after=policy.stale.slow_after,
-            revalidate_for=policy.stale.revalidate_for,
-            hooks=hooks,
-        )
         self._load_limit = AsyncLoadLimit(policy.load)
 
-    async def get_or_load(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        load: AsyncLoad[R],
-    ) -> R:
-        call = _Call(key, tags, now=self._clock(), writes_at_start=self._entries.writes)
-        answer: Answer[R] | NotFound | Missed | None = None
+    async def get_or_load(self, entry_key: EntryKey, load: AsyncLoad[R]) -> R:
+        call = _Call(entry_key, load)
+        answer: Answer[R] | NotFound | Miss | None = None
         try:
-            answer = await self._answer(call, load)
+            answer = await self._answer(call)
         except Exception:
-            answer = Missed(call.now, call.load_seconds)
+            answer = Miss(call.load_seconds)
             raise
         else:
-            return self._result(key, answer)
+            return result_of(answer)
         finally:
             # none when the call was cancelled: nobody waits for its answer
             if answer is not None:
-                self._reporter.report(key, tags, answer)
+                self._reporter.report(entry_key, answer)
 
-    async def refresh(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        load: AsyncLoad[R],
-    ) -> R:
-        now = self._clock()
-        call = _Call(key, tags, now=now, writes_at_start=self._entries.writes)
-        found = await self._entries.pass_over(key, tags, now)
+    async def refresh(self, entry_key: EntryKey, load: AsyncLoad[R]) -> R:
+        cached = await self._entries.get_uncached(entry_key)
         stopwatch = Stopwatch()
-        result = await self._load_limit.run(load, stopwatch, key=self._key_prefix + key, when_full=WhenFull.WAIT)
-        forget_answers(self._entries.storage, [key])
-        if not self._written_since(call):
-            await self._entries.replace(found, result, load_seconds=stopwatch.seconds, now=self._clock())
+        result = await self._load_limit.run(
+            load, stopwatch, key=self._key_prefix + entry_key.key, when_full=WhenFull.WAIT
+        )
+        await self._entries.set_refreshed(cached, result, load_seconds=stopwatch.seconds)
         return result
 
-    async def get(self, key: str, tags: tuple[str, ...]) -> R | None:
-        """The fresh result alone, loading nothing; a failing backend raises unless the fallback answers."""
-        now = self._clock()
+    async def _answer(self, call: _Call[R]) -> Answer[R] | NotFound:
+        entry_key = call.entry_key
         if in_no_cache():
-            self._reporter.report(key, tags, Missed(now))
-            return None
-        found = await self._entries.find(key, tags, now, on_outage=OnOutage.RAISE)
-        return self._fresh_result(key, tags, found, now=now)
+            return await self._load(call, await self._entries.get_uncached(entry_key))
 
-    async def get_many(self, keys_and_tags: Sequence[KeyAndTags]) -> dict[str, R]:
-        """The fresh results of the keys in one read; a key with none is left out."""
-        now = self._clock()
-        if in_no_cache():
-            for missed in keys_and_tags:
-                self._reporter.report(*missed, Missed(now))
-            return {}
-        every = await self._entries.find_many(keys_and_tags, now, on_outage=OnOutage.RAISE)
-        fresh = {
-            key: self._fresh_result(key, tags, found, now=now)
-            for (key, tags), found in zip(keys_and_tags, every, strict=True)
-        }
-        return {key: result for key, result in fresh.items() if result is not None}
-
-    async def set(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        result: R,
-        *,
-        ttl: float | None = None,
-    ) -> None:
-        """``ttl``: seconds in place of the ttl of the policy."""
-        forget_answers(self._entries.storage, [key])
-        await self._entries.put(key, tags, result, now=self._clock(), ttl=ttl)
-
-    async def set_many(
-        self,
-        by_key_and_tags: Mapping[KeyAndTags, R],
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> None:
-        """As set for each key, in one write of the backend."""
-        forget_answers(self._entries.storage, [key for key, _ in by_key_and_tags])
-        await self._entries.put_many(by_key_and_tags, self._clock(), ttl=ttl)
-
-    async def add(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        result: R,
-        *,
-        ttl: float | None = None,
-    ) -> bool:
-        """Store result unless a call would answer from key now; whether it stored. ``ttl`` as in set."""
-        forget_answers(self._entries.storage, [key])
-        return await self._entries.add(key, tags, result, now=self._clock(), ttl=ttl)
-
-    async def touch(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        *,
-        ttl: float | None = None,
-    ) -> bool:
-        """Store the fresh result of key again, fresh for ttl from now; whether there was one."""
-        found = await self._entries.find(key, tags, self._clock(), on_outage=OnOutage.RAISE)
-        if not isinstance(found.answer, Answer):
-            return False
-        await self.set(key, tags, found.answer.result, ttl=ttl)
-        return True
-
-    async def delete(self, key: str) -> bool:
-        forget_answers(self._entries.storage, [key])
-        return await self._entries.delete(key)
-
-    async def delete_many(self, keys: Sequence[str]) -> int:
-        forget_answers(self._entries.storage, keys)
-        return await self._entries.delete_many(keys)
-
-    async def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation) -> None:
-        forget_every_answer()
-        await self._entries.storage.invalidate_tags(tags, invalidation=invalidation)
-
-    def _fresh_result(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        found: Found[R],
-        *,
-        now: float,
-    ) -> R | None:
-        """The result a get answers with: a fresh one, not one stale while it reloads."""
-        answer: Answer[R] | NotFound | Missed | None = found.answer
-        if answer is None or answer.status is CacheStatus.STALE_WHILE_REVALIDATE:
-            answer = Missed(now)
-        self._reporter.report(key, tags, answer)
-        return None if isinstance(answer, Missed) else self._result(key, answer)
-
-    def _result(self, key: str, answer: Answer[R] | NotFound) -> R:
-        if isinstance(answer, NotFound):
-            raise NotFoundError(self._key_prefix + key)
-        return answer.result
-
-    async def _answer(self, call: _Call, load: AsyncLoad[R]) -> Answer[R] | NotFound:
-        storage = self._entries.storage
-        if in_no_cache():
-            return await self._load_and_keep(call, await self._entries.pass_over(call.key, call.tags, call.now), load)
-
-        memo = active_memo()
-        remembered = None if memo is None else memo.get(storage, call.key)
+        remembered = self._entries.get_remembered(entry_key)
         if remembered is not None:
-            return remembered._replace(answered_at=call.now)
+            return remembered
 
+        state = self._entries.state
         if self._policy.stampede.share_loads:
             # a load that started before a write by hand or an invalidation is shared with no call after it
-            share_key = (call.key, storage.invalidations, self._entries.writes)
-            answer = await self._shared_loads.share(share_key, self._serve, call, load)
+            answer = await self._shared_loads.share((entry_key.key, state), self._serve, call)
         else:
-            answer = await self._serve(call, load)
-        if memo is not None:
-            memo.keep(storage, call.key, answer)
+            answer = await self._serve(call)
+        self._entries.remember(entry_key, answer, state=state)
         return answer
 
-    async def _serve(self, call: _Call, load: AsyncLoad[R]) -> Answer[R] | NotFound:
-        found = await self._entries.find(call.key, call.tags, call.now, on_outage=OnOutage.WORK_AROUND)
-        answer = found.answer
+    async def _serve(self, call: _Call[R]) -> Answer[R] | NotFound:
+        cached = await self._entries.get_cached(call.entry_key, on_error=OnError.IGNORE)
+        answer = cached.answer
         if answer is not None:
-            if isinstance(answer, Answer) and self._policy.should_revalidate(answer, call.now):
-                await self._revalidate(call, found, load)
+            if isinstance(answer, Answer) and self._policy.should_refresh(answer):
+                await self._refresh_in_background(call, cached)
             return answer
 
-        if found.expired is not None:
-            return await self._serve_expired_or_load(call, found, load, expired=found.expired)
+        if cached.stale is not None:
+            return await self._serve_stale_or_load(call, cached, cached.stale)
         if self._policy.stampede.lock_for > 0:
-            return await self._load_under_lock(call, found, load)
-        return await self._load_and_keep(call, found, load)
+            return await self._load_under_lock(call, cached)
+        return await self._load(call, cached)
 
-    async def _revalidate(
-        self,
-        call: _Call,
-        found: Found[R],
-        load: AsyncLoad[R],
-    ) -> None:
+    async def _refresh_in_background(self, call: _Call[R], cached: CachedResult[R]) -> None:
         # apart from _serve, where what the lambda closes over would cost every hit
-        await self._revalidation.start(
-            call.key, lambda: self._load_and_keep(call.restarted(), found, load, when_full=WhenFull.REFUSE)
+        await self._background_refresh.start(
+            call.entry_key.key, lambda: self._load(call, cached, when_full=WhenFull.REFUSE)
         )
 
-    async def _load_and_keep(
+    async def _load(
         self,
-        call: _Call,
-        found: Found[R],
-        load: AsyncLoad[R],
+        call: _Call[R],
+        cached: CachedResult[R],
         *,
         when_full: WhenFull = WhenFull.WAIT,
     ) -> Answer[R]:
+        key = self._key_prefix + call.entry_key.key
         stopwatch = Stopwatch()
         try:
-            result = await self._load_limit.run(load, stopwatch, key=self._key_prefix + call.key, when_full=when_full)
+            result = await self._load_limit.run(call.load, stopwatch, key=key, when_full=when_full)
         except Exception as error:
-            if not self._policy.is_negative(error):
+            if not self._policy.is_not_found(error):
                 raise
-            if not self._written_since(call):
-                await self._entries.keep_not_found(found, self._clock())
-            raise NotFoundError(self._key_prefix + call.key) from error
+            await self._entries.set_not_found(cached)
+            raise NotFoundError(key) from error
         finally:
             call.load_seconds = stopwatch.seconds
+        return await self._entries.set_loaded(cached, result, load_seconds=stopwatch.seconds)
 
-        now = self._clock()
-        stale_at = None
-        if not self._written_since(call):
-            stale_at = await self._entries.keep(found, result, load_seconds=call.load_seconds, now=now)
-        return Answer(result, CacheStatus.MISS, now, call.load_seconds, stale_at)
-
-    def _written_since(self, call: _Call) -> bool:
-        """Whether a set or a delete by hand came while call loaded: what it loaded is old then."""
-        return call.writes_at_start != self._entries.writes
-
-    async def _load_under_lock(
-        self,
-        call: _Call,
-        found: Found[R],
-        load: AsyncLoad[R],
-    ) -> Answer[R] | NotFound:
+    async def _load_under_lock(self, call: _Call[R], cached: CachedResult[R]) -> Answer[R] | NotFound:
+        key = call.entry_key.key
         try:
-            lease = await self._leases.take_load(call.key, self._policy.stampede.lock_for)
+            lease = await self._leases.acquire_load(key, self._policy.stampede.lock_for)
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.STAMPEDE_LOCK, call.key, error))
-            return await self._load_and_keep(call, found, load)
+            self._hooks.on_error(Failure(Operation.LOAD_LOCK, key, error))
+            return await self._load(call, cached)
         try:
-            found = await self._find_again(call, found)
-            return await self._load_and_keep(call, found, load) if found.answer is None else found.answer
+            cached = await self._get_again(call, cached)
+            return await self._load(call, cached) if cached.answer is None else cached.answer
         finally:
             if lease is not None:
                 await lease.release()
 
-    async def _find_again(self, call: _Call, found: Found[R]) -> Found[R]:
-        """What the load this call waited for left, a result as a hit; found itself if the backend fails now.
-
-        A load after it stores with the generations of this read.
-        """
+    async def _get_again(self, call: _Call[R], cached: CachedResult[R]) -> CachedResult[R]:
+        """What the load this call waited for left, a result as a hit; cached itself if the backend fails now."""
         try:
-            again = await self._entries.find(call.key, call.tags, self._clock(), on_outage=OnOutage.RAISE)
+            again = await self._entries.get_cached(call.entry_key, on_error=OnError.RAISE)
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.GET, call.key, error))
-            return found
+            self._hooks.on_error(Failure(Operation.GET, call.entry_key.key, error))
+            return cached
         if isinstance(again.answer, Answer):
             return again._replace(answer=again.answer._replace(status=CacheStatus.HIT))
         return again
 
-    async def _serve_expired_or_load(
+    async def _serve_stale_or_load(
         self,
-        call: _Call,
-        found: Found[R],
-        load: AsyncLoad[R],
-        *,
-        expired: Expired[R],
+        call: _Call[R],
+        cached: CachedResult[R],
+        stale: StaleResult[R],
     ) -> Answer[R]:
         """A result past its TTL that a window of Stale keeps: it answers if the load fails or is slow."""
-        windows = self._policy.stale_windows(expired, call.now)
+        windows = self._policy.stale_windows(stale, self._clock())
         when_full = WhenFull.REFUSE if windows.within_if_error or windows.within_if_slow else WhenFull.WAIT
         try:
             if windows.within_if_slow:
-                loaded = await self._revalidation.wait_at_most_slow_after(
-                    call.key,
-                    apart=lambda: self._load_and_keep(call.restarted(), found, load, when_full=when_full),
-                    within=lambda: self._load_and_keep(call, found, load, when_full=when_full),
+                loaded = await self._background_refresh.wait(
+                    call.entry_key.key,
+                    lambda: self._load(call, cached, when_full=when_full),
+                    slow_after=self._policy.stale.slow_after,
                 )
             else:
-                loaded = await self._load_and_keep(call, found, load, when_full=when_full)
+                loaded = await self._load(call, cached, when_full=when_full)
         except Exception as error:
             stale_answer = self._policy.stale_answer(
-                expired, error, self._clock(), windows=windows, load_seconds=call.load_seconds, when_full=when_full
+                stale, error, self._clock(), windows=windows, load_seconds=call.load_seconds, when_full=when_full
             )
             if stale_answer is None:
                 raise
-            self._hooks.on_error(Failure(Operation.LOAD, call.key, error))
+            self._hooks.on_error(Failure(Operation.LOAD, call.entry_key.key, error))
             return stale_answer
         if loaded is None:
-            return expired.answer(CacheStatus.STALE_IF_SLOW, answered_at=self._clock(), load_seconds=call.load_seconds)
+            return stale.answer(CacheStatus.STALE_IF_SLOW, answered_at=self._clock(), load_seconds=0)
         return loaded
 
 
@@ -353,26 +205,13 @@ type AsyncLoad[R] = Callable[[], Awaitable[R]]
 
 
 @final
-class _Call:
-    # one call of a cached function, as it goes from the read to the store
-    __slots__ = ("key", "load_seconds", "now", "tags", "writes_at_start")
+class _Call[R]:
+    # one call of a cached function
+    __slots__ = ("entry_key", "load", "load_seconds")
 
-    def __init__(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        *,
-        now: float,
-        writes_at_start: int,
-    ) -> None:
-        self.key = key
-        self.tags = tags
-        self.now = now
-        self.writes_at_start = writes_at_start
+    def __init__(self, entry_key: EntryKey, load: AsyncLoad[R]) -> None:
+        self.entry_key = entry_key
+        self.load = load
 
         # how long the function ran for it, a failed load included
         self.load_seconds: float = 0
-
-    def restarted(self) -> Self:
-        """The same call for a load apart from it, which times itself."""
-        return type(self)(self.key, self.tags, now=self.now, writes_at_start=self.writes_at_start)

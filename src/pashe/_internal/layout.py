@@ -18,18 +18,19 @@ class KeyPrefix(enum.StrEnum):
     # What the cache puts before a key of its own, under the prefix of the cache. The values are the
     # format of keys in backends: after the release they do not change; renaming a member is fine.
     TAG = "__tag:"
-    STAMPEDE_LOCK = "__stampede:"
-    REVALIDATION_LOCK = "__revalidation:"
+    LOAD_LOCK = "__load_lock:"
+    REFRESH_LOCK = "__refresh_lock:"
     LOCK = "__lock:"
-    SLIDING_WINDOW = "__rate:sliding:"
-    FIXED_WINDOW = "__rate:fixed:"
+    LOCK_SLOT = "__lock_slot:"
+    SLIDING_WINDOW = "__rate_limit:sliding:"
+    FIXED_WINDOW = "__rate_limit:fixed:"
 
 
 @final
 @enum.unique
 class OwnTag(enum.StrEnum):
     # The tags pashe gives every entry besides those of tags=, so invalidate_all is one more
-    # generation and no scan. The values are the format of keys in backends, as in KeyPrefix.
+    # version and no scan. The values are the format of keys in backends, as in KeyPrefix.
     ALL = "__all"
     FUNCTION = "__function:"
 

@@ -15,7 +15,7 @@ has a table that tells which option to take.
 | which compressor, if any? | [Compressors](setup/compressors.md#which-to-take) |
 | may a result be old, and how old? | [A result that may be old](options/index.md#a-result-that-may-be-old) |
 | how do I spare the source? | [A source that must not drown](options/index.md#a-source-that-must-not-drown) |
-| which reload is which? | [Stampede](options/stampede.md#which-reload-is-which) |
+| which refresh is which? | [Stampede](options/stampede.md#which-refresh-is-which) |
 | which lock? | [Locks](locks.md#which-to-take) |
 | which rate limit? | [Rate limits](rate-limits.md#which-to-take) |
 | logs, metrics or traces? | [How hooks work](observability/hooks.md#which-to-take) |
@@ -35,7 +35,7 @@ Each cell tells you which processes share a feature, as
 | `Locks`: `lock`, `try_lock` and `@locked` | the backend | all machines | one machine | one process |
 | `RateLimiter`: `count` and `@limited` | the backend | all machines | one machine | one process |
 | `Stampede.lock_for` | the backend | all machines | one machine | one process, `share_loads` is cheaper |
-| `Stampede.revalidate_early` | the backend | all machines | one machine | one process |
+| `Stampede.refresh_early` | the backend | all machines | one machine | one process |
 | `Stampede.jitter` and `Negative` | the backend | all machines | one machine | one process |
 | `Stampede.share_loads` | the cache | one process | one process | one process |
 | `Load.max_at_once` and `Load.timeout` | the cache | one process | one process | one process |

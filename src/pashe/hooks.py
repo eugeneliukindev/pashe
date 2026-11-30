@@ -335,7 +335,7 @@ class Outcome:
             stale answer; None when no result is stored.
         tags: the tags of the call, as invalidate_tags takes them, such as ``("user:1",)``.
         stale_while_revalidate_seconds: Stale.while_revalidate of the function: how long past its
-            TTL its result still answers while it reloads.
+            TTL its result still answers while it refreshes.
         stale_if_error_seconds: Stale.if_error of the function: how long past its TTL its result
             still answers when a load fails.
 
@@ -376,7 +376,7 @@ class CacheStatus(enum.StrEnum):
     MISS = "miss"
     """The function ran."""
     STALE_WHILE_REVALIDATE = "stale-while-revalidate"
-    """A stale result, answered while it is reloaded in the background."""
+    """A stale result, answered while it is refreshed in the background."""
     STALE_IF_ERROR = "stale-if-error"
     """A stale result, answered instead of an error of the function."""
     STALE_IF_SLOW = "stale-if-slow"
@@ -439,10 +439,10 @@ class Operation(enum.StrEnum):
     """A read of the fallback, while the backend fails."""
     FALLBACK_SET = "fallback_set"
     """A write to the fallback, while the backend fails."""
-    STAMPEDE_LOCK = "stampede_lock"
+    LOAD_LOCK = "load_lock"
     """Taking the lock of a load, as Stampede.lock_for does."""
-    REVALIDATION_LOCK = "revalidation_lock"
-    """Taking the lock of a reload in the background."""
+    REFRESH_LOCK = "refresh_lock"
+    """Taking the lock of a refresh in the background."""
     RELEASE_LOCK = "release_lock"
     """Releasing a lock."""
     ENCODE = "encode"
@@ -453,8 +453,8 @@ class Operation(enum.StrEnum):
     """Computing the TTL of a result from it: a negative one is not stored."""
     LOAD = "load"
     """A load that failed: a stale result answered instead of its error."""
-    REVALIDATION = "revalidation"
-    """A reload in the background."""
+    REFRESH = "refresh"
+    """A refresh in the background."""
     RATE_LIMIT = "rate_limit"
     """Counting a call of a rate limit, with fail_open: it is let through uncounted."""
     RATE_LIMIT_REFUSAL = "rate_limit_refusal"

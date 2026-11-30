@@ -51,7 +51,7 @@ class Template:
                 before += literal
                 continue
             spec = spec or ""  # noqa: PLW2901 - none is an empty one
-            _check_field(text, spec, conversion)
+            _validate_field(text, spec, conversion)
             if spec == _Digest.HMAC and not key_secret:
                 msg = f"{text!r} uses hmac: give {owner} a key_secret"
                 raise InvalidOptionsError(msg)
@@ -146,7 +146,7 @@ class _Digest(enum.StrEnum):
     HMAC = "hmac"
 
 
-def _check_field(template: str, spec: str, conversion: str | None) -> None:
+def _validate_field(template: str, spec: str, conversion: str | None) -> None:
     if conversion not in {None, "r", "s"}:
         msg = f"{template!r} converts a field with !{conversion}: a key takes !r or !s"
         raise InvalidOptionsError(msg)

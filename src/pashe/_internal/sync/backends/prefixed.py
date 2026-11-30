@@ -56,7 +56,7 @@ class PrefixedBackend(Backend):
         self._backend.set_many({self._full_key(key): value for key, value in values.items()}, ttl=ttl)
 
     @override
-    def set_if_absent(
+    def add(
         self,
         key: str,
         value: bytes,
@@ -64,7 +64,7 @@ class PrefixedBackend(Backend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        return self._backend.set_if_absent(self._full_key(key), value, ttl=ttl)
+        return self._backend.add(self._full_key(key), value, ttl=ttl)
 
     @override
     def delete(self, key: str, /) -> bool:

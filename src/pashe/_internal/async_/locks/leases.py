@@ -27,7 +27,7 @@ _JITTER: Final = 0.5  # a pause is cut by up to this share, so waiters do not ch
 @final
 class AsyncLeases:
     # The locks one owner takes in its backend. A cache takes its own around its loads, apart from the keys of
-    # results: one load of a key at a time, as Stampede.lock_for asks, and one reload of a key at a time.
+    # results: one load of a key at a time, as Stampede.lock_for asks, and one refresh of a key at a time.
     # A failing backend raises: what to do without the lock is the caller's to say.
     __slots__ = ("_backend", "_hooks")
 
@@ -36,7 +36,7 @@ class AsyncLeases:
         self._backend = backend
         self._hooks = hooks
 
-    async def take(
+    async def acquire(
         self,
         slots: Sequence[str],
         ttl: float,
@@ -46,16 +46,16 @@ class AsyncLeases:
     ) -> AsyncLease | None:
         """A slot of the lock, waiting while each is taken; None after timeout."""
         backoff = _Backoff(ttl, timeout)
-        lease = await self.try_take(slots, ttl, key=key)
+        lease = await self.try_acquire(slots, ttl, key=key)
         while lease is None:
             pause = backoff.next_pause()
             if pause is None:
                 return None
             await asyncio.sleep(pause)
-            lease = await self.try_take(slots, ttl, key=key)
+            lease = await self.try_acquire(slots, ttl, key=key)
         return lease
 
-    async def try_take(
+    async def try_acquire(
         self,
         slots: Sequence[str],
         ttl: float,
@@ -68,17 +68,17 @@ class AsyncLeases:
             lease = AsyncLease(
                 self._backend, slot, secrets.token_hex(_OWNER_BYTES).encode(), key=key, hooks=self._hooks
             )
-            if await lease.take(ttl):  # noqa: WPS476 - the next slot only if this one is taken
+            if await lease.acquire(ttl):  # noqa: WPS476 - the next slot only if this one is taken
                 return lease
         return None
 
-    async def take_load(self, key: str, ttl: float) -> AsyncLease | None:
+    async def acquire_load(self, key: str, ttl: float) -> AsyncLease | None:
         """Waits while another load of key holds it: None only for a timeout, which it has none of."""
-        return await self.take((KeyPrefix.STAMPEDE_LOCK + key,), ttl, key=key)
+        return await self.acquire((KeyPrefix.LOAD_LOCK + key,), ttl, key=key)
 
-    async def try_take_revalidation(self, key: str, ttl: float) -> AsyncLease | None:
-        """None while another reload of key holds it."""
-        return await self.try_take((KeyPrefix.REVALIDATION_LOCK + key,), ttl, key=key)
+    async def try_acquire_refresh(self, key: str, ttl: float) -> AsyncLease | None:
+        """None while another refresh of key holds it."""
+        return await self.try_acquire((KeyPrefix.REFRESH_LOCK + key,), ttl, key=key)
 
 
 @final
@@ -101,10 +101,10 @@ class AsyncLease:
         self._key = key
         self._hooks = hooks
 
-    async def take(self, ttl: float) -> bool:
+    async def acquire(self, ttl: float) -> bool:
         """False if someone else holds the slot; a failing backend raises."""
         try:
-            return await self._backend.set_if_absent(self._slot, self._owner, ttl=ttl)
+            return await self._backend.add(self._slot, self._owner, ttl=ttl)
         except Exception:
             raise
         except BaseException:

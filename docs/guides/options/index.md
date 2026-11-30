@@ -50,13 +50,13 @@ options that can't work together. So a mistake fails at import, not at the first
 
 | You have | Take | See |
 | --- | --- | --- |
-| a result that may be a little old, and calls that must be fast | `Stale(while_revalidate=...)`: calls get the old result at once while one call reloads | [Stale while revalidate](stale.md#stale-while-revalidate) |
+| a result that may be a little old, and calls that must be fast | `Stale(while_revalidate=...)`: calls get the old result at once while one call refreshes | [Stale while revalidate](stale.md#stale-while-revalidate) |
 | a source that fails now and then | `Stale(if_error=...)`: calls get the old result instead of its errors | [Stale if error](stale.md#stale-if-error) |
 | a source that's sometimes slow, and a deadline | `Stale(if_slow=..., slow_after=...)`: calls get the old result while the slow load goes on | [Stale if slow](stale.md#stale-if-slow) |
-| a hot key that nobody should ever see stale | `Stampede(revalidate_early=...)`: it reloads in the last seconds of its TTL | [Reload before the TTL](stampede.md#reload-before-the-ttl) |
+| a hot key that nobody should ever see stale | `Stampede(refresh_early=...)`: it refreshes in the last seconds of its TTL | [Refresh before the TTL](stampede.md#refresh-before-the-ttl) |
 | a TTL that depends on the result, such as a token | `ttl=` a function of the result | [TTL from the result](../caching/ttl.md#ttl-from-the-result) |
 | results not worth keeping, such as an order not done yet | `Store(when=...)` or `Store(slower_than=...)` | [Storing only some results](store.md) |
-| a hot key whose best window you don't know | `Stampede(revalidate_early=XFetch())`: it picks the moment from how long the load took | [Reload early by chance](stampede.md#reload-early-by-chance) |
+| a hot key whose best window you don't know | `Stampede(refresh_early=XFetch())`: it picks the moment from how long the load took | [Refresh early by chance](stampede.md#refresh-early-by-chance) |
 
 To drop results when the data changes, see
 [Writing and dropping a result](../caching/writing.md#which-one-to-take).

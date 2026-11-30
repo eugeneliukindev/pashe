@@ -11,6 +11,6 @@ class Prices(TypedDict):
     id: int
 
 
-@cache(ttl=60, stampede=Stampede(revalidate_early=XFetch(beta=1)))
+@cache(ttl=60, stampede=Stampede(refresh_early=XFetch(beta=1)))
 async def get_prices() -> Prices:
     return Prices(id=1)  # your slow query

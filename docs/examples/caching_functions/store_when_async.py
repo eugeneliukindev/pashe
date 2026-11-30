@@ -14,6 +14,6 @@ async def get_order(order_id: int) -> dict[str, str]:
 
 async def main() -> None:
     await get_order(1)  # done: stored, the next call is a hit
-    await get_order(2)  # pending: answered, not stored, the next call reloads
+    await get_order(2)  # pending: answered, not stored, the next call refreshes
     assert await get_order.get(1) == {"status": "done"}
     assert await get_order.get(2) is None

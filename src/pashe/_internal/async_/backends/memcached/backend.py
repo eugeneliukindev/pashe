@@ -98,7 +98,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         await self._answers([protocol.store(key, value, flags) for key, value in values.items()])
 
     @override
-    async def set_if_absent(
+    async def add(
         self,
         key: str,
         value: bytes,

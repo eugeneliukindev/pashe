@@ -98,7 +98,7 @@ class MemcachedBackend(Backend):
         self._answers([protocol.store(key, value, flags) for key, value in values.items()])
 
     @override
-    def set_if_absent(
+    def add(
         self,
         key: str,
         value: bytes,

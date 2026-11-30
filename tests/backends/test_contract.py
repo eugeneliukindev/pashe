@@ -149,17 +149,17 @@ async def test_set_many(backend: AsyncBackend) -> None:
         assert 0 < left <= 3600
 
 
-async def test_set_if_absent(backend: AsyncBackend) -> None:
-    assert await backend.set_if_absent("k", b"1")
-    assert not await backend.set_if_absent("k", b"2")
+async def test_add(backend: AsyncBackend) -> None:
+    assert await backend.add("k", b"1")
+    assert not await backend.add("k", b"2")
     assert await backend.get("k") == b"1"
 
 
-async def test_set_if_absent_takes_its_own_value_again(backend: AsyncBackend) -> None:
-    await backend.set_if_absent("k", b"1", ttl=60)
+async def test_add_takes_its_own_value_again(backend: AsyncBackend) -> None:
+    await backend.add("k", b"1", ttl=60)
 
     # a retry whose first answer was lost
-    again = await backend.set_if_absent("k", b"1", ttl=60)
+    again = await backend.add("k", b"1", ttl=60)
 
     assert again
     assert await backend.get("k") == b"1"
@@ -240,7 +240,7 @@ async def test_delete_many(backend: AsyncBackend) -> None:
 
 
 async def test_delete_if_equals(backend: AsyncBackend) -> None:
-    assert await backend.set_if_absent("lock", b"me", ttl=60)
+    assert await backend.add("lock", b"me", ttl=60)
     assert not await backend.delete_if_equals("lock", b"other")
     assert await backend.delete_if_equals("lock", b"me")
     assert await backend.get("lock") is None

@@ -12,7 +12,7 @@ class Rates(TypedDict):
     id: int
 
 
-@cache(ttl=60)  # fresh for 60 seconds, then the next call reloads it
+@cache(ttl=60)  # fresh for 60 seconds, then the next call refreshes it
 def get_rates() -> Rates:
     return Rates(id=1)  # what the partner answers
 

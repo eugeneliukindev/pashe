@@ -31,7 +31,7 @@ from pashe._internal.web.headers import (  # noqa: WPS235 - the headers of cachi
     parse_header_policy,
     parse_if_none_match,
     rate_limit_headers,
-    reloads,
+    refreshes,
 )
 from pashe._internal.web.hook import CacheHeadersHook
 from pashe.errors import RateLimitedError
@@ -150,19 +150,19 @@ class CacheHeadersMiddleware:
             await self._app(scope, receive, send)
             return
         headers = _joined(scope["headers"])
-        reload = reloads(
+        refresh = refreshes(
             self._honor_no_cache,
             scope,
             cache_control=headers.get(Header.CACHE_CONTROL),
             pragma=headers.get(Header.PRAGMA),
         )
-        with self._hook.recording() as outcomes, no_cache() if reload else contextlib.nullcontext():
+        with self._hook.recording() as outcomes, no_cache() if refresh else contextlib.nullcontext():
             held = _HeldResponse(
                 send,
                 client_etags=parse_if_none_match(headers.get(Header.IF_NONE_MATCH)),
                 outcomes=outcomes,
                 header_policy=self._header_policy,
-                reload=reload,
+                refresh=refresh,
             )
             await self._app(scope, receive, held.send)
 
@@ -299,7 +299,7 @@ type Send = Callable[[Message], Awaitable[None]]
 
 @final
 class _HeldResponse:
-    __slots__ = ("_client_etags", "_header_policy", "_outcomes", "_reload", "_send", "_start")
+    __slots__ = ("_client_etags", "_header_policy", "_outcomes", "_refresh", "_send", "_start")
 
     def __init__(
         self,
@@ -308,13 +308,13 @@ class _HeldResponse:
         client_etags: frozenset[str],
         outcomes: Sequence[Outcome],
         header_policy: HeaderPolicy,
-        reload: bool,
+        refresh: bool,
     ) -> None:
         self._send = send
         self._client_etags = client_etags
         self._outcomes = outcomes
         self._header_policy = header_policy
-        self._reload = reload
+        self._refresh = refresh
 
         self._start: Message | None = None
 
@@ -339,7 +339,7 @@ class _HeldResponse:
             client_etags=self._client_etags,
             outcomes=self._outcomes,
             header_policy=self._header_policy,
-            reload=self._reload,
+            refresh=self._refresh,
         )
 
         start["status"] = status

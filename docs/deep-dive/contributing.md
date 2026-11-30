@@ -28,7 +28,7 @@ codespell and tombi.
 | `just bench` | the benchmarks in `benchmarks/`: the codecs, the compressors and a cache call over each backend, with Redis in Docker |
 | `just docs-links` | every link of the docs and the docstrings |
 | `just api-changes` | what breaks the public API since the last release |
-| `just docs-serve` | the documentation with live reload |
+| `just docs-serve` | the documentation with live refresh |
 
 Every check starts from `just`. The hooks in `prek.toml` and the CI jobs call its recipes, so a
 check runs the same way everywhere. `just --list` shows them all.
@@ -89,70 +89,92 @@ into a comment.
 
 ## How the engine works
 
-A call of a cached function goes through four files, each with one thing to know:
+A call of a cached function goes through four files, and a read or a write by hand through three:
 
 ```text
-CachedFunction.__call__      the key and the tags, from the arguments
-  FunctionCache.get_or_load  the moment -> memo -> shared load -> find -> [lock] -> load -> keep -> report
-    Entries.find             Storage.read -> Entry -> ResultFormat -> Policy -> Found
-      Storage.read           one get_many: the entry and the counters of its tags; the fallback on an outage
+CachedFunction.__call__          the key and the tags, from the arguments
+  FunctionCache.get_or_load      memo -> shared load -> get -> [lock] -> load -> set -> report
+    Entries.get_cached           what a call may be answered with, and which writes by hand came since
+      Storage.get                one get_many: the entry and the versions of its tags; the fallback on an error
         Backend.get_many
+
+CachedFunction.set               the key and the tags, from the arguments
+  Entries.set                    a write by hand is counted, and the memo forgets
+    Storage.set                  under the versions of the tags of now
+      Backend.set
 ```
 
-`FunctionCache` sees no entry, no generation of a tag and no fallback. `Entries` knows nothing of locks,
-of `memo` and of shared loads. `Storage` knows no type of a result and no policy. `Policy` and
-`ResultFormat` know nothing of each other, of the clock, of hooks or of a backend. import-linter holds
-the layers.
-
-Each layer has verbs of its own:
-
-| Layer | Reads | Writes after a load | Writes by hand | Works with |
-| --- | --- | --- | --- | --- |
-| public: `CachedFunction`, `CachedBatchFunction`, `Values` | `get` | | `set` | the values of a user |
-| `Entries` | `find` | `keep` | `put` | results |
-| `Storage` | `read` | `write` | `put` | entries with the generations of their tags |
-| `Backend` | `get` | `set` | `set` | bytes under a key |
-
-The clock is read by whoever starts an operation, and once more after a load or a wait for a lock. The
-moment goes down as `now`, so one call is answered and reported by one moment.
+`FunctionCache` knows the order of a call: shared loads, locks and stale results. `Entries` knows which
+writes came since a read, and the memo. `Storage` knows no type of a result and no policy. `EntryFormat`,
+`Policy` and `ResultFormat` are pure: they take the moment as `now`, and read no clock and no backend.
+import-linter holds the layers.
 
 | File of `_internal` | What it alone knows |
 | --- | --- |
 | `layout.py` | what the keys and tags of pashe itself start with |
 | `keys/template.py` | the language of templates, the digests and the stable text of a value |
 | `keys/function.py` | how the arguments of a call fill the templates of a decorator |
-| `cache/context.py` | `no_cache` and `memo`, and how a memo finds an answer |
+| `cache/context.py` | `no_cache` and `memo`, and under what a memo keeps an answer |
 | `cache/answer.py` | what a call is answered with, and how the hooks hear of it |
 | `cache/loads.py` | what a load does at a full limit, and how long it ran |
 | `cache/policy.py` | what the options decide |
 | `cache/entry.py` | what lies under a key, and its bytes |
+| `cache/entry_format.py` | how a result becomes an entry, and how an entry answers a call |
 | `cache/result_format.py` | how a result becomes the payload of an entry |
-| `cache/generations.py` | what the number of a tag says of an entry |
+| `cache/tag_versions.py` | what the version of a tag says of an entry |
 | `async_/side.py` | what a side is: the functions its decorators take |
 | `async_/cache/cache.py` | the options of a cache, checked, and the parts made of them |
 | `async_/cache/cached.py`, `cached_batch.py`, `values.py` | what a user calls |
 | `async_/cache/function_cache.py`, `batch_cache.py` | the order of what one call does, or one batch |
-| `async_/cache/entries.py` | how a stored entry answers a call, and which results are stored |
-| `async_/cache/storage.py` | where entries lie: the backend, under the generations of their tags, or the fallback |
-| `async_/cache/tag_counters.py` | how a counter of a tag starts, lives and ends |
-| `async_/cache/fallback_store.py` | how long the fallback keeps an entry |
-| `async_/cache/revalidation.py` | the loads apart from the call they answer, and who hears of their errors |
+| `async_/cache/entries.py` | the writes by hand since a read, and what a memo block remembers |
+| `async_/cache/storage.py` | where entries lie: the backend, under the versions of their tags, or the fallback |
+| `async_/cache/tag_versions.py` | how the version of a tag starts, lives and ends |
+| `async_/cache/fallback_storage.py` | how long the fallback stores an entry |
+| `async_/cache/background_refresh.py` | the loads apart from the call they answer, and who hears of their errors |
 | `async_/cache/loads.py` | shared loads, the limit of loads and the background tasks |
-| `async_/locks/leases.py` | how a lock is taken, extended and given back |
+| `async_/locks/leases.py` | how a lock is acquired, extended and released |
 
-The engine has words the [glossary](../glossary.md) does not need, one for each thing:
+## Names
 
-| Word | What it is |
+**A verb names an action, a class names its layer.** One action has one verb on every layer: what
+`Values.set` does goes on as `Entries.set`, `Storage.set` and `Backend.set`. A difference is a word
+after the verb, such as `set_loaded`, and not another verb.
+
+| Verb | What it means on every layer | Not |
+| --- | --- | --- |
+| `get`, `get_many` | read what is stored | find, read, fetch, lookup |
+| `set`, `set_many` | store | put, write, store, keep, save |
+| `set_loaded`, `set_refreshed` | store what a load returned, under the versions of the tags before it | |
+| `add` | store unless there is one | |
+| `delete`, `delete_many` | remove by the key | drop, forget, remove |
+| `clear` | remove everything in memory | |
+| `touch` | make a value fresh again | |
+| `invalidate` | declare old by a tag | |
+| `load` | call the function of the user, and nothing else | |
+| `refresh` | load and store, whatever is stored | reload, revalidate |
+| `acquire`, `extend`, `release` | a lock | take |
+| `encode`, `decode` | a result to what is stored, and back | |
+| `to_bytes`, `from_bytes` | an object to its own bytes, and back | pack, unpack |
+| `parse_*`, `validate_*` | return what was checked, or check alone | check |
+| `purge` | the copies of a CDN, as Cloudflare and Fastly name it | |
+
+`while_revalidate` keeps the word of HTTP, `stale-while-revalidate`. memcached names its own commands.
+
+The nouns, besides those of the [glossary](../glossary.md):
+
+| Noun | What it is |
 | --- | --- |
+| entry key | the key of an entry and its tags |
 | payload | the bytes of the codec inside an entry |
-| generation | the number of a tag; an entry answers while the numbers it was stored under are those of now |
-| place | where an entry was read, the backend or the fallback, and so where a result after it goes |
-| lookup | an entry with its place and the generations of its tags, as `Storage` reads it |
-| found | what `Entries` makes of a lookup: an answer, an expired result, or nothing |
-| expired | a result past every window that answers on its own, kept for `Stale.if_error` and `Stale.if_slow` |
-| missed | a call with no result: nothing answered a `get`, or the load failed |
-| slot | one of the keys a lock of `max_holders` is made of |
-| lease | a slot taken, with the token that extends and gives it back |
+| version | the number of a tag; an entry answers while the versions it was stored under are those of now |
+| new entry, stored entry | an entry to store; what is stored under a key, with the versions of its tags |
+| cached result | what the cache has for a call: an answer, a stale result, or nothing |
+| stale result | a result past every window that answers on its own, for `Stale.if_error` and `Stale.if_slow` |
+| miss | a call with no result: nothing answered a `get`, or the load failed |
+| slot, lease | one key of a lock of `max_holders`; a slot acquired, with the token that extends and releases it |
+
+Read the state of another object where you use it, as `if self._hooks.empty`: a copy of it in a field of
+your own is a second name for one thing, which a reader has to look up.
 
 ## Type parameters
 

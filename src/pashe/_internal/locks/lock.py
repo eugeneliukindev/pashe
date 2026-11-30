@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final, override
 
 from pashe._internal.checks import parse_int, parse_positive_seconds, parse_timeout
+from pashe._internal.layout import KeyPrefix
 
 if TYPE_CHECKING:
     from pashe.errors import LockLostError
@@ -48,8 +49,8 @@ class BaseLock:
 
 
 def lock_slots(key: str, max_holders: int) -> tuple[str, ...]:
-    """A key in the backend for each holder: the first is the key itself, as a lock of one holder keeps it."""
-    return (key, *(f"{key}#{slot}" for slot in range(1, max_holders)))
+    """A key in the backend for each holder: no key of a lock of yours is a slot of another."""
+    return (KeyPrefix.LOCK + key, *(f"{KeyPrefix.LOCK_SLOT}{slot}:{key}" for slot in range(1, max_holders)))
 
 
 def parse_lock_max_holders(max_holders: object) -> int:

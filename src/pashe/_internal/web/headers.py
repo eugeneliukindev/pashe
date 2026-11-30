@@ -106,7 +106,7 @@ def add_cache_headers(
     client_etags: frozenset[str],
     outcomes: Sequence[Outcome],
     header_policy: HeaderPolicy,
-    reload: bool,
+    refresh: bool,
 ) -> Response:
     """``status`` is one cacheable took: the transports check it before they hold the body back."""
     present = {name.lower(): value for name, value in headers}
@@ -115,7 +115,7 @@ def add_cache_headers(
     full = [*headers, *([] if Header.ETAG in present else [(Header.ETAG.value, etag)])]
 
     if outcomes:
-        full += _freshness(outcomes, header_policy, has_cache_control=Header.CACHE_CONTROL in present, reload=reload)
+        full += _freshness(outcomes, header_policy, has_cache_control=Header.CACHE_CONTROL in present, refresh=refresh)
 
     if has_matching_etag(client_etags, etag):
         return Response(
@@ -124,7 +124,7 @@ def add_cache_headers(
     return Response(status, full, body)
 
 
-def reloads[R](
+def refreshes[R](
     honor_no_cache: Callable[[R], bool] | None,
     request: R,
     *,
@@ -134,7 +134,7 @@ def reloads[R](
     """Whether a request asks past every stored result, and honor_no_cache lets it.
 
     Cache-Control: no-cache or the Pragma of HTTP/1.0 asks; max-age=0, which a browser
-    sends on a plain reload, does not.
+    sends on a plain refresh, does not.
     """
     if honor_no_cache is None:
         return False
@@ -189,7 +189,7 @@ def _freshness(
     header_policy: HeaderPolicy,
     *,
     has_cache_control: bool,
-    reload: bool,
+    refresh: bool,
 ) -> Headers:
     """A response is as fresh as its shortest-lived result; one that was not stored is not fresh.
 
@@ -205,7 +205,7 @@ def _freshness(
     if tag_header is not None and tags and named:
         separator = "," if tag_header in {TagHeader.CACHE_TAG, TagHeader.EDGE_CACHE_TAG} else " "
         added.append((tag_header.value, separator.join(tags)))
-    added.append((Header.CACHE_STATUS.value, _cache_status(outcomes, shortest, reload=reload)))
+    added.append((Header.CACHE_STATUS.value, _cache_status(outcomes, shortest, refresh=refresh)))
     return added
 
 
@@ -235,11 +235,11 @@ def _cache_status(
     outcomes: Sequence[Outcome],
     shortest: float,
     *,
-    reload: bool,
+    refresh: bool,
 ) -> str:
     hit = all(outcome.status is not CacheStatus.MISS for outcome in outcomes)
     forwarded = _HIT if hit else _MISS
-    status = [_CACHE_NAME, _BY_REQUEST if reload else forwarded]
+    status = [_CACHE_NAME, _BY_REQUEST if refresh else forwarded]
     if all(outcome.fresh_seconds_left is not None for outcome in outcomes):
         status.append(f"ttl={int(shortest)}")
     return "; ".join(status)

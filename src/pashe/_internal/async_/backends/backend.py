@@ -107,7 +107,7 @@ class AsyncBackend(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def set_if_absent(
+    async def add(
         self,
         key: str,
         value: bytes,
@@ -132,7 +132,7 @@ class AsyncBackend(ABC):
         Examples:
             >>> from pashe.backends import AsyncMemoryBackend
             >>> backend = AsyncMemoryBackend()
-            >>> await backend.set_if_absent("k", b"1"), await backend.set_if_absent("k", b"2")
+            >>> await backend.add("k", b"1"), await backend.add("k", b"2")
             (True, False)
         """
         raise NotImplementedError
@@ -300,7 +300,7 @@ class AsyncBackend(ABC):
     def shared_by_processes(self) -> bool:
         """Whether other processes see what this backend keeps; True unless it lives in this one.
 
-        False means what one process writes, another never reads: a value set_if_absent took is
+        False means what one process writes, another never reads: a value add took is
         taken in this process alone.
 
         Examples:

@@ -43,12 +43,12 @@ def test_entries_outlive_the_backend_that_wrote_them(tmp_path: Path) -> None:
     assert found == b"v"
 
 
-def test_an_expired_entry_is_a_miss_and_free_for_set_if_absent(tmp_path: Path, clock: Clock) -> None:
+def test_an_expired_entry_is_a_miss_and_free_for_add(tmp_path: Path, clock: Clock) -> None:
     backend = SQLiteBackend(tmp_path / "cache.db", clock=clock)
     backend.set("lock", b"old", ttl=10)
     clock.now += 10
 
-    taken = backend.set_if_absent("lock", b"new", ttl=10)
+    taken = backend.add("lock", b"new", ttl=10)
     held = backend.get("lock")
     backend.close()
 

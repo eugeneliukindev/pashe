@@ -94,7 +94,7 @@ class Memo:
     def get(self, owner: object, key: str) -> Answer[Any] | NotFound | None:
         return self._answers.get((owner, key))
 
-    def keep(
+    def set(
         self,
         owner: object,
         key: str,
@@ -105,8 +105,9 @@ class Memo:
             answer._replace(status=CacheStatus.HIT, load_seconds=0) if isinstance(answer, Answer) else answer
         )
 
-    def forget(self, owner: object, key: str) -> None:
-        self._answers.pop((owner, key), None)
+    def delete_many(self, owner: object, keys: Iterable[str]) -> None:
+        for key in keys:
+            self._answers.pop((owner, key), None)
 
     def clear(self) -> None:
         self._answers.clear()
@@ -120,16 +121,8 @@ def active_memo() -> Memo | None:
     return _MEMO.get()
 
 
-def forget_answers(owner: object, keys: Iterable[str]) -> None:
-    """Drop what the memo block around keeps of keys, as they change."""
-    memo_block = _MEMO.get()
-    if memo_block is not None:
-        for key in keys:
-            memo_block.forget(owner, key)
-
-
-def forget_every_answer() -> None:
-    """Drop all the memo block around keeps: an invalidation of a tag names no keys."""
+def clear_memo() -> None:
+    """Delete all the memo block around keeps: an invalidation of a tag names no keys."""
     memo_block = _MEMO.get()
     if memo_block is not None:
         memo_block.clear()

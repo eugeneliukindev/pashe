@@ -54,7 +54,7 @@ class _Counting(MemoryBackend):
         super().set_many(values, ttl=ttl)
 
     @override
-    def set_if_absent(
+    def add(
         self,
         key: str,
         value: bytes,
@@ -62,8 +62,8 @@ class _Counting(MemoryBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        self.calls["set_if_absent"] += 1
-        return super().set_if_absent(key, value, ttl=ttl)
+        self.calls["add"] += 1
+        return super().add(key, value, ttl=ttl)
 
     @override
     def delete(self, key: str, /) -> bool:
@@ -125,11 +125,11 @@ def _locked(cache: Cache) -> Callable[[], object]:
 @pytest.mark.parametrize(
     ("make", "warm", "calls"),
     [
-        (_plain, False, {"get_many": 1, "set_if_absent": 2, "set": 1}),
+        (_plain, False, {"get_many": 1, "add": 2, "set": 1}),
         (_plain, True, {"get_many": 1}),
-        (_tagged, False, {"get_many": 1, "set_if_absent": 4, "set": 1}),
+        (_tagged, False, {"get_many": 1, "add": 4, "set": 1}),
         (_tagged, True, {"get_many": 1}),
-        (_locked, False, {"get_many": 2, "set_if_absent": 3, "set": 1, "delete_if_equals": 1}),
+        (_locked, False, {"get_many": 2, "add": 3, "set": 1, "delete_if_equals": 1}),
     ],
     ids=["first miss", "hit", "first miss with 2 new tags", "hit with 2 tags", "first miss under lock_for"],
 )
@@ -153,10 +153,10 @@ def test_a_cached_call_makes_the_calls_the_page_tells(
 @pytest.mark.parametrize(
     ("operation", "calls"),
     [
-        (lambda backend: Cache(backend).invalidate_tags("user:1", "team:7"), {"set_if_absent": 2, "incr": 2}),
+        (lambda backend: Cache(backend).invalidate_tags("user:1", "team:7"), {"add": 2, "incr": 2}),
         (lambda backend: RateLimiter(backend).count(SlidingWindow(calls=10, per=60), "ip"), {"incr": 1, "get": 1}),
         (lambda backend: RateLimiter(backend).count(FixedWindow(calls=10, per=60), "ip"), {"incr": 1, "ttl": 1}),
-        (lambda backend: Locks(backend).try_lock("job", ttl=30), {"set_if_absent": 1}),
+        (lambda backend: Locks(backend).try_lock("job", ttl=30), {"add": 1}),
     ],
     ids=["invalidate 2 tags", "sliding window", "fixed window", "try_lock"],
 )
@@ -177,7 +177,7 @@ def test_a_lock_block_takes_and_releases_in_two_calls() -> None:
     with locks.lock("job", ttl=30):
         pass
 
-    assert backend.calls == {"set_if_absent": 1, "delete_if_equals": 1}
+    assert backend.calls == {"add": 1, "delete_if_equals": 1}
 
 
 def _left_out(ids: list[int]) -> dict[int, int]:

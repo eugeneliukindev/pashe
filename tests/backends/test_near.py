@@ -356,8 +356,8 @@ def test_a_write_that_changes_nothing_is_not_published() -> None:
             sent.append(None if keys is None else list(keys))
 
     near = NearCacheBackend(MemoryBackend(), MemoryBackend(), bus=Counting())
-    assert near.set_if_absent("lock", b"me", ttl=10)
-    assert not near.set_if_absent("lock", b"other", ttl=10)
+    assert near.add("lock", b"me", ttl=10)
+    assert not near.add("lock", b"other", ttl=10)
     assert not near.delete_if_equals("lock", b"other")
     assert not near.delete("missing")
     assert near.delete_if_equals("lock", b"me")

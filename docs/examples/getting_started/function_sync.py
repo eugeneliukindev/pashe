@@ -18,7 +18,7 @@ def main() -> None:
     get_user(1)  # returns the stored result
 
     user = {"id": "1", "name": "Ada"}
-    get_user.refresh(1)  # reload and store, whatever is stored
+    get_user.refresh(1)  # refresh and store, whatever is stored
     get_user.set(user, 1)  # store a value as the result of get_user(1), as right after saving it
     get_user.delete(1)  # drop the stored result
     assert get_user.get(1) is None

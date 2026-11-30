@@ -74,13 +74,13 @@ def test_rejects_limits_that_are_not_positive(max_entries: int, max_bytes: int |
 
 def test_a_live_lock_or_counter_is_evicted_last() -> None:
     backend = MemoryBackend(max_entries=3)
-    backend.set_if_absent("lock", b"owner", ttl=10)
+    backend.add("lock", b"owner", ttl=10)
     backend.incr("rate", 1, ttl=10)
     for key in ("a", "b", "c"):
         backend.set(key, b"1")
     assert backend.get_many(["lock", "rate", "a", "b", "c"]) == [b"owner", b"1", None, None, b"1"]
-    backend.set_if_absent("other", b"owner", ttl=10)
-    backend.set_if_absent("third", b"owner", ttl=10)
+    backend.add("other", b"owner", ttl=10)
+    backend.add("third", b"owner", ttl=10)
     assert backend.get_many(["lock", "rate", "other", "third"]) == [None, b"1", b"owner", b"owner"]
 
 

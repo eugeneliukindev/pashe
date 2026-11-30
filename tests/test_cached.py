@@ -371,7 +371,7 @@ async def test_invalidating_a_tag_leaves_the_results_of_other_tags(new_process_c
     assert (users.calls, orders.calls) == (2, 1)
 
 
-async def test_a_soft_invalidation_answers_stale_while_one_reload_runs(new_process_cache: NewCache) -> None:
+async def test_a_soft_invalidation_answers_stale_while_one_refresh_runs(new_process_cache: NewCache) -> None:
     outcomes: list[Outcome] = []
     cache = new_process_cache(hooks=[RecordingHook(outcomes=outcomes)])
     source = Source()
@@ -472,7 +472,7 @@ async def test_a_result_whose_counter_ended_is_a_miss(side: Side) -> None:
 
 
 @pytest.mark.parametrize("whole", ["cache", "function"])
-async def test_a_soft_invalidation_of_everything_answers_stale_while_one_reload_runs(
+async def test_a_soft_invalidation_of_everything_answers_stale_while_one_refresh_runs(
     new_process_cache: NewCache, whole: str
 ) -> None:
     cache = new_process_cache()
@@ -490,7 +490,7 @@ async def test_a_soft_invalidation_of_everything_answers_stale_while_one_reload_
     assert source.calls == 2
 
 
-async def test_a_write_that_invalidates_softly_answers_stale_while_one_reload_runs(
+async def test_a_write_that_invalidates_softly_answers_stale_while_one_refresh_runs(
     new_process_cache: NewCache, side: Side
 ) -> None:
     cache = new_process_cache()
@@ -710,7 +710,7 @@ async def test_errors_of_the_function_are_not_cached(new_process_cache: NewCache
 # Stale results
 
 
-async def test_stale_while_revalidate_answers_at_once_and_reloads(new_process_cache: NewCache, clock: Clock) -> None:
+async def test_stale_while_revalidate_answers_at_once_and_refreshes(new_process_cache: NewCache, clock: Clock) -> None:
     outcomes: list[Outcome] = []
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])
     source = Source()
@@ -733,7 +733,7 @@ async def test_stale_while_revalidate_answers_at_once_and_reloads(new_process_ca
 
 @pytest.mark.no_leaks(threads=False, blocking_threshold=LOOP_BLOCK_SECONDS)
 @pytest.mark.parametrize("side", ["async"], indirect=True)
-async def test_a_reload_in_the_background_slower_than_its_window_still_stores(
+async def test_a_refresh_in_the_background_slower_than_its_window_still_stores(
     new_process_cache: NewCache, clock: Clock
 ) -> None:
     version = 1
@@ -764,7 +764,7 @@ async def test_a_reload_in_the_background_slower_than_its_window_still_stores(
 @pytest.mark.no_leaks(threads=False, blocking_threshold=LOOP_BLOCK_SECONDS)
 # a thread cannot be cancelled: the sync side runs it out
 @pytest.mark.parametrize("side", ["async"], indirect=True)
-async def test_a_reload_in_the_background_longer_than_reload_for_is_cancelled_and_reported(
+async def test_a_refresh_in_the_background_longer_than_refresh_for_is_cancelled_and_reported(
     new_process_cache: NewCache, clock: Clock
 ) -> None:
     failures: list[Failure] = []
@@ -777,7 +777,7 @@ async def test_a_reload_in_the_background_longer_than_reload_for_is_cancelled_an
 
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(failures=failures)])
     assert isinstance(cache, AsyncCache)
-    get_version = cache(ttl=60, stale=Stale(while_revalidate=30, revalidate_for=0.05))(load_version)
+    get_version = cache(ttl=60, stale=Stale(while_revalidate=30, refresh_for=0.05))(load_version)
     await get_version()
     clock.now += 60.01
     version = 2
@@ -785,9 +785,7 @@ async def test_a_reload_in_the_background_longer_than_reload_for_is_cancelled_an
     assert await get_version() == 1
     await cache.aclose()
 
-    assert [(failure.operation, type(failure.error)) for failure in failures] == [
-        (Operation.REVALIDATION, TimeoutError)
-    ]
+    assert [(failure.operation, type(failure.error)) for failure in failures] == [(Operation.REFRESH, TimeoutError)]
 
 
 async def test_stale_if_error_answers_a_failing_function(new_process_cache: NewCache, clock: Clock) -> None:
@@ -873,13 +871,13 @@ async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: C
 # Stampedes
 
 
-async def test_revalidate_early_reloads_a_fresh_result_in_its_last_seconds(
+async def test_refresh_early_refreshes_a_fresh_result_in_its_last_seconds(
     new_process_cache: NewCache, clock: Clock
 ) -> None:
     outcomes: list[Outcome] = []
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])
     source = Source()
-    options: dict[str, object] = {"ttl": 60, "stampede": Stampede(revalidate_early=10)}
+    options: dict[str, object] = {"ttl": 60, "stampede": Stampede(refresh_early=10)}
     get_user = cached_function(cache, source, **options)
     await call(get_user, 1)
     source.version = 2
@@ -891,27 +889,27 @@ async def test_revalidate_early_reloads_a_fresh_result_in_its_last_seconds(
     await close(cache)
     # a closed backend takes no calls
     later = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])
-    reloaded = await call(cached_function(later, source, **options), 1)
+    refreshed = await call(cached_function(later, source, **options), 1)
 
-    assert (early["version"], due["version"], reloaded["version"]) == (1, 1, 2)
+    assert (early["version"], due["version"], refreshed["version"]) == (1, 1, 2)
     assert source.calls == 2
     assert results(outcomes) == [CacheStatus.MISS, CacheStatus.HIT, CacheStatus.HIT, CacheStatus.HIT]
 
 
-@pytest.mark.parametrize(("beta", "reloads"), [(1e12, 1), (0, 0)], ids=["xfetch", "off"])
-async def test_xfetch_reloads_a_fresh_result_as_its_paper_says(side: Side, beta: float, reloads: int) -> None:
+@pytest.mark.parametrize(("beta", "refreshes"), [(1e12, 1), (0, 0)], ids=["xfetch", "off"])
+async def test_xfetch_refreshes_a_fresh_result_as_its_paper_says(side: Side, beta: float, refreshes: int) -> None:
     cache = side.new_cache(side.memory())
     source = Source()
-    stampede = Stampede(revalidate_early=XFetch(beta=beta) if beta else 0)
+    stampede = Stampede(refresh_early=XFetch(beta=beta) if beta else 0)
     get_user = cached_function(cache, source, ttl=60, stampede=stampede)
-    # a load of a few microseconds: a beta this large reloads at once
+    # a load of a few microseconds: a beta this large refreshes at once
     await call(get_user, 1)
 
     user = await call(get_user, 1)
     await close(cache)
 
     assert user["version"] == 1
-    assert source.calls == 1 + reloads
+    assert source.calls == 1 + refreshes
 
 
 # A hard limit of a load
@@ -1673,10 +1671,10 @@ async def test_no_cache_loads_and_stores_what_it_loaded_for_the_calls_after_it(n
     source.version = 2
 
     with pashe.no_cache():
-        reloaded = await call(get_user, 1)
+        refreshed = await call(get_user, 1)
     after = await call(get_user, 1)
 
-    assert reloaded == after == {"id": 1, "version": 2}
+    assert refreshed == after == {"id": 1, "version": 2}
     assert source.calls == 2
 
 
@@ -2020,11 +2018,11 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: Stale(if_slow=600), r"Stale\.if_slow is 600 and Stale\.slow_after is 0"),
         (lambda: Stale(if_error=-1), r"Stale\.if_error is -1"),
         (lambda: Stale(if_error_on=(KeyError,)), r"Stale\.if_error_on names errors and Stale\.if_error is 0"),
-        (lambda: Stampede(revalidate_early=-1), r"Stampede\.revalidate_early is -1"),
+        (lambda: Stampede(refresh_early=-1), r"Stampede\.refresh_early is -1"),
         (lambda: XFetch(beta=0), r"XFetch\.beta is 0"),
-        (lambda: Cache(MemoryBackend())(ttl=10, stampede=Stampede(revalidate_early=10)), "must be shorter"),
+        (lambda: Cache(MemoryBackend())(ttl=10, stampede=Stampede(refresh_early=10)), "must be shorter"),
         (
-            lambda: Cache(MemoryBackend())(ttl=60, stampede=Stampede(revalidate_early=40, jitter=0.5)),
+            lambda: Cache(MemoryBackend())(ttl=60, stampede=Stampede(refresh_early=40, jitter=0.5)),
             "jitter counted",
         ),
         (lambda: Stampede(jitter=1.5), r"Stampede\.jitter is 1\.5"),
@@ -2035,14 +2033,14 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: Store(slower_than=-1), r"Store\.slower_than is -1"),
         (lambda: Store(max_bytes=0), r"Store\.max_bytes is 0"),
         (lambda: Fallback(MemoryBackend(), ttl=0), r"Fallback\.ttl is 0"),
-        (lambda: Stale(revalidate_for=0), r"Stale\.revalidate_for is 0"),
+        (lambda: Stale(refresh_for=0), r"Stale\.refresh_for is 0"),
         (lambda: Backoff(first=0), r"Backoff\.first is 0"),
         (lambda: Backoff(first=10, longest=5), r"Backoff\.longest is 5 and Backoff\.first is 10"),
         (lambda: SQLiteBackend(":memory:", busy_timeout=-1), "busy_timeout is -1"),
         (lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(lock_for=5)), "lock_for"),
         (
-            lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(revalidate_early=5)),
-            "revalidate_early",
+            lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(refresh_early=5)),
+            "refresh_early",
         ),
     ],
 )

@@ -67,13 +67,13 @@ For `def` code, use `Cache`: it has the same methods, without `await`.
 - **Sync and async, one API.** Use `Cache` for `def` code and `AsyncCache` for `async def`
   code. They have the same methods; on the async side you await them.
 - **Stale results on purpose.** Stale-while-revalidate, stale-if-error and stale-if-slow return
-  an old result while the source reloads, fails or hangs.
+  an old result while the source refreshes, fails or hangs.
 - **No stampedes.** Concurrent calls for one key share one load in a process, and a lock shares
-  it across processes. A result reloads before its TTL, in a window you pick or as XFetch says.
+  it across processes. A result refreshes before its TTL, in a window you pick or as XFetch says.
 - **A source that stays up.** `Load` bounds how many loads run at once and how long a call waits,
   and a fallback in memory answers while the backend is down.
 - **Tags without scans.** Invalidating a tag costs two backend calls, however many entries it
-  covers. Invalidate it softly, and its results answer stale while they reload; or drop every
+  covers. Invalidate it softly, and its results answer stale while they refresh; or drop every
   result of a function or of the cache at once.
 - **Near caches.** A small cache in process memory sits in front of Redis. Pub/sub, classic or
   sharded, keeps it coherent, on one node and on a cluster.

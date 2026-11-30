@@ -2,307 +2,300 @@
 # src/pashe/_internal/async_/cache/entries.py
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, final
+from typing import TYPE_CHECKING, Any, final
 
-from pashe._internal.cache.answer import Expired, Found, NotFound
-from pashe._internal.cache.entry import Encoded, Entry, OnOutage, Place, Stored
-from pashe.errors import CodecError, InvalidOptionsError
-from pashe.hooks import Failure, Operation
+from pashe._internal.cache.answer import Answer, CachedResult, Miss, NotFound, result_of
+from pashe._internal.cache.context import active_memo, clear_memo, in_no_cache
+from pashe._internal.cache.entry import OnError
+from pashe.hooks import CacheStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
 
-    from pashe._internal.cache.entry import Lookup
-    from pashe._internal.cache.policy import Policy
-    from pashe._internal.cache.result_format import ResultFormat
-    from pashe._internal.keys.function import KeyAndTags
+    from pashe._internal.cache.answer import CallReporter
+    from pashe._internal.cache.entry_format import EntryFormat
+    from pashe._internal.keys.function import EntryKey
     from pashe._internal.sync.cache.storage import Storage
-    from pashe.hooks import Hook
+    from pashe.options import Invalidation
 
 
 @final
 class Entries[R]:
-    # The results of one cached function in the storage: what is found under a key says how a call may be
-    # answered, and a result is kept as its policy and its format say. What the policy or the format
-    # cannot use goes to the hooks, as a miss, not an error.
-    __slots__ = ("_hooks", "_policy", "_result_format", "_writes", "storage")
+    # The results of one cached function, as they are got, set and deleted: by hand, and on the way of a call.
+    # It alone knows which writes by hand came since a read, and what the memo block around remembers.
+    __slots__ = ("_clock", "_format", "_reporter", "_storage", "writes")
 
     def __init__(
         self,
-        policy: Policy,
+        entry_format: EntryFormat[R],
         *,
         storage: Storage,
-        result_format: ResultFormat[R],
-        hooks: Hook,
+        reporter: CallReporter,
+        clock: Callable[[], float],
     ) -> None:
-        self._policy = policy
-        # of the cache: what every function of it shares
-        self.storage = storage
-        self._result_format = result_format
-        self._hooks = hooks
+        self._format = entry_format
+        self._storage = storage
+        self._reporter = reporter
+        self._clock = clock
 
-        self._writes = 0
+        # the sets and deletes by hand in this process
+        self.writes = 0
 
     @property
-    def writes(self) -> int:
-        """How many times this process stored or deleted results by hand: what a load before one returned is old."""
-        return self._writes
+    def state(self) -> tuple[int, int]:
+        """Another one after each write by hand and each invalidation: a load that started before is old then."""
+        return self._storage.invalidations, self.writes
 
-    def find(
+    # By hand
+
+    def get(self, entry_key: EntryKey) -> R | None:
+        """The fresh result alone, loading nothing; a failing backend raises unless the fallback answers."""
+        answer: Answer[R] | NotFound | Miss = Miss()
+        if not in_no_cache():
+            cached = self.get_cached(entry_key, on_error=OnError.RAISE)
+            answer = _fresh(cached)
+        self._reporter.report(entry_key, answer)
+        return None if isinstance(answer, Miss) else result_of(answer)
+
+    def get_many(self, entry_keys: Sequence[EntryKey]) -> dict[str, R]:
+        """The fresh results by their keys, in one read; a key with none is left out."""
+        answers: list[Answer[R] | NotFound | Miss] = [Miss() for _ in entry_keys]
+        if entry_keys and not in_no_cache():
+            answers = [_fresh(cached) for cached in self.get_many_cached(entry_keys, on_error=OnError.RAISE)]
+
+        fresh: dict[str, R] = {}
+        for entry_key, answer in zip(entry_keys, answers, strict=True):
+            self._reporter.report(entry_key, answer)
+            result = None if isinstance(answer, Miss) else result_of(answer)
+            if result is not None:
+                fresh[entry_key.key] = result
+        return fresh
+
+    def set(
         self,
-        key: str,
-        tags: tuple[str, ...],
-        now: float,
-        *,
-        on_outage: OnOutage,
-    ) -> Found[R]:
-        return self._found(self.storage.read(key, tags, now, on_outage=on_outage), now)
-
-    def find_many(
-        self,
-        keys_and_tags: Sequence[KeyAndTags],
-        now: float,
-        *,
-        on_outage: OnOutage,
-    ) -> list[Found[R]]:
-        """As find for each, in one read of the backend."""
-        lookups = self.storage.read_many(keys_and_tags, now, on_outage=on_outage)
-        return [self._found(lookup, now) for lookup in lookups]
-
-    def pass_over(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        now: float,
-    ) -> Found[R]:
-        """Nothing, whatever is stored: for a load whose result is kept in place of it. What is stored is not decoded."""
-        return Found(None, None, self.storage.read(key, tags, now, on_outage=OnOutage.WORK_AROUND))
-
-    def pass_over_many(self, keys_and_tags: Sequence[KeyAndTags], now: float) -> list[Found[R]]:
-        lookups = self.storage.read_many(keys_and_tags, now, on_outage=OnOutage.WORK_AROUND)
-        return [Found(None, None, lookup) for lookup in lookups]
-
-    def keep(
-        self,
-        found: Found[R],
+        entry_key: EntryKey,
         result: R,
         *,
-        load_seconds: float,
-        now: float,
-    ) -> float | None:
-        """Store a loaded result; its stale_at, or None when the policy or the backend kept nothing."""
-        encoded = self._encode_loaded(found, result, load_seconds=load_seconds, now=now)
-        if encoded is None or not self.storage.write(found.lookup, encoded):
-            return None
-        return encoded.entry.stale_at
-
-    def keep_many(
-        self,
-        loaded: Sequence[_Loaded[R]],
-        *,
-        load_seconds: float,
-        now: float,
-    ) -> list[float | None]:
-        """As keep for each, in one write of the backend."""
-        every = [self._encode_loaded(found, result, load_seconds=load_seconds, now=now) for found, result in loaded]
-        to_store = [
-            (found.lookup, encoded) for (found, _), encoded in zip(loaded, every, strict=True) if encoded is not None
-        ]
-        kept = iter(self.storage.write_many(to_store))
-        return [encoded.entry.stale_at if encoded is not None and next(kept) else None for encoded in every]
-
-    def replace(
-        self,
-        found: Found[R],
-        result: R,
-        *,
-        load_seconds: float,
-        now: float,
-    ) -> None:
-        """Store a loaded result in place of the stored one; one the policy does not store deletes it."""
-        encoded = self._encode_loaded(found, result, load_seconds=load_seconds, now=now)
-        if encoded is not None:
-            self.storage.write(found.lookup, encoded)
-        elif found.lookup.place is Place.BACKEND:
-            # the fallback keeps none
-            self.storage.delete(found.lookup.key)
-
-    def replace_many(
-        self,
-        loaded: Sequence[_Loaded[R]],
-        left_out: Sequence[Found[R]],
-        *,
-        load_seconds: float,
-        now: float,
-    ) -> None:
-        """As replace for each, in one write of the backend; what the load left out is deleted too."""
-        every = [
-            (found, self._encode_loaded(found, result, load_seconds=load_seconds, now=now)) for found, result in loaded
-        ]
-        self.storage.write_many([(found.lookup, encoded) for found, encoded in every if encoded is not None])
-        unstored = [*(found for found, encoded in every if encoded is None), *left_out]
-        to_delete = [found.lookup.key for found in unstored if found.lookup.place is Place.BACKEND]
-        if to_delete:
-            self.storage.delete_many(to_delete)
-
-    def keep_not_found(self, found: Found[R], now: float) -> None:
-        fresh_seconds = self._policy.negative_fresh_seconds()
-        if fresh_seconds is None:
-            return
-        entry = Entry(
-            now + fresh_seconds,
-            load_seconds=0,
-            negative=True,
-            compressed=False,
-            type_fingerprint=self._result_format.type_fingerprint,
-            payload=b"",
-        )
-        self.storage.write(found.lookup, Encoded(entry, fresh_seconds, storage_seconds=fresh_seconds))
-
-    def put(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        result: R,
-        *,
-        now: float,
         ttl: float | None = None,
     ) -> None:
         """Store a result given by hand; one the policy does not store deletes the stored one.
 
         ``ttl``: seconds in place of the ttl of the policy.
         """
-        # before the write: a load that ends after it must not overwrite it
-        self._writes += 1
-        encoded = self._encode_given(result, key=key, now=now, ttl=ttl)
-        if encoded is None:
-            self.storage.delete(key)
-            return
-        self.storage.put(key, tags, encoded)
+        self._start_write([entry_key.key])
+        new = self._format.encode(result, key=entry_key.key, ttl=ttl, now=self._clock())
+        if new is None:
+            self._storage.delete(entry_key.key)
+        else:
+            self._storage.set(entry_key, new)
 
-    def put_many(
-        self,
-        by_key_and_tags: Mapping[KeyAndTags, R],
-        now: float,
-        *,
-        ttl: float | None = None,
-    ) -> None:
-        """As put for each, in one write of the backend."""
-        self._writes += 1
-        every = {
-            key_and_tags: self._encode_given(result, key=key_and_tags.key, now=now, ttl=ttl)
-            for key_and_tags, result in by_key_and_tags.items()
+    def set_many(self, by_entry_key: Mapping[EntryKey, R], *, ttl: float | None = None) -> None:
+        """As set for each, in one write of the backend."""
+        self._start_write(entry_key.key for entry_key in by_entry_key)
+        now = self._clock()
+        encoded = {
+            entry_key: self._format.encode(result, key=entry_key.key, ttl=ttl, now=now)
+            for entry_key, result in by_entry_key.items()
         }
-        kept = {key_and_tags: encoded for key_and_tags, encoded in every.items() if encoded is not None}
-        unstored = [key for key, _ in every.keys() - kept.keys()]
-        if unstored:
-            self.storage.delete_many(unstored)
-        if kept:
-            self.storage.put_many(kept)
+        new = {entry_key: entry for entry_key, entry in encoded.items() if entry is not None}
+        refused = [entry_key.key for entry_key in encoded.keys() - new.keys()]
+        if refused:
+            self._storage.delete_many(refused)
+        if new:
+            self._storage.set_many(new)
 
     def add(
         self,
-        key: str,
-        tags: tuple[str, ...],
+        entry_key: EntryKey,
         result: R,
         *,
-        now: float,
         ttl: float | None = None,
     ) -> bool:
-        """Store result unless a call would answer from key now; whether it stored. ``ttl`` as in put."""
-        encoded = self._encode_given(result, key=key, now=now, ttl=ttl)
-        if encoded is None:
+        """Store result unless a call would answer from key now; whether it stored. ``ttl`` as in set."""
+        now = self._clock()
+        new = self._format.encode(result, key=entry_key.key, ttl=ttl, now=now)
+        if new is None:
             return False
-        self._writes += 1
-        return self.storage.add(
-            key, tags, encoded, now=now, is_live=lambda lookup: self._found(lookup, now).answer is not None
+        self._start_write([entry_key.key])
+        return self._storage.add(
+            entry_key,
+            new,
+            now=now,
+            is_live=lambda stored: self._format.decode(stored, self.writes, now=now).answer is not None,
         )
+
+    def touch(self, entry_key: EntryKey, *, ttl: float | None = None) -> bool:
+        """Store the fresh result of key again, fresh for ttl from now; whether there was one."""
+        cached = self.get_cached(entry_key, on_error=OnError.RAISE)
+        if not isinstance(cached.answer, Answer):
+            return False
+        self.set(entry_key, cached.answer.result, ttl=ttl)
+        return True
 
     def delete(self, key: str) -> bool:
-        self._writes += 1
-        return self.storage.delete(key)
+        self._start_write([key])
+        return self._storage.delete(key)
 
     def delete_many(self, keys: Sequence[str]) -> int:
-        self._writes += 1
-        return self.storage.delete_many(keys)
+        self._start_write(keys)
+        return self._storage.delete_many(keys)
 
-    def _found(self, lookup: Lookup, now: float) -> Found[R]:
-        entry = lookup.entry
-        if entry is None or not self._result_format.matches(entry):
-            return Found(None, None, lookup)
-        if entry.negative:
-            return Found(NotFound(now) if now < entry.stale_at else None, None, lookup)
+    def invalidate(self, tag: str, invalidation: Invalidation) -> None:
+        clear_memo()
+        self._storage.invalidate_tags((tag,), invalidation)
 
-        try:
-            result = self._result_format.decode(entry)
-        except CodecError as error:
-            self._hooks.on_error(Failure(Operation.DECODE, lookup.key, error))
-            return Found(None, None, lookup)
+    # On the way of a call
 
-        answer = self._policy.answer_for(Stored(entry, result), now, fresh_status=lookup.fresh_status)
-        if answer is None:
-            return Found(None, Expired(result, entry.stale_at, entry.load_seconds), lookup)
-        return Found(answer, None, lookup)
+    def get_remembered(self, entry_key: EntryKey) -> Answer[R] | NotFound | None:
+        """What the memo block around keeps of key; None outside one, and inside no_cache."""
+        memo = None if in_no_cache() else active_memo()
+        answer = None if memo is None else memo.get(self._storage, entry_key.key)
+        return None if answer is None else answer._replace(answered_at=self._clock())
 
-    def _encode_loaded(
+    def remember(
         self,
-        found: Found[R],
+        entry_key: EntryKey,
+        answer: Answer[Any] | NotFound,
+        *,
+        state: tuple[int, int],
+    ) -> None:
+        """Keep answer for the memo block around. ``state``: of the start of the call; a later one makes answer old."""
+        memo = None if in_no_cache() else active_memo()
+        if memo is not None and state == self.state:
+            memo.set(self._storage, entry_key.key, answer)
+
+    def get_cached(self, entry_key: EntryKey, *, on_error: OnError) -> CachedResult[R]:
+        # before the read: a write that comes during it is seen too
+        writes = self.writes
+        now = self._clock()
+        return self._format.decode(self._storage.get(entry_key, now, on_error=on_error), writes, now=now)
+
+    def get_many_cached(self, entry_keys: Sequence[EntryKey], *, on_error: OnError) -> list[CachedResult[R]]:
+        """As get_cached for each, in one read of the backend; nothing inside no_cache."""
+        if in_no_cache():
+            return self.get_many_uncached(entry_keys)
+        writes = self.writes
+        now = self._clock()
+        stored = self._storage.get_many(entry_keys, now, on_error=on_error)
+        return [self._format.decode(one, writes, now=now) for one in stored]
+
+    def get_uncached(self, entry_key: EntryKey) -> CachedResult[R]:
+        """Nothing, whatever is stored, which is not decoded: for a load whose result takes its place."""
+        writes = self.writes
+        stored = self._storage.get(entry_key, self._clock(), on_error=OnError.IGNORE)
+        return CachedResult(None, None, stored, writes)
+
+    def get_many_uncached(self, entry_keys: Sequence[EntryKey]) -> list[CachedResult[R]]:
+        writes = self.writes
+        stored = self._storage.get_many(entry_keys, self._clock(), on_error=OnError.IGNORE)
+        return [CachedResult(None, None, one, writes) for one in stored]
+
+    def set_loaded(
+        self,
+        cached: CachedResult[R],
         result: R,
         *,
         load_seconds: float,
-        now: float,
-    ) -> Encoded | None:
-        if not self._policy.should_store_loaded(result, load_seconds):
-            return None
-        return self._encode(result, key=found.lookup.key, load_seconds=load_seconds, ttl=None, now=now)
+    ) -> Answer[R]:
+        """Store what a load after cached returned, unless a write by hand came since; the answer it makes."""
+        now = self._clock()
+        new = None
+        if cached.writes == self.writes:
+            new = self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds, now=now)
+        stored = new is not None and self._storage.set_loaded(cached.stored, new)
+        stale_at = new.entry.stale_at if stored and new is not None else None
+        return Answer(result, CacheStatus.MISS, now, load_seconds, stale_at)
 
-    def _encode_given(
+    def set_many_loaded(
         self,
-        result: R,
+        loaded: Sequence[_Loaded[R]],
         *,
-        key: str,
-        now: float,
-        ttl: float | None,
-    ) -> Encoded | None:
-        """How long a load takes does not count."""
-        if not self._policy.should_store(result):
-            return None
-        return self._encode(result, key=key, load_seconds=0, ttl=ttl, now=now)
-
-    def _encode(
-        self,
-        result: R,
-        *,
-        key: str,
         load_seconds: float,
-        ttl: float | None,
-        now: float,
-    ) -> Encoded | None:
-        try:
-            fresh_seconds = self._policy.fresh_seconds(result, ttl=ttl)
-        except InvalidOptionsError as error:
-            self._hooks.on_error(Failure(Operation.TTL, key, error))
-            return None
-        if fresh_seconds is None:
-            return None
+    ) -> list[Answer[R]]:
+        """As set_loaded for each, in one write of the backend: what was cached is of one read."""
+        now = self._clock()
+        new = [
+            self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds, now=now)
+            if cached.writes == self.writes
+            else None
+            for cached, result in loaded
+        ]
+        to_set = [(cached.stored, entry) for (cached, _), entry in zip(loaded, new, strict=True) if entry is not None]
+        is_set = iter(self._storage.set_many_loaded(to_set))
+        return [
+            Answer(
+                result,
+                CacheStatus.MISS,
+                now,
+                load_seconds,
+                entry.entry.stale_at if entry is not None and next(is_set) else None,
+            )
+            for (_, result), entry in zip(loaded, new, strict=True)
+        ]
 
-        try:
-            payload, compressed = self._result_format.encode(result)
-        except CodecError as error:
-            self._hooks.on_error(Failure(Operation.ENCODE, key, error))
-            return None
-        if not self._policy.fits(payload):
-            return None
+    def set_refreshed(
+        self,
+        cached: CachedResult[R],
+        result: R,
+        *,
+        load_seconds: float,
+    ) -> None:
+        """Store a loaded result in place of the stored one, as set_loaded; one the policy refuses deletes it."""
+        self._delete_remembered([cached.stored.key])
+        if cached.writes != self.writes:
+            return
+        new = self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds, now=self._clock())
+        if new is not None:
+            self._storage.set_loaded(cached.stored, new)
+        elif not cached.stored.from_fallback:
+            self._storage.delete(cached.stored.key)
 
-        entry = Entry(
-            now + fresh_seconds,
-            load_seconds=load_seconds,
-            negative=False,
-            compressed=compressed,
-            type_fingerprint=self._result_format.type_fingerprint,
-            payload=payload,
-        )
-        return Encoded(entry, fresh_seconds, self._policy.storage_seconds(fresh_seconds))
+    def set_many_refreshed(
+        self,
+        loaded: Sequence[_Loaded[R]],
+        left_out: Sequence[CachedResult[R]],
+        *,
+        load_seconds: float,
+    ) -> None:
+        """As set_refreshed for each, in one write of the backend; what the load left out is deleted too."""
+        every = [*(cached for cached, _ in loaded), *left_out]
+        self._delete_remembered(cached.stored.key for cached in every)
+        if any(cached.writes != self.writes for cached in every):
+            return
+        now = self._clock()
+        new = [
+            (cached, self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds, now=now))
+            for cached, result in loaded
+        ]
+        self._storage.set_many_loaded([(cached.stored, entry) for cached, entry in new if entry is not None])
+        refused = [*(cached for cached, entry in new if entry is None), *left_out]
+        to_delete = [cached.stored.key for cached in refused if not cached.stored.from_fallback]
+        if to_delete:
+            self._storage.delete_many(to_delete)
+
+    def set_not_found(self, cached: CachedResult[R]) -> None:
+        """Keep that a load after cached found nothing, as set_loaded, if Negative keeps it."""
+        new = self._format.encode_not_found(now=self._clock()) if cached.writes == self.writes else None
+        if new is not None:
+            self._storage.set_loaded(cached.stored, new)
+
+    def _start_write(self, keys: Iterable[str]) -> None:
+        # before the write: a load that ends after it must not overwrite it
+        self.writes += 1
+        self._delete_remembered(keys)
+
+    def _delete_remembered(self, keys: Iterable[str]) -> None:
+        memo = active_memo()
+        if memo is not None:
+            memo.delete_many(self._storage, keys)
 
 
-type _Loaded[R] = tuple[Found[R], R]
+def _fresh[R](cached: CachedResult[R]) -> Answer[R] | NotFound | Miss:
+    """What a get answers with: a fresh result, not one stale while it refreshes."""
+    answer = cached.answer
+    if answer is None or answer.status is CacheStatus.STALE_WHILE_REVALIDATE:
+        return Miss()
+    return answer
+
+
+type _Loaded[R] = tuple[CachedResult[R], R]

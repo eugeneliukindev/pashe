@@ -41,7 +41,7 @@ default `JsonCodec` refuses a dataclass when you decorate the function.
 A new price has to show up at once, on the product page and on every list of its category. Tag
 what depends on what, and tell the cache when you write. `change_price` stores the new price with
 `get_product.set` and drops every list tagged `category:coffee`. The next `list_category` call
-reloads it.
+refreshes it.
 
 === "Sync"
 

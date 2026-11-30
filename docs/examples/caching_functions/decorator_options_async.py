@@ -25,17 +25,17 @@ def worth_keeping(user: User) -> bool:
 
 
 stale = Stale(
-    while_revalidate=30,  # answer at once, reload behind
+    while_revalidate=30,  # answer at once, refresh behind
     if_error=timedelta(minutes=10),  # answer the errors of if_error_on
     if_error_on=(ConnectionError,),  # the errors it answers; every Exception by default
     if_slow=60,  # answer a load slower than slow_after
     slow_after=0.5,  # how long a call waits for the load
-    revalidate_for=120,  # the longest a reload behind runs
+    refresh_for=120,  # the longest a refresh behind runs
 )
 stampede = Stampede(
     share_loads=True,  # one load per key in this process
     lock_for=5,  # one load in every process
-    revalidate_early=10,  # reload before the ttl ends; or XFetch()
+    refresh_early=10,  # refresh before the ttl ends; or XFetch()
     jitter=0.1,  # spread every ttl by +-10%
 )
 load = Load(

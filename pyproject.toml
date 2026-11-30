@@ -271,10 +271,10 @@ layers = [
     "cache",
     "cached | cached_batch | values",
     "function_cache | batch_cache",
-    "revalidation",
+    "background_refresh",
     "entries",
     "storage",
-    "tag_counters | fallback_store",
+    "tag_versions | fallback_storage",
     "loads",
 ]
 
@@ -551,11 +551,11 @@ ruff_format = true
 "src/pashe/_internal/async_/cache/values.py" = "src/pashe/_internal/sync/cache/values.py"
 "src/pashe/_internal/async_/cache/entries.py" = "src/pashe/_internal/sync/cache/entries.py"
 "src/pashe/_internal/async_/cache/storage.py" = "src/pashe/_internal/sync/cache/storage.py"
-"src/pashe/_internal/async_/cache/fallback_store.py" = "src/pashe/_internal/sync/cache/fallback_store.py"
-"src/pashe/_internal/async_/cache/tag_counters.py" = "src/pashe/_internal/sync/cache/tag_counters.py"
+"src/pashe/_internal/async_/cache/fallback_storage.py" = "src/pashe/_internal/sync/cache/fallback_storage.py"
+"src/pashe/_internal/async_/cache/tag_versions.py" = "src/pashe/_internal/sync/cache/tag_versions.py"
 "src/pashe/_internal/async_/limiter.py" = "src/pashe/_internal/sync/limiter.py"
 "src/pashe/_internal/async_/cache/function_cache.py" = "src/pashe/_internal/sync/cache/function_cache.py"
-"src/pashe/_internal/async_/cache/revalidation.py" = "src/pashe/_internal/sync/cache/revalidation.py"
+"src/pashe/_internal/async_/cache/background_refresh.py" = "src/pashe/_internal/sync/cache/background_refresh.py"
 "src/pashe/_internal/async_/locks/leases.py" = "src/pashe/_internal/sync/locks/leases.py"
 "src/pashe/_internal/async_/locks/locks.py" = "src/pashe/_internal/sync/locks/locks.py"
 "src/pashe/_internal/async_/backends/memory.py" = "src/pashe/_internal/sync/backends/memory.py"
@@ -591,14 +591,14 @@ AsyncLease = "Lease"
 "pashe._internal.async_.locks.leases.AsyncLease" = "pashe._internal.sync.locks.leases.Lease"
 adisconnect_cluster_pools = "disconnect_cluster_pools"
 "pashe._internal.redis.clients.adisconnect_cluster_pools" = "pashe._internal.redis.clients.disconnect_cluster_pools"
-AsyncFallbackStore = "FallbackStore"
-"pashe._internal.async_.cache.fallback_store.AsyncFallbackStore" = "pashe._internal.sync.cache.fallback_store.FallbackStore"
-AsyncTagCounters = "TagCounters"
-"pashe._internal.async_.cache.tag_counters.AsyncTagCounters" = "pashe._internal.sync.cache.tag_counters.TagCounters"
-AsyncRevalidation = "Revalidation"
-"pashe._internal.async_.cache.revalidation.AsyncRevalidation" = "pashe._internal.sync.cache.revalidation.Revalidation"
-AsyncLoadAndKeep = "LoadAndKeep"
-"pashe._internal.async_.cache.revalidation.AsyncLoadAndKeep" = "pashe._internal.sync.cache.revalidation.LoadAndKeep"
+AsyncFallbackStorage = "FallbackStorage"
+"pashe._internal.async_.cache.fallback_storage.AsyncFallbackStorage" = "pashe._internal.sync.cache.fallback_storage.FallbackStorage"
+AsyncTagVersions = "TagVersions"
+"pashe._internal.async_.cache.tag_versions.AsyncTagVersions" = "pashe._internal.sync.cache.tag_versions.TagVersions"
+AsyncBackgroundRefresh = "BackgroundRefresh"
+"pashe._internal.async_.cache.background_refresh.AsyncBackgroundRefresh" = "pashe._internal.sync.cache.background_refresh.BackgroundRefresh"
+AsyncLoadApart = "LoadApart"
+"pashe._internal.async_.cache.background_refresh.AsyncLoadApart" = "pashe._internal.sync.cache.background_refresh.LoadApart"
 AsyncPrefixedBackend = "PrefixedBackend"
 "pashe._internal.async_.backends.prefixed.AsyncPrefixedBackend" = "pashe._internal.sync.backends.prefixed.PrefixedBackend"
 aclassic_changes = "classic_changes"
@@ -621,8 +621,8 @@ AsyncLoadLimit = "LoadLimit"
 "pashe._internal.async_.cache.loads.AsyncLoadLimit" = "pashe._internal.sync.cache.loads.LoadLimit"
 ashield = "shield"
 "pashe._internal.async_.side.ashield" = "pashe._internal.sync.side.shield"
-acheck_load_timeout = "check_load_timeout"
-"pashe._internal.async_.side.acheck_load_timeout" = "pashe._internal.sync.side.check_load_timeout"
+avalidate_load_timeout = "validate_load_timeout"
+"pashe._internal.async_.side.avalidate_load_timeout" = "pashe._internal.sync.side.validate_load_timeout"
 validate_async = "validate_sync"
 "pashe._internal.async_.side.validate_async" = "pashe._internal.sync.side.validate_sync"
 AbstractAsyncContextManager = "AbstractContextManager"

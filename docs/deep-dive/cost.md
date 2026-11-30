@@ -19,7 +19,7 @@ scripts that run in one round trip. pashe's tests count these calls, so the tabl
 One read in a thousand takes one more call, an `EXPIRE` of the counter of one of its tags.
 
 Inside `pashe.memo()`, a second call of a key in the block costs nothing: it's answered from
-memory. A lookup costs one round trip, with or without tags of yours: the tags' counters come in the same
+memory. A read costs one round trip, with or without tags of yours: the tags' counters come in the same
 `MGET` as the entry. Every entry has two tags even with no `tags=`: those of its function and of
 the cache, which `invalidate_all` counts on. Their counters are new only on the first miss of a
 function, and of the cache.

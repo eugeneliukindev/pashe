@@ -78,7 +78,7 @@ class AsyncLock(BaseLock):
             raise RuntimeError(msg)
 
         if self._lease is None:
-            self._lease = await self._leases.take(self._slots, self._ttl, timeout=self._timeout, key=self._key)
+            self._lease = await self._leases.acquire(self._slots, self._ttl, timeout=self._timeout, key=self._key)
             if self._lease is None:
                 raise LockTimeoutError(self._key, self._timeout)
 
@@ -87,7 +87,7 @@ class AsyncLock(BaseLock):
         self._exiting = False
 
         self._task = asyncio.current_task()
-        self._extender = asyncio.create_task(self._keep_extending(self._lease))
+        self._extender = asyncio.create_task(self._extend_until_stopped(self._lease))
         return self
 
     async def __aexit__(
@@ -135,7 +135,7 @@ class AsyncLock(BaseLock):
         await self._lease.release()
         self._lease = None
 
-    async def _keep_extending(self, lease: AsyncLease) -> None:
+    async def _extend_until_stopped(self, lease: AsyncLease) -> None:
         while True:
             await asyncio.sleep(self._extend_interval)
             try:

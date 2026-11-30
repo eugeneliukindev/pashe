@@ -31,5 +31,5 @@ def validate_async(
         raise TypeError(msg)
 
 
-def acheck_load_timeout(timeout_seconds: float) -> None:
+def avalidate_load_timeout(timeout_seconds: float) -> None:
     """Every Load.timeout works on this side: a task past it is cancelled."""

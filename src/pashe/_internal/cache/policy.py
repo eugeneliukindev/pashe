@@ -15,8 +15,8 @@ from pashe.options import Load, Negative, Stale, Stampede, Store, XFetch
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pashe._internal.cache.answer import Expired
-    from pashe._internal.cache.entry import Stored
+    from pashe._internal.cache.answer import StaleResult
+    from pashe._internal.cache.entry import Entry
     from pashe.options import TTL, Duration
 
 _TTL_MEANING: Final = "how long a result is fresh"
@@ -62,7 +62,7 @@ class Policy:
             negative=negative,
         )
         if not callable(ttl):
-            policy._check_ttl(ttl)
+            policy._validate_ttl(ttl)
         return policy
 
     @classmethod
@@ -77,7 +77,7 @@ class Policy:
     ) -> Self:
         """The options of a batch function.
 
-        It keeps no "not found", shares no loads and reloads nothing in the background.
+        It keeps no "not found", shares no loads and refreshes nothing in the background.
         """
         policy = cls.of(
             ttl=ttl,
@@ -91,7 +91,7 @@ class Policy:
             name
             for name, given in (
                 ("Stampede.lock_for", policy.stampede.lock_for),
-                ("Stampede.revalidate_early", policy.stampede.revalidate_early),
+                ("Stampede.refresh_early", policy.stampede.refresh_early),
                 ("Stale.while_revalidate", policy.stale.while_revalidate),
                 ("Stale.if_slow", policy.stale.if_slow),
             )
@@ -99,7 +99,7 @@ class Policy:
         ]
         if refused:
             names = ", ".join(refused)
-            msg = f"a batch shares no loads, waits for its load and reloads nothing in the background: it takes no {names}"
+            msg = f"a batch shares no loads, waits for its load and refreshes nothing in the background: it takes no {names}"
             raise InvalidOptionsError(msg)
         return policy
 
@@ -113,7 +113,7 @@ class Policy:
         if ttl is None:
             return None
         seconds = parse_seconds("ttl", ttl, _TTL_MEANING)
-        self._check_ttl(seconds)
+        self._validate_ttl(seconds)
         return seconds
 
     def jittered(self, seconds: float) -> float:
@@ -122,7 +122,7 @@ class Policy:
             return seconds
         return seconds * (1 + random.uniform(-jitter, jitter))  # noqa: S311 - jitter, not a secret
 
-    def is_negative(self, error: Exception) -> bool:
+    def is_not_found(self, error: Exception) -> bool:
         return isinstance(error, self.negative.on)
 
     def should_store_loaded(self, result: object, load_seconds: float) -> bool:
@@ -146,7 +146,7 @@ class Policy:
             return None
         return self.jittered(fresh)
 
-    def negative_fresh_seconds(self) -> float | None:
+    def not_found_fresh_seconds(self) -> float | None:
         """None when Negative keeps no "not found"."""
         return self.jittered(self.negative.ttl) if self.negative.on else None
 
@@ -159,42 +159,42 @@ class Policy:
 
     def answer_for[R](
         self,
-        stored: Stored[R],
+        result: R,
+        entry: Entry,
         now: float,
         *,
-        fresh_status: CacheStatus = CacheStatus.HIT,
+        from_fallback: bool,
     ) -> Answer[R] | None:
-        """``fresh_status``: the status of a fresh answer, FALLBACK for an entry of the fallback."""
-        entry, result = stored
+        """``result``: what entry keeps; None when it is past every window that answers on its own."""
         if now < entry.stale_at:
-            status = fresh_status
+            status = CacheStatus.FALLBACK if from_fallback else CacheStatus.HIT
         elif now < entry.stale_at + self.stale.while_revalidate:
             status = CacheStatus.STALE_WHILE_REVALIDATE
         else:
             return None
         return Answer(result, status, now, stale_at=entry.stale_at, stored_load_seconds=entry.load_seconds)
 
-    def should_revalidate(self, answer: Answer[Any], now: float) -> bool:
-        """Whether the answer is reloaded in the background.
+    def should_refresh(self, answer: Answer[Any]) -> bool:
+        """Whether the answer is refreshed in the background.
 
-        Stale while revalidate, or fresh and due by Stampede.revalidate_early: in its last
+        Stale while revalidate, or fresh and due by Stampede.refresh_early: in its last
         seconds, or by XFetch, ``now - load_seconds * beta * ln(random()) >= stale_at``.
         """
         if answer.status is CacheStatus.STALE_WHILE_REVALIDATE:
             return True
-        ahead = self.stampede.revalidate_early
+        ahead = self.stampede.refresh_early
         if isinstance(ahead, XFetch):
             ahead = -answer.stored_load_seconds * ahead.beta * math.log(1 - random.random())  # noqa: S311 - a spread, not a secret
-        due = answer.stale_at is not None and answer.stale_at - now < ahead
+        due = answer.stale_at is not None and answer.stale_at - answer.answered_at < ahead
         return answer.status is CacheStatus.HIT and due
 
-    def stale_windows(self, expired: Expired[Any], now: float) -> StaleWindows:
-        since = now - expired.stale_at
+    def stale_windows(self, stale: StaleResult[Any], now: float) -> StaleWindows:
+        since = now - stale.stale_at
         return StaleWindows(within_if_error=since < self.stale.if_error, within_if_slow=since < self.stale.if_slow)
 
     def stale_answer[R](
         self,
-        expired: Expired[R],
+        stale: StaleResult[R],
         error: Exception,
         now: float,
         *,
@@ -208,30 +208,30 @@ class Policy:
         """
         if isinstance(error, OverloadedError) and when_full is WhenFull.REFUSE:
             status = CacheStatus.STALE_IF_SLOW if windows.within_if_slow else CacheStatus.STALE_IF_ERROR
-            return expired.answer(status, answered_at=now, load_seconds=load_seconds)
-        answers = isinstance(error, self.stale.if_error_on) and not self.is_negative(error)
+            return stale.answer(status, answered_at=now, load_seconds=load_seconds)
+        answers = isinstance(error, self.stale.if_error_on) and not self.is_not_found(error)
         if windows.within_if_error and answers and not isinstance(error, NotFoundError):
-            return expired.answer(CacheStatus.STALE_IF_ERROR, answered_at=now, load_seconds=load_seconds)
+            return stale.answer(CacheStatus.STALE_IF_ERROR, answered_at=now, load_seconds=load_seconds)
         return None
 
-    def _check_ttl(self, ttl: float) -> None:
+    def _validate_ttl(self, ttl: float) -> None:
         if ttl == 0 and self.stale_seconds == 0:
             msg = "ttl is 0 and no Stale window is set, so no result would ever be stored: set either"
             raise InvalidOptionsError(msg)
 
         # as jitter may spread it
         shortest = ttl * (1 - self.stampede.jitter)
-        window = self.stampede.revalidate_early
+        window = self.stampede.refresh_early
         if not isinstance(window, XFetch) and 0 < shortest <= window:
             msg = (
-                f"Stampede.revalidate_early is {window:g} and ttl is {ttl:g}: "
-                "it reloads in the last seconds of the TTL, so it must be shorter, jitter counted"
+                f"Stampede.refresh_early is {window:g} and ttl is {ttl:g}: "
+                "it refreshes in the last seconds of the TTL, so it must be shorter, jitter counted"
             )
             raise InvalidOptionsError(msg)
 
 
 @final
 class StaleWindows(NamedTuple):
-    # which windows of Stale a stale result is still inside, for the reload it waits on
+    # which windows of Stale a stale result is still inside, for the refresh it waits on
     within_if_error: bool
     within_if_slow: bool

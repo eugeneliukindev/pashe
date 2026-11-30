@@ -77,7 +77,7 @@ class Lock(BaseLock):
             raise RuntimeError(msg)
 
         if self._lease is None:
-            self._lease = self._leases.take(self._slots, self._ttl, timeout=self._timeout, key=self._key)
+            self._lease = self._leases.acquire(self._slots, self._ttl, timeout=self._timeout, key=self._key)
             if self._lease is None:
                 raise LockTimeoutError(self._key, self._timeout)
 
@@ -86,7 +86,7 @@ class Lock(BaseLock):
 
         self._stop = threading.Event()
         extender = threading.Thread(
-            target=self._keep_extending, args=(self._lease,), name=f"pashe-lock-{self._key}", daemon=True
+            target=self._extend_until_stopped, args=(self._lease,), name=f"pashe-lock-{self._key}", daemon=True
         )
         try:
             extender.start()
@@ -134,7 +134,7 @@ class Lock(BaseLock):
         self._lease.release()
         self._lease = None
 
-    def _keep_extending(self, lease: Lease) -> None:
+    def _extend_until_stopped(self, lease: Lease) -> None:
         while not self._stop.wait(self._extend_interval):
             try:
                 extended = lease.extend(self._ttl)

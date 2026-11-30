@@ -26,7 +26,7 @@ from pashe._internal.web.headers import (  # noqa: WPS235 - the headers of cachi
     is_cacheable,
     parse_header_policy,
     parse_if_none_match,
-    reloads,
+    refreshes,
 )
 from pashe._internal.web.hook import CacheHeadersHook
 
@@ -129,10 +129,10 @@ class CacheHeadersMiddleware:
         if environ["REQUEST_METHOD"] != HTTPMethod.GET:
             return self._app(environ, start_response)
         started = _Started()
-        reload = reloads(
+        refresh = refreshes(
             self._honor_no_cache, environ, cache_control=environ.get(_CACHE_CONTROL), pragma=environ.get(_PRAGMA)
         )
-        with self._hook.recording() as outcomes, no_cache() if reload else contextlib.nullcontext():
+        with self._hook.recording() as outcomes, no_cache() if refresh else contextlib.nullcontext():
             app_iter = self._app(environ, started.start_response)
             with _closed_if_it_fails(app_iter):
                 chunks = iter(app_iter)
@@ -158,7 +158,7 @@ class CacheHeadersMiddleware:
                 client_etags=parse_if_none_match(environ.get(_IF_NONE_MATCH)),
                 outcomes=outcomes,
                 header_policy=self._header_policy,
-                reload=reload,
+                refresh=refresh,
             )
         start_response(f"{code} {HTTPStatus(code).phrase}", headers, started.exc_info)
         return [body]

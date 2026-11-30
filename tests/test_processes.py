@@ -80,7 +80,7 @@ async def test_negative_caching_keeps_a_not_found(new_process_cache: NewCache) -
     assert source.calls == 1
 
 
-async def test_stale_while_revalidate_reloads_in_the_background(new_process_cache: NewCache, clock: Clock) -> None:
+async def test_stale_while_revalidate_refreshes_in_the_background(new_process_cache: NewCache, clock: Clock) -> None:
     cache = new_process_cache(clock=clock)
     source = Source()
     get_user = cached_function(cache, source, ttl=60, stale=Stale(while_revalidate=600))

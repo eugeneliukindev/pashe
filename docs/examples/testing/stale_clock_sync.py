@@ -36,5 +36,5 @@ def main() -> None:
     get_rate()
     clock.now += 70  # past the TTL, inside the stale window
     get_rate()
-    cache.close()  # waits for the reload in the background
+    cache.close()  # waits for the refresh in the background
     assert statuses == [CacheStatus.MISS, CacheStatus.STALE_WHILE_REVALIDATE]

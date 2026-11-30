@@ -105,7 +105,7 @@ see [Behind a CDN](cdn.md).
 
 ## A request that asks for fresh data
 
-A browser on a hard reload, or `curl -H 'Cache-Control: no-cache'`, asks to skip every stored
+A browser on a hard refresh, or `curl -H 'Cache-Control: no-cache'`, asks to skip every stored
 response. So does HTTP/1.0's `Pragma: no-cache`.
 
 The middleware lets such a request through to the source only if
@@ -125,7 +125,7 @@ $ curl -si http://localhost:8000/products/1 -H 'Cache-Control: no-cache' -H 'X-R
 cache-status: pashe; fwd=request; ttl=60
 ```
 
-`Cache-Control: max-age=0`, which a browser sends on a plain reload, doesn't count. In code,
+`Cache-Control: max-age=0`, which a browser sends on a plain refresh, doesn't count. In code,
 `with` [`pashe.no_cache()`][pashe.no_cache] does the same for every cached call in the block.
 
 !!! warning "Any client can send the header"

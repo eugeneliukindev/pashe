@@ -14,7 +14,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 | Values by keys of yours | `cache.values(...)`, with the options of a cached function | `cache[key]` | `get`, `set`, `delete` | `get`, `set`, `delete` | `get_or_create` of a region |
 | Dropping everything | `invalidate_all`, with no scan; `delete_all`, by a scan | `clear()` | `clear()` of a namespace | `clear()`, `delete_match` | `invalidate()` of a region |
 | Invalidating a group | tags: two calls per tag, no set of keys kept; hard or soft | no | no | tags: a set of keys kept per tag | a whole region at once |
-| Stale results | while revalidating, on an error, when slow; reload before the TTL, in a window or by XFetch | no | no | an early refresh, on an error | while one caller reloads |
+| Stale results | while revalidating, on an error, when slow; refresh before the TTL, in a window or by XFetch | no | no | an early refresh, on an error | while one caller refreshes |
 | Stampedes, in a process | one load per key, a limit of loads at once, a timeout of a load | with a lock you give | `@cached_stampede`: a lock in the backend | one load per key | one load per key |
 | Stampedes, across processes | a lock in the backend | no | a lock in the backend | a lock in the backend | a lock in Redis, Valkey or Memcached |
 | Locks and rate limits | both, with ASGI, WSGI and FastAPI | no | locks marked as not for consistency | both, and a circuit breaker | no |
@@ -39,7 +39,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 - **One API for sync and async code.** A service with both, such as a web app and its workers,
   uses one cache and one set of options.
 - **A tag costs the same however many entries it covers.** A tag is a counter, and every entry
-  remembers the counter's generation. An invalidation bumps the counter, so there's no list of
+  remembers the counter's version. An invalidation bumps the counter, so there's no list of
   keys to keep, read or delete. See [Core concepts](../concepts.md#tags).
 - **Failure is part of the design.** You get stale results while the source fails or hangs. A
   fallback keeps loads from reaching the source while Redis is down. A circuit breaker stops

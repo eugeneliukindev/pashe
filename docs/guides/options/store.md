@@ -23,7 +23,7 @@ old status. [`when`][pashe.options.Store(when)] stores only the results it retur
 
 ## A load that was fast
 
-A result the source returns fast is cheap to reload, so you'd rather keep the room in the cache for
+A result the source returns fast is cheap to refresh, so you'd rather keep the room in the cache for
 the slow ones. [`slower_than`][pashe.options.Store(slower_than)] stores only the results whose load
 took at least that long.
 

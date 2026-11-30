@@ -23,7 +23,7 @@ The tags are invalidated even when the call raised. Why? A write that raised may
 changed the data, like a commit whose answer got lost. If the backend fails to invalidate, the
 error goes to `on_error`, and the results stay until their TTL ends.
 
-Is a slightly old result fine while it reloads? Pass
+Is a slightly old result fine while it refreshes? Pass
 [`invalidation=Invalidation.SOFT`](tags.md#a-soft-invalidation).
 
 !!! warning "`invalidates` alone invalidates nothing"

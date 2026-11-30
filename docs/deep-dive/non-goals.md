@@ -10,7 +10,7 @@ more than that belongs to a tool made for it.
 | --- | --- | --- |
 | Data you can't lose | A cache drops entries on purpose: on eviction, when Redis restarts, when a deploy changes a type | your database |
 | Idempotent writes, such as payments | A lost entry would run the write twice. You need storage that doesn't evict, and that refuses the write when it's down | a unique key in the database, in the write's transaction |
-| Queues and background jobs | pashe runs a reload in the background of your process, not jobs that have to outlive it | Celery, arq, RQ, Dramatiq |
+| Queues and background jobs | pashe runs a refresh in the background of your process, not jobs that have to outlive it | Celery, arq, RQ, Dramatiq |
 | Retries and circuit breakers around your services | The function is yours. pashe calls it, and returns a stale result while it fails | tenacity, stamina |
 | Caching every ORM query on its own | Such a tool guesses what a write changes from the tables it touches. pashe caches the functions you pick, with the tags you name | django-cachalot, django-cacheops |
 | A cache of whole responses in front of your application | That's a proxy or a CDN. pashe adds the headers they read | nginx, Varnish, a CDN |

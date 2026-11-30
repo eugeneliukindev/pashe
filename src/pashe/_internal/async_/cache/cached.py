@@ -10,8 +10,9 @@ from pashe.options import Invalidation
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
+    from pashe._internal.async_.cache.entries import AsyncEntries
     from pashe._internal.async_.cache.function_cache import AsyncFunctionCache, AsyncLoad
-    from pashe._internal.keys.function import EntryKeys
+    from pashe._internal.keys.function import EntryKey, EntryKeys
 
 
 @final
@@ -36,14 +37,15 @@ class AsyncCachedFunction[**P, R]:
         True
     """
 
-    __slots__ = ("__dict__", "_function", "_function_cache", "_instance", "_keys")
+    __slots__ = ("__dict__", "_entries", "_function", "_function_cache", "_instance", "_keys")
 
     def __init__(
         self,
         function: Callable[P, Awaitable[R]],
         keys: EntryKeys,
-        function_cache: AsyncFunctionCache[R],
         *,
+        entries: AsyncEntries[R],
+        function_cache: AsyncFunctionCache[R],
         instance: object | None = None,
     ) -> None:
         """Made by ``@cache(...)``, not by hand.
@@ -51,11 +53,13 @@ class AsyncCachedFunction[**P, R]:
         Args:
             function: the function to cache the results of.
             keys: builds the key and the tags of a call.
-            function_cache: reads and writes the entries in the backend.
+            entries: reads and writes the results in the backend.
+            function_cache: answers from the entries, or calls the function.
             instance: the instance a method was read from.
         """
         self._function = function
         self._keys = keys
+        self._entries = entries
         self._function_cache = function_cache
         self._instance = instance
         functools.update_wrapper(self, function)
@@ -86,7 +90,7 @@ class AsyncCachedFunction[**P, R]:
             >>> await get_user(1)
             {'id': 1}
         """
-        return await self._function_cache.get_or_load(*self._bind(args, kwargs))
+        return await self._function_cache.get_or_load(self._entry_key(args, kwargs), self._load(args, kwargs))
 
     async def get(self, *args: P.args, **kwargs: P.kwargs) -> R | None:
         """Return the fresh result of the call, loading nothing.
@@ -112,8 +116,7 @@ class AsyncCachedFunction[**P, R]:
             >>> await get_user.get(1) is None
             True
         """
-        key, tags, _ = self._bind(args, kwargs)
-        return await self._function_cache.get(key, tags)
+        return await self._entries.get(self._entry_key(args, kwargs))
 
     async def set(
         self,
@@ -143,8 +146,7 @@ class AsyncCachedFunction[**P, R]:
             ...     return {"id": user_id}
             >>> await get_user.set({"id": 1}, 1)
         """
-        key, tags, _ = self._bind(args, kwargs)
-        await self._function_cache.set(key, tags, value)
+        await self._entries.set(self._entry_key(args, kwargs), value)
 
     async def delete(self, *args: P.args, **kwargs: P.kwargs) -> bool:
         """Delete the stored result of the call from the backend.
@@ -170,13 +172,13 @@ class AsyncCachedFunction[**P, R]:
             >>> await get_user.delete(1), await get_user.delete(1)
             (True, False)
         """
-        return await self._function_cache.delete(self._bind(args, kwargs)[0])
+        return await self._entries.delete(self._entry_key(args, kwargs).key)
 
     async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make every result stored for the function a miss at once, whatever its arguments; no scan.
 
         The entries stay in the backend until their TTL ends. It reaches the entries every process
-        stored, as it bumps one generation in the backend.
+        stored, as it bumps one version in the backend.
 
         Args:
             invalidation: how the results become old: Invalidation.HARD, misses at once, by
@@ -199,7 +201,7 @@ class AsyncCachedFunction[**P, R]:
             True
         """
         validate_type("invalidation", invalidation, Invalidation)
-        await self._function_cache.invalidate_tags((function_tag(self._function),), invalidation=invalidation)
+        await self._entries.invalidate(function_tag(self._function), invalidation)
 
     async def refresh(self, *args: P.args, **kwargs: P.kwargs) -> R:
         """Call the function and cache its result whatever is cached, as after the data changed.
@@ -227,7 +229,7 @@ class AsyncCachedFunction[**P, R]:
             >>> await get_user.refresh(1)
             {'id': 1}
         """
-        return await self._function_cache.refresh(*self._bind(args, kwargs))
+        return await self._function_cache.refresh(self._entry_key(args, kwargs), self._load(args, kwargs))
 
     @override
     def __repr__(self) -> str:
@@ -248,18 +250,23 @@ class AsyncCachedFunction[**P, R]:
         """Bind a cached method to its instance, as a function would be."""
         if instance is None:
             return self
-        return AsyncCachedFunction(self._function, self._keys, self._function_cache, instance=instance)
+        return AsyncCachedFunction(
+            self._function,
+            self._keys,
+            entries=self._entries,
+            function_cache=self._function_cache,
+            instance=instance,
+        )
 
-    def _bind(
-        self,
-        args: Sequence[object],
-        kwargs: Mapping[str, object],
-    ) -> tuple[str, tuple[str, ...], AsyncLoad[R]]:
-        full = tuple(args) if self._instance is None else (self._instance, *args)
+    def _entry_key(self, args: Sequence[object], kwargs: Mapping[str, object]) -> EntryKey:
+        return self._keys.entry_key(self._full(args), kwargs)
+
+    def _load(self, args: Sequence[object], kwargs: Mapping[str, object]) -> AsyncLoad[R]:
         function: Callable[..., Awaitable[R]] = self._function
-        load = functools.partial(function, *full, **kwargs)
-        key, tags = self._keys.key_and_tags(full, kwargs)
-        return key, tags, load
+        return functools.partial(function, *self._full(args), **kwargs)
+
+    def _full(self, args: Sequence[object]) -> Sequence[object]:
+        return args if self._instance is None else (self._instance, *args)
 
 
 class AsyncCachedFunctionDecorator(Protocol):

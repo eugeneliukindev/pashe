@@ -73,13 +73,13 @@ class RedisBackend(ScanningBackend):
     """
 
     __slots__ = (
+        "_add",
         "_breaker",
         "_client",
         "_delete_if_equals",
         "_expire_if_equals",
         "_get_many",
         "_incr_with_ttl",
-        "_set_if_absent",
     )
 
     def __init__(
@@ -108,7 +108,7 @@ class RedisBackend(ScanningBackend):
         # a cluster refuses MGET across slots; mget_nonatomic sends one MGET per node instead
         self._get_many = client.mget_nonatomic if isinstance(client, redis.cluster.RedisCluster) else client.mget
 
-        self._set_if_absent = client.register_script(SET_IF_ABSENT)
+        self._add = client.register_script(SET_IF_ABSENT)
         self._delete_if_equals = client.register_script(DELETE_IF_EQUALS)
         self._expire_if_equals = client.register_script(EXPIRE_IF_EQUALS)
         self._incr_with_ttl = client.register_script(INCR_WITH_TTL)
@@ -148,7 +148,7 @@ class RedisBackend(ScanningBackend):
             pipeline.execute()
 
     @override
-    def set_if_absent(
+    def add(
         self,
         key: str,
         value: bytes,
@@ -157,7 +157,7 @@ class RedisBackend(ScanningBackend):
         ttl: float | None = None,
     ) -> bool:
         with self._breaker.guarding(), translated_errors():
-            return bool(self._set_if_absent(keys=[key], args=[value, px(ttl) or ""]))
+            return bool(self._add(keys=[key], args=[value, px(ttl) or ""]))
 
     @override
     def delete(self, key: str, /) -> bool:

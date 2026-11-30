@@ -43,7 +43,7 @@ answers no more, and stays in the backend until its TTL ends.
 | you want it loaded now | `get_user.refresh(1)` | replaced | the new result |
 | one result is wrong | `get_user.delete(1)` | **removed** | a load |
 | a group of results is wrong | [`cache.invalidate_tags("users")`](../invalidation/tags.md) | **stays**, and answers no more | a load |
-| a group is old, and old is fine for a moment | [`cache.invalidate_tags("users", invalidation=Invalidation.SOFT)`](../invalidation/tags.md#a-soft-invalidation) | stays, and still answers | the old result, while one reload runs |
+| a group is old, and old is fine for a moment | [`cache.invalidate_tags("users", invalidation=Invalidation.SOFT)`](../invalidation/tags.md#a-soft-invalidation) | stays, and still answers | the old result, while one refresh runs |
 | a function that writes makes them wrong | [`@cache.invalidates(tags=["users"])`](../invalidation/writes.md) | stays, and answers no more | a load |
 | every result of a function is wrong | [`get_user.invalidate_all()`](../invalidation/all.md) | stays, and answers no more | a load |
 | everything in the cache is wrong | [`cache.invalidate_all()`](../invalidation/all.md) | stays, and answers no more | a load |

@@ -128,7 +128,7 @@ class MemoryBackend(ScanningBackend):
             >>> backend.set("k", b"v", ttl=60)
         """
         with self._lock:
-            self._put(key, value, self._expires_at(ttl))
+            self._set(key, value, self._expires_at(ttl))
 
     @override
     def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
@@ -151,14 +151,14 @@ class MemoryBackend(ScanningBackend):
             expires_at = self._expires_at(ttl)
             for key, value in values.items():
                 try:
-                    self._put(key, value, expires_at)
+                    self._set(key, value, expires_at)
                 except ValueTooLargeError as error:
                     too_large = error
         if too_large is not None:
             raise too_large
 
     @override
-    def set_if_absent(
+    def add(
         self,
         key: str,
         value: bytes,
@@ -171,7 +171,7 @@ class MemoryBackend(ScanningBackend):
             if live is not None and live.value != value:
                 return False
             expires_at = self._expires_at(ttl)
-            self._put(key, value, expires_at, pinned=expires_at is not None)
+            self._set(key, value, expires_at, pinned=expires_at is not None)
             return True
 
     @override
@@ -179,7 +179,7 @@ class MemoryBackend(ScanningBackend):
         with self._lock:
             if self._live(key) is None:
                 return False
-            self._remove(key)
+            self._delete(key)
             return True
 
     @override
@@ -187,7 +187,7 @@ class MemoryBackend(ScanningBackend):
         with self._lock:
             live = {key for key in keys if self._live(key) is not None}
             for key in live:
-                self._remove(key)
+                self._delete(key)
             return len(live)
 
     @override
@@ -198,7 +198,7 @@ class MemoryBackend(ScanningBackend):
                 key for key in matching if not (sparing and key.startswith(sparing)) and self._live(key) is not None
             ]
             for key in live:
-                self._remove(key)
+                self._delete(key)
             return len(live)
 
     @override
@@ -238,7 +238,7 @@ class MemoryBackend(ScanningBackend):
             validate_int64("memory.by", by)
             new = parse_counter("memory", entry.value) + by
             validate_int64("memory.result", new)
-            self._put(key, str(new).encode(), entry.expires_at, pinned=entry.pinned)
+            self._set(key, str(new).encode(), entry.expires_at, pinned=entry.pinned)
             return new
 
     @override
@@ -266,7 +266,7 @@ class MemoryBackend(ScanningBackend):
             entry = self._live(key)
             if entry is None or entry.value != value:
                 return False
-            self._remove(key)
+            self._delete(key)
             return True
 
     @override
@@ -319,12 +319,12 @@ class MemoryBackend(ScanningBackend):
         if entry is None:
             return None
         if _is_expired(entry, self._clock()):
-            self._remove(key)
+            self._delete(key)
             return None
         entry.read = True
         return entry
 
-    def _put(
+    def _set(
         self,
         key: str,
         value: bytes,
@@ -333,7 +333,7 @@ class MemoryBackend(ScanningBackend):
         pinned: bool = False,
     ) -> None:
         if key in self._entries:
-            self._remove(key)
+            self._delete(key)
 
         size = _size(key, value)
         if self._max_bytes is not None and size > self._max_bytes:
@@ -360,7 +360,7 @@ class MemoryBackend(ScanningBackend):
         ):
             victim = self._victim(now)
             self._hand = victim
-            self._remove(victim)
+            self._delete(victim)
 
     def _victim(self, now: float) -> str:
         """The entry the hand stops at: the first one not read since it passed, nor live state."""
@@ -375,7 +375,7 @@ class MemoryBackend(ScanningBackend):
             key = self._oldest if entry.newer is None else entry.newer
         return self._oldest  # type: ignore[return-value]  # more entries than the limit: one at least
 
-    def _remove(self, key: str) -> None:
+    def _delete(self, key: str) -> None:
         entry = self._entries.pop(key)
         self._used_bytes -= _size(key, entry.value)
         if self._hand == key:

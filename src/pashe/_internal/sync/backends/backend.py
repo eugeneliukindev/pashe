@@ -109,7 +109,7 @@ class Backend(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def set_if_absent(
+    def add(
         self,
         key: str,
         value: bytes,
@@ -134,7 +134,7 @@ class Backend(ABC):
         Examples:
             >>> from pashe.backends import MemoryBackend
             >>> backend = MemoryBackend()
-            >>> backend.set_if_absent("k", b"1"), backend.set_if_absent("k", b"2")
+            >>> backend.add("k", b"1"), backend.add("k", b"2")
             (True, False)
         """
         raise NotImplementedError
@@ -302,7 +302,7 @@ class Backend(ABC):
     def shared_by_processes(self) -> bool:
         """Whether other processes see what this backend keeps; True unless it lives in this one.
 
-        False means what one process writes, another never reads: a value set_if_absent took is
+        False means what one process writes, another never reads: a value add took is
         taken in this process alone.
 
         Examples:

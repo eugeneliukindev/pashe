@@ -1,4 +1,4 @@
-"""The reloads apart from the call they answer: who waits for one, and who hears of its error."""
+"""The refreshes apart from the call they answer: who waits for one, and who hears of its error."""
 
 from __future__ import annotations
 
@@ -20,19 +20,19 @@ if TYPE_CHECKING:
     from pashe.hooks import Failure, Outcome
     from tests.harness.helpers import Clock, EitherBackend, EitherCache, Side
 
-_LOCK = "__revalidation:user"
+_LOCK = "__refresh_lock:user"
 _IN_BACKGROUND = Stale(while_revalidate=600)
 _IF_SLOW = Stale(if_slow=600, slow_after=0.05)
 _PROMPT = Stale(if_slow=600, slow_after=5)
 
 
 class _NoLocks(MemoryBackend):
-    """A memory backend that takes no lock of a reload while down."""
+    """A memory backend that takes no lock of a refresh while down."""
 
     down = False
 
     @override
-    def set_if_absent(
+    def add(
         self,
         key: str,
         value: bytes,
@@ -43,7 +43,7 @@ class _NoLocks(MemoryBackend):
         if self.down and key == _LOCK:
             msg = "no lock"
             raise BackendError(msg)
-        return super().set_if_absent(key, value, ttl=ttl)
+        return super().add(key, value, ttl=ttl)
 
 
 class _AsyncNoLocks(AsyncMemoryBackend):
@@ -52,7 +52,7 @@ class _AsyncNoLocks(AsyncMemoryBackend):
     down = False
 
     @override
-    async def set_if_absent(
+    async def add(
         self,
         key: str,
         value: bytes,
@@ -63,7 +63,7 @@ class _AsyncNoLocks(AsyncMemoryBackend):
         if self.down and key == _LOCK:
             msg = "no lock"
             raise BackendError(msg)
-        return await super().set_if_absent(key, value, ttl=ttl)
+        return await super().add(key, value, ttl=ttl)
 
 
 class _User:
@@ -131,7 +131,7 @@ def scene(side: Side, clock: Clock) -> _Scene:
 
 
 @pytest.mark.parametrize("stale", [_IN_BACKGROUND, _PROMPT], ids=["while_revalidate", "if_slow"])
-async def test_a_reload_of_another_process_is_not_run_again(scene: _Scene, stale: Stale) -> None:
+async def test_a_refresh_of_another_process_is_not_run_again(scene: _Scene, stale: Stale) -> None:
     await scene.set(stale)
     await call(scene.backend.set, _LOCK, b"another process")
 
@@ -142,7 +142,7 @@ async def test_a_reload_of_another_process_is_not_run_again(scene: _Scene, stale
     assert scene.user.loads == 0
 
 
-async def test_a_background_reload_is_not_run_without_its_lock(scene: _Scene) -> None:
+async def test_a_background_refresh_is_not_run_without_its_lock(scene: _Scene) -> None:
     await scene.set(_IN_BACKGROUND)
     assert isinstance(scene.backend, _NoLocks | _AsyncNoLocks)
     scene.backend.down = True
@@ -152,7 +152,7 @@ async def test_a_background_reload_is_not_run_without_its_lock(scene: _Scene) ->
 
     assert answered == 1
     assert scene.user.loads == 0
-    assert scene.failed == [Operation.REVALIDATION_LOCK]
+    assert scene.failed == [Operation.REFRESH_LOCK]
 
 
 async def test_a_load_a_call_waits_for_runs_without_its_lock(scene: _Scene) -> None:
@@ -164,10 +164,10 @@ async def test_a_load_a_call_waits_for_runs_without_its_lock(scene: _Scene) -> N
 
     assert answered == 2
     assert scene.status is CacheStatus.MISS
-    assert scene.failed == [Operation.REVALIDATION_LOCK]
+    assert scene.failed == [Operation.REFRESH_LOCK]
 
 
-async def test_a_closed_cache_reloads_nothing_in_the_background_and_gives_the_lock_back(scene: _Scene) -> None:
+async def test_a_closed_cache_refreshes_nothing_in_the_background_and_gives_the_lock_back(scene: _Scene) -> None:
     await scene.set(_IN_BACKGROUND)
     await close(scene.cache)
 
@@ -231,7 +231,7 @@ async def test_the_hooks_hear_of_a_load_that_failed_past_slow_after(scene: _Scen
     await close(scene.cache)
 
     assert answered == 1
-    assert scene.failed == [Operation.REVALIDATION]
+    assert scene.failed == [Operation.REFRESH]
 
 
 async def test_a_load_that_failed_within_slow_after_raises_into_the_call_alone(scene: _Scene) -> None:
@@ -245,7 +245,7 @@ async def test_a_load_that_failed_within_slow_after_raises_into_the_call_alone(s
     assert scene.failed == []
 
 
-async def test_the_hooks_hear_of_a_background_reload_that_failed(scene: _Scene) -> None:
+async def test_the_hooks_hear_of_a_background_refresh_that_failed(scene: _Scene) -> None:
     await scene.set(_IN_BACKGROUND)
     scene.user.error = RuntimeError("down")
 
@@ -253,7 +253,7 @@ async def test_the_hooks_hear_of_a_background_reload_that_failed(scene: _Scene) 
     await close(scene.cache)
 
     assert answered == 1
-    assert scene.failed == [Operation.REVALIDATION]
+    assert scene.failed == [Operation.REFRESH]
 
 
 @pytest.mark.parametrize("side", ["async"], indirect=True)
@@ -269,4 +269,4 @@ async def test_the_hooks_hear_of_a_load_that_failed_after_its_call_was_cancelled
     await close(scene.cache)
 
     assert waiting.cancelled()
-    assert scene.failed == [Operation.REVALIDATION]
+    assert scene.failed == [Operation.REFRESH]

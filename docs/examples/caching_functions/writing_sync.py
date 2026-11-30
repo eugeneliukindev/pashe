@@ -26,7 +26,7 @@ def main() -> None:
     get_name(1)
     names[1] = "Grace"
     cache.invalidate_tags("users", invalidation=Invalidation.SOFT)  # old, and still answers
-    assert get_name(1) == "Ann"  # at once; a reload runs in the background
+    assert get_name(1) == "Ann"  # at once; a refresh runs in the background
 
     cache.invalidate_tags("users")  # old, and answers no more
     assert get_name(1) == "Grace"  # loaded

@@ -54,7 +54,7 @@ class AsyncPrefixedBackend(AsyncBackend):
         await self._backend.set_many({self._full_key(key): value for key, value in values.items()}, ttl=ttl)
 
     @override
-    async def set_if_absent(
+    async def add(
         self,
         key: str,
         value: bytes,
@@ -62,7 +62,7 @@ class AsyncPrefixedBackend(AsyncBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        return await self._backend.set_if_absent(self._full_key(key), value, ttl=ttl)
+        return await self._backend.add(self._full_key(key), value, ttl=ttl)
 
     @override
     async def delete(self, key: str, /) -> bool:

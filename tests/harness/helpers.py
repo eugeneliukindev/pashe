@@ -401,7 +401,7 @@ async def run_block(lock: Lock | AsyncLock) -> None:
 
 
 async def close(closing: EitherCache | EitherBackend) -> None:
-    """Close a cache of either side, after its background reloads, or a backend."""
+    """Close a cache of either side, after its background refreshes, or a backend."""
     if isinstance(closing, Cache | Backend):
         closing.close()
     else:

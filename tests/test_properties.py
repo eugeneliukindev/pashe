@@ -11,7 +11,7 @@ from hypothesis import assume, given, strategies
 
 from pashe import RateLimiter
 from pashe._internal.backoff import Backoff, Retries
-from pashe._internal.cache.entry import Entry, pack, unpack
+from pashe._internal.cache.entry import Entry
 from pashe._internal.keys.template import canonical
 from pashe._internal.web.headers import has_matching_etag, parse_if_none_match
 from pashe.backends import MemoryBackend
@@ -26,19 +26,19 @@ _ENTRIES = strategies.builds(
     Entry,
     stale_at=strategies.floats(allow_nan=False),
     load_seconds=strategies.floats(0, 1e6, width=32),  # kept as a 32-bit float: a load takes no longer
-    negative=strategies.booleans(),
+    not_found=strategies.booleans(),
     compressed=strategies.booleans(),
     type_fingerprint=strategies.integers(0, 2**64 - 1),
     payload=strategies.binary(),
 )
 
 
-_GENERATIONS = strategies.lists(_INT64, max_size=4).map(tuple)
+_VERSIONS = strategies.lists(_INT64, max_size=4).map(tuple)
 
 
-@given(_ENTRIES, _GENERATIONS)
-def test_an_entry_reads_back_as_it_was_stored(entry: Entry, generations: tuple[int, ...]) -> None:
-    assert unpack(pack(entry, generations)) == (entry, generations)
+@given(_ENTRIES, _VERSIONS)
+def test_an_entry_reads_back_as_it_was_stored(entry: Entry, versions: tuple[int, ...]) -> None:
+    assert Entry.from_bytes(entry.to_bytes(versions)) == (entry, versions)
 
 
 def test_the_bytes_of_an_entry_are_the_format_in_backends() -> None:
@@ -46,13 +46,13 @@ def test_the_bytes_of_an_entry_are_the_format_in_backends() -> None:
     entry = Entry(
         stale_at=1764000300.0,
         load_seconds=0.25,
-        negative=False,
+        not_found=False,
         compressed=True,
         type_fingerprint=0x9687DFB8C0CE3423,
         payload=b"{}",
     )
 
-    raw = pack(entry, (856716400446000000, 3045112904115639552))
+    raw = entry.to_bytes((856716400446000000, 3045112904115639552))
 
     assert raw.hex(" ") == (
         "01 41 da 49 20 8b 00 00 00 3e 80 00 00 02 96 87 df b8 c0 ce 34 23 00 02 "
@@ -63,7 +63,7 @@ def test_the_bytes_of_an_entry_are_the_format_in_backends() -> None:
 @given(strategies.binary())
 def test_bytes_from_the_backend_are_an_entry_or_a_codec_error(raw: bytes) -> None:
     with contextlib.suppress(CodecError):
-        unpack(raw)
+        Entry.from_bytes(raw)
 
 
 @given(strategies.integers(1, 20), _SECONDS, _NOW, strategies.integers(1, 40))
@@ -178,7 +178,7 @@ def test_equal_values_give_one_canonical_form(values: dict[str, object]) -> None
 @pytest.mark.parametrize("raw", [b"", b"\x02", b"\x01" + bytes(19)])
 def test_a_cut_or_older_entry_is_a_codec_error(raw: bytes) -> None:
     with pytest.raises(CodecError):
-        unpack(raw)
+        Entry.from_bytes(raw)
 
 
 def test_a_bus_waits_longer_while_redis_keeps_failing_and_starts_over_after_a_calm() -> None:
@@ -218,5 +218,5 @@ def test_a_memory_backend_keeps_its_limit_and_the_entry_set_last(operations: lis
             case "delete":
                 backend.delete(key)
             case _:
-                backend.set_if_absent(key, b"owner", ttl=10)
+                backend.add(key, b"owner", ttl=10)
         assert sum(value is not None for value in backend.get_many(list("abcdef"))) <= 3

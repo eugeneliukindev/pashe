@@ -114,7 +114,7 @@ class KeyFormat:
 
 
 @final
-class KeyAndTags(NamedTuple):
+class EntryKey(NamedTuple):
     key: str
     tags: tuple[str, ...]
 
@@ -141,10 +141,10 @@ class EntryKeys:
     def key(self, args: Sequence[object], kwargs: Mapping[str, object]) -> str:
         return self._key_template.render(*self._fields(args, kwargs))
 
-    def key_and_tags(self, args: Sequence[object], kwargs: Mapping[str, object]) -> KeyAndTags:
+    def entry_key(self, args: Sequence[object], kwargs: Mapping[str, object]) -> EntryKey:
         fields = self._fields(args, kwargs)
         tags = (*(tag.render(*fields) for tag in self._tag_templates), *self._own_tags)
-        return KeyAndTags(self._key_template.render(*fields), tags)
+        return EntryKey(self._key_template.render(*fields), tags)
 
 
 @final

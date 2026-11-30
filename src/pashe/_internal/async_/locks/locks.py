@@ -12,7 +12,6 @@ from pashe._internal.async_.side import validate_async
 from pashe._internal.checks import validate_type
 from pashe._internal.hooks import Hooks
 from pashe._internal.keys.function import KeyFormat
-from pashe._internal.layout import KeyPrefix
 from pashe._internal.locks.lock import lock_slots, parse_lock_max_holders, parse_lock_timeout, parse_lock_ttl
 from pashe.errors import OneProcessWarning
 
@@ -72,7 +71,7 @@ class AsyncLocks:
             warnings.warn(msg, OneProcessWarning, stacklevel=2)
 
         self._backend = backend
-        self._leases = AsyncLeases(AsyncPrefixedBackend(backend, prefix + KeyPrefix.LOCK), hooks=Hooks(hooks))
+        self._leases = AsyncLeases(AsyncPrefixedBackend(backend, prefix), hooks=Hooks(hooks))
         self._prefix = prefix
         self._key_format = KeyFormat(key_secret, owner=type(self).__name__)
 
@@ -164,7 +163,7 @@ class AsyncLocks:
         ttl = parse_lock_ttl(ttl)
         max_holders = parse_lock_max_holders(max_holders)
 
-        lease = await self._leases.try_take(lock_slots(key, max_holders), ttl, key=key)
+        lease = await self._leases.try_acquire(lock_slots(key, max_holders), ttl, key=key)
         if lease is None:
             return None
         return AsyncLock(self._leases, key=key, ttl=ttl, max_holders=max_holders, lease=lease)

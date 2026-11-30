@@ -54,7 +54,7 @@ class AsyncNearCacheBackend(AsyncBackend):
     __slots__ = (
         "_bus",
         "_closed",
-        "_drops",
+        "_copy_versions",
         "_follow_lock",
         "_follower",
         "_hooks",
@@ -106,7 +106,7 @@ class AsyncNearCacheBackend(AsyncBackend):
         self._bus = bus
         self._hooks = Hooks(hooks)
 
-        self._drops = _DropVersions()
+        self._copy_versions = _CopyVersions()
         self._follow_lock = threading.Lock()
         self._follower: AsyncFollower[list[str] | None] | None = None
         # a read after aclose starts no follower that nothing would stop
@@ -128,9 +128,9 @@ class AsyncNearCacheBackend(AsyncBackend):
             return copy
 
         # before the read: a drop that comes meanwhile changes it
-        version = self._drops.version(key)
+        version = self._copy_versions.version(key)
         value = await self._shared.get(key)
-        await self._keep_copy(key, value, version)
+        await self._set_copy(key, value, version)
         return value
 
     @override
@@ -142,11 +142,11 @@ class AsyncNearCacheBackend(AsyncBackend):
             return found
 
         missing = [keys[index] for index in indexes]
-        versions = [self._drops.version(key) for key in missing]
+        versions = [self._copy_versions.version(key) for key in missing]
         values = await self._shared.get_many(missing)
         for index, key, version, value in zip(indexes, missing, versions, values, strict=True):
             found[index] = value
-            await self._keep_copy(key, value, version)  # noqa: WPS476 - memory, nothing to win at once
+            await self._set_copy(key, value, version)  # noqa: WPS476 - memory, nothing to win at once
         return found
 
     @override
@@ -161,17 +161,17 @@ class AsyncNearCacheBackend(AsyncBackend):
         try:
             await self._shared.set(key, value, ttl=ttl)
         finally:
-            await self._drop(key)
+            await self._delete_copies(key)
 
     @override
     async def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
         try:
             await self._shared.set_many(values, ttl=ttl)
         finally:
-            await self._drop(*values)
+            await self._delete_copies(*values)
 
     @override
-    async def set_if_absent(
+    async def add(
         self,
         key: str,
         value: bytes,
@@ -179,18 +179,18 @@ class AsyncNearCacheBackend(AsyncBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        return await self._write_and_drop(key, functools.partial(self._shared.set_if_absent, key, value, ttl=ttl))
+        return await self._change_shared(key, functools.partial(self._shared.add, key, value, ttl=ttl))
 
     @override
     async def delete(self, key: str, /) -> bool:
-        return await self._write_and_drop(key, functools.partial(self._shared.delete, key))
+        return await self._change_shared(key, functools.partial(self._shared.delete, key))
 
     @override
     async def delete_many(self, keys: Sequence[str], /) -> int:
         try:
             return await self._shared.delete_many(keys)
         finally:
-            await self._drop(*keys)
+            await self._delete_copies(*keys)
 
     @override
     async def incr(
@@ -204,11 +204,11 @@ class AsyncNearCacheBackend(AsyncBackend):
         try:
             return await self._shared.incr(key, by, ttl=ttl)
         finally:
-            await self._drop(key)
+            await self._delete_copies(key)
 
     @override
     async def expire(self, key: str, ttl: float, /) -> bool:
-        return await self._write_and_drop(key, functools.partial(self._shared.expire, key, ttl))
+        return await self._change_shared(key, functools.partial(self._shared.expire, key, ttl))
 
     @override
     async def ttl(self, key: str, /) -> float | None:
@@ -216,7 +216,7 @@ class AsyncNearCacheBackend(AsyncBackend):
 
     @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return await self._write_and_drop(key, functools.partial(self._shared.delete_if_equals, key, value))
+        return await self._change_shared(key, functools.partial(self._shared.delete_if_equals, key, value))
 
     @override
     async def expire_if_equals(
@@ -263,14 +263,14 @@ class AsyncNearCacheBackend(AsyncBackend):
                 follower.start()
                 self._follower = follower
 
-    async def _keep_copy(
+    async def _set_copy(
         self,
         key: str,
         value: bytes | None,
         version: int,
     ) -> None:
         """A copy of what the shared backend answered, unless key was dropped since version was read."""
-        if value is None or self._drops.version(key) != version:
+        if value is None or self._copy_versions.version(key) != version:
             return
         self._follow_bus()
         try:
@@ -278,22 +278,22 @@ class AsyncNearCacheBackend(AsyncBackend):
         except ValueTooLargeError:
             return
         # a drop of another thread came during the copy and may have missed it
-        if self._drops.version(key) != version:
+        if self._copy_versions.version(key) != version:
             await self._local.delete(key)
 
-    async def _write_and_drop(self, key: str, write: Callable[[], Awaitable[bool]]) -> bool:
+    async def _change_shared(self, key: str, write: Callable[[], Awaitable[bool]]) -> bool:
         # a write that failed may have changed key
         changed = True
         try:
             changed = await write()
         finally:
-            await self._drop(key, publish=changed)
+            await self._delete_copies(key, publish=changed)
         return changed
 
-    async def _drop(self, *keys: str, publish: bool = True) -> None:
+    async def _delete_copies(self, *keys: str, publish: bool = True) -> None:
         if not keys:
             return
-        self._drops.drop(keys)
+        self._copy_versions.advance(keys)
         await self._local.delete_many(keys)
         if not publish:
             return
@@ -312,23 +312,23 @@ class AsyncNearCacheBackend(AsyncBackend):
         """A failure of the bus, or of dropping what it told: every copy goes, as one may be stale."""
         # first: told even when clear fails
         self._hooks.on_error(Failure(Operation.LISTEN, "", error))
-        await self._drop_every_copy()
+        await self._clear_copies()
 
     async def _on_invalidation(self, keys: list[str] | None) -> None:
         if keys is None:
-            await self._drop_every_copy()
+            await self._clear_copies()
         elif keys:
-            self._drops.drop(keys)
+            self._copy_versions.advance(keys)
             await self._local.delete_many(keys)
 
-    async def _drop_every_copy(self) -> None:
-        self._drops.drop(None)
+    async def _clear_copies(self) -> None:
+        self._copy_versions.advance(None)
         await self._local.clear()
         self._hooks.on_near_flush()
 
 
 @final
-class _DropVersions:
+class _CopyVersions:
     __slots__ = ("_all", "_lock", "_stripes")
 
     def __init__(self) -> None:
@@ -339,7 +339,7 @@ class _DropVersions:
     def version(self, key: str) -> int:
         return self._all + self._stripes[hash(key) % _STRIPES]
 
-    def drop(self, keys: Sequence[str] | None) -> None:
+    def advance(self, keys: Sequence[str] | None) -> None:
         with self._lock:
             if keys is None:
                 self._all += 1

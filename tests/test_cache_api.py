@@ -359,7 +359,7 @@ class _AnswersLate(AsyncMemoryBackend):
     __slots__ = ()
 
     @override
-    async def set_if_absent(
+    async def add(
         self,
         key: str,
         value: bytes,
@@ -367,7 +367,7 @@ class _AnswersLate(AsyncMemoryBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        taken = await super().set_if_absent(key, value, ttl=ttl)
+        taken = await super().add(key, value, ttl=ttl)
         await asyncio.sleep(1)
         return taken
 
@@ -703,3 +703,13 @@ def test_a_hook_of_on_call_and_on_error_alone_hears_rate_limits_and_near_reads()
     assert state is not None
     assert state.remaining == 1
     assert hook.failures == []
+
+
+async def test_a_slot_of_a_lock_is_not_the_key_of_another_lock(side: Side) -> None:
+    locks = side.new_locks()
+    await call(locks.try_lock, "report", ttl=30, max_holders=2)
+    await call(locks.try_lock, "report", ttl=30, max_holders=2)
+
+    another = await call(locks.try_lock, "report#1", ttl=30)
+
+    assert another is not None

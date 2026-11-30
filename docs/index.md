@@ -64,21 +64,21 @@ is down.
     ---
 
     Stale-while-revalidate, stale-if-error and stale-if-slow return an old result while the
-    source reloads, fails or hangs.
+    source refreshes, fails or hangs.
 
 -   :material-account-group:{ .lg .middle } **No stampedes**
 
     ---
 
     Calls that miss the same key at once share one load in a process. A lock shares it across
-    processes, and a result reloads before its TTL, in a window you pick or as XFetch says.
+    processes, and a result refreshes before its TTL, in a window you pick or as XFetch says.
 
 -   :material-tag-multiple:{ .lg .middle } **Tags without scans**
 
     ---
 
     Invalidating a tag costs two calls to the backend, no matter how many entries it covers.
-    A soft one keeps them answering while they reload.
+    A soft one keeps them answering while they refresh.
 
 </div>
 

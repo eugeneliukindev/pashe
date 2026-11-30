@@ -46,7 +46,7 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
 ??? question "After a deploy that changed a type, old entries are misses"
 
     That's on purpose. An entry remembers the shape of the type it was stored as: its classes
-    and fields. When the shape changes, the entry turns into a miss and reloads, instead of
+    and fields. When the shape changes, the entry turns into a miss and refreshes, instead of
     decoding into the wrong shape.
 
 ??? question "I changed a cached result and another caller saw the change"
@@ -60,12 +60,12 @@ a subclass of `PasheError` from `pashe.errors`, so `except PasheError` catches t
     `ttl=0` keeps a result only for its stale windows. Without any window, nothing would ever be
     stored. Give the function a positive `ttl`, or a window such as `Stale(while_revalidate=30)`.
 
-??? question "InvalidOptionsError: a batch shares no loads, waits for its load and reloads nothing in the background"
+??? question "InvalidOptionsError: a batch shares no loads, waits for its load and refreshes nothing in the background"
 
     A batch loads its missing items in one call, and that call waits for the load. So a batch
-    refuses anything that waits for another load or reloads in the background:
+    refuses anything that waits for another load or refreshes in the background:
     `Stale(while_revalidate=...)`, `Stale(if_slow=...)`, `Stampede(lock_for=...)` and
-    `Stampede(revalidate_early=...)`. The error names the ones you gave it.
+    `Stampede(refresh_early=...)`. The error names the ones you gave it.
     `Stale(if_error=...)` works.
 
 ??? question "InvalidOptionsError: redis: a backend needs a client without decode_responses"

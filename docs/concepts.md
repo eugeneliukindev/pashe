@@ -54,7 +54,7 @@ Each time you call a cached function, pashe reads its entry and decides how to a
 flowchart TD
     call(["call"]) --> read{"entry?"}
     read -- "fresh" --> hit["answer with it: HIT"]
-    read -- "stale, inside a window" --> stale["answer with it, reload in the background"]
+    read -- "stale, inside a window" --> stale["answer with it, refresh in the background"]
     read -- "missing or past every window" --> load["run the function"]
     load -- "result" --> store["store it: MISS"]
     load -- "an error of Stale.if_error or Negative.on" --> old["an old result, or a cached not found"]
@@ -75,7 +75,7 @@ stale=Stale(while_revalidate=30))`:
 
 <div class="pashe-timeline">
 <div class="pashe-timeline__fresh" style="flex: 60" data-start="0"><b>fresh</b><br>it answers</div>
-<div class="pashe-timeline__stale" style="flex: 30" data-start="60 s"><b>stale</b><br>it answers, and a reload runs</div>
+<div class="pashe-timeline__stale" style="flex: 30" data-start="60 s"><b>stale</b><br>it answers, and a refresh runs</div>
 <div class="pashe-timeline__source" data-start="90 s"><b>gone</b><br>a call is a miss, and loads</div>
 </div>
 

@@ -19,7 +19,7 @@ async def get_users(user_ids: list[int]) -> dict[int, dict[str, int]]:
 
 
 async def on_user_changed(user_id: int) -> None:
-    await cache.invalidate_tags(f"user:{user_id}")  # get_user(3) and item 3 of get_users([...]) reload
+    await cache.invalidate_tags(f"user:{user_id}")  # get_user(3) and item 3 of get_users([...]) refresh
 
 
 async def main() -> None:

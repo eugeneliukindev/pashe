@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Self, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend, AsyncScanningBackend
 from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
+from pashe._internal.async_.cache.background_refresh import AsyncBackgroundRefresh
 from pashe._internal.async_.cache.batch_cache import AsyncBatchCache
 from pashe._internal.async_.cache.cached import AsyncCachedFunction
 from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunction
@@ -17,9 +18,10 @@ from pashe._internal.async_.cache.loads import AsyncBackgroundTasks
 from pashe._internal.async_.cache.storage import AsyncStorage
 from pashe._internal.async_.cache.values import AsyncValues
 from pashe._internal.async_.locks.leases import AsyncLeases
-from pashe._internal.async_.side import acheck_load_timeout, validate_async
+from pashe._internal.async_.side import avalidate_load_timeout, validate_async
 from pashe._internal.cache.answer import CallReporter
-from pashe._internal.cache.context import forget_every_answer
+from pashe._internal.cache.context import clear_memo
+from pashe._internal.cache.entry_format import EntryFormat
 from pashe._internal.cache.policy import Policy
 from pashe._internal.cache.result_format import ResultFormat
 from pashe._internal.cache.value_types import batch_value_type, return_type
@@ -191,7 +193,7 @@ class AsyncCache:
                 or a tuple; a str is refused, as it would split into letters.
             stale: how long after the TTL a stale result still answers, and in which cases.
             stampede: how the callers of a key share its loads, and when they come:
-                share_loads, lock_for, revalidate_early, jitter.
+                share_loads, lock_for, refresh_early, jitter.
             load: how much a load may cost the source: how many run at once, and its timeout.
             store: which loaded results are stored; by default every one.
             negative: errors of the function that mean "there is no such data", kept as the answer for a
@@ -222,7 +224,7 @@ class AsyncCache:
             store=store,
             negative=negative,
         )
-        acheck_load_timeout(policy.load.timeout)
+        avalidate_load_timeout(policy.load.timeout)
         if stampede.lock_for and not self._backend.shared_by_processes:
             msg = (
                 "Stampede.lock_for locks a load across processes, but the backend lives in this process "
@@ -235,10 +237,13 @@ class AsyncCache:
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> AsyncCachedFunction[P, R]:
             validate_async(function, "cache", self)
+            reporter = self._reporter(qualified_name(function), policy)
+            entries = self._entries(policy, return_type(function), reporter)
             return AsyncCachedFunction(
                 function,
                 self._key_format.entry_keys(function, key_template, tag_templates),
-                self._function_cache(qualified_name(function), policy, return_type(function)),
+                entries=entries,
+                function_cache=self._function_cache(policy, entries, reporter),
             )
 
         return decorator
@@ -267,9 +272,9 @@ class AsyncCache:
                 one makes the result of its item a miss, as of ``@cache(...)``.
             stale: its if_error: when the batch function raises, the stale results of its items
                 answer, if each item has one, and the error goes to on_error. A batch waits for its
-                load and reloads nothing in the background: while_revalidate and if_slow are refused.
-            stampede: its jitter. A batch shares no loads and reloads nothing in the background:
-                lock_for and revalidate_early are refused, share_loads unused.
+                load and refreshes nothing in the background: while_revalidate and if_slow are refused.
+            stampede: its jitter. A batch shares no loads and refreshes nothing in the background:
+                lock_for and refresh_early are refused, share_loads unused.
             load: as in ``@cache(...)``; a batch is one load.
             store: as in ``@cache(...)``; slower_than is of the load of the whole batch.
 
@@ -298,7 +303,7 @@ class AsyncCache:
             load=load,
             store=store,
         )
-        acheck_load_timeout(policy.load.timeout)
+        avalidate_load_timeout(policy.load.timeout)
 
         key_template = self._key_format.parse_key(key)
         tag_templates = self._key_format.parse_tags(tags)
@@ -306,14 +311,16 @@ class AsyncCache:
         def decorator[K: Hashable, R](function: AsyncBatchFunction[K, R], /) -> AsyncCachedBatchFunction[K, R]:
             validate_async(function, "cache", self)
             keys = self._key_format.item_keys(function, key_template, tag_templates)
+            reporter = self._reporter(qualified_name(function), policy)
+            entries = self._entries(policy, batch_value_type(function), reporter)
             batch_cache = AsyncBatchCache[K, R](
                 policy,
-                entries=self._entries(policy, batch_value_type(function)),
-                reporter=self._reporter(qualified_name(function), policy),
+                entries=entries,
+                reporter=reporter,
                 hooks=self._hooks,
                 clock=self._clock,
             )
-            return AsyncCachedBatchFunction(function, keys, batch_cache)
+            return AsyncCachedBatchFunction(function, keys, entries=entries, batch_cache=batch_cache)
 
         return decorator
 
@@ -381,8 +388,11 @@ class AsyncCache:
             store=store,
             negative=negative,
         )
-        acheck_load_timeout(policy.load.timeout)
-        return AsyncValues(name, keys, self._function_cache(name, policy, value_type), policy=policy)
+        avalidate_load_timeout(policy.load.timeout)
+        reporter = self._reporter(name, policy)
+        entries = self._entries(policy, value_type, reporter)
+        function_cache = self._function_cache(policy, entries, reporter)
+        return AsyncValues(name, keys, entries=entries, function_cache=function_cache, policy=policy)
 
     def fill(
         self,
@@ -428,7 +438,7 @@ class AsyncCache:
         Args:
             *tags: the tags, as the templates of ``tags=`` filled in.
             invalidation: HARD makes the results misses; SOFT makes them stale, so
-                Stale.while_revalidate answers them while each reloads in the background.
+                Stale.while_revalidate answers them while each refreshes in the background.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
@@ -445,11 +455,10 @@ class AsyncCache:
         """
         validate_item_types("tags", tags, str)
         validate_type("invalidation", invalidation, Invalidation)
-        forget_every_answer()
-        await self._storage.invalidate_tags(tags, invalidation=invalidation)
+        await self._invalidate(tags, invalidation)
 
     async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
-        """Make every result and value of the cache a miss at once: one generation in the backend, no scan.
+        """Make every result and value of the cache a miss at once: one version in the backend, no scan.
 
         The entries stay in the backend until their TTL ends; locks and rate limits are not entries
         and stay as they are.
@@ -472,8 +481,7 @@ class AsyncCache:
             >>> await cache.invalidate_all()
         """
         validate_type("invalidation", invalidation, Invalidation)
-        forget_every_answer()
-        await self._storage.invalidate_tags((OwnTag.ALL,), invalidation=invalidation)
+        await self._invalidate((OwnTag.ALL,), invalidation)
 
     async def delete_all(self, *, starting_with: str = "") -> int:
         """Delete every entry of the cache from the backend now, to free its space; a scan of every key.
@@ -589,7 +597,7 @@ class AsyncCache:
         await self._backend.ping()
 
     async def aclose(self) -> None:
-        """Wait for the background reloads, then close the backend and the fallback.
+        """Wait for the background refreshes, then close the backend and the fallback.
 
         The cache owns what it was given, as a backend owns its client. Each part is closed even
         when one before it fails or the call is cancelled; the error of the last one that failed is raised.
@@ -644,36 +652,49 @@ class AsyncCache:
 
     def _function_cache(
         self,
-        name: str,
         policy: Policy,
-        value_type: object,
+        entries: AsyncEntries[Any],
+        reporter: CallReporter,
     ) -> AsyncFunctionCache[Any]:
-        """What the results named name are found and kept with."""
         return AsyncFunctionCache(
             policy,
-            entries=self._entries(policy, value_type),
+            entries=entries,
             leases=self._leases,
-            background=self._background,
-            reporter=self._reporter(name, policy),
+            background_refresh=AsyncBackgroundRefresh(
+                leases=self._leases,
+                background=self._background,
+                refresh_for=policy.stale.refresh_for,
+                hooks=self._hooks,
+            ),
+            reporter=reporter,
             hooks=self._hooks,
             key_prefix=self._backend.prefix,
             clock=self._clock,
         )
 
-    def _entries(self, policy: Policy, value_type: object) -> AsyncEntries[Any]:
+    def _entries(
+        self,
+        policy: Policy,
+        value_type: object,
+        reporter: CallReporter,
+    ) -> AsyncEntries[Any]:
         """``value_type``: of a result, or of an item of a batch."""
         self._codec.validate(value_type)
         result_format = ResultFormat[Any](value_type, codec=self._codec, compressor=self._compressor)
-        return AsyncEntries(policy, storage=self._storage, result_format=result_format, hooks=self._hooks)
+        entry_format = EntryFormat(policy, result_format, hooks=self._hooks, key_prefix=self._backend.prefix)
+        return AsyncEntries(entry_format, storage=self._storage, reporter=reporter, clock=self._clock)
 
     def _reporter(self, name: str, policy: Policy) -> CallReporter:
         return CallReporter(name, policy.stale, hooks=self._hooks, key_prefix=self._backend.prefix)
 
+    async def _invalidate(self, tags: tuple[str, ...], invalidation: Invalidation) -> None:
+        clear_memo()
+        await self._storage.invalidate_tags(tags, invalidation)
+
     async def _invalidate_after_write(self, tags: tuple[str, ...], invalidation: Invalidation) -> None:
         """A failing backend goes to on_error: the write returns or raises as it would without it."""
-        forget_every_answer()
         try:
-            await self._storage.invalidate_tags(tags, invalidation=invalidation)
+            await self._invalidate(tags, invalidation)
         except BackendError as error:
             for tag in tags:
                 self._hooks.on_error(Failure(Operation.INVALIDATE, tag, error))

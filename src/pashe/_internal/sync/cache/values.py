@@ -12,7 +12,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
     from pashe._internal.cache.policy import Policy
-    from pashe._internal.keys.function import EntryKeys, KeyAndTags
+    from pashe._internal.keys.function import EntryKey, EntryKeys
+    from pashe._internal.sync.cache.entries import Entries
     from pashe._internal.sync.cache.function_cache import FunctionCache
     from pashe.options import Duration
 
@@ -38,14 +39,15 @@ class Values[R]:
         True
     """
 
-    __slots__ = ("_function_cache", "_keys", "_name", "_policy")
+    __slots__ = ("_entries", "_function_cache", "_keys", "_name", "_policy")
 
     def __init__(
         self,
         name: str,
         keys: EntryKeys,
-        function_cache: FunctionCache[R],
         *,
+        entries: Entries[R],
+        function_cache: FunctionCache[R],
         policy: Policy,
     ) -> None:
         """Made by cache.values, not by hand.
@@ -53,12 +55,14 @@ class Values[R]:
         Args:
             name: the name of the values, for the hooks and for invalidate_all.
             keys: builds the stored key and the tags of a key of yours.
-            function_cache: reads and writes the values in the backend.
+            entries: reads and writes the values in the backend.
+            function_cache: answers from the entries, or loads.
             policy: checks the ttl of a call, as the one of every value was.
         """
         self._name = name
         self._keys = keys
         self._policy = policy
+        self._entries = entries
         self._function_cache = function_cache
 
     def get_or_load(
@@ -96,7 +100,7 @@ class Values[R]:
             >>> users.get_or_load("1", load_ada)
             {'email': 'ada@example.com'}
         """
-        return self._function_cache.get_or_load(*self._key_and_tags(key), load)
+        return self._function_cache.get_or_load(self._entry_key(key), load)
 
     def get(self, key: str, /) -> R | None:
         """Return the fresh value of key, loading nothing; None if none is fresh.
@@ -120,7 +124,7 @@ class Values[R]:
             >>> flags.get("search") is None
             True
         """
-        return self._function_cache.get(*self._key_and_tags(key))
+        return self._entries.get(self._entry_key(key))
 
     def get_many(self, keys: Iterable[str], /) -> dict[str, R]:
         """Return the fresh values of keys, loading nothing, in one read of the backend.
@@ -142,8 +146,8 @@ class Values[R]:
             >>> rates.get_many(["EUR", "GBP", "JPY"])
             {'EUR': 1.08, 'GBP': 1.27}
         """
-        by_stored_key = {self._key_and_tags(key): key for key in keys}
-        found = self._function_cache.get_many(list(by_stored_key))
+        by_stored_key = {self._entry_key(key): key for key in keys}
+        found = self._entries.get_many(list(by_stored_key))
         return {key: found[stored.key] for stored, key in by_stored_key.items() if stored.key in found}
 
     def set(
@@ -178,7 +182,7 @@ class Values[R]:
             >>> users.get_or_load("1", load_ada)
             {'email': 'ada@example.com'}
         """
-        self._function_cache.set(*self._key_and_tags(key), value, ttl=self._policy.parse_call_ttl(ttl))
+        self._entries.set(self._entry_key(key), value, ttl=self._policy.parse_call_ttl(ttl))
 
     def set_many(
         self,
@@ -205,8 +209,8 @@ class Values[R]:
             >>> rates.get("EUR")
             1.08
         """
-        by_key_and_tags = {self._key_and_tags(key): value for key, value in values.items()}
-        self._function_cache.set_many(by_key_and_tags, ttl=self._policy.parse_call_ttl(ttl))
+        by_entry_key = {self._entry_key(key): value for key, value in values.items()}
+        self._entries.set_many(by_entry_key, ttl=self._policy.parse_call_ttl(ttl))
 
     def add(
         self,
@@ -245,7 +249,7 @@ class Values[R]:
             >>> rates.get("EUR")
             1.08
         """
-        return self._function_cache.add(*self._key_and_tags(key), value, ttl=self._policy.parse_call_ttl(ttl))
+        return self._entries.add(self._entry_key(key), value, ttl=self._policy.parse_call_ttl(ttl))
 
     def touch(
         self,
@@ -275,7 +279,7 @@ class Values[R]:
             >>> sessions.touch("abc", ttl=3600), sessions.touch("gone")
             (True, False)
         """
-        return self._function_cache.touch(*self._key_and_tags(key), ttl=self._policy.parse_call_ttl(ttl))
+        return self._entries.touch(self._entry_key(key), ttl=self._policy.parse_call_ttl(ttl))
 
     def delete(self, key: str, /) -> bool:
         """Delete the value of key from the backend.
@@ -299,7 +303,7 @@ class Values[R]:
             >>> users.delete("1")
             False
         """
-        return self._function_cache.delete(self._key_and_tags(key).key)
+        return self._entries.delete(self._entry_key(key).key)
 
     def delete_many(self, keys: Iterable[str], /) -> int:
         """Delete the values of keys from the backend, in one call where it has one, as Redis does.
@@ -321,7 +325,7 @@ class Values[R]:
             >>> rates.delete_many(["EUR", "GBP", "JPY"])
             2
         """
-        return self._function_cache.delete_many([self._key_and_tags(key).key for key in keys])
+        return self._entries.delete_many([self._entry_key(key).key for key in keys])
 
     def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make every one of these values a miss at once, whatever its key; no scan.
@@ -351,12 +355,12 @@ class Values[R]:
             {'id': 7}
         """
         validate_type("invalidation", invalidation, Invalidation)
-        self._function_cache.invalidate_tags((OwnTag.FUNCTION + self._name,), invalidation=invalidation)
+        self._entries.invalidate(OwnTag.FUNCTION + self._name, invalidation)
 
     @override
     def __repr__(self) -> str:
         """Show the values by their name."""
         return f"{type(self).__name__}({self._name!r})"
 
-    def _key_and_tags(self, key: str) -> KeyAndTags:
-        return self._keys.key_and_tags((), {"key": parse_entry_key(key)})
+    def _entry_key(self, key: str) -> EntryKey:
+        return self._keys.entry_key((), {"key": parse_entry_key(key)})

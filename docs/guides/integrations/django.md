@@ -137,7 +137,7 @@ def rename_product(request: HttpRequest, product_id: int) -> HttpResponse:
 
 So `rename` can't invalidate when it returns: a read between the invalidation and the commit
 would load the old name and store it again, for its whole TTL. `transaction.on_commit` of Django
-runs the invalidation once the view commits, and `get_product_name(1)` reloads then. Django runs it:
+runs the invalidation once the view commits, and `get_product_name(1)` refreshes then. Django runs it:
 
 - inside `transaction.atomic()`, after the outermost block commits, so no call loads the old row
   between the invalidation and the commit;

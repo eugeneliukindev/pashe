@@ -30,7 +30,7 @@ tags to drop.
 
 `after_commit(session, callback, *args)` keeps the tags where the write is, and runs
 `callback(*args)` once the transaction of the session commits. After `PUT /users/1?name=Grace`,
-`GET /users/1` reloads and returns `"Grace"`.
+`GET /users/1` refreshes and returns `"Grace"`.
 
 The same goes wherever the caller commits: a repository or a service that writes in the
 transaction of its caller, several writes in one unit of work, a write inside `begin_nested()`.

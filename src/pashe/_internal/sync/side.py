@@ -33,7 +33,7 @@ def shield[T](value: T) -> T:
     return value
 
 
-def check_load_timeout(timeout_seconds: float) -> None:
+def validate_load_timeout(timeout_seconds: float) -> None:
     """A thread cannot be stopped from outside it: a def load runs to its end, so Load.timeout is refused."""
     if timeout_seconds:
         msg = f"Load.timeout is {timeout_seconds:g}: a def load cannot be stopped in its thread; AsyncCache cancels its loads"

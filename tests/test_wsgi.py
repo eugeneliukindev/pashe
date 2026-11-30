@@ -103,7 +103,7 @@ def test_a_stream_closed_before_its_first_chunk_closes_the_application() -> None
     assert closed == [True]
 
 
-def test_a_request_with_no_cache_it_is_allowed_reloads_its_results(clock: Clock) -> None:
+def test_a_request_with_no_cache_it_is_allowed_refreshes_its_results(clock: Clock) -> None:
     headers, source = CacheHeadersHook(), Source()
     cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
 
