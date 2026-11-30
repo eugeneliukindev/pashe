@@ -14,5 +14,10 @@ def failed_login(email: str) -> None:
     limiter.count(logins, f"login:{email}", fail_open=False)  # a failing backend raises BackendError
 
 
+@limiter.limited(logins, key="reset:{email}", fail_open=False)
+def reset_password(email: str) -> None: ...
+
+
 def main() -> None:
     failed_login("ada@example.com")
+    reset_password("ada@example.com")

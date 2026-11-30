@@ -69,6 +69,10 @@ class AsyncPrefixedBackend(AsyncBackend):
         return await self._backend.delete(self._full_key(key))
 
     @override
+    async def delete_many(self, keys: Sequence[str], /) -> int:
+        return await self._backend.delete_many([self._full_key(key) for key in keys])
+
+    @override
     async def incr(
         self,
         key: str,

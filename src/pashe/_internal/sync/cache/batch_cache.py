@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, final
 from pashe._internal.cache.call import Stopwatch, in_no_cache
 from pashe._internal.sync.threads import LoadLimit, load_within
 from pashe.hooks import CacheStatus, Failure, Operation
+from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Hashable, Mapping
@@ -67,8 +68,8 @@ class BatchCache[K: Hashable, R]:
     def delete(self, key: str) -> bool:
         return self._storage.delete(key)
 
-    def invalidate_tags(self, tags: tuple[str, ...]) -> None:
-        self._storage.invalidate_tags(tags)
+    def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation = Invalidation.HARD) -> None:
+        self._storage.invalidate_tags(tags, invalidation=invalidation)
 
     def _load(  # noqa: WPS231 - one call of the function, then what it gave each item
         self,

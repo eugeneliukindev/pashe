@@ -41,10 +41,8 @@ that lives in the cache works only in its own process. See
 | own tags | the two tags pashe gives every entry besides yours, one of its function and one of the cache, so `invalidate_all` needs no scan; they start with `__` |
 | invalidate | make results misses at once, so the next calls load; the entries stay in the backend until their TTL ends: `invalidate_tags`, `invalidate_all` |
 | soft, hard | how `invalidate_tags` makes results old: hard makes them misses, soft makes them stale, so `Stale(while_revalidate=...)` answers them while they reload |
-| delete | remove an entry from the backend now, so it takes no more space: `delete` of a cached function |
-| entries | `cache.entries(...)`: values of one type and policy found by keys of yours, with no function to decorate |
-| slot | a place in the cache made by `@cache.slot`, found by the arguments of a function that never runs |
-| value | what a slot keeps: data your code writes and no function loads; what a function returns is a result |
+| delete | remove an entry from the backend now, so it takes no more space: `delete` of a cached function, `delete` and `delete_many` of values |
+| value | what `cache.values(...)` keeps by a key of yours: data your code writes, or loads with `get_or_load`; what a function returns is a result |
 | not found | an error of your function that means "there's no such data", kept as an entry by `Negative`: the next calls raise `NotFoundError` without asking the source |
 
 ## Around the calls

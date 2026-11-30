@@ -14,5 +14,10 @@ async def failed_login(email: str) -> None:
     await limiter.count(logins, f"login:{email}", fail_open=False)  # a failing backend raises BackendError
 
 
+@limiter.limited(logins, key="reset:{email}", fail_open=False)
+async def reset_password(email: str) -> None: ...
+
+
 async def main() -> None:
     await failed_login("ada@example.com")
+    await reset_password("ada@example.com")

@@ -126,6 +126,13 @@ class AsyncMemcachedBackend(AsyncBackend):
         return (await self._answer(protocol.delete(key))).code == protocol.DONE
 
     @override
+    async def delete_many(self, keys: Sequence[str], /) -> int:
+        if not keys:
+            return 0
+        answers = await self._answers([protocol.delete(key) for key in dict.fromkeys(keys)])
+        return sum(answer.code == protocol.DONE for answer in answers)
+
+    @override
     async def incr(
         self,
         key: str,

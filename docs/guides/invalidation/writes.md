@@ -23,6 +23,14 @@ The tags are invalidated even when the call raised. Why? A write that raised may
 changed the data, like a commit whose answer got lost. If the backend fails to invalidate, the
 error goes to `on_error`, and the results stay until their TTL ends.
 
+Is a slightly old result fine while it reloads? Pass
+[`invalidation=Invalidation.SOFT`](tags.md#a-soft-invalidation).
+
+!!! warning "`invalidates` alone invalidates nothing"
+
+    `cache.invalidates(tags=["user:1"])` with no function under it only makes a decorator. To
+    invalidate right now, call `cache.invalidate_tags("user:1")`.
+
 ## Writes in a transaction
 
 Invalidate after the commit, not before it. Otherwise a read between the invalidation and the

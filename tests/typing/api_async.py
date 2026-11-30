@@ -8,10 +8,9 @@ from pashe import (
     AsyncCache,
     AsyncCachedBatchFunction,
     AsyncCachedFunction,
-    AsyncCachedSlot,
-    AsyncEntries,
     AsyncLocks,
     AsyncRateLimiter,
+    AsyncValues,
 )
 from pashe.backends import AsyncMemoryBackend
 from pashe.locks import AsyncLock
@@ -25,11 +24,6 @@ limiter = AsyncRateLimiter(AsyncMemoryBackend())
 @cache(ttl=60)
 async def get_name(user_id: int) -> str:
     return str(user_id)
-
-
-@cache.slot(ttl=60)
-async def get_rate(currency: str) -> float:
-    return len(currency)
 
 
 @cache.batch(ttl=60)
@@ -53,7 +47,7 @@ async def login(user_id: int) -> bool:
     return user_id > 0
 
 
-names = cache.entries("names", str, ttl=60)
+names = cache.values("names", str, ttl=60)
 
 
 async def load_name() -> str:
@@ -64,9 +58,8 @@ async def load_name() -> str:
 cached: AsyncCachedFunction[[int], str] = get_name
 unbound: AsyncCachedFunction[[Users, int], str] = Users.name
 bound: AsyncCachedFunction[[int], str] = Users().name
-value: AsyncCachedSlot[[str], float] = get_rate
 batch: AsyncCachedBatchFunction[int, str] = get_names
-entries: AsyncEntries[str] = names
+values: AsyncValues[str] = names
 
 
 async def check() -> None:
@@ -80,11 +73,10 @@ async def check() -> None:
 
     assert_type(await Users().name(1), str)
 
-    assert_type(await get_rate.get("EUR"), float | None)
-    await get_rate("EUR")  # type: ignore[operator]  # a value loads nothing by itself
-
     assert_type(await names.get_or_load("user:1", load_name), str)
     assert_type(await names.get("user:1"), str | None)
+    assert_type(await names.get_many(["user:1"]), dict[str, str])
+    assert_type(await names.delete_many(["user:1"]), int)
     await names.set(1, "user:1")  # type: ignore[arg-type]  # the key comes first, then a value of the type
 
     assert_type(await get_names([1, 2]), dict[int, str])

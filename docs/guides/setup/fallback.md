@@ -39,8 +39,7 @@ flowchart LR
 ```
 
 The fallback serves values you read and write by hand too: `get`, `set`, `get_many` and
-`set_many` of a [slot](../caching/slot.md) or of [entries](../caching/entries.md) go to it while
-the backend fails, and the error goes to `on_error`. Without a fallback they raise
+`set_many` of [values](../caching/values.md) go to it while the backend fails, and the error goes to `on_error`. Without a fallback they raise
 `BackendError`. `add` raises either way: a fallback in one process can't promise one write
 across processes.
 

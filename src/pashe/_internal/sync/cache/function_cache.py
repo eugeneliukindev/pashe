@@ -6,11 +6,11 @@ import functools
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.call import Answer, Call, Stopwatch, active_memo, in_no_cache
-from pashe._internal.keys import KeyAndTags
 from pashe._internal.sync.cache.revalidation import Revalidation
 from pashe._internal.sync.threads import LoadLimit, SharedLoads, load_within
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Operation
+from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from pashe._internal.cache.call import CallReporter
     from pashe._internal.cache.entry import EntryFormat, Lookup, Stored
     from pashe._internal.cache.policy import Policy
+    from pashe._internal.keys import KeyAndTags
     from pashe._internal.sync.cache.storage import Storage
     from pashe._internal.sync.locks.locking import LoadLocks
     from pashe._internal.sync.threads import BackgroundTasks
@@ -135,14 +136,17 @@ class FunctionCache[R]:
             return None
         return self._fresh_result(key, tags, self._storage.get(key, tags))
 
-    def get_many(self, keys: Sequence[str], tags: tuple[str, ...]) -> dict[str, R]:
-        """The fresh results of keys, with tags each, in one read; a key with none is left out."""
+    def get_many(self, keys_and_tags: Sequence[KeyAndTags]) -> dict[str, R]:
+        """The fresh results of the keys in one read; a key with none is left out."""
         if in_no_cache():
-            for missed in keys:
-                self._reporter.report(missed, tags, CacheStatus.MISS)
+            for missed in keys_and_tags:
+                self._reporter.report(*missed, CacheStatus.MISS)
             return {}
-        lookups = self._storage.get_many([KeyAndTags(key, tags) for key in keys])
-        found = {lookup.key: self._fresh_result(lookup.key, tags, lookup) for lookup in lookups}
+        lookups = self._storage.get_many(keys_and_tags)
+        found = {
+            key: self._fresh_result(key, tags, lookup)
+            for (key, tags), lookup in zip(keys_and_tags, lookups, strict=True)
+        }
         return {key: result for key, result in found.items() if result is not None}
 
     def set(
@@ -164,21 +168,23 @@ class FunctionCache[R]:
 
     def set_many(
         self,
-        result_by_key: Mapping[str, R],
-        tags: tuple[str, ...],
+        by_key_and_tags: Mapping[KeyAndTags, R],
+        /,
         *,
         ttl: float | None = None,
     ) -> None:
         """As set for each key, in one write of the backend."""
         self._changes += 1
-        stored_by_key = {
-            key: self._entry_format.encode(result, key=key, ttl=ttl) for key, result in result_by_key.items()
+        encoded = {
+            key_and_tags: self._entry_format.encode(result, key=key_and_tags.key, ttl=ttl)
+            for key_and_tags, result in by_key_and_tags.items()
         }
-        kept = {key: stored for key, stored in stored_by_key.items() if stored is not None}
-        for unstored in stored_by_key.keys() - kept.keys():
-            self._storage.delete(unstored)  # noqa: WPS476 - rare: a result the policy does not store
+        kept = {key_and_tags: stored for key_and_tags, stored in encoded.items() if stored is not None}
+        unstored = [key for key, _ in encoded.keys() - kept.keys()]
+        if unstored:
+            self._storage.delete_many(unstored)
         if kept:
-            self._storage.set_many(kept, tags)
+            self._storage.set_many(kept)
 
     def add(
         self,
@@ -213,8 +219,12 @@ class FunctionCache[R]:
         self._changes += 1
         return self._storage.delete(key)
 
-    def invalidate_tags(self, tags: tuple[str, ...]) -> None:
-        self._storage.invalidate_tags(tags)
+    def delete_many(self, keys: Sequence[str]) -> int:
+        self._changes += 1
+        return self._storage.delete_many(keys)
+
+    def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation = Invalidation.HARD) -> None:
+        self._storage.invalidate_tags(tags, invalidation=invalidation)
 
     def _fresh_result(
         self,

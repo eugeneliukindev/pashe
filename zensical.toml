@@ -38,8 +38,7 @@ nav = [
         { "TTL" = "guides/caching/ttl.md" },
         { "Types" = "guides/caching/types.md" },
         { "Batches" = "guides/caching/batches.md" },
-        { "Slots: values no function loads" = "guides/caching/slot.md" },
-        { "Entries by keys of yours" = "guides/caching/entries.md" },
+        { "Values by keys of yours" = "guides/caching/values.md" },
         { "One read per request" = "guides/caching/memo.md" },
     ] },
     # One page for each group of @cache(...), in the order the decorator takes them.
@@ -229,7 +228,7 @@ show_symbol_type_heading = true
 show_symbol_type_toc = true
 signature_crossrefs = true
 summary = true  # a class opens with a table of its methods
-parameter_headings = true  # a guide links a parameter, [`ttl`][pashe.Cache.slot(ttl)], instead of retelling it
+parameter_headings = true  # a guide links a parameter, [`ttl`][pashe.Cache.values(ttl)], instead of retelling it
 backlinks = "tree"  # each object lists the guides that link it
 scoped_crossrefs = true
 

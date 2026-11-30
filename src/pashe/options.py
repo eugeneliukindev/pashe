@@ -205,7 +205,7 @@ class Stale:
 @final
 @enum.unique
 class Invalidation(enum.Enum):
-    """How invalidate_tags makes the results of a tag old."""
+    """How an invalidation makes results old."""
 
     HARD = "hard"
     """A miss at once: the next call loads, and waits for it."""

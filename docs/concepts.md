@@ -3,6 +3,48 @@
 This page shows how pashe works, in a few minutes of reading. The [Glossary](glossary.md) gives
 each thing one word.
 
+## What pashe offers
+
+A cache keeps data in two ways, and one way drops it:
+
+```mermaid
+flowchart TD
+    cache(["cache = Cache(backend)"]) --> functions & values
+    subgraph functions["1. Functions: compute it for me"]
+        cached["@cache(...)<br>the result of a call"]
+        batch["@cache.batch(...)<br>the results of many items at once"]
+    end
+    subgraph values["2. Values: keep it for me"]
+        keyed["cache.values(...)<br>what you write by a key of yours"]
+    end
+    functions & values --> invalidation
+    subgraph invalidation["3. Invalidation: drop it, in both at once"]
+        tags["cache.invalidate_tags(...)<br>by a tag, now"]
+        writes["@cache.invalidates(...)<br>by a tag, after a write"]
+        all["cache.invalidate_all()<br>everything"]
+    end
+    classDef fromCache fill:#f7b500,color:#000000,stroke:#c98f00
+    classDef fromSource fill:#2b5b84,color:#ffffff,stroke:#1f4466
+    class keyed,tags,writes,all fromCache
+    class cached,batch fromSource
+    style functions fill:#2b5b8424,stroke:#2b5b84
+    style values fill:#f7b5002e,stroke:#c98f00
+    style invalidation fill:#f7b5002e,stroke:#c98f00
+```
+
+A decorator is for a function, an object is for keys. Here's what to take:
+
+| You have | Take | On a miss |
+| --- | --- | --- |
+| a function that can compute the data again | [`@cache(...)`](guides/caching/decorator.md) | the function runs |
+| a function that loads many items at once | [`@cache.batch(...)`](guides/caching/batches.md) | it runs for the missing items |
+| data your code writes, such as a session or a one-time code | [`cache.values(...)`](guides/caching/values.md) | `None` |
+| a key and a load, but no function to decorate | [`cache.values(...).get_or_load`](guides/caching/values.md#loading-on-a-miss) | the load runs |
+| data that changed | [`cache.invalidate_tags(...)`](guides/invalidation/tags.md), or [`@cache.invalidates(...)`](guides/invalidation/writes.md) on the function that changes it | |
+
+Functions and values share their tags: one `invalidate_tags("user:1")` drops both what
+`@cache(...)` stored with that tag and what `cache.values(...)` did.
+
 ## How a cached call is answered
 
 Each time you call a cached function, pashe reads its entry and decides how to answer:

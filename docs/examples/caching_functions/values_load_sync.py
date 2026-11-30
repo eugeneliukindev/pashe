@@ -12,7 +12,7 @@ class User(TypedDict):
     name: str
 
 
-users = cache.entries("users", User, ttl=60)  # once, as a decorator: its calls share their loads
+users = cache.values("users", User, ttl=60, tags=["users", "user:{key}"])  # once: its calls share their loads
 
 
 def load_user(user_id: int) -> User:
@@ -20,8 +20,7 @@ def load_user(user_id: int) -> User:
 
 
 def show_user(user_id: int) -> User:
-    key = f"user:{user_id}"
-    return users.get_or_load(key, functools.partial(load_user, user_id), tags=[key])
+    return users.get_or_load(str(user_id), functools.partial(load_user, user_id))
 
 
 def main() -> None:

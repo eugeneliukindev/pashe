@@ -12,7 +12,7 @@ from pashe._internal.counters import parse_counter, validate_int64
 from pashe.errors import InvalidOptionsError, ValueTooLargeError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
 
 class AsyncMemoryBackend(AsyncScanningBackend):
@@ -180,22 +180,8 @@ class AsyncMemoryBackend(AsyncScanningBackend):
             self._remove(key)
             return True
 
-    async def delete_many(self, keys: Iterable[str], /) -> int:
-        """Remove all keys.
-
-        Args:
-            keys: the keys to remove.
-
-        Returns:
-            How many existed, a key named twice counting once.
-
-        Examples:
-            >>> from pashe.backends import AsyncMemoryBackend
-            >>> backend = AsyncMemoryBackend()
-            >>> await backend.set_many({"a": b"1", "b": b"2"})
-            >>> await backend.delete_many(["a", "b", "b", "c"])
-            2
-        """
+    @override
+    async def delete_many(self, keys: Sequence[str], /) -> int:
         with self._lock:
             live = {key for key in keys if self._live(key) is not None}
             for key in live:

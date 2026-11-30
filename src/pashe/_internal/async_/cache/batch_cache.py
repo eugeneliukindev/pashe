@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, final
 from pashe._internal.async_.tasks import AsyncLoadLimit, aload_within
 from pashe._internal.cache.call import Stopwatch, in_no_cache
 from pashe.hooks import CacheStatus, Failure, Operation
+from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Hashable, Mapping
@@ -65,8 +66,8 @@ class AsyncBatchCache[K: Hashable, R]:
     async def delete(self, key: str) -> bool:
         return await self._storage.delete(key)
 
-    async def invalidate_tags(self, tags: tuple[str, ...]) -> None:
-        await self._storage.invalidate_tags(tags)
+    async def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation = Invalidation.HARD) -> None:
+        await self._storage.invalidate_tags(tags, invalidation=invalidation)
 
     async def _load(  # noqa: WPS231 - one call of the function, then what it gave each item
         self,

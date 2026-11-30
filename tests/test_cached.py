@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
     from pathlib import Path
 
-    from pashe import AsyncCachedFunction, AsyncCachedSlot, CachedFunction, CachedSlot
+    from pashe import AsyncCachedFunction, CachedFunction
     from pashe.codecs import Codec
     from pashe.hooks import Failure, Outcome
     from tests.harness.helpers import Clock, EitherCache, NewCache, Side
@@ -383,6 +383,66 @@ async def test_a_hard_invalidation_after_a_soft_one_is_a_miss(new_process_cache:
     assert user["version"] == 2
 
 
+@pytest.mark.parametrize("whole", ["cache", "function"])
+async def test_a_soft_invalidation_of_everything_answers_stale_while_one_reload_runs(
+    new_process_cache: NewCache, whole: str
+) -> None:
+    cache = new_process_cache()
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, stale=Stale(while_revalidate=30))
+    await call(get_user, 1)
+    source.version = 2
+
+    invalidated = cache if whole == "cache" else get_user
+    await call(invalidated.invalidate_all, invalidation=Invalidation.SOFT)
+    stale = await call(get_user, 1)
+    await close(cache)
+
+    assert stale["version"] == 1
+    assert source.calls == 2
+
+
+async def test_a_write_that_invalidates_softly_answers_stale_while_one_reload_runs(
+    new_process_cache: NewCache, side: Side
+) -> None:
+    cache = new_process_cache()
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
+    await call(get_user, 1)
+
+    def write() -> None:
+        source.version = 2
+
+    await call(cache.invalidates(tags=["users"], invalidation=Invalidation.SOFT)(side.function(write)))
+    stale = await call(get_user, 1)
+    await close(cache)
+
+    assert stale["version"] == 1
+    assert source.calls == 2
+
+
+async def test_a_batch_invalidated_softly_answers_an_error_with_the_old_result(side: Side) -> None:
+    cache = side.new_cache(side.memory())
+    failing = False
+
+    def get_users(user_ids: list[int]) -> dict[int, str]:
+        if failing:
+            raise ConnectionError
+        return dict.fromkeys(user_ids, "Ada")
+
+    cached = cache.batch(ttl=60, stale=Stale(if_error=30))(side.function(get_users))
+    await call(cached, [1])
+    failing = True
+
+    await call(cached.invalidate_all, invalidation=Invalidation.SOFT)
+    softly = await call(cached, [1])
+    await call(cached.invalidate_all)
+
+    assert softly == {1: "Ada"}
+    with pytest.raises(ConnectionError):
+        await call(cached, [1])
+
+
 async def test_a_tag_template_names_a_tag_per_call(new_process_cache: NewCache) -> None:
     cache = new_process_cache()
     source = Source()
@@ -493,67 +553,7 @@ def test_invalidates_refuses_a_template_of_no_parameter() -> None:
         cache.invalidates(tags=["team:{team_id}"])(lambda user_id: user_id)
 
 
-# Values
-
-
-def _login_code(
-    cache: EitherCache,
-    side: Side,
-    **options: object,
-) -> CachedSlot[[str, int], str] | AsyncCachedSlot[[str, int], str]:
-    """Return a value of the side: the one-time code of an email, tagged with its user."""
-    declare = cache.slot(ttl=600, key="otp:{email}", tags=["user:{user_id}"], **options)
-
-    def login_code(email: str, user_id: int) -> str:
-        raise NotImplementedError
-
-    return declare(side.function(login_code))
-
-
-async def test_a_value_is_what_was_set_and_none_before(side: Side, new_process_cache: NewCache) -> None:
-    code = _login_code(new_process_cache(), side)
-    before = await call(code.get, "ada@example.com", 1)
-
-    await call(code.set, "482913", "ada@example.com", 1)
-
-    assert before is None
-    assert await call(code.get, "ada@example.com", 1) == "482913"
-
-
-async def test_a_value_lives_for_its_ttl(
-    side: Side,
-    new_process_cache: NewCache,
-    clock: Clock,
-) -> None:
-    code = _login_code(new_process_cache(clock=clock), side)
-    await call(code.set, "482913", "ada@example.com", 1)
-
-    clock.now += 601
-
-    assert await call(code.get, "ada@example.com", 1) is None
-
-
-async def test_a_value_is_dropped_by_invalidate_and_by_its_tags(side: Side, new_process_cache: NewCache) -> None:
-    cache = new_process_cache()
-    code = _login_code(cache, side)
-    await call(code.set, "1", "ada@example.com", 1)
-    await call(code.set, "2", "bob@example.com", 2)
-
-    removed = await call(code.delete, "ada@example.com", 1)
-    await call(cache.invalidate_tags, "user:2")
-
-    assert removed
-    assert await call(code.get, "ada@example.com", 1) is None
-    assert await call(code.get, "bob@example.com", 2) is None
-
-
-async def test_a_value_of_a_failing_backend_raises(side: Side) -> None:
-    backend = side.failing_memory()
-    code = _login_code(side.new_cache(backend), side)
-    backend.down = True
-
-    with pytest.raises(BackendError):
-        await call(code.get, "ada@example.com", 1)
+# By hand
 
 
 async def test_get_of_a_cached_function_reads_without_loading(new_process_cache: NewCache) -> None:

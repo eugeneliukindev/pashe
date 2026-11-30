@@ -26,6 +26,9 @@ whole cache. So dropping everything costs what one tag costs, with no scan:
 | [`get_users.invalidate_all()`][pashe.CachedBatchFunction.invalidate_all] | every item of a batch function |
 | [`cache.invalidate_all()`][pashe.Cache.invalidate_all] | every result and value of the cache; locks and rate limits stay |
 
+They all take [`invalidation=Invalidation.SOFT`](tags.md#a-soft-invalidation), to make the results
+stale instead.
+
 As with tags, the entries stay in the backend until their TTL ends. pashe's own tags start with
 `__`, so `tags=` refuses a tag of yours that starts with it.
 

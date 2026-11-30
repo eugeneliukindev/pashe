@@ -137,21 +137,26 @@ class Storage:
             self._hooks.on_error(Failure(Operation.SET, key, error))
             self._store_in_fallback(key, stored)
 
-    def set_many(self, stored_by_key: Mapping[str, Stored], tags: tuple[str, ...]) -> None:
-        """One write of the backend for every key, each with the same tags."""
-        for written in stored_by_key:
+    def set_many(self, entries: Mapping[KeyAndTags, Stored]) -> None:
+        """One write of the backend for every key."""
+        for written, _ in entries:
             self.forget(written)
-        ttl = max(stored.storage_seconds for stored in stored_by_key.values())
+        ttl = max(stored.storage_seconds for stored in entries.values())
+        every_tag = list(dict.fromkeys(tag for _, tags in entries for tag in tags))
         try:
-            tag_generations = self._generations(tags)
+            generations = dict(zip(every_tag, self._generations(every_tag), strict=True))
             self._backend.set_many(
-                {key: _packed(stored, tag_generations) for key, stored in stored_by_key.items()}, ttl=ttl
+                {
+                    key: _packed(stored, tuple(generations[tag] for tag in tags))
+                    for (key, tags), stored in entries.items()
+                },
+                ttl=ttl,
             )
         except BackendError as error:
             if self._fallback is None:
                 raise
             self._hooks.on_error(Failure(Operation.SET_MANY, "", error))
-            for key, stored in stored_by_key.items():
+            for (key, _), stored in entries.items():
                 self._store_in_fallback(key, stored)  # noqa: WPS476 - memory, nothing to win at once
 
     def add(
@@ -185,6 +190,11 @@ class Storage:
     def delete(self, key: str) -> bool:
         self.forget(key)
         return self._backend.delete(key)
+
+    def delete_many(self, keys: Sequence[str]) -> int:
+        for deleted in keys:
+            self.forget(deleted)
+        return self._backend.delete_many(keys)
 
     def forget(self, key: str) -> None:
         """Drop the answer of key a memo block keeps, as it changed."""

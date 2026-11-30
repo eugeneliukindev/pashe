@@ -126,6 +126,13 @@ class MemcachedBackend(Backend):
         return (self._answer(protocol.delete(key))).code == protocol.DONE
 
     @override
+    def delete_many(self, keys: Sequence[str], /) -> int:
+        if not keys:
+            return 0
+        answers = self._answers([protocol.delete(key) for key in dict.fromkeys(keys)])
+        return sum(answer.code == protocol.DONE for answer in answers)
+
+    @override
     def incr(
         self,
         key: str,

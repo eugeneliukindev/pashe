@@ -229,6 +229,16 @@ async def test_expire_and_ttl(backend: AsyncBackend) -> None:
     assert not await backend.expire("missing", 60)
 
 
+async def test_delete_many(backend: AsyncBackend) -> None:
+    await backend.set_many({"a": b"1", "b": b"2", "kept": b"3"})
+
+    removed = await backend.delete_many(["a", "b", "b", "missing"])
+
+    assert removed == 2
+    assert await backend.get_many(["a", "b", "kept"]) == [None, None, b"3"]
+    assert await backend.delete_many([]) == 0
+
+
 async def test_delete_if_equals(backend: AsyncBackend) -> None:
     assert await backend.set_if_absent("lock", b"me", ttl=60)
     assert not await backend.delete_if_equals("lock", b"other")

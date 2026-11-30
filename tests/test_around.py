@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import threading
 import time
+from typing import TYPE_CHECKING
 
 import pytest
 
 from pashe import AsyncLocks, AsyncRateLimiter, Locks, RateLimiter
-from pashe.backends import AsyncMemoryBackend, MemoryBackend
-from pashe.errors import RateLimitedError
+from pashe.backends import AsyncBackend, AsyncMemoryBackend, MemoryBackend
+from pashe.errors import BackendError, InvalidOptionsError, RateLimitedError
 from pashe.ratelimit import FixedWindow
+from tests.harness.helpers import call
+
+if TYPE_CHECKING:
+    from tests.harness.helpers import Side
 
 
 def test_locked_runs_calls_of_one_key_one_at_a_time() -> None:
@@ -75,6 +81,45 @@ async def test_async_rate_limited() -> None:
     assert await call_api() == "ok"
     with pytest.raises(RateLimitedError):
         await call_api()
+
+
+def test_every_call_of_a_rate_limited_function_costs_what_the_decorator_says() -> None:
+    limiter = RateLimiter(MemoryBackend())
+
+    @limiter.limited(FixedWindow(calls=5, per=60), cost=2)
+    def search() -> str:
+        return "ok"
+
+    passed = [search(), search()]
+
+    assert passed == ["ok", "ok"]
+    with pytest.raises(RateLimitedError):
+        search()
+
+
+def test_a_cost_over_the_limit_is_refused_as_the_function_is_decorated() -> None:
+    limiter = RateLimiter(MemoryBackend())
+
+    with pytest.raises(InvalidOptionsError, match="cost"):
+        limiter.limited(FixedWindow(calls=5, per=60), cost=6)
+
+
+@pytest.mark.parametrize("fail_open", [True, False])
+async def test_a_rate_limited_function_fails_open_or_closed(side: Side, *, fail_open: bool) -> None:
+    backend = side.failing_memory()
+    limiter = AsyncRateLimiter(backend) if isinstance(backend, AsyncBackend) else RateLimiter(backend)
+    calls: list[str] = []
+
+    def login() -> None:
+        calls.append("login")
+
+    limited = limiter.limited(FixedWindow(calls=5, per=60), fail_open=fail_open)(side.function(login))
+    backend.down = True
+
+    with contextlib.nullcontext() if fail_open else pytest.raises(BackendError):
+        await call(limited)
+
+    assert calls == (["login"] if fail_open else [])
 
 
 def test_decorated_methods_keep_working() -> None:

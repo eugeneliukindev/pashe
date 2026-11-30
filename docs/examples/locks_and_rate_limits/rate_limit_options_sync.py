@@ -22,6 +22,8 @@ logins = FixedWindow(
 @limiter.limited(
     exports,  # the limit
     key="user:{user_id}",  # a template; None: one per function
+    cost=1,  # how many calls each one counts as
+    fail_open=True,  # let calls through a failing backend
 )
 def export(user_id: int) -> None: ...
 

@@ -8,10 +8,9 @@ from pashe import (
     Cache,
     CachedBatchFunction,
     CachedFunction,
-    CachedSlot,
-    Entries,
     Locks,
     RateLimiter,
+    Values,
 )
 from pashe.backends import MemoryBackend
 from pashe.locks import Lock
@@ -25,11 +24,6 @@ limiter = RateLimiter(MemoryBackend())
 @cache(ttl=60)
 def get_name(user_id: int) -> str:
     return str(user_id)
-
-
-@cache.slot(ttl=60)
-def get_rate(currency: str) -> float:
-    return len(currency)
 
 
 @cache.batch(ttl=60)
@@ -53,7 +47,7 @@ def login(user_id: int) -> bool:
     return user_id > 0
 
 
-names = cache.entries("names", str, ttl=60)
+names = cache.values("names", str, ttl=60)
 
 
 def load_name() -> str:
@@ -64,9 +58,8 @@ def load_name() -> str:
 cached: CachedFunction[[int], str] = get_name
 unbound: CachedFunction[[Users, int], str] = Users.name
 bound: CachedFunction[[int], str] = Users().name
-value: CachedSlot[[str], float] = get_rate
 batch: CachedBatchFunction[int, str] = get_names
-entries: Entries[str] = names
+values: Values[str] = names
 
 
 def check() -> None:
@@ -80,11 +73,10 @@ def check() -> None:
 
     assert_type(Users().name(1), str)
 
-    assert_type(get_rate.get("EUR"), float | None)
-    get_rate("EUR")  # type: ignore[operator]  # a value loads nothing by itself
-
     assert_type(names.get_or_load("user:1", load_name), str)
     assert_type(names.get("user:1"), str | None)
+    assert_type(names.get_many(["user:1"]), dict[str, str])
+    assert_type(names.delete_many(["user:1"]), int)
     names.set(1, "user:1")  # type: ignore[arg-type]  # the key comes first, then a value of the type
 
     assert_type(get_names([1, 2]), dict[int, str])

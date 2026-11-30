@@ -97,6 +97,11 @@ The calls get the old result a little longer: fine for a catalog, wrong for a pe
 function with no `while_revalidate` takes a soft invalidation as a hard one, and a hard one after
 a soft one wins.
 
+[`@cache.invalidates`][pashe.Cache.invalidates(invalidation)] and `invalidate_all` of the cache, of
+a function and of a batch take `invalidation=` too. A batch reloads nothing in the background, so
+there the old results only answer for an error of the function, within
+[`Stale.if_error`](../options/stale.md#stale-if-error).
+
 ## Recap
 
 - `tags=` names groups of results; `cache.invalidate_tags(...)` makes a group misses, for two

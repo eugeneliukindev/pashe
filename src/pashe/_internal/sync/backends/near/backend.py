@@ -188,6 +188,13 @@ class NearCacheBackend(Backend):
         return self._write_and_drop(key, functools.partial(self._shared.delete, key))
 
     @override
+    def delete_many(self, keys: Sequence[str], /) -> int:
+        try:
+            return self._shared.delete_many(keys)
+        finally:
+            self._drop(*keys)
+
+    @override
     def incr(
         self,
         key: str,

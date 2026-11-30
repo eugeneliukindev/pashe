@@ -51,10 +51,10 @@ CACHES = {
 That's it: `django.core.cache.cache`, sessions with
 `SESSION_ENGINE = "django.contrib.sessions.backends.cache"`, `@cache_page` and `{% cache %}` keep
 their values as entries of `django_cache`. `TIMEOUT`, `KEY_PREFIX`, `VERSION` and `KEY_FUNCTION`
-work as Django says. Underneath it's [entries](../caching/entries.md), and every method of Django
+work as Django says. Underneath it's [values](../caching/values.md), and every method of Django
 maps to one of theirs:
 
-| Django | [`Entries`][pashe.Entries] |
+| Django | [`Values`][pashe.Values] |
 | --- | --- |
 | `get(key)`, `get_many(keys)` | `get`, `get_many` |
 | `set(key, value, timeout=30)`, `set_many` | `set`, `set_many` with `ttl=30` |

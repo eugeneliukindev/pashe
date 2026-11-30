@@ -3,25 +3,21 @@ from pashe.backends import AsyncMemoryBackend
 
 cache = AsyncCache(AsyncMemoryBackend())
 
-
-@cache.slot(ttl=600, key="otp:{email}")
-async def login_code(email: str) -> str:
-    raise NotImplementedError  # never runs: the signature finds the value, the annotation types it
+login_codes = cache.values("login_codes", str, ttl=600)
 
 
 async def send_code(email: str) -> None:
-    await login_code.set("482913", email)  # one process sends the mail
+    await login_codes.set(email, "482913")  # one process sends the mail
 
 
 async def check_code(
     email: str,
     entered: str,
 ) -> bool:
-    code = await login_code.get(email)  # another process checks: None once it expired
+    code = await login_codes.get(email)  # another process checks: None once it expired
     if code != entered:
         return False
-    await login_code.delete(email)  # a one-time code
-    return True
+    return await login_codes.delete(email)  # of two checks at once, one deletes it
 
 
 async def main() -> None:

@@ -11,7 +11,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 | Sync and async | both, one API | sync | async | async | sync |
 | Shared by processes | Redis, Redis Cluster, Memcached, SQLite | no, the process's memory | Redis, Memcached | Redis, Redis Cluster, a disk cache | Redis, Redis Cluster, Valkey, Memcached, DBM files |
 | Keys from templates | `"user:{user.id}"`, with digests | a key function | a key function | `"user:{user.id}"` | a key function |
-| Values by keys of yours | `cache.entries(...)`, with the options of a cached function | `cache[key]` | `get`, `set`, `delete` | `get`, `set`, `delete` | `get_or_create` of a region |
+| Values by keys of yours | `cache.values(...)`, with the options of a cached function | `cache[key]` | `get`, `set`, `delete` | `get`, `set`, `delete` | `get_or_create` of a region |
 | Dropping everything | `invalidate_all`, with no scan; `delete_all`, by a scan | `clear()` | `clear()` of a namespace | `clear()`, `delete_match` | `invalidate()` of a region |
 | Invalidating a group | tags: two calls per tag, no set of keys kept; hard or soft | no | no | tags: a set of keys kept per tag | a whole region at once |
 | Stale results | while revalidating, on an error, when slow; reload before the TTL, in a window or by XFetch | no | no | an early refresh, on an error | while one caller reloads |

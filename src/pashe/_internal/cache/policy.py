@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, NamedTuple, Self, final
 
 from pashe._internal.cache.call import Answer
-from pashe._internal.checks import duration_seconds, parse_ttl, validate_type
+from pashe._internal.checks import duration_seconds, parse_seconds, parse_ttl, validate_type
 from pashe.errors import InvalidOptionsError, NotFoundError, OverloadedError
 from pashe.hooks import CacheStatus
 from pashe.options import Load, Negative, Stale, Stampede, Store, XFetch
@@ -63,19 +63,8 @@ class Policy:
             negative=negative,
             clock=clock,
         )
-        if ttl == 0 and policy.stale_seconds == 0:
-            msg = "ttl is 0 and no Stale window is set, so no result would ever be stored: set either"
-            raise InvalidOptionsError(msg)
-
-        # as jitter may spread it
-        shortest = 0 if callable(ttl) else ttl * (1 - stampede.jitter)
-        window = stampede.revalidate_early
-        if not isinstance(window, XFetch) and 0 < shortest <= window:
-            msg = (
-                f"Stampede.revalidate_early is {window:g} and ttl is {ttl:g}: "
-                "it reloads in the last seconds of the TTL, so it must be shorter, jitter counted"
-            )
-            raise InvalidOptionsError(msg)
+        if not callable(ttl):
+            policy._check_ttl(ttl)
         return policy
 
     @classmethod
@@ -122,6 +111,14 @@ class Policy:
     def stale_seconds(self) -> float:
         """How long past fresh a result may still answer: the longest window of Stale."""
         return max(self.stale.while_revalidate, self.stale.if_error, self.stale.if_slow)
+
+    def parse_call_ttl(self, ttl: Duration | None) -> float | None:
+        """The seconds given with a call in place of the ttl of the policy, and checked as it was; None for none."""
+        if ttl is None:
+            return None
+        seconds = parse_seconds("ttl", ttl, _TTL_MEANING)
+        self._check_ttl(seconds)
+        return seconds
 
     def jittered(self, seconds: float) -> float:
         jitter = self.stampede.jitter
@@ -218,6 +215,21 @@ class Policy:
         if within_if_error and answers and not isinstance(error, NotFoundError):
             return Answer.of(stored, CacheStatus.STALE_IF_ERROR, load_seconds)
         return None
+
+    def _check_ttl(self, ttl: float) -> None:
+        if ttl == 0 and self.stale_seconds == 0:
+            msg = "ttl is 0 and no Stale window is set, so no result would ever be stored: set either"
+            raise InvalidOptionsError(msg)
+
+        # as jitter may spread it
+        shortest = ttl * (1 - self.stampede.jitter)
+        window = self.stampede.revalidate_early
+        if not isinstance(window, XFetch) and 0 < shortest <= window:
+            msg = (
+                f"Stampede.revalidate_early is {window:g} and ttl is {ttl:g}: "
+                "it reloads in the last seconds of the TTL, so it must be shorter, jitter counted"
+            )
+            raise InvalidOptionsError(msg)
 
 
 @final

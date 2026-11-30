@@ -186,6 +186,13 @@ class AsyncNearCacheBackend(AsyncBackend):
         return await self._write_and_drop(key, functools.partial(self._shared.delete, key))
 
     @override
+    async def delete_many(self, keys: Sequence[str], /) -> int:
+        try:
+            return await self._shared.delete_many(keys)
+        finally:
+            await self._drop(*keys)
+
+    @override
     async def incr(
         self,
         key: str,

@@ -3,7 +3,8 @@
 Subclass [`Backend`][pashe.backends.Backend], or [`AsyncBackend`][pashe.backends.AsyncBackend], and
 implement its abstract methods: `get_many`, `set_many`, `set_if_absent`, `delete`, `incr`, `expire`,
 `ttl`, `delete_if_equals`, `expire_if_equals`, `ping` and `close`, or `aclose` on `AsyncBackend`.
-`get` and `set` go through the batch methods unless you write faster ones. The cache passes
+`get` and `set` go through the batch methods, and `delete_many` through `delete`, unless you write
+faster ones. The cache passes
 arguments by position, and `ttl` by name to `set`, `set_many`, `set_if_absent` and `incr`, so you
 can name the other parameters as you like.
 

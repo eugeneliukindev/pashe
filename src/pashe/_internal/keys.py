@@ -76,6 +76,23 @@ class KeyFormat:
             key_template = self.parse_template(f"{key_name(function)}:{{!r}}")
         return CallKeys(key_template, tag_templates, arguments=None, own_tags=(function_tag(function), OwnTag.ALL))
 
+    def value_keys(self, name: str, tags: Tags) -> CallKeys:
+        """The key and the tags of one of the values named name; the key you give is the one field of both, {key}."""
+        # a colon would make "a:b" and its key "c" the key of "a" and its "b:c"
+        if not name or ":" in name or name.startswith(OWN):
+            msg = f"name {name!r} starts the key of each value: not empty, with no ':', and not starting with {OWN!r}"
+            raise InvalidOptionsError(msg)
+        tag_templates = self.parse_tags(tags)
+        for checked in tag_templates:
+            unknown = sorted(checked.names - {"key"})
+            if unknown:
+                msg = f"{checked} names {{{unknown[0]}}}: a tag of values is made from {{key}} alone"
+                raise InvalidOptionsError(msg)
+        own_tags = (OwnTag.FUNCTION + name, OwnTag.ALL)
+        # a brace of the name is no field
+        escaped = name.replace("{", "{{").replace("}", "}}")
+        return CallKeys(self.parse_template(f"{escaped}:{{key}}"), tag_templates, arguments=None, own_tags=own_tags)
+
     def tag_keys(self, function: Callable[..., object], tag_templates: tuple[Template, ...]) -> CallKeys:
         """The tags of a call of function, for invalidates; its key, which nothing reads, is the name of function."""
         return self._call_keys(function, self.parse_template(qualified_name(function)), tag_templates, own_tags=())

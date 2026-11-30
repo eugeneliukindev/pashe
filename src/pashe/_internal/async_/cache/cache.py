@@ -4,16 +4,16 @@ import contextlib
 import functools
 import time
 import warnings
-from typing import TYPE_CHECKING, Self, final, override
+from typing import TYPE_CHECKING, Any, Self, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend, AsyncScanningBackend
 from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
 from pashe._internal.async_.cache.batch_cache import AsyncBatchCache
-from pashe._internal.async_.cache.cached import AsyncCachedFunction, AsyncCachedSlot
+from pashe._internal.async_.cache.cached import AsyncCachedFunction
 from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunction
-from pashe._internal.async_.cache.entries import AsyncEntries
 from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
 from pashe._internal.async_.cache.storage import AsyncStorage
+from pashe._internal.async_.cache.values import AsyncValues
 from pashe._internal.async_.locks.locking import AsyncLoadLocks
 from pashe._internal.async_.tasks import AsyncBackgroundTasks, acheck_load_timeout, validate_async
 from pashe._internal.cache.call import CallReporter
@@ -24,10 +24,8 @@ from pashe._internal.checks import FUNCTION, validate_item_types, validate_type
 from pashe._internal.hooks import Hooks
 from pashe._internal.keys import (
     OWN,
-    CallKeys,
     KeyFormat,
     OwnTag,
-    Template,
     qualified_name,
 )
 from pashe.codecs import Codec, JsonCodec
@@ -41,7 +39,7 @@ if TYPE_CHECKING:
     from types import TracebackType
 
     from pashe._internal.async_.cache.batch_cache import AsyncBatchFunction
-    from pashe._internal.async_.cache.cached import AsyncCachedFunctionDecorator, AsyncCachedSlotDecorator
+    from pashe._internal.async_.cache.cached import AsyncCachedFunctionDecorator
     from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunctionDecorator
     from pashe._internal.async_.tasks import AsyncDecorator
     from pashe.hooks import Hook
@@ -238,66 +236,11 @@ class AsyncCache:
         tag_templates = self._key_format.parse_tags(tags)
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> AsyncCachedFunction[P, R]:
+            validate_async(function, "cache", self)
             return AsyncCachedFunction(
                 function,
-                *self._keys_and_cache(function, policy, key_template=key_template, tag_templates=tag_templates),
-            )
-
-        return decorator
-
-    def slot(
-        self,
-        *,
-        ttl: TTL,
-        key: str | None = None,
-        tags: Tags = (),
-    ) -> AsyncCachedSlotDecorator:
-        """Keep values of yours that no function loads, as ``@cache.slot(ttl=600)``.
-
-        For what one place writes and another reads later, such as a session, a one-time code or
-        the result of a job: a miss is None, not a load. The function never runs: its parameters
-        fill the templates, and its return annotation says what a value decodes as.
-
-        Args:
-            ttl: how long a value lives, as in ``@cache(...)``.
-            key: a template over the arguments by name, as in ``@cache(...)``.
-            tags: templates like key, as in ``@cache(...)``.
-
-        Returns:
-            A decorator for a function of the side of the cache; it returns the AsyncCachedSlot of the function.
-
-        Raises:
-            InvalidOptionsError: the options cannot work together.
-
-        Examples:
-            >>> from pashe import AsyncCache
-            >>> from pashe.backends import AsyncMemoryBackend
-            >>> cache = AsyncCache(AsyncMemoryBackend())
-            >>> @cache.slot(ttl=3600, key="session:{sid}", tags=["user:{user_id}"])
-            ... async def session(sid: str, user_id: int) -> dict[str, str]:
-            ...     raise NotImplementedError  # the function of a slot never runs
-            >>> await session.set({"theme": "dark"}, "abc", 1)
-            >>> await session.get("abc", 1)
-            {'theme': 'dark'}
-        """
-        # a value is stored as a cached result is, with no load
-        policy = Policy.of(
-            ttl=ttl,
-            stale=Stale(),
-            stampede=Stampede(),
-            load=Load(),
-            store=Store(),
-            negative=Negative(),
-            clock=self._clock,
-        )
-
-        key_template = self._key_format.parse_key(key)
-        tag_templates = self._key_format.parse_tags(tags)
-
-        def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> AsyncCachedSlot[P, R]:
-            return AsyncCachedSlot(
-                function,
-                *self._keys_and_cache(function, policy, key_template=key_template, tag_templates=tag_templates),
+                self._key_format.call_keys(function, key_template, tag_templates),
+                self._function_cache(qualified_name(function), policy, return_type(function)),
             )
 
         return decorator
@@ -380,30 +323,35 @@ class AsyncCache:
 
         return decorator
 
-    def entries[R](
+    def values[R](  # noqa: PLR0913, WPS211 - the groups of @cache(...), and the name and the type a function would give
         self,
         name: str,
         value_type: type[R],
         /,
         *,
         ttl: TTL,
+        tags: Tags = (),
         stale: Stale = Stale(),
         stampede: Stampede = Stampede(),
         load: Load = Load(),
         store: Store = Store(),
         negative: Negative = Negative(),
-    ) -> AsyncEntries[R]:
-        """Keep values found by keys of yours, as ``users = cache.entries("users", User, ttl=60)``.
+    ) -> AsyncValues[R]:
+        """Keep values found by keys of yours, as ``users = cache.values("users", User, ttl=60)``.
 
-        For code with no function to decorate: ``users.get_or_load(key, load)`` does what a call
-        of a cached function does, with the same options. Make it once, as a decorator: calls of
-        one AsyncEntries share their loads, and calls of two do not.
+        For data one place writes and another reads later, such as a session or a one-time code,
+        and for code with no function to decorate: ``users.get_or_load(key, load)`` does what a
+        call of a cached function does, with the same options. Make it once, as a decorator: calls
+        of one AsyncValues share their loads, and calls of two do not.
 
         Args:
-            name: what the hooks name the entries by, as the name of a cached function; their
-                invalidate_all makes a miss of every one of that name.
+            name: what the key of each value starts with in the backend, as ``name:key``, and
+                what the hooks name the values by. Give each AsyncValues of a cache a name of its
+                own; a cached function whose key= starts with the same text shares their keys.
             value_type: what a value decodes as, such as ``User`` or ``dict[str, int]``.
             ttl: how long a value is fresh, as in ``@cache(...)``.
+            tags: templates over ``{key}`` alone, such as ``["users", "user:{key}"]``; invalidate_tags
+                of any of them makes the value a miss.
             stale: as in ``@cache(...)``.
             stampede: as in ``@cache(...)``.
             load: as in ``@cache(...)``.
@@ -411,22 +359,26 @@ class AsyncCache:
             negative: as in ``@cache(...)``.
 
         Returns:
-            The entries.
+            The values.
 
         Raises:
-            InvalidOptionsError: the options cannot work together, or the codec cannot give
-                value_type back.
+            InvalidOptionsError: the options cannot work together, name is empty,
+                has a colon or starts with ``"__"``, a tag names a field other than ``{key}``, or the codec cannot give value_type back.
 
         Examples:
             >>> from pashe import AsyncCache
             >>> from pashe.backends import AsyncMemoryBackend
             >>> cache = AsyncCache(AsyncMemoryBackend())
-            >>> flags = cache.entries("flags", dict[str, bool], ttl=30)
+            >>> flags = cache.values("flags", dict[str, bool], ttl=30, tags=["flag:{key}"])
             >>> await flags.set("checkout", {"new_flow": True})
             >>> await flags.get("checkout")
             {'new_flow': True}
+            >>> await cache.invalidate_tags("flag:checkout")
+            >>> await flags.get("checkout") is None
+            True
         """
         validate_type("name", name, str)
+        keys = self._key_format.value_keys(name, tags)
         policy = Policy.of(
             ttl=ttl,
             stale=stale,
@@ -437,18 +389,7 @@ class AsyncCache:
             clock=self._clock,
         )
         acheck_load_timeout(policy.load.timeout)
-        entry_format, reporter = self._format_and_reporter(name, policy, value_type)
-        function_cache = AsyncFunctionCache[R](
-            policy,
-            storage=self._storage,
-            entry_format=entry_format,
-            load_locks=self._load_locks,
-            background=self._background,
-            reporter=reporter,
-            hooks=self._hooks,
-            key_prefix=self._backend.prefix,
-        )
-        return AsyncEntries(name, function_cache)
+        return AsyncValues(name, keys, self._function_cache(name, policy, value_type), policy=policy)
 
     def fill(
         self,
@@ -513,13 +454,18 @@ class AsyncCache:
         validate_type("invalidation", invalidation, Invalidation)
         await self._storage.invalidate_tags(tags, invalidation=invalidation)
 
-    async def invalidate_all(self) -> None:
+    async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make every result and value of the cache a miss at once: one generation in the backend, no scan.
 
         The entries stay in the backend until their TTL ends; locks and rate limits are not entries
         and stay as they are.
 
+        Args:
+            invalidation: how the results become old: Invalidation.HARD, misses at once, by
+                default; SOFT, stale, as of invalidate_tags.
+
         Raises:
+            TypeError: invalidation is not an Invalidation.
             BackendError: the backend failed.
 
         Examples:
@@ -531,7 +477,8 @@ class AsyncCache:
             ...     return {"id": user_id}
             >>> await cache.invalidate_all()
         """
-        await self._storage.invalidate_tags((OwnTag.ALL,))
+        validate_type("invalidation", invalidation, Invalidation)
+        await self._storage.invalidate_tags((OwnTag.ALL,), invalidation=invalidation)
 
     async def delete_all(self, *, starting_with: str = "") -> int:
         """Delete every entry of the cache from the backend now, to free its space; a scan of every key.
@@ -574,7 +521,12 @@ class AsyncCache:
             raise InvalidOptionsError(msg)
         return await backend.delete_starting_with(prefix + starting_with, sparing=prefix + OWN)
 
-    def invalidates(self, *, tags: Tags) -> AsyncDecorator:
+    def invalidates(
+        self,
+        *,
+        tags: Tags,
+        invalidation: Invalidation = Invalidation.HARD,
+    ) -> AsyncDecorator:
         """Invalidate tags after every call of a function that writes, as invalidate_tags would.
 
         The tags are filled from the arguments of each call, as those of ``@cache(...)``, and
@@ -584,13 +536,15 @@ class AsyncCache:
 
         Args:
             tags: templates like those of ``tags=``, such as ``["user:{user_id}"]``; a list or a tuple.
+            invalidation: how the results become old: Invalidation.HARD, misses at once, by
+                default; SOFT, stale, as of invalidate_tags.
 
         Returns:
             A decorator for a function of the side of the cache; it raises InvalidOptionsError
             for a template that names no parameter of the function.
 
         Raises:
-            TypeError: tags is not a list or a tuple of str.
+            TypeError: tags is not a list or a tuple of str, or invalidation is not an Invalidation.
 
         Examples:
             >>> from pashe import AsyncCache
@@ -606,6 +560,7 @@ class AsyncCache:
             'Ada'
         """
         tag_templates = self._key_format.parse_tags(tags)
+        validate_type("invalidation", invalidation, Invalidation)
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> Callable[P, Awaitable[R]]:
             validate_async(function, "decorate", self)
@@ -618,7 +573,7 @@ class AsyncCache:
                     return await function(*args, **kwargs)
                 finally:
                     # a write that raised may have changed data all the same
-                    await self._invalidate_after_write(filled)
+                    await self._invalidate_after_write(filled, invalidation)
 
             return wrapper
 
@@ -692,19 +647,15 @@ class AsyncCache:
         """Close the cache."""
         await self.aclose()
 
-    def _keys_and_cache[R](
+    def _function_cache(
         self,
-        function: Callable[..., Awaitable[R]],
+        name: str,
         policy: Policy,
-        *,
-        key_template: Template | None,
-        tag_templates: tuple[Template, ...],
-    ) -> tuple[CallKeys, AsyncFunctionCache[R]]:
-        """What a cached function or a value of function finds and keeps its results with."""
-        validate_async(function, "cache", self)
-        keys = self._key_format.call_keys(function, key_template, tag_templates)
-        entry_format, reporter = self._format_and_reporter(qualified_name(function), policy, return_type(function))
-        function_cache = AsyncFunctionCache[R](
+        value_type: object,
+    ) -> AsyncFunctionCache[Any]:
+        """What the results named name are found and kept with."""
+        entry_format, reporter = self._format_and_reporter(name, policy, value_type)
+        return AsyncFunctionCache(
             policy,
             storage=self._storage,
             entry_format=entry_format,
@@ -714,7 +665,6 @@ class AsyncCache:
             hooks=self._hooks,
             key_prefix=self._backend.prefix,
         )
-        return keys, function_cache
 
     def _format_and_reporter(
         self,
@@ -730,10 +680,10 @@ class AsyncCache:
         reporter = CallReporter(name, policy.stale, hooks=self._hooks, clock=self._clock)
         return entry_format, reporter
 
-    async def _invalidate_after_write(self, tags: tuple[str, ...]) -> None:
+    async def _invalidate_after_write(self, tags: tuple[str, ...], invalidation: Invalidation) -> None:
         """A failing backend goes to on_error: the write returns or raises as it would without it."""
         try:
-            await self._storage.invalidate_tags(tags)
+            await self._storage.invalidate_tags(tags, invalidation=invalidation)
         except BackendError as error:
             for tag in tags:
                 self._hooks.on_error(Failure(Operation.INVALIDATE, tag, error))

@@ -153,13 +153,24 @@ class RateLimiter:
         self._hooks.on_rate_limit(RateLimitDecision(key, allowed=True))
         return state
 
-    def limited(self, limit: Limit, /, *, key: str | None = None) -> Decorator:
+    def limited(
+        self,
+        limit: Limit,
+        /,
+        *,
+        key: str | None = None,
+        cost: int = 1,
+        fail_open: bool = True,
+    ) -> Decorator:
         """Count every call of a function with count before it runs.
 
         Args:
             limit: the limit, such as ``SlidingWindow.per_minute(10)``.
             key: a str.format template over the arguments, such as ``"export:{user_id}"``; by
                 default one limit for the function.
+            cost: how many calls each one counts as, such as 5 for a heavy function.
+            fail_open: let a call through when the backend fails; off, the call raises BackendError
+                instead, for a function that guards against abuse.
 
         Returns:
             A decorator for a function of the side of the limiter; the function raises
@@ -167,6 +178,7 @@ class RateLimiter:
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
+            InvalidOptionsError: cost is not from 1 to the calls of the limit.
 
         Examples:
             >>> from pashe import RateLimiter
@@ -180,6 +192,8 @@ class RateLimiter:
             1
         """
         validate_type("limit", limit, LIMIT)
+        cost = parse_cost(limit, cost)
+        validate_type("fail_open", fail_open, bool)
 
         key_template = self._key_format.parse_key(key)
 
@@ -189,7 +203,7 @@ class RateLimiter:
 
             @functools.wraps(function)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-                self.count(limit, keys.key(args, kwargs))
+                self.count(limit, keys.key(args, kwargs), cost=cost, fail_open=fail_open)
                 return function(*args, **kwargs)
 
             return wrapper

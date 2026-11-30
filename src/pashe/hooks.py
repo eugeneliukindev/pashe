@@ -326,7 +326,7 @@ class Outcome:
 
     Attributes:
         name: the module and the qualified name of the cached function, such as
-            ``app.users.get_user``, or the name of cache.entries: a label for metrics, the same
+            ``app.users.get_user``, or the name of cache.values: a label for metrics, the same
             for every call of it.
         key: the key of the call with the prefix of the cache, as the backend keeps it.
         status: how the call was answered.

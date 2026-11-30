@@ -14,8 +14,8 @@ class Backend(ABC):
 
     A ``ttl`` is in seconds and positive; ``None`` means no expiry. A miss is ``None``, not an
     error. Integers that ``incr`` keeps are signed 64-bit, as in Redis. A subclass implements
-    every abstract method; ``get``, ``set`` and ``delete`` work through the batch methods unless
-    it has faster ones. The sync and the async contract are the same, the methods of the async
+    every abstract method; ``get`` and ``set`` work through the batch methods, and
+    ``delete_many`` through ``delete``, unless it has faster ones. The sync and the async contract are the same, the methods of the async
     one awaited. A failure the caller cannot fix by changing the call raises BackendError.
 
     Examples:
@@ -157,6 +157,25 @@ class Backend(ABC):
             (True, False)
         """
         raise NotImplementedError
+
+    def delete_many(self, keys: Sequence[str], /) -> int:
+        """Remove all keys.
+
+        Args:
+            keys: the keys of the entries.
+
+        Returns:
+            How many existed, a key named twice counting once.
+
+        Examples:
+            >>> from pashe.backends import MemoryBackend
+            >>> backend = MemoryBackend()
+            >>> backend.set_many({"a": b"1", "b": b"2"})
+            >>> backend.delete_many(["a", "b", "b", "c"])
+            2
+        """
+        # a backend with one call for all of them overrides it
+        return sum([self.delete(key) for key in dict.fromkeys(keys)])  # noqa: WPS476
 
     @abstractmethod
     def incr(

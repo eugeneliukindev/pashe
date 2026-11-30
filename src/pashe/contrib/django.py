@@ -28,7 +28,7 @@ except ModuleNotFoundError as error:
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
-    from pashe import Entries
+    from pashe import Values
 
 __all__ = ["PasheCache"]
 
@@ -86,7 +86,7 @@ class PasheCache(BaseCache):
             raise InvalidOptionsError(msg)
 
         # each value goes as [value], so a cached None is told apart from a miss; every call gives its ttl
-        self._entries: Entries[list[object]] = cache.entries(
+        self._values: Values[list[object]] = cache.values(
             options.get("NAME", _DEFAULT_NAME), list, ttl=_FOREVER_SECONDS
         )
 
@@ -102,12 +102,12 @@ class PasheCache(BaseCache):
         seconds = self._seconds(timeout)
         # Django's timeout of 0: would it have been added?
         if seconds is None:
-            return self._entries.get(key) is None
-        return self._entries.add(key, [value], ttl=seconds)
+            return self._values.get(key) is None
+        return self._values.add(key, [value], ttl=seconds)
 
     @override
     def get(self, key: str, default: object = None, version: int | None = None) -> Any:
-        found = self._entries.get(self.make_and_validate_key(key, version=version))
+        found = self._values.get(self.make_and_validate_key(key, version=version))
         return default if found is None else found[0]
 
     @override
@@ -121,9 +121,9 @@ class PasheCache(BaseCache):
         key = self.make_and_validate_key(key, version=version)
         seconds = self._seconds(timeout)
         if seconds is None:
-            self._entries.delete(key)
+            self._values.delete(key)
             return
-        self._entries.set(key, [value], ttl=seconds)
+        self._values.set(key, [value], ttl=seconds)
 
     @override
     def touch(
@@ -135,17 +135,17 @@ class PasheCache(BaseCache):
         key = self.make_and_validate_key(key, version=version)
         seconds = self._seconds(timeout)
         if seconds is None:
-            return self._entries.delete(key)
-        return self._entries.touch(key, ttl=seconds)
+            return self._values.delete(key)
+        return self._values.touch(key, ttl=seconds)
 
     @override
     def delete(self, key: str, version: int | None = None) -> bool:
-        return self._entries.delete(self.make_and_validate_key(key, version=version))
+        return self._values.delete(self.make_and_validate_key(key, version=version))
 
     @override
     def get_many(self, keys: Iterable[str], version: int | None = None) -> dict[str, Any]:
         by_made_key = {self.make_and_validate_key(key, version=version): key for key in keys}
-        found = self._entries.get_many(list(by_made_key))
+        found = self._values.get_many(list(by_made_key))
         return {by_made_key[made_key]: values[0] for made_key, values in found.items()}
 
     @override
@@ -159,14 +159,14 @@ class PasheCache(BaseCache):
         seconds = self._seconds(timeout)
         if seconds is None:
             for expired in values:
-                self._entries.delete(expired)
+                self._values.delete(expired)
         else:
-            self._entries.set_many(values, ttl=seconds)
+            self._values.set_many(values, ttl=seconds)
         return []
 
     @override
     def clear(self) -> None:
-        self._entries.invalidate_all()
+        self._values.invalidate_all()
 
     def _seconds(self, timeout: object) -> float | None:
         """Seconds a value is fresh, as Django gives a timeout; None when it expires at once."""

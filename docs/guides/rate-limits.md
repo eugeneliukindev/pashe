@@ -106,6 +106,8 @@ window.
 
 Some calls cost your source more than others, such as an exact search. Give such a call a
 [`cost`][pashe.RateLimiter.count(cost)], and it counts as that many calls.
+When every call of a function is heavy, give the [`cost`][pashe.RateLimiter.limited(cost)] to
+`@limiter.limited`.
 
 === "Sync"
 
@@ -130,24 +132,20 @@ the count: when pashe can't take back the count of a refused call, or can't star
 
 But when a limit guards against abuse, such as for logins or password resets, you want it to fail
 closed. Turn [`fail_open`][pashe.RateLimiter.count(fail_open)] off, and a failing backend raises
-[`BackendError`][pashe.errors.BackendError].
+[`BackendError`][pashe.errors.BackendError]. `@limiter.limited` takes
+[`fail_open`][pashe.RateLimiter.limited(fail_open)] too.
 
 === "Sync"
 
-    ```python hl_lines="14"
+    ```python hl_lines="14 17"
     --8<-- "locks_and_rate_limits/fail_open_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="14"
+    ```python hl_lines="14 17"
     --8<-- "locks_and_rate_limits/fail_open_async.py"
     ```
-
-!!! warning "`limited` always fails open"
-
-    Only `count` has `fail_open`. A function decorated with `limited` lets its calls through
-    when the backend fails. Call `count` wherever the limit must fail closed.
 
 ## Rate limits of HTTP requests
 
