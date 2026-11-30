@@ -32,8 +32,6 @@ class Policy:
     store: Store
     negative: Negative
 
-    clock: Callable[[], float]
-
     @classmethod
     def of(
         cls,
@@ -44,7 +42,6 @@ class Policy:
         load: Load,
         store: Store,
         negative: Negative,
-        clock: Callable[[], float],
     ) -> Self:
         """The options a user gave a cached function, with the names of its arguments."""
         ttl = parse_ttl("ttl", ttl, _TTL_MEANING)
@@ -61,7 +58,6 @@ class Policy:
             load=load,
             store=store,
             negative=negative,
-            clock=clock,
         )
         if not callable(ttl):
             policy._check_ttl(ttl)
@@ -76,7 +72,6 @@ class Policy:
         stampede: Stampede,
         load: Load,
         store: Store,
-        clock: Callable[[], float],
     ) -> Self:
         """The options of a batch function.
 
@@ -89,7 +84,6 @@ class Policy:
             load=load,
             store=store,
             negative=Negative(),
-            clock=clock,
         )
         refused = [
             name
@@ -161,6 +155,7 @@ class Policy:
     def answer_for(
         self,
         stored: Stored | None,
+        now: float,
         *,
         fresh_status: CacheStatus = CacheStatus.HIT,
     ) -> Answer | None:
@@ -168,16 +163,15 @@ class Policy:
         if stored is None:
             return None
         entry = stored.entry
-        now = self.clock()
         if entry.negative:
-            return Answer(None, CacheStatus.NOT_FOUND) if now < entry.stale_at else None
+            return Answer(None, CacheStatus.NOT_FOUND, now) if now < entry.stale_at else None
         if now < entry.stale_at:
-            return Answer.of(stored, fresh_status)
+            return Answer.of(stored, fresh_status, answered_at=now)
         if now < entry.stale_at + self.stale.while_revalidate:
-            return Answer.of(stored, CacheStatus.STALE_WHILE_REVALIDATE)
+            return Answer.of(stored, CacheStatus.STALE_WHILE_REVALIDATE, answered_at=now)
         return None
 
-    def should_revalidate(self, answer: Answer) -> bool:
+    def should_revalidate(self, answer: Answer, now: float) -> bool:
         """Whether the answer is reloaded in the background.
 
         Stale while revalidate, or fresh and due by Stampede.revalidate_early: in its last
@@ -188,32 +182,33 @@ class Policy:
         ahead = self.stampede.revalidate_early
         if isinstance(ahead, XFetch):
             ahead = -answer.stored_load_seconds * ahead.beta * math.log(1 - random.random())  # noqa: S311 - a spread, not a secret
-        due = answer.stale_at is not None and answer.stale_at - self.clock() < ahead
+        due = answer.stale_at is not None and answer.stale_at - now < ahead
         return answer.status is CacheStatus.HIT and due
 
-    def stale_windows(self, stored: Stored) -> StaleWindows:
-        since = self.clock() - stored.entry.stale_at
+    def stale_windows(self, stored: Stored, now: float) -> StaleWindows:
+        since = now - stored.entry.stale_at
         return StaleWindows(within_if_error=since < self.stale.if_error, within_if_slow=since < self.stale.if_slow)
 
     def stale_answer(
         self,
         stored: Stored,
         error: Exception,
+        now: float,
         *,
+        windows: StaleWindows,
         load_seconds: float,
         when_full: WhenFull,
     ) -> Answer | None:
-        """The stale result that answers instead of error, if a window of Stale lets it now.
+        """The stale result that answers instead of error, if a window of Stale lets it.
 
         ``when_full``: what the load that failed did at a full limit: this result answers what it refused.
         """
-        within_if_error, within_if_slow = self.stale_windows(stored)
         if isinstance(error, OverloadedError) and when_full is WhenFull.REFUSE:
-            status = CacheStatus.STALE_IF_SLOW if within_if_slow else CacheStatus.STALE_IF_ERROR
-            return Answer.of(stored, status, load_seconds)
+            status = CacheStatus.STALE_IF_SLOW if windows.within_if_slow else CacheStatus.STALE_IF_ERROR
+            return Answer.of(stored, status, answered_at=now, load_seconds=load_seconds)
         answers = isinstance(error, self.stale.if_error_on) and not self.is_negative(error)
-        if within_if_error and answers and not isinstance(error, NotFoundError):
-            return Answer.of(stored, CacheStatus.STALE_IF_ERROR, load_seconds)
+        if windows.within_if_error and answers and not isinstance(error, NotFoundError):
+            return Answer.of(stored, CacheStatus.STALE_IF_ERROR, answered_at=now, load_seconds=load_seconds)
         return None
 
     def _check_ttl(self, ttl: float) -> None:

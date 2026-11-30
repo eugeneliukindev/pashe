@@ -10,7 +10,7 @@ from pashe._internal.keys import OWN
 from pashe.hooks import CacheStatus, Hook, Outcome
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Generator
     from types import TracebackType
 
     from pashe._internal.cache.entry import Stored
@@ -99,6 +99,7 @@ class Call(NamedTuple):
     # one call of a cached function, as it goes from the read to the store
     key: str
     tags: tuple[str, ...]
+    now: float
     changes_at_start: int
     stopwatch: Stopwatch
 
@@ -111,6 +112,7 @@ class Call(NamedTuple):
 class Answer(NamedTuple):
     result: object
     status: CacheStatus
+    answered_at: float
     load_seconds: float = 0
     stale_at: float | None = None
     stored_load_seconds: float = 0
@@ -120,15 +122,17 @@ class Answer(NamedTuple):
         cls,
         stored: Stored,
         status: CacheStatus,
+        *,
+        answered_at: float,
         load_seconds: float = 0,
     ) -> Self:
-        return cls(stored.result, status, load_seconds, stored.entry.stale_at, stored.entry.load_seconds)
+        return cls(stored.result, status, answered_at, load_seconds, stored.entry.stale_at, stored.entry.load_seconds)
 
 
 @final
 class CallReporter:
     # tells the hooks how every call of one cached function was answered
-    __slots__ = ("_clock", "_hooks", "_name", "_stale")
+    __slots__ = ("_hooks", "_name", "_stale")
 
     def __init__(
         self,
@@ -136,12 +140,10 @@ class CallReporter:
         stale: Stale,
         *,
         hooks: Hook,
-        clock: Callable[[], float],
     ) -> None:
         self._name = name
         self._stale = stale
         self._hooks = hooks
-        self._clock = clock
 
     def report(
         self,
@@ -149,11 +151,12 @@ class CallReporter:
         tags: tuple[str, ...],
         status: CacheStatus,
         *,
+        now: float,
         load_seconds: float = 0,
         stale_at: float | None = None,
     ) -> None:
         """``tags``: as stored, with the own tags of pashe, which an Outcome leaves out."""
-        left = None if stale_at is None else stale_at - self._clock()
+        left = None if stale_at is None else stale_at - now
         outcome = Outcome(
             self._name,
             key,

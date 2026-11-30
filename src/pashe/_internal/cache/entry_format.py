@@ -48,30 +48,32 @@ class EntryFormat:
         *,
         load_seconds: float,
         key: str,
+        now: float,
     ) -> Stored | None:
         """``key`` names a failure for the hooks."""
         if not self._policy.should_store_loaded(result, load_seconds):
             return None
-        return self._encode(result, key=key, load_seconds=load_seconds, ttl=None)
+        return self._encode(result, key=key, load_seconds=load_seconds, ttl=None, now=now)
 
     def encode(
         self,
         result: object,
         *,
         key: str,
+        now: float,
         ttl: float | None = None,
     ) -> Stored | None:
         """A result set by hand: how long a load takes does not count; ``ttl`` in place of the policy's."""
         if not self._policy.should_store(result):
             return None
-        return self._encode(result, key=key, load_seconds=0, ttl=ttl)
+        return self._encode(result, key=key, load_seconds=0, ttl=ttl, now=now)
 
-    def encode_not_found(self) -> Stored | None:
+    def encode_not_found(self, now: float) -> Stored | None:
         fresh_seconds = self._policy.negative_fresh_seconds()
         if fresh_seconds is None:
             return None
         entry = Entry(
-            self._policy.clock() + fresh_seconds,
+            now + fresh_seconds,
             load_seconds=0,
             negative=True,
             compressed=False,
@@ -102,6 +104,7 @@ class EntryFormat:
         key: str,
         load_seconds: float,
         ttl: float | None,
+        now: float,
     ) -> Stored | None:
         try:
             fresh_seconds = self._policy.fresh_seconds(result, ttl=ttl)
@@ -126,7 +129,7 @@ class EntryFormat:
         if max_bytes is not None and len(payload) > max_bytes:
             return None
         entry = Entry(
-            self._policy.clock() + fresh_seconds,
+            now + fresh_seconds,
             load_seconds=load_seconds,
             negative=False,
             compressed=payload is not data,

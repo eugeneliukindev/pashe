@@ -114,6 +114,36 @@ async def test_a_result_answers_until_its_ttl_ends(
     assert source.calls == loads
 
 
+class _TickingClock:
+    """Wall-clock seconds that go on by a second each time they are read."""
+
+    def __init__(self) -> None:
+        self.now = 1_000_000.0
+
+    def __call__(self) -> float:
+        self.now += 1
+        return self.now
+
+
+@pytest.mark.parametrize("elapsed", range(55, 62))
+async def test_the_seconds_left_agree_with_the_status_as_the_ttl_ends(side: Side, elapsed: float) -> None:
+    outcomes: list[Outcome] = []
+    ticking = _TickingClock()
+    cache = side.new_cache(clock=ticking, hooks=[RecordingHook(outcomes=outcomes)])
+    stale = Stale(while_revalidate=600)
+    get_user = cached_function(cache, Source(), ttl=60, key="user:{user_id}", stale=stale)
+    await call(get_user, 1)
+
+    ticking.now += elapsed
+    await call(get_user, 1)
+    await close(cache)
+
+    left = outcomes[1].fresh_seconds_left
+    assert left is not None
+    assert (left > 0) is (outcomes[1].status is CacheStatus.HIT)
+    assert outcomes[0].fresh_seconds_left == pytest.approx(60, abs=10)
+
+
 @pytest.mark.parametrize(("elapsed", "loads"), [(4, 1), (6, 2)])
 async def test_a_ttl_from_the_result(
     new_process_cache: NewCache,

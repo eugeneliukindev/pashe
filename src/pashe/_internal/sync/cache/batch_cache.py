@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 @final
 class BatchCache[K: Hashable, R]:
     # The cache of one batch function: reads every item at once, loads the missing ones in one call.
-    __slots__ = ("_entry_format", "_hooks", "_load_limit", "_policy", "_reporter", "_storage")
+    __slots__ = ("_clock", "_entry_format", "_hooks", "_load_limit", "_policy", "_reporter", "_storage")
 
     def __init__(
         self,
@@ -36,28 +36,30 @@ class BatchCache[K: Hashable, R]:
         entry_format: EntryFormat,
         reporter: CallReporter,
         hooks: Hook,
+        clock: Callable[[], float],
     ) -> None:
         self._policy = policy
         self._storage = storage
         self._entry_format = entry_format
         self._reporter = reporter
         self._hooks = hooks
+        self._clock = clock
 
         self._load_limit = LoadLimit(policy.load)
 
     def get_or_load_many(  # noqa: WPS231 - the read of every item, then one load of the missing ones
         self, keys_and_tags: Mapping[K, KeyAndTags], load: BatchFunction[K, R]
     ) -> dict[K, R]:
-        lookups = self._storage.lookup_many(list(keys_and_tags.values()))
-        no_cache = in_no_cache()
+        now = self._clock()
+        lookups = self._storage.lookup_many(list(keys_and_tags.values()), now)
         batch: list[_Pending[K]] = []
         for item, lookup in zip(keys_and_tags, lookups, strict=True):
             pending = _Pending(item, lookup, keys_and_tags[item].tags)
-            stored = None if no_cache else self._entry_format.decode(lookup)
-            answer = self._policy.answer_for(stored, fresh_status=lookup.fresh_status)
+            stored = None if in_no_cache() else self._entry_format.decode(lookup)
+            answer = self._policy.answer_for(stored, now, fresh_status=lookup.fresh_status)
             if answer is not None and answer.status is not CacheStatus.NOT_FOUND:
                 pending.answer(answer.result)
-                self._reporter.report(lookup.key, pending.tags, answer.status, stale_at=answer.stale_at)
+                self._reporter.report(lookup.key, pending.tags, answer.status, now=now, stale_at=answer.stale_at)
             elif stored is not None and not stored.entry.negative:
                 pending.stored = stored
             batch.append(pending)
@@ -93,19 +95,21 @@ class BatchCache[K: Hashable, R]:
                 raise
             return []
 
+        now = self._clock()
         to_store: list[tuple[Lookup, Stored]] = []
         for pending in missing:
             key = pending.lookup.key
             if pending.item not in loaded:
-                self._reporter.report(key, pending.tags, CacheStatus.MISS, load_seconds=stopwatch.seconds)
+                self._reporter.report(key, pending.tags, CacheStatus.MISS, now=now, load_seconds=stopwatch.seconds)
                 continue
             result = loaded[pending.item]
-            stored = self._entry_format.encode_loaded(result, load_seconds=stopwatch.seconds, key=key)
+            stored = self._entry_format.encode_loaded(result, load_seconds=stopwatch.seconds, key=key, now=now)
             pending.answer(result)
             self._reporter.report(
                 key,
                 pending.tags,
                 CacheStatus.MISS,
+                now=now,
                 load_seconds=stopwatch.seconds,
                 stale_at=None if stored is None else stored.entry.stale_at,
             )
@@ -125,13 +129,19 @@ class BatchCache[K: Hashable, R]:
         Each item it was for needs one in Stale.if_error: the items are one call, so with
         one of them missing the error goes to the caller.
         """
+        now = self._clock()
         answers: list[Answer] = []
         for pending in missing:
             answer = (
                 None
                 if pending.stored is None
                 else self._policy.stale_answer(
-                    pending.stored, error, load_seconds=load_seconds, when_full=WhenFull.WAIT
+                    pending.stored,
+                    error,
+                    now,
+                    windows=self._policy.stale_windows(pending.stored, now),
+                    load_seconds=load_seconds,
+                    when_full=WhenFull.WAIT,
                 )
             )
             if answer is None:
@@ -142,7 +152,12 @@ class BatchCache[K: Hashable, R]:
         for pending, stale in zip(missing, answers, strict=True):
             pending.answer(stale.result)
             self._reporter.report(
-                pending.lookup.key, pending.tags, stale.status, load_seconds=load_seconds, stale_at=stale.stale_at
+                pending.lookup.key,
+                pending.tags,
+                stale.status,
+                now=now,
+                load_seconds=load_seconds,
+                stale_at=stale.stale_at,
             )
         return True
 

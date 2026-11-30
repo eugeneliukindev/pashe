@@ -158,7 +158,7 @@ class Cache:
         self._clock = clock
 
         self._background = BackgroundTasks()
-        self._storage = Storage(self._backend, fallback=self._fallback, hooks=self._hooks, clock=self._clock)
+        self._storage = Storage(self._backend, fallback=self._fallback, hooks=self._hooks)
         self._load_locks = LoadLocks(self._backend, hooks=self._hooks)
 
     def __call__(
@@ -224,7 +224,6 @@ class Cache:
             load=load,
             store=store,
             negative=negative,
-            clock=self._clock,
         )
         check_load_timeout(policy.load.timeout)
         if stampede.lock_for and not self._backend.shared_by_processes:
@@ -301,7 +300,6 @@ class Cache:
             stampede=stampede,
             load=load,
             store=store,
-            clock=self._clock,
         )
         check_load_timeout(policy.load.timeout)
 
@@ -320,6 +318,7 @@ class Cache:
                 entry_format=entry_format,
                 reporter=reporter,
                 hooks=self._hooks,
+                clock=self._clock,
             )
             return CachedBatchFunction(function, keys, batch_cache)
 
@@ -388,7 +387,6 @@ class Cache:
             load=load,
             store=store,
             negative=negative,
-            clock=self._clock,
         )
         check_load_timeout(policy.load.timeout)
         return Values(name, keys, self._function_cache(name, policy, value_type), policy=policy)
@@ -666,6 +664,7 @@ class Cache:
             reporter=reporter,
             hooks=self._hooks,
             key_prefix=self._backend.prefix,
+            clock=self._clock,
         )
 
     def _format_and_reporter(
@@ -679,7 +678,7 @@ class Cache:
         entry_format = EntryFormat(
             policy, value_type, codec=self._codec, compressor=self._compressor, hooks=self._hooks
         )
-        reporter = CallReporter(name, policy.stale, hooks=self._hooks, clock=self._clock)
+        reporter = CallReporter(name, policy.stale, hooks=self._hooks)
         return entry_format, reporter
 
     def _invalidate_after_write(self, tags: tuple[str, ...], invalidation: Invalidation) -> None:
