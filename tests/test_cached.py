@@ -1141,6 +1141,35 @@ async def test_a_load_that_started_before_invalidate_is_neither_shared_nor_store
     assert (await before, after, await get_version(1)) == (1, 2, 2)
 
 
+@pytest.mark.parametrize("stale", [Stale(if_error=60), Stale(if_slow=60, slow_after=30)], ids=["if_error", "if_slow"])
+def test_a_stale_result_answers_at_once_while_every_place_is_taken(clock: Clock, stale: Stale) -> None:
+    cache = Cache(MemoryBackend(clock=clock), clock=clock)
+    started, release = threading.Event(), threading.Event()
+    loads: list[int] = []
+
+    @cache(ttl=10, stale=stale, load=Load(max_at_once=1))
+    def get_report(report_id: int) -> int:
+        loads.append(report_id)
+        if report_id == 2:
+            started.set()
+            release.wait(timeout=5)
+        return report_id
+
+    get_report(1)
+    clock.now += 11
+    holder = threading.Thread(target=get_report, args=(2,))
+    holder.start()
+    started.wait(timeout=5)
+
+    answer = get_report(1)
+    held = holder.is_alive()
+    release.set()
+    holder.join()
+    cache.close()
+
+    assert (answer, held, loads) == (1, True, [1, 2])
+
+
 @pytest.mark.parametrize("side", ["async"], indirect=True)
 async def test_max_at_once_limits_the_loads_at_once(new_process_cache: NewCache) -> None:
     cache = new_process_cache()
