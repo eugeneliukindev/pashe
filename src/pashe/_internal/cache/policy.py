@@ -5,7 +5,7 @@ import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, NamedTuple, Self, final
 
-from pashe._internal.cache.call import Answer
+from pashe._internal.cache.call import Answer, WhenFull
 from pashe._internal.checks import duration_seconds, parse_seconds, parse_ttl, validate_type
 from pashe.errors import InvalidOptionsError, NotFoundError, OverloadedError
 from pashe.hooks import CacheStatus
@@ -201,14 +201,14 @@ class Policy:
         error: Exception,
         *,
         load_seconds: float,
-        has_stale_answer: bool,
+        when_full: WhenFull,
     ) -> Answer | None:
         """The stale result that answers instead of error, if a window of Stale lets it now.
 
-        ``has_stale_answer``: the load skipped a full limit of loads, as this result could answer.
+        ``when_full``: what the load that failed did at a full limit: this result answers what it refused.
         """
         within_if_error, within_if_slow = self.stale_windows(stored)
-        if isinstance(error, OverloadedError) and has_stale_answer:
+        if isinstance(error, OverloadedError) and when_full is WhenFull.REFUSE:
             status = CacheStatus.STALE_IF_SLOW if within_if_slow else CacheStatus.STALE_IF_ERROR
             return Answer.of(stored, status, load_seconds)
         answers = isinstance(error, self.stale.if_error_on) and not self.is_negative(error)

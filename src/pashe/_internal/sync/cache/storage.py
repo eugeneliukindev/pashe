@@ -6,7 +6,7 @@ import random
 from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.cache.call import active_memo
-from pashe._internal.cache.entry import Lookup, pack, unpack
+from pashe._internal.cache.entry import Lookup, Place, pack, unpack
 from pashe._internal.keys import KeyPrefix
 from pashe.errors import BackendError, CodecError, ValueTooLargeError, WrongTypeError
 from pashe.hooks import Failure, Operation
@@ -35,7 +35,7 @@ class Storage:
     # checked against the generations of its tags, or in the fallback, untagged, while the backend
     # fails; a cache without a fallback finds nothing there and keeps nothing. A method named as one of the backend does as that one does and raises; lookup and keep,
     # on the way of a call, tell the hooks of what fails and take the fallback in its place.
-    __slots__ = ("_backend", "_fallback", "_hooks", "_invalidations")
+    __slots__ = ("_backend", "_clock", "_fallback", "_hooks", "_invalidations")
 
     def __init__(
         self,
@@ -43,11 +43,13 @@ class Storage:
         *,
         fallback: Fallback[Backend] | None,
         hooks: Hook,
+        clock: Callable[[], float],
     ) -> None:
         """``fallback``: under the prefix of the cache, as its backend is; the cache closes it."""
         self._backend = backend
         self._fallback = fallback
         self._hooks = hooks
+        self._clock = clock
 
         self._invalidations = 0
 
@@ -62,7 +64,7 @@ class Storage:
             raw, tag_generations = self._read(key, tags)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.GET, key, error))
-            return self._lookup(key, self._fallback_get(key), (), from_fallback=True)
+            return self._lookup(key, self._fallback_get(key), (), place=Place.FALLBACK)
         return self._lookup(key, raw, tag_generations)
 
     def lookup_many(self, keys_and_tags: Sequence[KeyAndTags]) -> list[Lookup]:
@@ -72,13 +74,13 @@ class Storage:
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.GET_MANY, "", error))
             return [
-                self._lookup(key, self._fallback_get(key), (), from_fallback=True)  # noqa: WPS476 - memory, nothing to win at once
+                self._lookup(key, self._fallback_get(key), (), place=Place.FALLBACK)  # noqa: WPS476 - memory, nothing to win at once
                 for key, _ in keys_and_tags
             ]
 
     def store(self, lookup: Lookup, stored: Stored) -> bool:
         """Whether stored is kept, in the backend or in the fallback."""
-        if lookup.from_fallback:
+        if lookup.place is Place.FALLBACK:
             return self._store_in_fallback(lookup.key, stored)
         try:
             self._backend.set(lookup.key, _packed(stored, lookup.tag_generations), ttl=stored.storage_seconds)
@@ -92,8 +94,8 @@ class Storage:
         return True
 
     def store_many(self, loaded: Sequence[tuple[Lookup, Stored]]) -> None:
-        in_fallback = {lookup.key: stored for lookup, stored in loaded if lookup.from_fallback}
-        in_backend = {lookup.key: stored for lookup, stored in loaded if not lookup.from_fallback}
+        in_fallback = {lookup.key: stored for lookup, stored in loaded if lookup.place is Place.FALLBACK}
+        in_backend = {lookup.key: stored for lookup, stored in loaded if lookup.place is Place.BACKEND}
         if in_backend:
             tag_generations = {lookup.key: lookup.tag_generations for lookup, _ in loaded}
             raws = {key: _packed(stored, tag_generations[key]) for key, stored in in_backend.items()}
@@ -227,22 +229,24 @@ class Storage:
         raw: bytes | None,
         tag_generations: Generations,
         *,
-        from_fallback: bool = False,
+        place: Place = Place.BACKEND,
     ) -> Lookup:
         """An entry cut short, of another format, or of a tag invalidated after it was stored, is no entry."""
         if raw is None:
-            return Lookup(key, None, tag_generations, from_fallback)
+            return Lookup(key, None, tag_generations, place)
         try:
             entry = unpack(raw)
         except CodecError as error:
             self._hooks.on_error(Failure(Operation.DECODE, key, error))
-            return Lookup(key, None, tag_generations, from_fallback)
+            return Lookup(key, None, tag_generations, place)
         if entry.tag_generations == tag_generations:
-            return Lookup(key, entry, tag_generations, from_fallback)
+            return Lookup(key, entry, tag_generations, place)
         hard = [generation >> _SOFT_BITS for generation in entry.tag_generations]
         if hard == [generation >> _SOFT_BITS for generation in tag_generations]:
-            return Lookup(key, entry, tag_generations, from_fallback, invalidated_softly=True)
-        return Lookup(key, None, tag_generations, from_fallback)
+            # invalidated softly: stale from now on
+            entry = entry._replace(stale_at=min(entry.stale_at, self._clock()))
+            return Lookup(key, entry, tag_generations, place)
+        return Lookup(key, None, tag_generations, place)
 
     def _fallback_get(self, key: str) -> bytes | None:
         """None with no fallback, or one that fails too."""

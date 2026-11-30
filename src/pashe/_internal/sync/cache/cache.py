@@ -158,7 +158,7 @@ class Cache:
         self._clock = clock
 
         self._background = BackgroundTasks()
-        self._storage = Storage(self._backend, fallback=self._fallback, hooks=self._hooks)
+        self._storage = Storage(self._backend, fallback=self._fallback, hooks=self._hooks, clock=self._clock)
         self._load_locks = LoadLocks(self._backend, hooks=self._hooks)
 
     def __call__(

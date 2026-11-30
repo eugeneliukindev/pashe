@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import enum
 import struct
 from typing import TYPE_CHECKING, Any, Final, NamedTuple, final, override
 
@@ -90,9 +91,6 @@ class EntryFormat:
         entry = lookup.entry
         if entry is None or entry.type_fingerprint != self._type_fingerprint:
             return None
-        # stale from now on: Stale.while_revalidate answers it while it reloads
-        if lookup.invalidated_softly:
-            entry = entry._replace(stale_at=min(entry.stale_at, self._policy.clock()))
         if entry.negative:
             return Stored(entry, None)
         try:
@@ -154,20 +152,25 @@ class Stored(NamedTuple):
 
 
 @final
+class Place(enum.Enum):
+    # where an entry was read, and where the result of a load after it goes; FALLBACK: the backend failed
+    BACKEND = enum.auto()
+    FALLBACK = enum.auto()
+
+
+@final
 class Lookup(NamedTuple):
     # What a call found under its key: an entry the generations of its tags still match, or none.
     # A load after it stores with these generations, so a tag invalidated meanwhile makes it a miss.
     key: str
     entry: Entry | None
     tag_generations: Generations = ()
-    # the backend failed: the entry is of the fallback, and a store goes there
-    from_fallback: bool = False
-    invalidated_softly: bool = False
+    place: Place = Place.BACKEND
 
     @property
     def fresh_status(self) -> CacheStatus:
         """The status of a fresh answer from this entry."""
-        return CacheStatus.FALLBACK if self.from_fallback else CacheStatus.HIT
+        return CacheStatus.FALLBACK if self.place is Place.FALLBACK else CacheStatus.HIT
 
 
 @final

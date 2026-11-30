@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import enum
 import time
 from typing import TYPE_CHECKING, Final, NamedTuple, Self, final
 
@@ -164,6 +165,13 @@ class CallReporter:
             stale_if_error_seconds=self._stale.if_error,
         )
         self._hooks.on_call(outcome)
+
+
+@final
+class WhenFull(enum.Enum):
+    # what a load does when every place of Load.max_at_once is taken; REFUSE: a stale result answers
+    WAIT = enum.auto()
+    REFUSE = enum.auto()
 
 
 @final

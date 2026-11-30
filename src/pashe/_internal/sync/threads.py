@@ -7,11 +7,15 @@ from concurrent import futures
 from typing import TYPE_CHECKING, Any, Final, Literal, Protocol, final
 
 from pashe._internal.backoff import Backoff, Retries
+from pashe._internal.cache.call import WhenFull
 from pashe._internal.checks import is_async
 from pashe.errors import InvalidOptionsError, OverloadedError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Hashable
+
+    from pashe._internal.cache.call import Stopwatch
+    from pashe.options import Load
 
 _THREAD_PREFIX: Final = "pashe"
 
@@ -56,28 +60,37 @@ class SharedLoads:
 
 @final
 class LoadLimit:
+    # How many loads of one function run at once.
     __slots__ = ("_held", "_semaphore")
 
-    def __init__(self, limit: int) -> None:
-        self._semaphore = threading.BoundedSemaphore(limit) if limit > 0 else None
-        # whether the thread loads in a slot already: a function that calls itself waits for no second one
-        self._held = contextvars.ContextVar(f"pashe_slot_{id(self)}", default=False)
+    def __init__(self, load: Load) -> None:
+        """Its timeout is none: check_load_timeout refused any other on this side."""
+        self._semaphore = threading.BoundedSemaphore(load.max_at_once) if load.max_at_once > 0 else None
+        # whether the thread loads in a place already: a function that calls itself waits for no second one
+        self._held = contextvars.ContextVar(f"pashe_place_{id(self)}", default=False)
 
-    @contextlib.contextmanager
-    def slot(self, *, wait: bool) -> Generator[None]:
-        """A slot of the limit to load in.
+    def run[T](
+        self,
+        load: Callable[[], T],
+        stopwatch: Stopwatch,
+        *,
+        key: str,  # noqa: ARG002 - the call of the async side: no load times out here
+        when_full: WhenFull,
+    ) -> T:
+        """The result of load, which stopwatch times, in a place of the limit.
 
-        With no limit, or inside a load of the same slots, it does nothing; with every slot
-        taken, it waits, or raises OverloadedError if not wait.
+        OverloadedError when every place is taken and when_full refuses to wait.
         """
         if self._semaphore is None or self._held.get():
-            yield
-            return
-        if not self._semaphore.acquire(blocking=wait):
+            with stopwatch:
+                return load()
+
+        if not self._semaphore.acquire(blocking=when_full is WhenFull.WAIT):
             raise OverloadedError
         token = self._held.set(True)
         try:
-            yield
+            with stopwatch:
+                return load()
         finally:
             self._held.reset(token)
             self._semaphore.release()
@@ -211,11 +224,6 @@ def check_load_timeout(timeout_seconds: float) -> None:
     if timeout_seconds:
         msg = f"Load.timeout is {timeout_seconds:g}: a def load cannot be stopped in its thread; AsyncCache cancels its loads"
         raise InvalidOptionsError(msg)
-
-
-def load_within[T](timeout_seconds: float, load: Callable[[], T], key: str) -> T:  # noqa: ARG001 - the call of the async side
-    """Load called: check_load_timeout refused any Load.timeout of this side, and key names no error."""
-    return load()
 
 
 @final

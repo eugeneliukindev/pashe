@@ -4,8 +4,8 @@ import functools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.async_.tasks import AsyncLoadLimit, aload_within
-from pashe._internal.cache.call import Stopwatch, in_no_cache
+from pashe._internal.async_.tasks import AsyncLoadLimit
+from pashe._internal.cache.call import Stopwatch, WhenFull, in_no_cache
 from pashe.hooks import CacheStatus, Failure, Operation
 from pashe.options import Invalidation
 
@@ -40,7 +40,7 @@ class AsyncBatchCache[K: Hashable, R]:
         self._reporter = reporter
         self._hooks = hooks
 
-        self._load_limit = AsyncLoadLimit(policy.load.max_at_once)
+        self._load_limit = AsyncLoadLimit(policy.load)
 
     async def get_or_load_many(  # noqa: WPS231 - the read of every item, then one load of the missing ones
         self, keys_and_tags: Mapping[K, KeyAndTags], load: AsyncBatchFunction[K, R]
@@ -82,9 +82,9 @@ class AsyncBatchCache[K: Hashable, R]:
             return []
 
         stopwatch = Stopwatch()
-        in_slot = functools.partial(self._load_in_place, [pending.item for pending in missing], load, stopwatch)
+        load_missing = functools.partial(load, [pending.item for pending in missing])
         try:
-            loaded = await aload_within(self._policy.load.timeout, in_slot, "")
+            loaded = await self._load_limit.run(load_missing, stopwatch, key="", when_full=WhenFull.WAIT)
         except Exception as error:
             if not self._answer_stale(missing, error, load_seconds=stopwatch.seconds):
                 raise
@@ -110,16 +110,6 @@ class AsyncBatchCache[K: Hashable, R]:
                 to_store.append((pending.lookup, stored))
         return to_store
 
-    async def _load_in_place(
-        self,
-        items: list[K],
-        load: AsyncBatchFunction[K, R],
-        stopwatch: Stopwatch,
-    ) -> Mapping[K, R]:
-        async with self._load_limit.slot(wait=True):
-            with stopwatch:
-                return await load(items)
-
     def _answer_stale(
         self,
         missing: list[_Pending[K]],
@@ -137,7 +127,9 @@ class AsyncBatchCache[K: Hashable, R]:
             answer = (
                 None
                 if pending.stored is None
-                else self._policy.stale_answer(pending.stored, error, load_seconds=load_seconds, has_stale_answer=False)
+                else self._policy.stale_answer(
+                    pending.stored, error, load_seconds=load_seconds, when_full=WhenFull.WAIT
+                )
             )
             if answer is None:
                 return False

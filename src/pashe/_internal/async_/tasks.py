@@ -6,11 +6,15 @@ import contextvars
 from typing import TYPE_CHECKING, Any, Final, Literal, Protocol, final
 
 from pashe._internal.backoff import Backoff, Retries
+from pashe._internal.cache.call import WhenFull
 from pashe._internal.checks import is_async
 from pashe.errors import LoadTimeoutError, OverloadedError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Hashable
+
+    from pashe._internal.cache.call import Stopwatch
+    from pashe.options import Load
 
 ashield: Final = asyncio.shield
 
@@ -62,33 +66,49 @@ class AsyncSharedLoads:
 
 @final
 class AsyncLoadLimit:
-    __slots__ = ("_held", "_semaphore")
+    # How many loads of one function run at once, and how long each may take.
+    __slots__ = ("_held", "_semaphore", "_timeout_seconds")
 
-    def __init__(self, limit: int) -> None:
-        self._semaphore = asyncio.Semaphore(limit) if limit > 0 else None
-        # whether the task loads in a slot already: a function that calls itself waits for no second one
-        self._held = contextvars.ContextVar(f"pashe_slot_{id(self)}", default=False)
+    def __init__(self, load: Load) -> None:
+        self._semaphore = asyncio.Semaphore(load.max_at_once) if load.max_at_once > 0 else None
+        self._timeout_seconds = load.timeout
+        # whether the task loads in a place already: a function that calls itself waits for no second one
+        self._held = contextvars.ContextVar(f"pashe_place_{id(self)}", default=False)
 
-    def slot(self, *, wait: bool) -> contextlib.AbstractAsyncContextManager[object]:
-        """A slot of the limit to load in.
+    async def run[T](
+        self,
+        load: Callable[[], Awaitable[T]],
+        stopwatch: Stopwatch,
+        *,
+        key: str,
+        when_full: WhenFull,
+    ) -> T:
+        """The result of load, which stopwatch times, in a place of the limit.
 
-        With no limit, or inside a load of the same slots, a context that does nothing; with
-        every slot taken, one that waits, or OverloadedError if not wait.
+        OverloadedError when every place is taken and when_full refuses to wait; past the timeout,
+        which counts the wait too, load is cancelled, as LoadTimeoutError of key.
         """
-        if self._semaphore is None or self._held.get():
-            return contextlib.nullcontext()
-        if self._semaphore.locked() and not wait:
-            raise OverloadedError
-        return self._taken(self._semaphore)
+        deadline = asyncio.timeout(self._timeout_seconds or None)
+        try:
+            async with deadline:
+                if self._semaphore is None or self._held.get():
+                    with stopwatch:
+                        return await load()
 
-    @contextlib.asynccontextmanager
-    async def _taken(self, semaphore: asyncio.Semaphore) -> AsyncGenerator[None]:
-        async with semaphore:
-            token = self._held.set(True)
-            try:
-                yield
-            finally:
-                self._held.reset(token)
+                if when_full is WhenFull.REFUSE and self._semaphore.locked():
+                    raise OverloadedError
+                async with self._semaphore:
+                    token = self._held.set(True)
+                    try:  # noqa: WPS505 - the deadline holds the wait for a place and the load in it
+                        with stopwatch:
+                            return await load()
+                    finally:
+                        self._held.reset(token)
+        except TimeoutError as error:
+            # a TimeoutError of load itself
+            if not deadline.expired():
+                raise
+            raise LoadTimeoutError(key, self._timeout_seconds) from error
 
 
 @final
@@ -194,21 +214,6 @@ def validate_async(
 
 def acheck_load_timeout(timeout_seconds: float) -> None:
     """Every Load.timeout works on this side: a task past it is cancelled."""
-
-
-async def aload_within[T](timeout_seconds: float, load: Callable[[], Awaitable[T]], key: str) -> T:
-    """The result of load, cancelled past timeout_seconds, 0 for none, as LoadTimeoutError of key."""
-    if not timeout_seconds:
-        return await load()
-    deadline = asyncio.timeout(timeout_seconds)
-    try:
-        async with deadline:
-            return await load()
-    except TimeoutError as error:
-        # a TimeoutError of load itself
-        if not deadline.expired():
-            raise
-        raise LoadTimeoutError(key, timeout_seconds) from error
 
 
 class _LeaderLeft(Exception):  # noqa: N818 - not an error: tells a waiter to load itself

@@ -5,9 +5,10 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.cache.call import Answer, Call, Stopwatch, active_memo, in_no_cache
+from pashe._internal.cache.call import Answer, Call, Stopwatch, WhenFull, active_memo, in_no_cache
+from pashe._internal.cache.entry import Place
 from pashe._internal.sync.cache.revalidation import Revalidation
-from pashe._internal.sync.threads import LoadLimit, SharedLoads, load_within
+from pashe._internal.sync.threads import LoadLimit, SharedLoads
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Operation
 from pashe.options import Invalidation
@@ -75,7 +76,7 @@ class FunctionCache[R]:
             revalidate_for=policy.stale.revalidate_for,
             hooks=hooks,
         )
-        self._load_limit = LoadLimit(policy.load.max_at_once)
+        self._load_limit = LoadLimit(policy.load)
 
     def get_or_load(
         self,
@@ -117,14 +118,14 @@ class FunctionCache[R]:
     ) -> R:
         call = Call(key, tags, self._changes, Stopwatch())
         lookup = self._storage.lookup(key, tags)
-        result = self._load_in_slot(call, load, has_stale_answer=False)
+        result = self._load_limit.run(load, call.stopwatch, key=self._key_prefix + key, when_full=WhenFull.WAIT)
         self._storage.forget(key)
         stored = self._entry_format.encode_loaded(result, load_seconds=call.stopwatch.seconds, key=key)
         if self._changed_since(call):
             return result
         if stored is not None:
             self._storage.store(lookup, stored)
-        elif not lookup.from_fallback:
+        elif lookup.place is Place.BACKEND:
             # the old result must not answer after a refresh; the fallback keeps none
             self._storage.delete(key)
         return result
@@ -261,7 +262,7 @@ class FunctionCache[R]:
         if answer is not None:
             if self._policy.should_revalidate(answer):
                 load_and_store = functools.partial(
-                    self._load_and_store, lookup=lookup, load=load, has_stale_answer=True
+                    self._load_and_store, lookup=lookup, load=load, when_full=WhenFull.REFUSE
                 )
                 self._revalidation.start(call, load_and_store)
             return answer
@@ -272,37 +273,16 @@ class FunctionCache[R]:
             return self._load_under_lock(call, lookup, load)
         return self._load_and_store(call, lookup, load)
 
-    def _load_in_slot(
-        self,
-        call: Call,
-        load: Load[R],
-        *,
-        has_stale_answer: bool,
-    ) -> R:
-        """A stale result that can answer skips a full limit of loads; Load.timeout counts the wait for a place too."""
-        in_slot = functools.partial(self._load_in_place, call, load, wait=not has_stale_answer)
-        return load_within(self._policy.load.timeout, in_slot, self._key_prefix + call.key)
-
-    def _load_in_place(
-        self,
-        call: Call,
-        load: Load[R],
-        *,
-        wait: bool,
-    ) -> R:
-        with self._load_limit.slot(wait=wait), call.stopwatch:
-            return load()
-
     def _load_and_store(
         self,
         call: Call,
         lookup: Lookup,
         load: Load[R],
         *,
-        has_stale_answer: bool = False,
+        when_full: WhenFull = WhenFull.WAIT,
     ) -> Answer:
         try:
-            result = self._load_in_slot(call, load, has_stale_answer=has_stale_answer)
+            result = self._load_limit.run(load, call.stopwatch, key=self._key_prefix + call.key, when_full=when_full)
         except Exception as error:
             if not self._policy.is_negative(error):
                 raise
@@ -367,10 +347,8 @@ class FunctionCache[R]:
     ) -> Answer:
         """A result past its TTL that a window of Stale keeps: it answers if the load fails or is slow."""
         within_if_error, within_if_slow = self._policy.stale_windows(stored)
-        has_stale_answer = within_if_error or within_if_slow
-        load_and_store = functools.partial(
-            self._load_and_store, lookup=lookup, load=load, has_stale_answer=has_stale_answer
-        )
+        when_full = WhenFull.REFUSE if within_if_error or within_if_slow else WhenFull.WAIT
+        load_and_store = functools.partial(self._load_and_store, lookup=lookup, load=load, when_full=when_full)
         try:
             if within_if_slow:
                 loaded = self._revalidation.wait_at_most_slow_after(call, load_and_store)
@@ -378,7 +356,7 @@ class FunctionCache[R]:
                 loaded = load_and_store(call)
         except Exception as error:
             stale_answer = self._policy.stale_answer(
-                stored, error, load_seconds=call.stopwatch.seconds, has_stale_answer=has_stale_answer
+                stored, error, load_seconds=call.stopwatch.seconds, when_full=when_full
             )
             if stale_answer is None:
                 raise

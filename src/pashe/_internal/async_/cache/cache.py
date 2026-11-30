@@ -156,7 +156,7 @@ class AsyncCache:
         self._clock = clock
 
         self._background = AsyncBackgroundTasks()
-        self._storage = AsyncStorage(self._backend, fallback=self._fallback, hooks=self._hooks)
+        self._storage = AsyncStorage(self._backend, fallback=self._fallback, hooks=self._hooks, clock=self._clock)
         self._load_locks = AsyncLoadLocks(self._backend, hooks=self._hooks)
 
     def __call__(
