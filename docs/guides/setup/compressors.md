@@ -13,6 +13,14 @@ on the network, and you pay with CPU time on every read and write.
 You give a compressor to a cache as its [`compressor`][pashe.Cache(compressor)]. Without one,
 the cache stores the codec's bytes as they are.
 
+## Which to take
+
+| Your values are | Take | See |
+| --- | --- | --- |
+| up to a kilobyte | no compressor, the default | [Small values are stored as they are](#small-values-are-stored-as-they-are) |
+| kilobytes or more, such as lists and pages | `ZstdCompressor` | [ZstdCompressor](#zstdcompressor) |
+| kilobytes or more, and no zstd | `GzipCompressor` | [GzipCompressor](#gzipcompressor) |
+
 ## GzipCompressor
 
 Values of a few kilobytes take memory in Redis and bytes on the network.
@@ -82,3 +90,8 @@ compressor compresses every value, small ones too.
 
 100 products as MessagePack take 8 693 bytes. They shrink to 631 bytes with zstd and 844 with
 gzip, and zstd is three times faster. See [Benchmarks](../../deep-dive/benchmarks.md#compressors).
+
+## Recap
+
+- A compressor is worth it for results of kilobytes; small ones are stored as they are.
+- Next: [Near cache](near-cache.md).

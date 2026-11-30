@@ -63,4 +63,4 @@ cancelled and raises [`LoadTimeoutError`][pashe.errors.LoadTimeoutError], with t
 
 - `Load(max_at_once=...)` keeps a function from taking the whole source.
 - `Load(timeout=...)` bounds a call of `AsyncCache`: its wait and its load.
-- Next: [Store](store.md), which results are worth keeping.
+- Next: [Store](store.md).

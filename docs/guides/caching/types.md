@@ -40,3 +40,9 @@ deploy adds a field or renames a class. The old entries then become misses, so a
 decodes an entry into the wrong shape. During a rolling deploy, old and new processes each treat
 the other's entries as misses and load. See [Core concepts](../../concepts.md#types) and
 [Codecs](../setup/codecs.md).
+
+## Recap
+
+- A stored result decodes to the return annotation, as far as the codec can rebuild it.
+- After a type changes, its old entries are misses: there's nothing to drop.
+- Next: [Writing and dropping a result](writing.md).

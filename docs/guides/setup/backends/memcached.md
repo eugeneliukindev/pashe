@@ -43,3 +43,8 @@ goes in as a digest of itself, so any key works.
 memcached has no pub/sub, so it can't carry the bus of a [near cache](../near-cache.md). You can
 still put a near cache in front of memcached, without a bus: after another process writes a key,
 your copy of it is returned for up to [`local_ttl`][pashe.backends.NearCacheBackend(local_ttl)].
+
+## Recap
+
+- `MemcachedBackend` shares the entries among machines, with limits of memcached's own.
+- Next: [Writing your own backend](your-own.md).

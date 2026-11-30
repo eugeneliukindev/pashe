@@ -62,6 +62,18 @@ How it reads and writes:
    `local_ttl`: that's how stale a near cache can get. With a bus, they hear about the write right
    away.
 
+## Whether to take one, and which bus
+
+| You have | Take | See |
+| --- | --- | --- |
+| a key read by most requests, such as settings or a catalog | `NearCacheBackend` in front of Redis | Near cache |
+| keys written as often as read, or no tolerance for a copy up to `local_ttl` old | no near cache | |
+| a near cache, writes only through pashe | `RedisPubSubBus` | [Telling the other processes](#telling-the-other-processes) |
+| a near cache over a Redis Cluster | `RedisPubSubBus`, with `delivery=PubSubDelivery.SHARDED` on Redis 7 or later | [Writes through pashe](#writes-through-pashe) |
+| a near cache, and other services or people write the same keys | `RedisPubSubBus`, and they publish what they wrote | [Writes past the near cache](#writes-past-the-near-cache) |
+| one process, or copies that may live out `local_ttl` | `NoOpBus`, the default | [How long a copy lives](#how-long-a-copy-lives) |
+| sync code over one Redis node, no near cache of pashe | the client-side cache of redis-py | [Redis and Valkey](backends/redis.md) |
+
 ## How long a copy lives
 
 When another process writes a key and no bus tells you, your copy can still be returned for
@@ -202,3 +214,9 @@ reconnect on your own. The near cache reads it in a task or a thread of its own,
 your bus, or of its hooks, never mixes with the other's. On the sync side, yield an empty list at
 least once a second while nothing changes, so the near cache can stop reading when it closes.
 A generator that keeps failing is opened again ever less often, up to 30 seconds apart.
+
+## Recap
+
+- `NearCacheBackend` keeps copies of hot keys in each process, for `local_ttl` at most.
+- A bus drops them at once when a write goes through pashe, or when you publish the key.
+- Next: [Fallback and breaker](fallback.md).

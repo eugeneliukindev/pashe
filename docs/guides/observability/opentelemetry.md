@@ -52,3 +52,8 @@ answer.
 
     If a key template holds personal data, use a digest, such as `{email:hmac}`. The trace goes
     to whatever service stores your traces.
+
+## Recap
+
+- `OtelMetricsHook` counts and times the calls, `OtelSpanEventsHook` puts them in the trace.
+- Next: [Prometheus](prometheus.md).

@@ -88,3 +88,17 @@ breaker opens and closes through `on_circuit`, so you can alert when Redis is do
 
 A backend takes any [`Breaker`][pashe.backends.Breaker] from `pashe.backends`. For another policy,
 subclass it.
+
+## Which to take
+
+| You have | Take | See |
+| --- | --- | --- |
+| a Redis outage shouldn't send every call to the source | `fallback=Fallback(MemoryBackend())` | A failing backend |
+| a Redis that's down makes every call wait for its timeout | `CircuitBreaker` given to `RedisBackend` | [Skip a backend that is down](#skip-a-backend-that-is-down) |
+| no Redis outage worth planning for, as with memory or SQLite | neither | |
+
+## Recap
+
+- With no fallback, a call loads from the source while the backend is down.
+- `Fallback` keeps those results for a while; a `CircuitBreaker` skips the backend meanwhile.
+- Next: [Recommended setup](recommended.md).

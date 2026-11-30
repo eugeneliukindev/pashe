@@ -157,3 +157,4 @@ An async view runs the write in a thread, as Django runs transactions in sync co
   cache works as a pashe cache, hooks and fallback included.
 - `transaction.on_commit(functools.partial(cache.invalidate_tags, ...), robust=True)` in a function
   that writes: its tags go after the commit.
+- Next: [SQLAlchemy](sqlalchemy.md).

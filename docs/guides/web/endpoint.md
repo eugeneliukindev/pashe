@@ -63,3 +63,8 @@ rendered HTML? Put a proxy or a CDN in front of your service, such as nginx, Var
 Cloudflare. It keeps a response as long as its `Cache-Control` says, and `CacheHeadersMiddleware`
 sets that header. Or use your framework's cache: Django's `cache_page`, or `cache=` on a Litestar
 route.
+
+## Recap
+
+- Cache what an endpoint returns, and let the headers tell clients how long it's fresh.
+- Next: [Behind a CDN](cdn.md).

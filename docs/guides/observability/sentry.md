@@ -32,3 +32,8 @@ Turn on [`capture_errors`][pashe.contrib.sentry.SentryHook(capture_errors)], and
 every such error as its own event. Leave it off unless you need it. While a backend is down,
 every cached call would send one, and an [error metric](prometheus.md) shows the same thing for
 free.
+
+## Recap
+
+- `SentryHook` leaves breadcrumbs; `capture_errors` sends an event for each error.
+- Next: [What to choose](../choosing.md).

@@ -17,6 +17,15 @@ Pick a codec by what your functions return:
 You give a codec to a cache as its [`codec`][pashe.Cache(codec)], and every value that cache
 stores goes through it.
 
+## Which to take
+
+| Your functions return | Take | See |
+| --- | --- | --- |
+| dataclasses, `TypedDict`s, `msgspec.Struct`s | `MsgspecMsgpackCodec`; `MsgspecJsonCodec` when other services read the values | [msgspec](#msgspec) |
+| pydantic models | `PydanticCodec` | [pydantic](#pydantic) |
+| plain `dict`s and `list`s | `OrjsonCodec`, or `JsonCodec`, the default, with no extra | [orjson](#orjson), [JsonCodec](#jsoncodec-the-default) |
+| any object, read only by Python | `PickleCodec(secret=...)` | [PickleCodec](#picklecodec) |
+
 ## JsonCodec, the default
 
 A cache has to work with nothing extra installed. [`JsonCodec`][pashe.codecs.JsonCodec] stores
@@ -140,3 +149,9 @@ For what each one costs in bytes and microseconds, see
 
     `JsonCodec` needs nothing installed. If your service caches a lot, msgspec is almost four
     times faster to encode and twice as fast to decode. It also gives you your dataclasses back.
+
+## Recap
+
+- `JsonCodec` needs nothing and keeps what JSON holds; msgspec and pydantic rebuild your types.
+- `PickleCodec` takes any object, and signs it.
+- Next: [Compressors](compressors.md).

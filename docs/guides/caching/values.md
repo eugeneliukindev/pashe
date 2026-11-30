@@ -103,3 +103,9 @@ While the backend fails, a cache with a [fallback](../setup/fallback.md) answers
 
 Think of a one-time code: "there's no code" and "we couldn't read the code" have to look different
 to your code, so give such a cache no fallback.
+
+## Recap
+
+- `cache.values(name, type, ttl=...)` keeps what your code writes, by keys of yours.
+- A miss is `None`, unless you call `get_or_load`.
+- Next: [One read per request](memo.md).

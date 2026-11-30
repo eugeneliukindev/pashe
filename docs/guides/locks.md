@@ -19,6 +19,16 @@ anything either: the backend belongs to whoever created it.
     on one machine, and over memory one process. See
     [Where each feature works](choosing.md#where-each-feature-works).
 
+## Which to take
+
+| You have | Take | See |
+| --- | --- | --- |
+| a block that only one process at a time may run | `with locks.lock(...)` | [Taking a lock](#taking-a-lock) |
+| a job that should skip when another process is already running it | `locks.try_lock(...)` | [Taking a lock if it is free](#taking-a-lock-if-it-is-free) |
+| a function that one process at a time may run, where each call does its own work | `@locks.locked(...)` | [Locking a function](#locking-a-function) |
+| a function that a few may run at once, such as three exports | `@locks.locked(..., max_holders=3)` | [Several holders](#several-holders) |
+| a cached function whose load only one process should run, while the others take its result | `Stampede(lock_for=...)`, not `@locks.locked` | [Locking a load across processes](options/stampede.md#locking-a-load-across-processes) |
+
 ## Taking a lock
 
 Say only one process at a time should build a report. Wrap that block in
@@ -171,3 +181,8 @@ Each holder is extended and released on its own.
     ```python
     --8<-- "locks_and_rate_limits/lock_options_async.py"
     ```
+
+## Recap
+
+- `lock` waits for the lock, `try_lock` doesn't, and `@locks.locked` puts a function under one.
+- Next: [Rate limits](rate-limits.md).

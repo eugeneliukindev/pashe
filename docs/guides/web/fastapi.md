@@ -50,3 +50,8 @@ content-type: application/json
 
     Behind a proxy, the connection's address is the proxy's address. Make
     [`key`][pashe.contrib.fastapi.rate_limit(key)] read the client from a header your proxy sets.
+
+## Recap
+
+- `rate_limit` limits one route, by a `key` you read from the request or a dependency.
+- Next: [Django](../integrations/django.md).

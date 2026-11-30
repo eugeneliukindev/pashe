@@ -29,7 +29,7 @@ filled in.
     ```
 
 Want to drop a single result? `get_user.delete(1)` deletes it by its arguments: see
-[`@cache`](../caching/decorator.md#reading-and-writing-a-result).
+[Writing and dropping a result](../caching/writing.md).
 
 ## Tags of a batch
 
@@ -107,4 +107,4 @@ there the old results only answer for an error of the function, within
 - `tags=` names groups of results; `cache.invalidate_tags(...)` makes a group misses, for two
   calls to the backend per tag.
 - `Invalidation.SOFT` makes them stale instead, so they answer while they reload.
-- Next: [Everything at once](all.md), when a tag is too narrow.
+- Next: [Writes that invalidate](writes.md).

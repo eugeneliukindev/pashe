@@ -90,3 +90,4 @@ When the write runs in a transaction, purge after the commit, as you
 - `sharing=Sharing.CDN` or `Sharing.SURROGATE`: the CDN keeps the response, the client asks again.
 - `tag_header=` names the tags, and a purge by tag drops the responses of a tag.
 - `@zone.purges` above `@cache.invalidates`: a write drops its tags from both.
+- Next: [Rate limits in FastAPI](fastapi.md).

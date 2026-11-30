@@ -139,3 +139,8 @@ cache-status: pashe; fwd=request; ttl=60
     The ETag is a hash of the body, so the endpoint has to run to compute it. A `304` only saves
     the transfer. A streamed response passes through as it is, and so does a WSGI response without
     `Content-Length`.
+
+## Recap
+
+- `CacheHeadersMiddleware` writes `Cache-Control` and `ETag` from the cached calls of a request.
+- Next: [Caching an endpoint](endpoint.md).

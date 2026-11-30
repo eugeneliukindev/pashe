@@ -157,6 +157,15 @@ A `beta` of `1` is the paper's choice, and more reloads earlier. One of the call
 moments reloads, and the processes don't all pick the same moment. A result set by hand took no
 load, so it reloads at the TTL.
 
+## Which reload is which
+
+| Option | When it acts | What a call gets |
+| --- | --- | --- |
+| `Stampede(revalidate_early=10)` | in the last 10 seconds of the `ttl` | a fresh result, and a reload runs |
+| `Stampede(revalidate_early=XFetch())` | before the end of the `ttl`, by chance | a fresh result, and one call reloads |
+| [`Stale(while_revalidate=30)`](stale.md#stale-while-revalidate) | in the 30 seconds after the `ttl` | a stale result, and a reload runs |
+| `Stampede(jitter=0.1)` | when the entry is stored | nothing different: its `ttl` is up to 10% shorter or longer |
+
 ## Spreading out when entries expire
 
 Entries stored together, say after a deploy or a cold start, also expire together. Then your
@@ -188,4 +197,4 @@ now reload over 12 seconds instead of all in the same moment.
 
 - `share_loads`, on by default, shares a load in a process; `lock_for` shares it across them.
 - `revalidate_early` reloads before the TTL, in a window or as `XFetch` says; `jitter` spreads TTLs.
-- Next: [Load](load.md), how much a load may cost.
+- Next: [Load](load.md).

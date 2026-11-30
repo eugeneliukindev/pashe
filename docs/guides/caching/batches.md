@@ -25,3 +25,8 @@ second list that has user 2 reads it from the cache.
 The [`key`][pashe.Cache.batch(key)] is a template for one item, such as `"user:{}"`. A batch takes
 the other options of `@cache(...)` too, except `negative`. Each option's page says how it works
 with a batch.
+
+## Recap
+
+- `@cache.batch(...)` caches each item, reads them in one call, and loads only the missing ones.
+- Next: [Values by keys of yours](values.md).

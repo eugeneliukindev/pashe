@@ -36,4 +36,4 @@ error is its cause. A stale result never hides a "not found".
 ## Recap
 
 - `Negative(on=(UserNotFoundError,), ttl=30)` keeps "not found" as an answer, for its own TTL.
-- That's every group: next, [Tags](../invalidation/tags.md), to drop results when data changes.
+- Next: [Creating a cache](../setup/cache.md).

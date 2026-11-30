@@ -73,13 +73,6 @@ is down.
     Calls that miss the same key at once share one load in a process. A lock shares it across
     processes, and a result reloads before its TTL, in a window you pick or as XFetch says.
 
--   :material-shield-half-full:{ .lg .middle } **A source that stays up**
-
-    ---
-
-    `Load` bounds how many loads run at once and how long a call waits for one. A fallback in
-    memory answers while the backend is down.
-
 -   :material-tag-multiple:{ .lg .middle } **Tags without scans**
 
     ---
@@ -87,36 +80,10 @@ is down.
     Invalidating a tag costs two calls to the backend, no matter how many entries it covers.
     A soft one keeps them answering while they reload.
 
--   :material-memory:{ .lg .middle } **Near caches**
-
-    ---
-
-    A small cache in process memory sits in front of Redis. Pub/sub, classic or sharded, keeps
-    it in sync.
-
--   :material-lock:{ .lg .middle } **Locks, rate limits, web**
-
-    ---
-
-    You get distributed locks, sliding and fixed window limits, and HTTP caching headers for
-    ASGI, WSGI and FastAPI, with the tags a CDN purges by.
-
--   :material-shield-check:{ .lg .middle } **Typed to the end**
-
-    ---
-
-    A cached function keeps your function's signature, and its result decodes as your return
-    annotation says. pashe ships `py.typed` and passes mypy and pyright in strict
-    mode.
-
--   :material-test-tube:{ .lg .middle } **Tested against real servers**
-
-    ---
-
-    Every scenario runs over memory, SQLite, Redis, Valkey, Dragonfly, a Redis Cluster and
-    Memcached, sync and async. Every example in these docs runs as a test.
-
 </div>
+
+There's more: near caches, a fallback for when Redis is down, distributed locks, rate limits, HTTP
+caching headers and purges of a CDN. [Core concepts](concepts.md) shows how the parts fit.
 
 ## LLMs support
 

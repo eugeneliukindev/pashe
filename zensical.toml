@@ -7,15 +7,38 @@ repo_name = "eugeneliukindev/pashe"
 edit_uri = "edit/main/docs/"
 extra_css = ["stylesheets/pashe.css"]
 nav = [
-    # The guides run in the order a user works: set a cache up, use it, tune it, then run it.
-    # Each page builds on those before it, and links back, not forward.
+    # The guides run in the order a user works: use a cache, protect its source, choose where it lives,
+    # then run it. Each page builds on those before it.
     { "Home" = "index.md" },
     { "Start here" = [
         { "Getting started" = "getting-started.md" },
+        { "Installation" = "installation.md" },
         { "Core concepts" = "concepts.md" },
-        { "Glossary" = "glossary.md" },
+        { "Tutorial: a shop" = "examples.md" },
     ] },
-    { "Setting up a cache" = [
+    { "Using a cache" = [
+        { "Caching a function" = "guides/caching/decorator.md" },
+        { "Keys" = "guides/caching/keys.md" },
+        { "TTL" = "guides/caching/ttl.md" },
+        { "Types" = "guides/caching/types.md" },
+        { "Writing and dropping a result" = "guides/caching/writing.md" },
+        { "Tags" = "guides/invalidation/tags.md" },
+        { "Writes that invalidate" = "guides/invalidation/writes.md" },
+        { "Everything at once" = "guides/invalidation/all.md" },
+        { "Batches" = "guides/caching/batches.md" },
+        { "Values by keys of yours" = "guides/caching/values.md" },
+        { "One read per request" = "guides/caching/memo.md" },
+    ] },
+    # One page for each group of @cache(...), in the order the decorator takes them.
+    { "When the source is slow or fails" = [
+        { "Overview" = "guides/options/index.md" },
+        { "Stale" = "guides/options/stale.md" },
+        { "Stampede" = "guides/options/stampede.md" },
+        { "Load" = "guides/options/load.md" },
+        { "Store" = "guides/options/store.md" },
+        { "Negative" = "guides/options/negative.md" },
+    ] },
+    { "Where entries live" = [
         { "Creating a cache" = "guides/setup/cache.md" },
         { "Backends" = [
             { "Choosing a backend" = "guides/setup/backends/index.md" },
@@ -26,46 +49,21 @@ nav = [
             { "Memcached" = "guides/setup/backends/memcached.md" },
             { "Writing your own backend" = "guides/setup/backends/your-own.md" },
         ] },
-        { "Near cache" = "guides/setup/near-cache.md" },
         { "Codecs" = "guides/setup/codecs.md" },
         { "Compressors" = "guides/setup/compressors.md" },
+        { "Near cache" = "guides/setup/near-cache.md" },
         { "Fallback and breaker" = "guides/setup/fallback.md" },
         { "Recommended setup" = "guides/setup/recommended.md" },
-    ] },
-    { "Caching" = [
-        { "Caching a function" = "guides/caching/decorator.md" },
-        { "Keys" = "guides/caching/keys.md" },
-        { "TTL" = "guides/caching/ttl.md" },
-        { "Types" = "guides/caching/types.md" },
-        { "Batches" = "guides/caching/batches.md" },
-        { "Values by keys of yours" = "guides/caching/values.md" },
-        { "One read per request" = "guides/caching/memo.md" },
-    ] },
-    # One page for each group of @cache(...), in the order the decorator takes them.
-    { "Options" = [
-        { "Overview" = "guides/options/index.md" },
-        { "Stale" = "guides/options/stale.md" },
-        { "Stampede" = "guides/options/stampede.md" },
-        { "Load" = "guides/options/load.md" },
-        { "Store" = "guides/options/store.md" },
-        { "Negative" = "guides/options/negative.md" },
-    ] },
-    { "Invalidation" = [
-        { "Tags" = "guides/invalidation/tags.md" },
-        { "Everything at once" = "guides/invalidation/all.md" },
-        { "Writes that invalidate" = "guides/invalidation/writes.md" },
-    ] },
-    { "Web" = [
-        { "HTTP caching headers" = "guides/web/headers.md" },
-        { "Caching an endpoint" = "guides/web/endpoint.md" },
-        { "Behind a CDN" = "guides/web/cdn.md" },
     ] },
     { "Locks and rate limits" = [
         { "Locks" = "guides/locks.md" },
         { "Rate limits" = "guides/rate-limits.md" },
-        { "Rate limits in FastAPI" = "guides/web/fastapi.md" },
     ] },
-    { "Integrations" = [
+    { "Web and frameworks" = [
+        { "HTTP caching headers" = "guides/web/headers.md" },
+        { "Caching an endpoint" = "guides/web/endpoint.md" },
+        { "Behind a CDN" = "guides/web/cdn.md" },
+        { "Rate limits in FastAPI" = "guides/web/fastapi.md" },
         { "Django" = "guides/integrations/django.md" },
         { "SQLAlchemy" = "guides/integrations/sqlalchemy.md" },
     ] },
@@ -82,9 +80,9 @@ nav = [
         { "Testing" = "guides/testing.md" },
         { "Troubleshooting" = "guides/troubleshooting.md" },
         { "Migrating from cashews and aiocache" = "guides/migrating.md" },
-        { "Examples: a shop" = "examples.md" },
     ] },
-    { "API reference" = [
+    { "Reference" = [
+        { "Glossary" = "glossary.md" },
         { "pashe" = "reference/caches.md" },
         { "Options" = "reference/options.md" },
         { "pashe.backends" = "reference/backends.md" },
@@ -257,6 +255,6 @@ full_output = "llms-full.txt"
 markdown_description = "pashe caches the results of Python functions in Redis, Valkey and other servers of its protocol, Memcached, SQLite or memory, for services that run as many processes: stale results, stampede protection, tags, near caches, locks and rate limits, for sync and async code."
 
 [project.plugins.llmstxt.sections]
-"Start here" = ["index.md", "getting-started.md", "concepts.md", "examples.md"]
+"Start here" = ["index.md", "getting-started.md", "installation.md", "concepts.md", "examples.md"]
 "Guides" = ["guides/*.md", "guides/*/*.md"]
 "API reference" = ["reference/*.md", "reference/*/*.md"]

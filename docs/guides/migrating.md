@@ -26,7 +26,7 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `time_condition=` | [`slower_than`][pashe.options.Store(slower_than)] | [A load that was fast](options/store.md#a-load-that-was-fast) |
 | `pickle_type=` | a [`codec`][pashe.Cache(codec)], such as [`PickleCodec`][pashe.codecs.PickleCodec] | [Codecs](setup/codecs.md) |
 | `"redis://...?client_side=true"` | [`NearCacheBackend`][pashe.backends.NearCacheBackend] with a [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] | [Near cache](setup/near-cache.md) |
-| `cache.get(key)`, `cache.set(key, ...)`, `cache.delete(key)` | `get`, `set` and `delete` of the cached function, with its arguments; or [`cache.values`][pashe.Cache.values] for keys of yours | [Reading and writing a result](caching/decorator.md#reading-and-writing-a-result) |
+| `cache.get(key)`, `cache.set(key, ...)`, `cache.delete(key)` | `get`, `set` and `delete` of the cached function, with its arguments; or [`cache.values`][pashe.Cache.values] for keys of yours | [Writing and dropping a result](caching/writing.md) |
 | `cache.clear()`, `cache.delete_match("report:*")` | [`cache.invalidate_all()`][pashe.Cache.invalidate_all], with no scan; or [`cache.delete_all(starting_with="report:")`][pashe.Cache.delete_all], to free the space | [Everything at once](invalidation/all.md) |
 
 Two cashews decorators have no counterpart. `@cache.hit` reloads after a number of hits, and
@@ -48,7 +48,7 @@ shows.
 | `@multi_cached(keys_from_attr=...)` | [`@cache.batch(...)`][pashe.Cache.batch] | [Batches](caching/batches.md) |
 | `skip_cache_func=` | [`when`][pashe.options.Store(when)], with the meaning flipped: it says what to store | [Storing only some results](options/store.md) |
 | `serializer=` | a [`codec`][pashe.Cache(codec)] | [Codecs](setup/codecs.md) |
-| `cache.get`, `cache.set`, `cache.delete` | `get`, `set` and `delete` of the cached function; or [`cache.values`][pashe.Cache.values] for keys of yours | [Reading and writing a result](caching/decorator.md#reading-and-writing-a-result) |
+| `cache.get`, `cache.set`, `cache.delete` | `get`, `set` and `delete` of the cached function; or [`cache.values`][pashe.Cache.values] for keys of yours | [Writing and dropping a result](caching/writing.md) |
 | `cache.clear(namespace=...)` | [`cache.invalidate_all()`][pashe.Cache.invalidate_all], or [`cache.delete_all()`][pashe.Cache.delete_all] to free the space | [Everything at once](invalidation/all.md) |
 
 aiocache has no tags, stale results, near cache or rate limits. pashe adds them when you need

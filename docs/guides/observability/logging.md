@@ -25,3 +25,8 @@ nothing.
 
     Every cached call hits the backend that's down, so every call logs a warning. Filter or
     rate-limit them in your app's logging, or count them with metrics instead.
+
+## Recap
+
+- `LoggingHook()` logs the errors nobody would see otherwise.
+- Next: [OpenTelemetry](opentelemetry.md).

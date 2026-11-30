@@ -22,3 +22,8 @@ Can your store find its keys by how they start? Subclass
 `delete_starting_with` too: [`cache.delete_all()`](../../invalidation/all.md#free-the-space-now) needs it.
 
 Each method has to be atomic, because several processes call it on the same key at once.
+
+## Recap
+
+- Subclass `Backend` or `AsyncBackend`; each method has to be atomic.
+- Next: [Codecs](../codecs.md).

@@ -51,3 +51,4 @@ keys does it: memory, SQLite and Redis. Memcached can't, and neither can a near 
 
 - `invalidate_all()` of a function or of the cache: misses at once, for the cost of one tag.
 - `delete_all()`: the keys go now, for the cost of a scan.
+- Next: [Batches](../caching/batches.md).

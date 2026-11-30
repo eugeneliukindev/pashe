@@ -47,3 +47,8 @@ of the result:
     If your function gives a result a negative TTL, pashe doesn't store it, and the error goes to
     `on_error`. To leave a result out on purpose, use
     [`Store(when=...)`](../options/store.md#a-result-that-will-change).
+
+## Recap
+
+- `ttl` is how long a result is fresh: seconds, a `timedelta`, or a function of the result.
+- Next: [Types](types.md).

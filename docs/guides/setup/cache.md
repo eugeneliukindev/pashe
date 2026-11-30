@@ -68,4 +68,4 @@ script, use a `with` block. In an application, close it in its lifespan, as
 
 - `Cache(backend)` is all you need to start; the rest has defaults.
 - Give each service a `prefix`, and give every cache a `LoggingHook` or a hook of yours.
-- Next, pick where the entries live: [Choosing a backend](backends/index.md).
+- Next: [Choosing a backend](backends/index.md).

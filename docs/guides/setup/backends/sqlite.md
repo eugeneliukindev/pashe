@@ -33,3 +33,8 @@ doesn't block any task.
 Expired entries are never returned, and every write drops them. Keep the file on a local disk:
 SQLite locks don't work over a network file system. Other machines don't see the file, so for
 several machines, use Redis.
+
+## Recap
+
+- `SQLiteBackend` shares the entries among the processes of one machine, in one file.
+- Next: [Redis and Valkey](redis.md).

@@ -57,4 +57,4 @@ and `slower_than` against the load of the whole batch.
 ## Recap
 
 - `when` stores only what is worth it, `slower_than` only slow loads, `max_bytes` only small payloads.
-- Next: [Negative](negative.md), when "not found" is the answer.
+- Next: [Negative](negative.md).

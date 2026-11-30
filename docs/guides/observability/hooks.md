@@ -46,6 +46,16 @@ pashe comes with ready hooks: [`LoggingHook`](logging.md) for errors,
 A hit ratio with no metrics server, for development and tests, is a
 [`StatsHook`](stats.md).
 
+## Which to take
+
+| You have | Take | See |
+| --- | --- | --- |
+| logs only | `LoggingHook`: without it, nobody sees a backend that's down | [Logging](logging.md) |
+| Prometheus | `PrometheusMetricsHook` | [Prometheus](prometheus.md) |
+| OpenTelemetry | `OtelMetricsHook`, and `OtelSpanEventsHook` for traces | [OpenTelemetry](opentelemetry.md) |
+| Sentry | `SentryHook` | [Sentry](sentry.md) |
+| HTTP caches in front of you, a CDN or a browser | `CacheHeadersMiddleware` | [HTTP caching headers](../web/headers.md) |
+
 ## The hooks of a near cache
 
 A near cache answers some reads from memory and sends the rest to the shared backend. Its hooks
@@ -75,3 +85,9 @@ If an error other than a lost connection happens while the near cache follows it
 connection is the bus's own: it reconnects and drops every copy. A hook that raises while the
 near cache drops its copies is a bug of the hook: following the bus stops, and closing the near
 cache raises the error.
+
+## Recap
+
+- A hook hears how each call was answered and each error the cache worked around.
+- Give every cache at least a `LoggingHook`.
+- Next: [Stats in development](stats.md).

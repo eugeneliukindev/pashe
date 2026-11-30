@@ -21,3 +21,8 @@ same registry raises a `prometheus_client` `ValueError`, because its metrics are
 To use a separate registry, as tests do, pass it to
 [`registry`][pashe.contrib.prometheus.PrometheusMetricsHook(registry)]. The load histogram uses
 the default `prometheus_client` buckets.
+
+## Recap
+
+- One `PrometheusMetricsHook` per registry, given to every cache.
+- Next: [Sentry](sentry.md).

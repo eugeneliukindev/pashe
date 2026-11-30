@@ -22,6 +22,15 @@ limiter doesn't close anything: the backend belongs to whoever created it.
     on one machine, and over memory one process. See
     [Where each feature works](choosing.md#where-each-feature-works).
 
+## Which to take
+
+| You have | Take | See |
+| --- | --- | --- |
+| a limit such as "100 a minute", even across window edges | `SlidingWindow`, such as `SlidingWindow.per_minute(100)` | [A sliding window](#a-sliding-window) |
+| a limit that bans for a while once someone goes over it, such as logins | `FixedWindow(..., ban_for=...)` | [A fixed window and a ban](#a-fixed-window-and-a-ban) |
+| a limit for a whole ASGI application | `RateLimitMiddleware` from `pashe.asgi` | [Rate limits of HTTP requests](#rate-limits-of-http-requests) |
+| a limit for a FastAPI route, per current user | `rate_limit` from `pashe.contrib.fastapi` | [FastAPI](web/fastapi.md) |
+
 ## Counting a call and limiting a function
 
 [`limiter.count`][pashe.RateLimiter.count] counts one call for a key you choose, such as a
@@ -238,3 +247,9 @@ Too Many Requests
     ```python
     --8<-- "locks_and_rate_limits/rate_limit_options_async.py"
     ```
+
+## Recap
+
+- `limiter.count` counts a call, and `@limiter.limited` every call of a function.
+- `SlidingWindow` is even, `FixedWindow` can ban; `fail_open=False` refuses calls while the backend is down.
+- Next: [HTTP caching headers](web/headers.md).

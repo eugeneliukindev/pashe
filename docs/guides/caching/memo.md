@@ -41,3 +41,4 @@ A batch reads the backend as it does outside a block.
 
 - `with pashe.memo():` around a request reads each key once.
 - Writes and invalidations in the block are seen at once.
+- Next: [When the source is slow or fails](../options/index.md).

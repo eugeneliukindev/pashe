@@ -71,4 +71,7 @@ the test session:
     --8<-- "testing/redis_container_async.py"
     ```
 
----
+## Recap
+
+- A `MemoryBackend` for each test, and a `clock` in place of sleeping.
+- Next: [Troubleshooting](troubleshooting.md).

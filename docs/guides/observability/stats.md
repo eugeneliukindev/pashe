@@ -27,3 +27,4 @@ metrics instead.
 ## Recap
 
 - `StatsHook()` among the hooks, `stats()` to read: a hit ratio with no metrics server.
+- Next: [Logging](logging.md).

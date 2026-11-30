@@ -146,3 +146,9 @@ Any other value raises `TypeError`, and so does a dataclass whose fields point b
 
     Someone can find an email from its digest by hashing a list of emails. For personal data, use
     `hmac`: without the secret, the digest tells nothing.
+
+## Recap
+
+- With no `key=`, the key is the function's name and its arguments.
+- `key="user:{user_id}"` names it yourself; a digest, such as `{filters:blake2b}`, takes any value.
+- Next: [TTL](ttl.md).

@@ -22,3 +22,8 @@ and a batch writes with one pipeline per node.
 
 pashe needs no atomicity across keys, so nothing else changes. Tags, batches, locks, rate limits
 and a near cache with `RedisPubSubBus` work the same as on one node.
+
+## Recap
+
+- `RedisBackend` over a `RedisCluster` client: the rest works as on one node.
+- Next: [Memcached](memcached.md).

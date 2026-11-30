@@ -63,3 +63,9 @@ calls several writes in one transaction. Then wait for that commit:
 
 Both run the invalidation after the commit of the outermost transaction, and not at all after a
 rollback.
+
+## Recap
+
+- `@cache.invalidates(tags=[...])` drops the tags after every call of a function that writes.
+- In a transaction, invalidate after the commit.
+- Next: [Everything at once](all.md).

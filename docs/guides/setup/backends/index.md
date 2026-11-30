@@ -15,6 +15,17 @@ locks and rate limits, under `prefix + "__"`.
 | a near cache | [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus]; a service that writes past pashe publishes what it wrote |
 | sync code and Redis 6 or later | the client-side cache of redis-py, see [`RedisBackend`](redis.md) |
 
+## Four things that keep data in memory
+
+They sound alike, and do different jobs:
+
+| What | It keeps | For how long | Take it when |
+| --- | --- | --- | --- |
+| [`MemoryBackend`](memory.md) | the entries of a cache, in one process | their TTL | you have one process, or tests |
+| [`NearCacheBackend`](../near-cache.md) | copies of entries that live in Redis | seconds, or until the bus drops them | a few keys get most of the reads |
+| [`Fallback`](../fallback.md) | results loaded while Redis is down | up to 30 seconds by default | an outage of Redis mustn't flood the source |
+| [`pashe.memo()`](../../caching/memo.md) | the answers of one request | the block | one request reads a key several times |
+
 ## Supported servers
 
 | Server | Supported | Notes |
@@ -33,3 +44,8 @@ locks and rate limits, under `prefix + "__"`.
     Locks and rate limits run scripts. Without `--lua` Garnet runs none. With `--lua` alone it runs
     two scripts of one key at once, so a lock may have two holders and a limit lets more calls
     through, and no error tells you. `--lua-transaction-mode` runs them one at a time.
+
+## Recap
+
+- Memory for one process, SQLite for one machine, Redis or memcached for several.
+- Next: [Memory](memory.md).

@@ -36,3 +36,8 @@ so a Redis that hangs fails the call instead of holding it: redis-py 8 sets one 
     `protocol=3, cache_config=CacheConfig()`, and reads come from memory, with Redis telling the
     client when to drop them. redis-py has no such cache for async clients: there, a near cache
     does the job.
+
+## Recap
+
+- `RedisBackend` takes a client of redis-py, and every process over that server shares the entries.
+- Next: [Redis Cluster](cluster.md).

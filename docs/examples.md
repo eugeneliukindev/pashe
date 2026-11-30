@@ -1,4 +1,4 @@
-# Examples
+# Tutorial: a shop
 
 This page builds an online shop, from its first cached query to a service of many processes.
 Each example is a whole program: copy it and run it. A function marked
@@ -34,6 +34,8 @@ get_product(1)  0 queries
 `MsgspecJsonCodec` rebuilds a `Product` from the cached function's return annotation. The
 default `JsonCodec` refuses a dataclass when you decorate the function.
 
+**The guide:** [Caching a function](guides/caching/decorator.md) and [Codecs](guides/setup/codecs.md).
+
 ## 2. Data that changes
 
 A new price has to show up at once, on the product page and on every list of its category. Tag
@@ -55,6 +57,8 @@ reloads it.
 
 `set` stores the new product without a query. The tag drops every list of the category in one
 write, no matter how many there are.
+
+**The guide:** [Writing and dropping a result](guides/caching/writing.md) and [Tags](guides/invalidation/tags.md).
 
 ## 3. A partner that fails
 
@@ -88,6 +92,8 @@ flowchart LR
 
 A call for an unknown currency raises `NotFoundError`. For the next ten minutes, that answer
 comes from the cache.
+
+**The guide:** [Stale](guides/options/stale.md) and [Negative](guides/options/negative.md).
 
 ## 4. An expensive report under load
 
@@ -125,6 +131,8 @@ sequenceDiagram
     --8<-- "shop/report_async.py"
     ```
 
+**The guide:** [Stampede](guides/options/stampede.md).
+
 ## 5. A feed of many products
 
 The home page shows fifty prices. Fifty cached calls mean fifty round trips to the cache. A
@@ -146,6 +154,8 @@ batch function reads them all in one and queries only the missing ones:
 get_prices([1, 2])     1 query
 get_prices([1, 2, 3])  1 query
 ```
+
+**The guide:** [Batches](guides/caching/batches.md).
 
 ## 6. A token that says how long it lives
 
@@ -170,6 +180,8 @@ each token that long, minus a minute of margin:
     --8<-- "shop/token_async.py"
     ```
 
+**The guide:** [TTL](guides/caching/ttl.md).
+
 ## 7. Logins, quotas and a nightly job
 
 The limits and locks live in the backend, so every process of the shop shares them. Five failed
@@ -187,6 +199,8 @@ nightly export runs in one process while the others skip it.
     ```python hl_lines="13"
     --8<-- "shop/limits_async.py"
     ```
+
+**The guide:** [Locks](guides/locks.md) and [Rate limits](guides/rate-limits.md).
 
 ## 8. A web service
 
@@ -239,6 +253,8 @@ cache-control: private, max-age=299
 cache-status: pashe; hit; ttl=299
 ```
 
+**The guide:** [HTTP caching headers](guides/web/headers.md).
+
 ## 9. Many processes in production
 
 Every worker on every server shares Redis. Each keeps hot entries in its own memory for five
@@ -277,3 +293,7 @@ flowchart LR
     ```python
     --8<-- "shop/production_async.py"
     ```
+
+**The guide:** [Near cache](guides/setup/near-cache.md) and [Fallback and breaker](guides/setup/fallback.md).
+
+Next: the guides, from [Caching a function](guides/caching/decorator.md) on.

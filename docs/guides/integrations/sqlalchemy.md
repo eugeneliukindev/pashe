@@ -62,3 +62,4 @@ committed, the tags are already invalidated.
 - Another place commits, such as a dependency: `after_commit(session, cache.invalidate_tags, *tags)`
   in the function that writes.
 - The tags go after the outermost commit; a rollback drops them.
+- Next: [How hooks work](../observability/hooks.md).

@@ -140,4 +140,4 @@ stale=Stale(while_revalidate=30, if_error=600))`, the backend keeps it for 11 mi
 
 - `while_revalidate` answers at once while a reload runs; `if_error` answers when the load fails;
   `if_slow` answers when it's slow.
-- Next: [Stampede](stampede.md), when many callers miss one key at once.
+- Next: [Stampede](stampede.md).

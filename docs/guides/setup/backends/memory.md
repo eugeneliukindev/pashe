@@ -25,3 +25,8 @@ read once and never again goes soon, and a hot one stays, with fewer misses than
 loads. A live lock or counter goes only when nothing else is left. A
 single value bigger than `max_bytes` isn't stored: it raises `ValueTooLargeError`. A cached
 function still answers with it and reports the error to `on_error`.
+
+## Recap
+
+- `MemoryBackend` keeps the entries in one process, up to `max_entries` and `max_bytes`.
+- Next: [SQLite](sqlite.md).
