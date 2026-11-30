@@ -35,7 +35,13 @@ class AsyncSharedLoads:
         # None: a load no caller waits for yet; the first waiter makes the future, as most loads have none
         self._loads: dict[Hashable, asyncio.Future[Any] | None] = {}
 
-    async def share[T](self, key: Hashable, run: Callable[[], Awaitable[T]]) -> T:
+    async def share[**P, T](
+        self,
+        key: Hashable,
+        run: Callable[P, Awaitable[T]],
+        *args: P.args,
+        **kwargs: P.kwargs,
+    ) -> T:
         while key in self._loads:
             load = self._loads[key]
             if load is None:
@@ -50,7 +56,7 @@ class AsyncSharedLoads:
 
         self._loads[key] = None
         try:
-            result = await run()
+            result = await run(*args, **kwargs)
         except asyncio.CancelledError:
             _fail(self._loads.pop(key), _LeaderLeft())
             raise

@@ -29,6 +29,21 @@ class NotFound(NamedTuple):
     def status(self) -> CacheStatus:
         return CacheStatus.NOT_FOUND
 
+    @property
+    def load_seconds(self) -> float:
+        return 0
+
+
+@final
+class Missed(NamedTuple):
+    # a call with no result: nothing answered a get, or the load failed
+    answered_at: float
+    load_seconds: float = 0
+
+    @property
+    def status(self) -> CacheStatus:
+        return CacheStatus.MISS
+
 
 @final
 class Expired[R](NamedTuple):

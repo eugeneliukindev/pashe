@@ -36,7 +36,13 @@ class SharedLoads:
         self._lock = threading.Lock()
         self._loads: dict[Hashable, _SharedLoad[Any]] = {}
 
-    def share[T](self, key: Hashable, run: Callable[[], T]) -> T:
+    def share[**P, T](
+        self,
+        key: Hashable,
+        run: Callable[P, T],
+        *args: P.args,
+        **kwargs: P.kwargs,
+    ) -> T:
         with self._lock:
             load: _SharedLoad[T] | None = self._loads.get(key)
             leading = load is None
@@ -46,7 +52,7 @@ class SharedLoads:
         if not leading:
             return load.wait()
         try:
-            load.result = run()
+            load.result = run(*args, **kwargs)
         except BaseException as error:
             load.error = error
             raise

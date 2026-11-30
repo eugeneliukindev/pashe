@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.cache.answer import Answer, Expired, Found, NotFound
+from pashe._internal.cache.answer import Answer, Expired, Found, Missed, NotFound
 from pashe._internal.cache.call import Call, CallReporter, Stopwatch, WhenFull
 from pashe._internal.cache.context import active_memo, forget_answers, forget_every_answer, in_no_cache
 from pashe._internal.cache.entry import OnOutage
@@ -77,33 +77,19 @@ class FunctionCache[R]:
         tags: tuple[str, ...],
         load: Load[R],
     ) -> R:
-        now = self._clock()
-        memo = None if in_no_cache() else active_memo()
-        remembered = None if memo is None else memo.get(self._entries.storage, key)
-        if remembered is not None:
-            return self._answer_with(key, tags, remembered._replace(answered_at=now))
-
-        call = Call(key, tags, now, self._entries.writes)
-        answer: Answer[R] | NotFound
+        call = Call(key, tags, self._clock(), self._entries.writes)
+        answer: Answer[R] | NotFound | Missed | None = None
         try:
-            if in_no_cache():
-                answer = self._load_and_keep(call, self._entries.pass_over(key, tags, now), load)
-            elif self._policy.stampede.share_loads:
-                # a load that started before a write by hand or an invalidation is shared with no call after it
-                share_key = (
-                    key,
-                    self._entries.storage.invalidations,
-                    self._entries.writes,
-                )
-                answer = self._shared_loads.share(share_key, lambda: self._serve(call, load))
-            else:
-                answer = self._serve(call, load)
+            answer = self._answer(call, load)
         except Exception:
-            self._reporter.report(key, tags, CacheStatus.MISS, now=now, load_seconds=call.load_seconds)
+            answer = Missed(call.now, call.load_seconds)
             raise
-        if memo is not None:
-            memo.keep(self._entries.storage, key, answer)
-        return self._answer_with(key, tags, answer)
+        else:
+            return self._result(key, answer)
+        finally:
+            # none when the call was cancelled: nobody waits for its answer
+            if answer is not None:
+                self._reporter.report(key, tags, answer)
 
     def refresh(
         self,
@@ -125,7 +111,7 @@ class FunctionCache[R]:
         """The fresh result alone, loading nothing; a failing backend raises unless the fallback answers."""
         now = self._clock()
         if in_no_cache():
-            self._reporter.report(key, tags, CacheStatus.MISS, now=now)
+            self._reporter.report(key, tags, Missed(now))
             return None
         found = self._entries.find(key, tags, now, on_outage=OnOutage.RAISE)
         return self._fresh_result(key, tags, found, now=now)
@@ -135,7 +121,7 @@ class FunctionCache[R]:
         now = self._clock()
         if in_no_cache():
             for missed in keys_and_tags:
-                self._reporter.report(*missed, CacheStatus.MISS, now=now)
+                self._reporter.report(*missed, Missed(now))
             return {}
         every = self._entries.find_many(keys_and_tags, now, on_outage=OnOutage.RAISE)
         fresh = {
@@ -214,39 +200,43 @@ class FunctionCache[R]:
         now: float,
     ) -> R | None:
         """The result a get answers with: a fresh one, not one stale while it reloads."""
-        answer = found.answer
+        answer: Answer[R] | NotFound | Missed | None = found.answer
         if answer is None or answer.status is CacheStatus.STALE_WHILE_REVALIDATE:
-            self._reporter.report(key, tags, CacheStatus.MISS, now=now)
-            return None
-        return self._answer_with(key, tags, answer)
+            answer = Missed(now)
+        self._reporter.report(key, tags, answer)
+        return None if isinstance(answer, Missed) else self._result(key, answer)
 
-    def _answer_with(
-        self,
-        key: str,
-        tags: tuple[str, ...],
-        answer: Answer[R] | NotFound,
-    ) -> R:
+    def _result(self, key: str, answer: Answer[R] | NotFound) -> R:
         if isinstance(answer, NotFound):
-            self._reporter.report(key, tags, answer.status, now=answer.answered_at)
             raise NotFoundError(self._key_prefix + key)
-        self._reporter.report(
-            key,
-            tags,
-            answer.status,
-            now=answer.answered_at,
-            load_seconds=answer.load_seconds,
-            stale_at=answer.stale_at,
-        )
         return answer.result
+
+    def _answer(self, call: Call, load: Load[R]) -> Answer[R] | NotFound:
+        storage = self._entries.storage
+        if in_no_cache():
+            return self._load_and_keep(call, self._entries.pass_over(call.key, call.tags, call.now), load)
+
+        memo = active_memo()
+        remembered = None if memo is None else memo.get(storage, call.key)
+        if remembered is not None:
+            return remembered._replace(answered_at=call.now)
+
+        if self._policy.stampede.share_loads:
+            # a load that started before a write by hand or an invalidation is shared with no call after it
+            share_key = (call.key, storage.invalidations, self._entries.writes)
+            answer = self._shared_loads.share(share_key, self._serve, call, load)
+        else:
+            answer = self._serve(call, load)
+        if memo is not None:
+            memo.keep(storage, call.key, answer)
+        return answer
 
     def _serve(self, call: Call, load: Load[R]) -> Answer[R] | NotFound:
         found = self._entries.find(call.key, call.tags, call.now, on_outage=OnOutage.WORK_AROUND)
         answer = found.answer
         if answer is not None:
             if isinstance(answer, Answer) and self._policy.should_revalidate(answer, call.now):
-                self._revalidation.start(
-                    call, lambda apart: self._load_and_keep(apart, found, load, when_full=WhenFull.REFUSE)
-                )
+                self._revalidate(call, found, load)
             return answer
 
         if found.expired is not None:
@@ -254,6 +244,15 @@ class FunctionCache[R]:
         if self._policy.stampede.lock_for > 0:
             return self._load_under_lock(call, found, load)
         return self._load_and_keep(call, found, load)
+
+    def _revalidate(
+        self,
+        call: Call,
+        found: Found[R],
+        load: Load[R],
+    ) -> None:
+        # apart from _serve, where what the lambda closes over would cost every hit
+        self._revalidation.start(call, lambda apart: self._load_and_keep(apart, found, load, when_full=WhenFull.REFUSE))
 
     def _load_and_keep(
         self,

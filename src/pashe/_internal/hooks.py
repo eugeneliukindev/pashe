@@ -17,8 +17,8 @@ class Hooks(Hook):
     def __init__(self, hooks: list[Hook] | tuple[Hook, ...], *, key_prefix: str = "") -> None:
         """The hooks argument of a public class, checked here, where every one of them comes in.
 
-        ``key_prefix``: of a cache, put in front of the keys of outcomes and failures, so the hooks see
-        them as the backend keeps them.
+        ``key_prefix``: of a cache, put in front of the keys of failures, so the hooks see them as the
+        backend keeps them.
         """
         validate_type("hooks", hooks, list | tuple)
         validate_item_types("hooks", hooks, Hook)
@@ -26,10 +26,13 @@ class Hooks(Hook):
         self._hooks = tuple(hooks)
         self._key_prefix = key_prefix
 
+    @property
+    def empty(self) -> bool:
+        """Whether there is nobody to tell."""
+        return not self._hooks
+
     @override
     def on_call(self, outcome: Outcome, /) -> None:
-        if self._key_prefix:
-            outcome = dataclasses.replace(outcome, key=self._key_prefix + outcome.key)
         for hook in self._hooks:
             hook.on_call(outcome)
 

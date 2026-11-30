@@ -314,7 +314,7 @@ class Cache:
             batch_cache = BatchCache[K, R](
                 policy,
                 entries=self._entries(policy, batch_value_type(function)),
-                reporter=CallReporter(qualified_name(function), policy.stale, hooks=self._hooks),
+                reporter=self._reporter(qualified_name(function), policy),
                 hooks=self._hooks,
                 clock=self._clock,
             )
@@ -659,7 +659,7 @@ class Cache:
             entries=self._entries(policy, value_type),
             load_locks=self._load_locks,
             background=self._background,
-            reporter=CallReporter(name, policy.stale, hooks=self._hooks),
+            reporter=self._reporter(name, policy),
             hooks=self._hooks,
             key_prefix=self._backend.prefix,
             clock=self._clock,
@@ -670,6 +670,9 @@ class Cache:
         self._codec.validate(value_type)
         result_format = ResultFormat[Any](value_type, codec=self._codec, compressor=self._compressor)
         return Entries(policy, storage=self._storage, result_format=result_format, hooks=self._hooks)
+
+    def _reporter(self, name: str, policy: Policy) -> CallReporter:
+        return CallReporter(name, policy.stale, hooks=self._hooks, key_prefix=self._backend.prefix)
 
     def _invalidate_after_write(self, tags: tuple[str, ...], invalidation: Invalidation) -> None:
         """A failing backend goes to on_error: the write returns or raises as it would without it."""

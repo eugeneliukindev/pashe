@@ -4,7 +4,7 @@ import functools
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.async_.tasks import AsyncLoadLimit
-from pashe._internal.cache.answer import Answer, Found
+from pashe._internal.cache.answer import Answer, Found, Missed
 from pashe._internal.cache.call import CallReporter, Stopwatch, WhenFull
 from pashe._internal.cache.context import forget_answers, forget_every_answer, in_no_cache
 from pashe._internal.cache.entry import OnOutage
@@ -111,7 +111,7 @@ class AsyncBatchCache[K: Hashable, R]:
         self._report(keys_and_tags, answers)
         for item in missing:
             if item not in answers:
-                self._reporter.report(*keys_and_tags[item], CacheStatus.MISS, now=now, load_seconds=load_seconds)
+                self._reporter.report(*keys_and_tags[item], Missed(now, load_seconds))
         return answers
 
     def _stale_answers(
@@ -141,13 +141,7 @@ class AsyncBatchCache[K: Hashable, R]:
 
     def _report(self, keys_and_tags: Mapping[K, KeyAndTags], answers: Mapping[K, Answer[R]]) -> None:
         for item, answer in answers.items():
-            self._reporter.report(
-                *keys_and_tags[item],
-                answer.status,
-                now=answer.answered_at,
-                load_seconds=answer.load_seconds,
-                stale_at=answer.stale_at,
-            )
+            self._reporter.report(*keys_and_tags[item], answer)
 
 
 type AsyncBatchFunction[K: Hashable, R] = Callable[[list[K]], Awaitable[Mapping[K, R]]]

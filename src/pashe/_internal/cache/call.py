@@ -3,14 +3,17 @@ from __future__ import annotations
 import enum
 import time
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Any, Self, final
 
+from pashe._internal.cache.answer import Answer
 from pashe._internal.keys import OWN
-from pashe.hooks import CacheStatus, Hook, Outcome
+from pashe.hooks import Outcome
 
 if TYPE_CHECKING:
     from types import TracebackType
 
+    from pashe._internal.cache.answer import Missed, NotFound
+    from pashe._internal.hooks import Hooks
     from pashe.options import Stale
 
 
@@ -32,37 +35,40 @@ class Call:
 @final
 class CallReporter:
     # tells the hooks how every call of one cached function was answered
-    __slots__ = ("_hooks", "_name", "_stale")
+    __slots__ = ("_hooks", "_key_prefix", "_name", "_silent", "_stale")
 
     def __init__(
         self,
         name: str,
         stale: Stale,
         *,
-        hooks: Hook,
+        hooks: Hooks,
+        key_prefix: str,
     ) -> None:
+        """``key_prefix``: of the cache: the hooks see the keys as the backend keeps them."""
         self._name = name
         self._stale = stale
         self._hooks = hooks
+        self._key_prefix = key_prefix
+
+        self._silent = hooks.empty
 
     def report(
         self,
         key: str,
         tags: tuple[str, ...],
-        status: CacheStatus,
-        *,
-        now: float,
-        load_seconds: float = 0,
-        stale_at: float | None = None,
+        answer: Answer[Any] | NotFound | Missed,
     ) -> None:
         """``tags``: as stored, with the own tags of pashe, which an Outcome leaves out."""
-        left = None if stale_at is None else stale_at - now
+        if self._silent:
+            return
+        stale_at = answer.stale_at if isinstance(answer, Answer) else None
         outcome = Outcome(
             self._name,
-            key,
-            status,
-            load_seconds,
-            left,
+            self._key_prefix + key,
+            answer.status,
+            answer.load_seconds,
+            None if stale_at is None else stale_at - answer.answered_at,
             tags=tuple(tag for tag in tags if not tag.startswith(OWN)),
             stale_while_revalidate_seconds=self._stale.while_revalidate,
             stale_if_error_seconds=self._stale.if_error,
