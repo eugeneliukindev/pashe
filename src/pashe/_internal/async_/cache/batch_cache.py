@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING, final
 
 from pashe._internal.async_.tasks import AsyncLoadLimit
 from pashe._internal.cache.answer import Answer, Found
-from pashe._internal.cache.call import CallReporter, Stopwatch, WhenFull, in_no_cache
+from pashe._internal.cache.call import CallReporter, Stopwatch, WhenFull
+from pashe._internal.cache.context import forget_answers, forget_every_answer, in_no_cache
 from pashe._internal.cache.entry import OnOutage
 from pashe.hooks import CacheStatus, Failure, Hook, Operation
 from pashe.options import Invalidation
@@ -62,9 +63,11 @@ class AsyncBatchCache[K: Hashable, R]:
         return {item: answers[item].result for item in keys_and_tags if item in answers}
 
     async def delete(self, key: str) -> bool:
+        forget_answers(self._entries.storage, [key])
         return await self._entries.delete(key)
 
     async def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation = Invalidation.HARD) -> None:
+        forget_every_answer()
         await self._entries.storage.invalidate_tags(tags, invalidation=invalidation)
 
     async def _load(

@@ -18,6 +18,7 @@ from pashe._internal.async_.cache.values import AsyncValues
 from pashe._internal.async_.locks.locking import AsyncLoadLocks
 from pashe._internal.async_.tasks import AsyncBackgroundTasks, acheck_load_timeout, validate_async
 from pashe._internal.cache.call import CallReporter
+from pashe._internal.cache.context import forget_every_answer
 from pashe._internal.cache.policy import Policy
 from pashe._internal.cache.result_format import ResultFormat
 from pashe._internal.cache.value_types import batch_value_type, return_type
@@ -447,6 +448,7 @@ class AsyncCache:
         """
         validate_item_types("tags", tags, str)
         validate_type("invalidation", invalidation, Invalidation)
+        forget_every_answer()
         await self._storage.invalidate_tags(tags, invalidation=invalidation)
 
     async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
@@ -473,6 +475,7 @@ class AsyncCache:
             >>> await cache.invalidate_all()
         """
         validate_type("invalidation", invalidation, Invalidation)
+        forget_every_answer()
         await self._storage.invalidate_tags((OwnTag.ALL,), invalidation=invalidation)
 
     async def delete_all(self, *, starting_with: str = "") -> int:
@@ -668,6 +671,7 @@ class AsyncCache:
 
     async def _invalidate_after_write(self, tags: tuple[str, ...], invalidation: Invalidation) -> None:
         """A failing backend goes to on_error: the write returns or raises as it would without it."""
+        forget_every_answer()
         try:
             await self._storage.invalidate_tags(tags, invalidation=invalidation)
         except BackendError as error:

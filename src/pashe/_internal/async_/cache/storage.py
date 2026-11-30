@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.async_.cache.fallback_store import AsyncFallbackStore
 from pashe._internal.async_.cache.tag_counters import AsyncTagCounters
-from pashe._internal.cache.call import active_memo
 from pashe._internal.cache.entry import Encoded, Lookup, OnOutage, Place, pack, unpack
 from pashe._internal.cache.generations import Generations, Validity, validity
 from pashe.errors import BackendError, CodecError, ValueTooLargeError
@@ -76,7 +75,7 @@ class AsyncStorage:
             generations = await self._counters.generations(every_tag, raws[len(keys_and_tags) :])
         except BackendError as error:
             self._work_around(Failure(Operation.GET_MANY, "", error), on_outage)
-            return [await self._read_fallback(key, now) for key, _ in keys_and_tags]  # noqa: WPS476 - memory, nothing to win at once
+            return [await self._read_fallback(key, now) for key, _ in keys_and_tags]  # noqa: WPS476 - a local store, nothing to win at once
         by_tag = dict(zip(every_tag, generations, strict=True))
         return [
             self._lookup(key, raw, tuple(by_tag[tag] for tag in tags), now=now)
@@ -99,7 +98,7 @@ class AsyncStorage:
         """As write for each, in one write of the backend: the lookups are of one read, so of one place."""
         entries = [(lookup.key, encoded) for lookup, encoded in loaded]
         if not loaded or loaded[0][0].place is Place.FALLBACK:
-            return [await self._store_in_fallback(key, encoded) for key, encoded in entries]  # noqa: WPS476 - memory, nothing to win at once
+            return [await self._store_in_fallback(key, encoded) for key, encoded in entries]  # noqa: WPS476 - a local store, nothing to win at once
         raws = {lookup.key: pack(encoded.entry, lookup.tag_generations) for lookup, encoded in loaded}
         try:
             await self._backend.set_many(raws, ttl=_longest(entries))
@@ -114,7 +113,6 @@ class AsyncStorage:
         encoded: Encoded,
     ) -> None:
         """Store an entry given by hand, under the generations of now; a failing backend with no fallback raises."""
-        self.forget(key)
         try:
             tag_generations = await self._counters.read(tags)
             await self._backend.set(key, pack(encoded.entry, tag_generations), ttl=encoded.storage_seconds)
@@ -124,8 +122,6 @@ class AsyncStorage:
     async def put_many(self, by_key_and_tags: Mapping[KeyAndTags, Encoded]) -> None:
         """As put for each, in one write of the backend."""
         entries = [(key, encoded) for (key, _), encoded in by_key_and_tags.items()]
-        for written, _ in entries:
-            self.forget(written)
         every_tag = list(dict.fromkeys(tag for _, tags in by_key_and_tags for tag in tags))
         try:
             by_tag = dict(zip(every_tag, await self._counters.read(every_tag), strict=True))
@@ -156,7 +152,6 @@ class AsyncStorage:
         """
         tag_generations = await self._counters.read(tags)
         raw = pack(encoded.entry, tag_generations)
-        self.forget(key)
 
         for _ in range(_ADD_TRIES):
             if await self._backend.set_if_absent(key, raw, ttl=encoded.storage_seconds):  # noqa: WPS476 - a write, then one after a dead entry goes
@@ -169,24 +164,12 @@ class AsyncStorage:
         return False
 
     async def delete(self, key: str) -> bool:
-        self.forget(key)
         return await self._backend.delete(key)
 
     async def delete_many(self, keys: Sequence[str]) -> int:
-        for deleted in keys:
-            self.forget(deleted)
         return await self._backend.delete_many(keys)
 
-    def forget(self, key: str) -> None:
-        """Drop the answer of key a memo block keeps, as it changed."""
-        memo = active_memo()
-        if memo is not None:
-            memo.pop((self, key), None)
-
     async def invalidate_tags(self, tags: Sequence[str], *, invalidation: Invalidation = Invalidation.HARD) -> None:
-        memo = active_memo()
-        if memo is not None:
-            memo.clear()
         try:
             for tag in tags:
                 await self._counters.advance(tag, invalidation)  # noqa: WPS476 - rare: one write after another is fine
@@ -235,7 +218,7 @@ class AsyncStorage:
             self._hooks.on_error(failure)
             return [False for _ in entries]
         self._work_around(failure, on_outage)
-        return [await self._store_in_fallback(key, encoded) for key, encoded in entries]  # noqa: WPS476 - memory, nothing to win at once
+        return [await self._store_in_fallback(key, encoded) for key, encoded in entries]  # noqa: WPS476 - a local store, nothing to win at once
 
     async def _store_in_fallback(self, key: str, encoded: Encoded) -> bool:
         return self._fallback is not None and await self._fallback.store(key, encoded)

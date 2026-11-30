@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import functools
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.async_.cache.revalidation import AsyncRevalidation
 from pashe._internal.async_.tasks import AsyncBackgroundTasks, AsyncLoadLimit, AsyncSharedLoads
 from pashe._internal.cache.answer import Answer, Expired, Found, NotFound
-from pashe._internal.cache.call import Call, CallReporter, Stopwatch, WhenFull, active_memo, in_no_cache
+from pashe._internal.cache.call import Call, CallReporter, Stopwatch, WhenFull
+from pashe._internal.cache.context import active_memo, forget_answers, forget_every_answer, in_no_cache
 from pashe._internal.cache.entry import OnOutage
 from pashe.errors import BackendError, NotFoundError
 from pashe.hooks import CacheStatus, Failure, Hook, Operation
@@ -26,7 +26,6 @@ class AsyncFunctionCache[R]:
     # The cache of one function: the order of what a call does. It answers from what its entries find, or
     # loads and keeps. Its policy decides, and it tells the hooks of what it works around.
     __slots__ = (
-        "_changes",
         "_clock",
         "_entries",
         "_hooks",
@@ -60,9 +59,6 @@ class AsyncFunctionCache[R]:
         self._key_prefix = key_prefix
         self._clock = clock
 
-        # the sets and deletes by hand in this process: a load that started before one stores
-        # nothing, and is shared with no call after it
-        self._changes = 0
         self._shared_loads = AsyncSharedLoads()
         self._revalidation = AsyncRevalidation[R](
             load_locks=load_locks,
@@ -81,31 +77,30 @@ class AsyncFunctionCache[R]:
     ) -> R:
         now = self._clock()
         memo = None if in_no_cache() else active_memo()
-        remembered = None if memo is None else memo.get((self._entries.storage, key))
+        remembered = None if memo is None else memo.get(self._entries.storage, key)
         if remembered is not None:
             return self._answer_with(key, tags, remembered._replace(answered_at=now))
 
-        call = Call(key, tags, now, self._changes)
+        call = Call(key, tags, now, self._entries.writes)
         answer: Answer[R] | NotFound
         try:
             if in_no_cache():
                 answer = await self._load_and_keep(call, await self._entries.pass_over(key, tags, now), load)
             elif self._policy.stampede.share_loads:
+                # a load that started before a write by hand or an invalidation is shared with no call after it
                 share_key = (
                     key,
                     self._entries.storage.invalidations,
-                    self._changes,
+                    self._entries.writes,
                 )
-                answer = await self._shared_loads.share(share_key, functools.partial(self._serve, call, load))
+                answer = await self._shared_loads.share(share_key, lambda: self._serve(call, load))
             else:
                 answer = await self._serve(call, load)
         except Exception:
             self._reporter.report(key, tags, CacheStatus.MISS, now=now, load_seconds=call.load_seconds)
             raise
         if memo is not None:
-            memo[self._entries.storage, key] = (
-                answer._replace(status=CacheStatus.HIT, load_seconds=0) if isinstance(answer, Answer) else answer
-            )
+            memo.keep(self._entries.storage, key, answer)
         return self._answer_with(key, tags, answer)
 
     async def refresh(
@@ -115,12 +110,12 @@ class AsyncFunctionCache[R]:
         load: AsyncLoad[R],
     ) -> R:
         now = self._clock()
-        call = Call(key, tags, now, self._changes)
+        call = Call(key, tags, now, self._entries.writes)
         found = await self._entries.pass_over(key, tags, now)
         stopwatch = Stopwatch()
         result = await self._load_limit.run(load, stopwatch, key=self._key_prefix + key, when_full=WhenFull.WAIT)
-        self._entries.storage.forget(key)
-        if not self._changed_since(call):
+        forget_answers(self._entries.storage, [key])
+        if not self._written_since(call):
             await self._entries.replace(found, result, load_seconds=stopwatch.seconds, now=self._clock())
         return result
 
@@ -156,8 +151,7 @@ class AsyncFunctionCache[R]:
         ttl: float | None = None,
     ) -> None:
         """``ttl``: seconds in place of the ttl of the policy."""
-        # before the write: a load that ends after it must not overwrite it
-        self._changes += 1
+        forget_answers(self._entries.storage, [key])
         await self._entries.put(key, tags, result, now=self._clock(), ttl=ttl)
 
     async def set_many(
@@ -168,7 +162,7 @@ class AsyncFunctionCache[R]:
         ttl: float | None = None,
     ) -> None:
         """As set for each key, in one write of the backend."""
-        self._changes += 1
+        forget_answers(self._entries.storage, [key for key, _ in by_key_and_tags])
         await self._entries.put_many(by_key_and_tags, self._clock(), ttl=ttl)
 
     async def add(
@@ -180,7 +174,7 @@ class AsyncFunctionCache[R]:
         ttl: float | None = None,
     ) -> bool:
         """Store result unless a call would answer from key now; whether it stored. ``ttl`` as in set."""
-        self._changes += 1
+        forget_answers(self._entries.storage, [key])
         return await self._entries.add(key, tags, result, now=self._clock(), ttl=ttl)
 
     async def touch(
@@ -198,14 +192,15 @@ class AsyncFunctionCache[R]:
         return True
 
     async def delete(self, key: str) -> bool:
-        self._changes += 1
+        forget_answers(self._entries.storage, [key])
         return await self._entries.delete(key)
 
     async def delete_many(self, keys: Sequence[str]) -> int:
-        self._changes += 1
+        forget_answers(self._entries.storage, keys)
         return await self._entries.delete_many(keys)
 
     async def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation = Invalidation.HARD) -> None:
+        forget_every_answer()
         await self._entries.storage.invalidate_tags(tags, invalidation=invalidation)
 
     def _fresh_result(
@@ -247,10 +242,9 @@ class AsyncFunctionCache[R]:
         answer = found.answer
         if answer is not None:
             if isinstance(answer, Answer) and self._policy.should_revalidate(answer, call.now):
-                load_and_keep = functools.partial(
-                    self._load_and_keep, found=found, load=load, when_full=WhenFull.REFUSE
+                await self._revalidation.start(
+                    call, lambda apart: self._load_and_keep(apart, found, load, when_full=WhenFull.REFUSE)
                 )
-                await self._revalidation.start(call, load_and_keep)
             return answer
 
         if found.expired is not None:
@@ -273,7 +267,7 @@ class AsyncFunctionCache[R]:
         except Exception as error:
             if not self._policy.is_negative(error):
                 raise
-            if not self._changed_since(call):
+            if not self._written_since(call):
                 await self._entries.keep_not_found(found, self._clock())
             raise NotFoundError(self._key_prefix + call.key) from error
         finally:
@@ -281,13 +275,13 @@ class AsyncFunctionCache[R]:
 
         now = self._clock()
         stale_at = None
-        if not self._changed_since(call):
+        if not self._written_since(call):
             stale_at = await self._entries.keep(found, result, load_seconds=call.load_seconds, now=now)
         return Answer(result, CacheStatus.MISS, now, call.load_seconds, stale_at)
 
-    def _changed_since(self, call: Call) -> bool:
+    def _written_since(self, call: Call) -> bool:
         """Whether a set or a delete by hand came while call loaded: what it loaded is old then."""
-        return call.changes_at_start != self._changes
+        return call.writes_at_start != self._entries.writes
 
     async def _load_under_lock(  # noqa: WPS231 - the lock, the read after it and the load in one place
         self,
@@ -329,12 +323,13 @@ class AsyncFunctionCache[R]:
         """A result past its TTL that a window of Stale keeps: it answers if the load fails or is slow."""
         windows = self._policy.stale_windows(expired, call.now)
         when_full = WhenFull.REFUSE if windows.within_if_error or windows.within_if_slow else WhenFull.WAIT
-        load_and_keep = functools.partial(self._load_and_keep, found=found, load=load, when_full=when_full)
         try:
             if windows.within_if_slow:
-                loaded = await self._revalidation.wait_at_most_slow_after(call, load_and_keep)
+                loaded = await self._revalidation.wait_at_most_slow_after(
+                    call, lambda apart: self._load_and_keep(apart, found, load, when_full=when_full)
+                )
             else:
-                loaded = await load_and_keep(call)
+                loaded = await self._load_and_keep(call, found, load, when_full=when_full)
         except Exception as error:
             stale_answer = self._policy.stale_answer(
                 expired, error, self._clock(), windows=windows, load_seconds=call.load_seconds, when_full=when_full

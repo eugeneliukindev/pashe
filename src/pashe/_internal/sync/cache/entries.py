@@ -25,7 +25,7 @@ class Entries[R]:
     # The results of one cached function in the storage: what is found under a key says how a call may be
     # answered, and a result is kept as its policy and its format say. What the policy or the format
     # cannot use goes to the hooks, as a miss, not an error.
-    __slots__ = ("_hooks", "_policy", "_result_format", "storage")
+    __slots__ = ("_hooks", "_policy", "_result_format", "_writes", "storage")
 
     def __init__(
         self,
@@ -40,6 +40,13 @@ class Entries[R]:
         self.storage = storage
         self._result_format = result_format
         self._hooks = hooks
+
+        self._writes = 0
+
+    @property
+    def writes(self) -> int:
+        """How many times this process stored or deleted results by hand: what a load before one returned is old."""
+        return self._writes
 
     def find(
         self,
@@ -147,6 +154,8 @@ class Entries[R]:
 
         ``ttl``: seconds in place of the ttl of the policy.
         """
+        # before the write: a load that ends after it must not overwrite it
+        self._writes += 1
         encoded = self._encode_given(result, key=key, now=now, ttl=ttl)
         if encoded is None:
             self.storage.delete(key)
@@ -161,6 +170,7 @@ class Entries[R]:
         ttl: float | None = None,
     ) -> None:
         """As put for each, in one write of the backend."""
+        self._writes += 1
         every = {
             key_and_tags: self._encode_given(result, key=key_and_tags.key, now=now, ttl=ttl)
             for key_and_tags, result in by_key_and_tags.items()
@@ -185,14 +195,17 @@ class Entries[R]:
         encoded = self._encode_given(result, key=key, now=now, ttl=ttl)
         if encoded is None:
             return False
+        self._writes += 1
         return self.storage.add(
             key, tags, encoded, now=now, is_live=lambda lookup: self._found(lookup, now).answer is not None
         )
 
     def delete(self, key: str) -> bool:
+        self._writes += 1
         return self.storage.delete(key)
 
     def delete_many(self, keys: Sequence[str]) -> int:
+        self._writes += 1
         return self.storage.delete_many(keys)
 
     def _found(self, lookup: Lookup, now: float) -> Found[R]:

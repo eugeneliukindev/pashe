@@ -6,7 +6,8 @@ import functools
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.answer import Answer, Found
-from pashe._internal.cache.call import CallReporter, Stopwatch, WhenFull, in_no_cache
+from pashe._internal.cache.call import CallReporter, Stopwatch, WhenFull
+from pashe._internal.cache.context import forget_answers, forget_every_answer, in_no_cache
 from pashe._internal.cache.entry import OnOutage
 from pashe._internal.sync.threads import LoadLimit
 from pashe.hooks import CacheStatus, Failure, Hook, Operation
@@ -64,9 +65,11 @@ class BatchCache[K: Hashable, R]:
         return {item: answers[item].result for item in keys_and_tags if item in answers}
 
     def delete(self, key: str) -> bool:
+        forget_answers(self._entries.storage, [key])
         return self._entries.delete(key)
 
     def invalidate_tags(self, tags: tuple[str, ...], *, invalidation: Invalidation = Invalidation.HARD) -> None:
+        forget_every_answer()
         self._entries.storage.invalidate_tags(tags, invalidation=invalidation)
 
     def _load(

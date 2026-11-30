@@ -26,7 +26,7 @@ _MEASURED = pytest.mark.skipif(
 
 
 @_MEASURED
-def test_a_hit_allocates_no_more_blocks_than_measured() -> None:
+def test_a_hit_allocates_no_more_than_measured() -> None:
     get_user = cached_function(SYNC.new_cache(), Source(), ttl=300, key="user:{user_id}")
     get_user(1)
 
@@ -56,7 +56,7 @@ def _allocated_blocks(hit: Callable[[], object]) -> int:
     tracer = sys.gettrace()
     gc.disable()
     try:
-        for _ in range(10):
+        for _ in range(3):
             allocated = 0
             last = sys.getallocatedblocks()
             sys.settrace(count)

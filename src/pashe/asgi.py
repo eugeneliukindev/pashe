@@ -18,7 +18,7 @@ from http import HTTPMethod, HTTPStatus
 from typing import TYPE_CHECKING, Any, Final, final
 
 from pashe import AsyncRateLimiter
-from pashe._internal.cache.call import no_cache
+from pashe._internal.cache.context import no_cache
 from pashe._internal.checks import FUNCTION, validate_type
 from pashe._internal.limits import LIMIT, parse_cost
 from pashe._internal.web.headers import (  # noqa: WPS235 - the headers of caching are one module, read whole

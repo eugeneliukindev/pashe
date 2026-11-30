@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final, final
 
-from pashe._internal.cache.call import active_memo
 from pashe._internal.cache.entry import Encoded, Lookup, OnOutage, Place, pack, unpack
 from pashe._internal.cache.generations import Generations, Validity, validity
 from pashe._internal.sync.cache.fallback_store import FallbackStore
@@ -78,7 +77,7 @@ class Storage:
             generations = self._counters.generations(every_tag, raws[len(keys_and_tags) :])
         except BackendError as error:
             self._work_around(Failure(Operation.GET_MANY, "", error), on_outage)
-            return [self._read_fallback(key, now) for key, _ in keys_and_tags]  # noqa: WPS476 - memory, nothing to win at once
+            return [self._read_fallback(key, now) for key, _ in keys_and_tags]  # noqa: WPS476 - a local store, nothing to win at once
         by_tag = dict(zip(every_tag, generations, strict=True))
         return [
             self._lookup(key, raw, tuple(by_tag[tag] for tag in tags), now=now)
@@ -101,7 +100,7 @@ class Storage:
         """As write for each, in one write of the backend: the lookups are of one read, so of one place."""
         entries = [(lookup.key, encoded) for lookup, encoded in loaded]
         if not loaded or loaded[0][0].place is Place.FALLBACK:
-            return [self._store_in_fallback(key, encoded) for key, encoded in entries]  # noqa: WPS476 - memory, nothing to win at once
+            return [self._store_in_fallback(key, encoded) for key, encoded in entries]  # noqa: WPS476 - a local store, nothing to win at once
         raws = {lookup.key: pack(encoded.entry, lookup.tag_generations) for lookup, encoded in loaded}
         try:
             self._backend.set_many(raws, ttl=_longest(entries))
@@ -116,7 +115,6 @@ class Storage:
         encoded: Encoded,
     ) -> None:
         """Store an entry given by hand, under the generations of now; a failing backend with no fallback raises."""
-        self.forget(key)
         try:
             tag_generations = self._counters.read(tags)
             self._backend.set(key, pack(encoded.entry, tag_generations), ttl=encoded.storage_seconds)
@@ -126,8 +124,6 @@ class Storage:
     def put_many(self, by_key_and_tags: Mapping[KeyAndTags, Encoded]) -> None:
         """As put for each, in one write of the backend."""
         entries = [(key, encoded) for (key, _), encoded in by_key_and_tags.items()]
-        for written, _ in entries:
-            self.forget(written)
         every_tag = list(dict.fromkeys(tag for _, tags in by_key_and_tags for tag in tags))
         try:
             by_tag = dict(zip(every_tag, self._counters.read(every_tag), strict=True))
@@ -158,7 +154,6 @@ class Storage:
         """
         tag_generations = self._counters.read(tags)
         raw = pack(encoded.entry, tag_generations)
-        self.forget(key)
 
         for _ in range(_ADD_TRIES):
             if self._backend.set_if_absent(key, raw, ttl=encoded.storage_seconds):  # noqa: WPS476 - a write, then one after a dead entry goes
@@ -171,24 +166,12 @@ class Storage:
         return False
 
     def delete(self, key: str) -> bool:
-        self.forget(key)
         return self._backend.delete(key)
 
     def delete_many(self, keys: Sequence[str]) -> int:
-        for deleted in keys:
-            self.forget(deleted)
         return self._backend.delete_many(keys)
 
-    def forget(self, key: str) -> None:
-        """Drop the answer of key a memo block keeps, as it changed."""
-        memo = active_memo()
-        if memo is not None:
-            memo.pop((self, key), None)
-
     def invalidate_tags(self, tags: Sequence[str], *, invalidation: Invalidation = Invalidation.HARD) -> None:
-        memo = active_memo()
-        if memo is not None:
-            memo.clear()
         try:
             for tag in tags:
                 self._counters.advance(tag, invalidation)  # noqa: WPS476 - rare: one write after another is fine
@@ -237,7 +220,7 @@ class Storage:
             self._hooks.on_error(failure)
             return [False for _ in entries]
         self._work_around(failure, on_outage)
-        return [self._store_in_fallback(key, encoded) for key, encoded in entries]  # noqa: WPS476 - memory, nothing to win at once
+        return [self._store_in_fallback(key, encoded) for key, encoded in entries]  # noqa: WPS476 - a local store, nothing to win at once
 
     def _store_in_fallback(self, key: str, encoded: Encoded) -> bool:
         return self._fallback is not None and self._fallback.store(key, encoded)

@@ -13,7 +13,7 @@ from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunction
 from pashe._internal.async_.cache.values import AsyncValues
 from pashe._internal.async_.limiter import AsyncRateLimiter
 from pashe._internal.async_.locks.locks import AsyncLocks
-from pashe._internal.cache.call import memo, no_cache
+from pashe._internal.cache.context import memo, no_cache
 from pashe._internal.sync.cache.cache import Cache
 from pashe._internal.sync.cache.cached import CachedFunction
 from pashe._internal.sync.cache.cached_batch import CachedBatchFunction
