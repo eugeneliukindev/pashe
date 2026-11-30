@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.answer import Answer, CachedResult, NotFound
-from pashe._internal.cache.entry import Entry, NewEntry
+from pashe._internal.cache.entry import Entry, EntryKind, NewEntry
+from pashe._internal.cache.tag_versions import Validity
 from pashe.errors import CodecError, InvalidOptionsError
 from pashe.hooks import CacheStatus, Failure, Operation
 
@@ -44,23 +46,23 @@ class EntryFormat[R]:
         """What stored says of a call now. ``last_write``: kept in what it returns, as given."""
         entry = stored.entry
         if entry is None or not self._result_codec.matches(entry):
-            return CachedResult(None, None, stored, last_write)
+            return CachedResult(answer=None, stale=None, stored=stored, last_write=last_write)
         now = self._clock()
-        if stored.invalidated_softly:
-            entry = entry._replace(stale_at=min(entry.stale_at, now))
-        if entry.not_found:
+        if stored.validity is Validity.INVALIDATED_SOFTLY:
+            entry = dataclasses.replace(entry, stale_at=min(entry.stale_at, now))
+        if entry.kind is EntryKind.NOT_FOUND:
             not_found = NotFound(key=self._key_prefix + stored.key) if now < entry.stale_at else None
-            return CachedResult(not_found, None, stored, last_write)
+            return CachedResult(answer=not_found, stale=None, stored=stored, last_write=last_write)
 
         try:
             result = self._result_codec.decode(entry)
         except CodecError as error:
             self._hooks.on_error(Failure(Operation.DECODE, stored.key, error))
-            return CachedResult(None, None, stored, last_write)
+            return CachedResult(answer=None, stale=None, stored=stored, last_write=last_write)
 
-        answer = self._policy.answer_for(result, entry, now, from_fallback=stored.from_fallback)
+        answer = self._policy.answer_for(result, entry, now, place=stored.place)
         stale = self._policy.stale_result(result, entry, now) if answer is None else None
-        return CachedResult(answer, stale, stored, last_write)
+        return CachedResult(answer=answer, stale=stale, stored=stored, last_write=last_write)
 
     def encode_loaded(
         self,
@@ -92,9 +94,9 @@ class EntryFormat[R]:
             return None
         made_at = self._clock()
         entry = Entry(
-            made_at + fresh_seconds,
+            stale_at=made_at + fresh_seconds,
             load_seconds=0,
-            not_found=True,
+            kind=EntryKind.NOT_FOUND,
             compressed=False,
             type_fingerprint=self._result_codec.type_fingerprint,
             payload=b"",
@@ -109,9 +111,13 @@ class EntryFormat[R]:
         load_seconds: float,
     ) -> Answer[R]:
         """The answer a loaded result makes. ``new``: as it is stored; None when it is not."""
-        if new is None:
-            return Answer(result, CacheStatus.MISS, self._clock(), load_seconds)
-        return Answer(result, CacheStatus.MISS, new.made_at, load_seconds, new.entry.stale_at)
+        return Answer(
+            result=result,
+            status=CacheStatus.MISS,
+            answered_at=self._clock() if new is None else new.made_at,
+            load_seconds=load_seconds,
+            stale_at=None if new is None else new.entry.stale_at,
+        )
 
     def _encode(
         self,
@@ -139,9 +145,9 @@ class EntryFormat[R]:
 
         made_at = self._clock()
         entry = Entry(
-            made_at + fresh_seconds,
+            stale_at=made_at + fresh_seconds,
             load_seconds=load_seconds,
-            not_found=False,
+            kind=EntryKind.RESULT,
             compressed=compressed,
             type_fingerprint=self._result_codec.type_fingerprint,
             payload=payload,

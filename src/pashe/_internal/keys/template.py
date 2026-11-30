@@ -12,7 +12,7 @@ import hmac
 import json
 import string
 import uuid
-from typing import TYPE_CHECKING, Final, NamedTuple, final, override
+from typing import TYPE_CHECKING, Final, final, override
 
 from pashe.errors import InvalidOptionsError
 
@@ -67,18 +67,18 @@ class Template:
     def render(self, args: Sequence[object], kwargs: Mapping[str, object]) -> str:
         """The key or the tag: args fill {} and {0}, kwargs the fields by name."""
         text: list[str] = []
-        for literal, field_name, _, argument, has_path, to_text in self._fields:
+        for field in self._fields:
             # The value of the field: an argument, or a part of it along its path, such as
             # user.id, which str.format's own parser reads.
-            if has_path:
-                value = _PARSER.get_field(field_name, args, kwargs)[0]
-            elif isinstance(argument, int):
-                value = args[argument]
+            if field.has_path:
+                value = _PARSER.get_field(field.field_name, args, kwargs)[0]
+            elif isinstance(field.argument, int):
+                value = args[field.argument]
             else:
-                value = kwargs[argument]
+                value = kwargs[field.argument]
 
-            text.append(literal)
-            text.append(to_text(value))
+            text.append(field.literal)
+            text.append(field.to_text(value))
         text.append(self._tail)
         return "".join(text)
 
@@ -105,7 +105,8 @@ class _Digest(enum.StrEnum):
 
 
 @final
-class _Field(NamedTuple):
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class _Field:
     # one {field} of a template, as Template read it
     literal: str
     field_name: str
@@ -127,7 +128,14 @@ class _Field(NamedTuple):
         name = field_name.partition(".")[0].partition("[")[0]
         argument = int(name) if name.isdigit() else name
         to_text = _value_text(name, conversion=conversion, spec=spec, key_secret=key_secret)
-        return cls(literal, field_name, name, argument, name != field_name, to_text)
+        return cls(
+            literal=literal,
+            field_name=field_name,
+            name=name,
+            argument=argument,
+            has_path=name != field_name,
+            to_text=to_text,
+        )
 
 
 def _numbered(text: str, fields: list[_Field]) -> tuple[_Field, ...]:
@@ -140,7 +148,7 @@ def _numbered(text: str, fields: list[_Field]) -> tuple[_Field, ...]:
     position = 0
     for field in fields:
         if field.name == "":
-            field = field._replace(field_name=f"{position}{field.field_name}", argument=position)  # noqa: PLW2901 - the field, numbered
+            field = dataclasses.replace(field, field_name=f"{position}{field.field_name}", argument=position)  # noqa: PLW2901 - the field, numbered
             position += 1
         numbered.append(field)
     return tuple(numbered)

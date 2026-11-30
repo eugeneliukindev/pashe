@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import dataclasses
 from typing import TYPE_CHECKING, Any, Final, final
 
 from pashe._internal.cache.answer import Answer
@@ -37,7 +38,9 @@ class Memo:
     ) -> None:
         """Keep answer as the calls after it get it: from the memo, so a hit with no load."""
         self._answers[owner, key] = (
-            answer._replace(status=CacheStatus.HIT, load_seconds=0) if isinstance(answer, Answer) else answer
+            dataclasses.replace(answer, status=CacheStatus.HIT, load_seconds=0)
+            if isinstance(answer, Answer)
+            else answer
         )
 
     def delete_many(self, owner: object, keys: Iterable[str]) -> None:

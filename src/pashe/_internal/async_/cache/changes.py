@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING, Any, Final, final
 
 from pashe._internal.cache.answer import Answer
@@ -46,7 +47,7 @@ class AsyncChanges:
         """What the memo block around keeps of key."""
         memo = active_memo() if self.remembers else None
         answer = None if memo is None else memo.get(self._storage, entry_key.key)
-        return answer._replace(answered_at=self._clock()) if isinstance(answer, Answer) else answer
+        return dataclasses.replace(answer, answered_at=self._clock()) if isinstance(answer, Answer) else answer
 
     def remember(
         self,

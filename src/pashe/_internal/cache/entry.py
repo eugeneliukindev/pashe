@@ -6,18 +6,32 @@ import enum
 import functools
 import struct
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, NamedTuple, Self, final, override
+from typing import TYPE_CHECKING, Final, Self, final, override
 
 from pashe.errors import CodecError
 
 if TYPE_CHECKING:
-    from pashe._internal.cache.tag_versions import Versions
+    from pashe._internal.cache.tag_versions import Validity, Versions
 
 _FORMAT: Final = b"\x01"  # the first byte: an entry of another one is a miss
 # big-endian: stale_at (d), load_seconds (f), flags (B), type_fingerprint (Q), how many tags (H)
 _HEADER: Final = struct.Struct("!dfBQH")
 _HEADER_END: Final = len(_FORMAT) + _HEADER.size
 _VERSION_BYTES: Final = 8
+
+
+@final
+class EntryKind(enum.Enum):
+    # what an entry keeps; NOT_FOUND: that there is no such data, and no payload
+    RESULT = enum.auto()
+    NOT_FOUND = enum.auto()
+
+
+@final
+class Place(enum.Enum):
+    # where an entry was read, and where what a load after it returned goes; FALLBACK: the backend failed
+    BACKEND = enum.auto()
+    FALLBACK = enum.auto()
 
 
 @final
@@ -28,10 +42,11 @@ class OnError(enum.Enum):
 
 
 @final
-class Entry(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Entry:
     stale_at: float
     load_seconds: float
-    not_found: bool
+    kind: EntryKind
     compressed: bool
     type_fingerprint: int
     payload: bytes
@@ -53,13 +68,18 @@ class Entry(NamedTuple):
             raise CodecError(msg) from error
         payload = raw[_HEADER_END + _VERSION_BYTES * count :]
         entry = cls(
-            stale_at, load_seconds, bool(flags & _NOT_FOUND), bool(flags & _COMPRESSED), type_fingerprint, payload
+            stale_at=stale_at,
+            load_seconds=load_seconds,
+            kind=EntryKind.NOT_FOUND if flags & _NOT_FOUND else EntryKind.RESULT,
+            compressed=bool(flags & _COMPRESSED),
+            type_fingerprint=type_fingerprint,
+            payload=payload,
         )
         return entry, tag_versions
 
     def to_bytes(self, tag_versions: Versions) -> bytes:
         """The bytes of the entry, stored under tag_versions: a header, the versions, then the payload of the codec."""
-        flags = _NOT_FOUND * self.not_found | _COMPRESSED * self.compressed
+        flags = _NOT_FOUND * (self.kind is EntryKind.NOT_FOUND) | _COMPRESSED * self.compressed
         count = len(tag_versions)
         header = _HEADER.pack(self.stale_at, self.load_seconds, flags, self.type_fingerprint, count)
         return _FORMAT + header + _versions(count).pack(*tag_versions) + self.payload
@@ -67,7 +87,7 @@ class Entry(NamedTuple):
     @override
     def __repr__(self) -> str:
         """The payload by its length: its bytes are too long to read in a repr."""
-        fields = f"stale_at={self.stale_at}, load_seconds={self.load_seconds}, not_found={self.not_found}, compressed={self.compressed}"
+        fields = f"stale_at={self.stale_at}, load_seconds={self.load_seconds}, kind={self.kind}, compressed={self.compressed}"
         return f"Entry({fields}, type_fingerprint={self.type_fingerprint}, payload=<{len(self.payload)} bytes>)"
 
 
@@ -82,14 +102,15 @@ class NewEntry:
 
 
 @final
-class StoredEntry(NamedTuple):
-    # What is stored under a key: an entry the versions of its tags still match, or none. A load after it is
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StoredEntry:
+    # What is stored under a key: an entry, and what the versions of its tags say of it now, or none. A load after it is
     # set with these versions, so a tag invalidated meanwhile makes it a miss.
     key: str
     entry: Entry | None
     tag_versions: Versions
-    invalidated_softly: bool  # one of its tags was: it is stale from now on
-    from_fallback: bool  # the backend failed: a load after it goes to the fallback too
+    validity: Validity
+    place: Place
 
 
 @final

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+import dataclasses
 from typing import TYPE_CHECKING, final
 
 from pashe._internal.async_.cache.loads import AsyncLoadLimit, AsyncSharedLoads
@@ -11,6 +11,7 @@ from pashe._internal.cache.answer import (
     Miss,
     NotFound,
     StaleResult,
+    StaleWindow,
     result_of,
 )
 from pashe._internal.cache.context import in_no_cache
@@ -165,9 +166,9 @@ class AsyncFunctionCalls[R]:
         stale: StaleResult[R],
     ) -> Answer[R]:
         """A result past its TTL that a window of Stale keeps: it answers if the load fails or is slow."""
-        when_full = WhenFull.REFUSE if stale.within_if_error or stale.within_if_slow else WhenFull.WAIT
+        when_full = WhenFull.REFUSE if stale.windows else WhenFull.WAIT
         try:
-            if stale.within_if_slow:
+            if StaleWindow.IF_SLOW in stale.windows:
                 loaded = await self._background_refresh.wait(
                     call.entry_key.key,
                     lambda: self._load(call, cached, when_full=when_full),
@@ -209,12 +210,12 @@ class AsyncFunctionCalls[R]:
             self._hooks.on_error(Failure(Operation.GET, call.entry_key.key, error))
             return cached
         if isinstance(again.answer, Answer):
-            return again._replace(answer=again.answer._replace(status=CacheStatus.HIT))
+            return dataclasses.replace(again, answer=dataclasses.replace(again.answer, status=CacheStatus.HIT))
         return again
 
 
 @final
-@dataclass(slots=True, kw_only=True)
+@dataclasses.dataclass(slots=True, kw_only=True)
 class _Call[R]:
     # one call of a cached function
     entry_key: EntryKey

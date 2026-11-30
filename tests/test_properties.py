@@ -11,7 +11,7 @@ from hypothesis import assume, given, strategies
 
 from pashe import RateLimiter
 from pashe._internal.backoff import Backoff, Retries
-from pashe._internal.cache.entry import Entry
+from pashe._internal.cache.entry import Entry, EntryKind
 from pashe._internal.keys.template import canonical
 from pashe._internal.web.headers import has_matching_etag, parse_if_none_match
 from pashe.backends import MemoryBackend
@@ -26,7 +26,7 @@ _ENTRIES = strategies.builds(
     Entry,
     stale_at=strategies.floats(allow_nan=False),
     load_seconds=strategies.floats(0, 1e6, width=32),  # kept as a 32-bit float: a load takes no longer
-    not_found=strategies.booleans(),
+    kind=strategies.sampled_from(EntryKind),
     compressed=strategies.booleans(),
     type_fingerprint=strategies.integers(0, 2**64 - 1),
     payload=strategies.binary(),
@@ -50,7 +50,7 @@ def test_the_bytes_of_an_entry_are_the_format_in_backends() -> None:
     entry = Entry(
         stale_at=1764000300.0,
         load_seconds=0.25,
-        not_found=False,
+        kind=EntryKind.RESULT,
         compressed=True,
         type_fingerprint=0x9687DFB8C0CE3423,
         payload=b"{}",

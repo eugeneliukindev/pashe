@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Final, final
 from pashe._internal.async_.cache.fallback_storage import AsyncFallbackStorage
 from pashe._internal.async_.cache.tag_versions import AsyncTagVersions
 from pashe._internal.cache.context import clear_memo
-from pashe._internal.cache.entry import Entry, NewEntry, OnError, StoredEntry
+from pashe._internal.cache.entry import Entry, NewEntry, OnError, Place, StoredEntry
 from pashe._internal.cache.tag_versions import Validity, Versions, validity
 from pashe.errors import BackendError, CodecError, ValueTooLargeError
 from pashe.hooks import Failure, Hook, Operation
@@ -82,7 +82,7 @@ class AsyncStorage:
     async def set_loaded(self, stored: StoredEntry, new: NewEntry) -> bool:
         """Store what a load after stored was read returned, under the versions of that read; whether it is stored."""
         key = stored.key
-        if stored.from_fallback:
+        if stored.place is Place.FALLBACK:
             return self._fallback is not None and await self._fallback.set(key, new)
         try:
             await self._backend.set(key, new.entry.to_bytes(stored.tag_versions), ttl=new.storage_seconds)
@@ -112,7 +112,7 @@ class AsyncStorage:
         if not loaded:
             return []
         by_key = [(stored.key, new) for stored, new in loaded]
-        if loaded[0][0].from_fallback:
+        if loaded[0][0].place is Place.FALLBACK:
             return await self._set_in_fallback(by_key)
         raws = {stored.key: new.entry.to_bytes(stored.tag_versions) for stored, new in loaded}
         try:
@@ -172,7 +172,7 @@ class AsyncStorage:
 
     async def _get_from_fallback(self, key: str) -> StoredEntry:
         raw = None if self._fallback is None else await self._fallback.get(key)
-        return self._parse(key, raw, (), from_fallback=True)
+        return self._parse(key, raw, (), place=Place.FALLBACK)
 
     def _parse(
         self,
@@ -180,20 +180,25 @@ class AsyncStorage:
         raw: bytes | None,
         tag_versions: Versions,
         *,
-        from_fallback: bool = False,
+        place: Place = Place.BACKEND,
     ) -> StoredEntry:
         """An entry cut short, of another format, or of a tag invalidated after it was stored, is no entry."""
-        if raw is None:
-            return StoredEntry(key, None, tag_versions, invalidated_softly=False, from_fallback=from_fallback)
-        try:
-            entry, stored_under = Entry.from_bytes(raw)
-        except CodecError as error:
-            self._hooks.on_error(Failure(Operation.DECODE, key, error))
-            return StoredEntry(key, None, tag_versions, invalidated_softly=False, from_fallback=from_fallback)
-        said = validity(stored_under, tag_versions)
-        if said is Validity.INVALIDATED:
-            return StoredEntry(key, None, tag_versions, invalidated_softly=False, from_fallback=from_fallback)
-        return StoredEntry(key, entry, tag_versions, said is Validity.INVALIDATED_SOFTLY, from_fallback)
+        entry = None
+        said = Validity.INVALIDATED
+        if raw is not None:
+            try:
+                entry, stored_under = Entry.from_bytes(raw)
+            except CodecError as error:
+                self._hooks.on_error(Failure(Operation.DECODE, key, error))
+            else:
+                said = validity(stored_under, tag_versions)
+        return StoredEntry(
+            key=key,
+            entry=None if said is Validity.INVALIDATED else entry,
+            tag_versions=tag_versions,
+            validity=said,
+            place=place,
+        )
 
     async def _set_in_fallback(
         self,

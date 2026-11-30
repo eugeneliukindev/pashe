@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.answer import CachedResult
 from pashe._internal.cache.context import in_no_cache
-from pashe._internal.cache.entry import OnError
+from pashe._internal.cache.entry import OnError, Place
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -46,7 +46,7 @@ class CachedResults[R]:
         """Nothing, whatever is stored, which is not decoded: for a load whose result takes its place."""
         last_write = self.changes.get_last_write(entry_key.key)
         stored = self._storage.get(entry_key, on_error=OnError.IGNORE)
-        return CachedResult(None, None, stored, last_write)
+        return CachedResult(answer=None, stale=None, stored=stored, last_write=last_write)
 
     def get_many(self, entry_keys: Sequence[EntryKey], *, on_error: OnError) -> list[CachedResult[R]]:
         """As get for each, in one read of the backend; nothing inside no_cache."""
@@ -59,7 +59,10 @@ class CachedResults[R]:
     def get_many_uncached(self, entry_keys: Sequence[EntryKey]) -> list[CachedResult[R]]:
         last_writes = [self.changes.get_last_write(entry_key.key) for entry_key in entry_keys]
         stored = self._storage.get_many(entry_keys, on_error=OnError.IGNORE)
-        return [CachedResult(None, None, one, last_write) for one, last_write in zip(stored, last_writes, strict=True)]
+        return [
+            CachedResult(answer=None, stale=None, stored=one, last_write=last_write)
+            for one, last_write in zip(stored, last_writes, strict=True)
+        ]
 
     def set(
         self,
@@ -90,7 +93,7 @@ class CachedResults[R]:
         new = self._format.encode_loaded(result, key=cached.stored.key, load_seconds=load_seconds)
         if new is not None:
             self._storage.set_loaded(cached.stored, new)
-        elif not cached.stored.from_fallback:
+        elif cached.stored.place is Place.BACKEND:
             self._storage.delete(cached.stored.key)
 
     def set_not_found(self, cached: CachedResult[R]) -> None:
@@ -140,7 +143,7 @@ class CachedResults[R]:
             *(cached for cached, entry in new if entry is None),
             *(cached for cached in left_out if self._is_current(cached)),
         ]
-        to_delete = [cached.stored.key for cached in refused if not cached.stored.from_fallback]
+        to_delete = [cached.stored.key for cached in refused if cached.stored.place is Place.BACKEND]
         if to_delete:
             self._storage.delete_many(to_delete)
 

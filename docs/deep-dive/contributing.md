@@ -191,7 +191,7 @@ A file says first the words it speaks, then what it does, then the details.
 | public enums | `OnError` |
 | public errors | `PurgeError` |
 | public protocols, then abstract classes | `PurgeApi`, `Codec` |
-| public data: `NamedTuple`, `TypedDict`, dataclasses | `Answer` |
+| public data: `TypedDict`, dataclasses | `Answer` |
 | public classes, the main one first | `AsyncStorage` |
 | public functions | `no_cache` |
 | private enums, errors, protocols, data and classes, in the same order | `_Call` |
@@ -212,9 +212,11 @@ comes after it, and what a class or a function needs to be defined comes before 
 | `__enter__` and `__exit__`, `__iter__` and `__next__`, `__get__`; then `__str__` and `__repr__` |
 | private properties, then private methods, as they are first used |
 
-Data is a frozen dataclass with `slots=True` and `kw_only=True`. What every hit makes is a `NamedTuple`, which
-takes less than half as long to make: `Entry`, `StoredEntry`, `Answer`, `CachedResult` and `EntryKey`. Read
-them by name, as a dataclass: never unpack one, or take it by index.
+Data is a frozen dataclass with `slots=True` and `kw_only=True`, made and read by name; a `NamedTuple` is
+equal to any tuple of the same values, and unpacks in an order nothing checks.
+
+A choice between kinds is an enum, such as `Place` or `EntryKind`, so a third kind is one more member. A bool
+stays where the answer is yes or no, such as `compressed`.
 
 ## Type parameters
 

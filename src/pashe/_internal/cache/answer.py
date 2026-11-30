@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import enum
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, NamedTuple, final
+from typing import TYPE_CHECKING, Any, final
 
 from pashe._internal.layout import OWN
 from pashe.errors import NotFoundError
@@ -17,7 +18,15 @@ if TYPE_CHECKING:
 
 
 @final
-class Answer[R](NamedTuple):
+class StaleWindow(enum.Flag):
+    # the windows of Stale a stale result is inside; none is 0
+    IF_ERROR = enum.auto()
+    IF_SLOW = enum.auto()
+
+
+@final
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Answer[R]:
     result: R
     status: CacheStatus
     answered_at: float
@@ -59,8 +68,7 @@ class StaleResult[R]:
     result: R
     stale_at: float
     load_seconds: float
-    within_if_error: bool
-    within_if_slow: bool
+    windows: StaleWindow
 
     def answer(
         self,
@@ -69,11 +77,19 @@ class StaleResult[R]:
         answered_at: float,
         load_seconds: float,
     ) -> Answer[R]:
-        return Answer(self.result, status, answered_at, load_seconds, self.stale_at, self.load_seconds)
+        return Answer(
+            result=self.result,
+            status=status,
+            answered_at=answered_at,
+            load_seconds=load_seconds,
+            stale_at=self.stale_at,
+            stored_load_seconds=self.load_seconds,
+        )
 
 
 @final
-class CachedResult[R](NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CachedResult[R]:
     # what the cache has for a call
     answer: Answer[R] | NotFound | None  # fresh, "not found", or stale while it refreshes
     stale: StaleResult[R] | None  # None when answer is set, when nothing is stored, or for a "not found"

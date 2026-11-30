@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import inspect
-from typing import TYPE_CHECKING, Final, NamedTuple, final
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.checks import parse_secret, validate_type
 from pashe._internal.keys.template import Template
@@ -24,7 +25,8 @@ _LAMBDA: Final = "<lambda>"
 
 
 @final
-class EntryKey(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EntryKey:
     key: str
     tags: tuple[str, ...]
 
@@ -144,7 +146,7 @@ class EntryKeys:
     def entry_key(self, args: Sequence[object], kwargs: Mapping[str, object]) -> EntryKey:
         fields = self._fields(args, kwargs)
         tags = (*(tag.render(*fields) for tag in self._tag_templates), *self._own_tags)
-        return EntryKey(self._key_template.render(*fields), tags)
+        return EntryKey(key=self._key_template.render(*fields), tags=tags)
 
 
 @final
