@@ -1,11 +1,17 @@
+import tempfile
 from datetime import timedelta
+from pathlib import Path
 
+from pashe import Cache
+from pashe.backends import SQLiteBackend
 from pashe.options import Load, Stale, Stampede
 
-from examples.shop.data_sync import db
-from examples.shop.shop_sync import cache
+backend = SQLiteBackend(Path(tempfile.gettempdir()) / "shop.db")  # every process of the machine
+cache = Cache(backend, prefix="shop:")
 
-SALES = "SELECT count(*), coalesce(sum(total_cents), 0) FROM orders WHERE day = ?"
+
+def query_sales(day: str) -> tuple[int, int]:  # your database, for seconds
+    return (2, 3280) if day == "2026-11-21" else (0, 0)
 
 
 @cache(
@@ -16,9 +22,9 @@ SALES = "SELECT count(*), coalesce(sum(total_cents), 0) FROM orders WHERE day = 
     load=Load(max_at_once=2),  # at most two reports build at once in a process
 )
 def sales_report(day: str) -> dict[str, int]:
-    orders, revenue_cents = db.execute(SALES, (day,)).fetchone()
+    orders, revenue_cents = query_sales(day)
     return {"orders": orders, "revenue_cents": revenue_cents}
 
 
 def main() -> None:
-    sales_report("2026-11-21")
+    assert sales_report("2026-11-21") == {"orders": 2, "revenue_cents": 3280}

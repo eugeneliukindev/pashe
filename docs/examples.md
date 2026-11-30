@@ -1,34 +1,13 @@
 # Examples
 
 This page builds an online shop, from its first cached query to a service of many processes.
-The examples build on each other, like the modules of one application. Pick **Sync** or **Async**
-once, and every example on every page switches with it.
+Each example is a whole program: copy it and run it. A function marked
+`your database` stands for yours. Pick **Sync** or **Async** once, and every example on every page
+switches with it.
 
 The diagram above each example shows what it does. Yellow means the answer comes from the
 cache, blue means the call reaches the source, and a box is a process or Redis, as
 [Core concepts](concepts.md#where-each-feature-works) explains.
-
-## The shop
-
-`db` is the connection to the database of the shop: `sqlite3` on the sync side, `aiosqlite` on
-the async one. `partner` and `payments` are `httpx` clients of the APIs the shop calls. The cache
-keeps its entries in an SQLite file, which every worker on the machine shares, so a lock or a rate
-limit holds across them. Step 9 moves the entries to Redis, for many machines.
-
-=== "Sync"
-
-    ```python
-    --8<-- "shop/shop_sync.py"
-    ```
-
-=== "Async"
-
-    ```python
-    --8<-- "shop/shop_async.py"
-    ```
-
-`MsgspecJsonCodec` rebuilds a `Product` from the cached function's return annotation. The
-default `JsonCodec` refuses a dataclass when you decorate the function.
 
 ## 1. A slow query
 
@@ -37,13 +16,13 @@ minutes:
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="24"
     --8<-- "shop/slow_query_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="24"
     --8<-- "shop/slow_query_async.py"
     ```
 
@@ -51,6 +30,9 @@ minutes:
 get_product(1)  1 query
 get_product(1)  0 queries
 ```
+
+`MsgspecJsonCodec` rebuilds a `Product` from the cached function's return annotation. The
+default `JsonCodec` refuses a dataclass when you decorate the function.
 
 ## 2. Data that changes
 
@@ -61,13 +43,13 @@ reloads it.
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="37"
     --8<-- "shop/data_changes_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="37"
     --8<-- "shop/data_changes_async.py"
     ```
 
@@ -94,13 +76,13 @@ flowchart LR
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="30"
     --8<-- "shop/partner_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="30"
     --8<-- "shop/partner_async.py"
     ```
 
@@ -133,13 +115,13 @@ sequenceDiagram
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="21"
     --8<-- "shop/report_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="21"
     --8<-- "shop/report_async.py"
     ```
 
@@ -150,13 +132,13 @@ batch function reads them all in one and queries only the missing ones:
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="13"
     --8<-- "shop/feed_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="13"
     --8<-- "shop/feed_async.py"
     ```
 
@@ -178,13 +160,13 @@ each token that long, minus a minute of margin:
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="20"
     --8<-- "shop/token_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="20"
     --8<-- "shop/token_async.py"
     ```
 
@@ -196,13 +178,13 @@ nightly export runs in one process while the others skip it.
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="13"
     --8<-- "shop/limits_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="13"
     --8<-- "shop/limits_async.py"
     ```
 
@@ -217,7 +199,7 @@ sequenceDiagram
     participant App as product_page
     Client->>MW: GET /products/1
     MW->>App: product_page(1)
-    App-->>MW: body, from get_product, with its ttl=300 of step 1 left
+    App-->>MW: body, from get_product, with its ttl=300 left
     MW-->>Client: 200, ETag, Cache-Control private max-age
     Client->>MW: GET /products/1, If-None-Match
     MW->>App: request
@@ -227,13 +209,13 @@ sequenceDiagram
 
 === "Sync"
 
-    ```python hl_lines="6 15 28"
+    ```python hl_lines="8 20 45"
     --8<-- "shop/web_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="6 15 28"
+    ```python hl_lines="8 20 45"
     --8<-- "shop/web_async.py"
     ```
 

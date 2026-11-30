@@ -447,11 +447,10 @@ extend-immutable-calls = [
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+examples.msg = "an example is a whole program: a reader copies it and runs it"
+
 [tool.ruff.lint.isort]
-# The examples of the docs import what their page leaves out from each other: last, under the
-# imports a page shows.
-section-order = ["future", "standard-library", "third-party", "first-party", "local-folder", "docs-examples"]
-sections = { docs-examples = ["examples"] }
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

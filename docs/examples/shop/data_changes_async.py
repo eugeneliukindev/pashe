@@ -1,24 +1,45 @@
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
-from examples.shop.data_async import db, start
-from examples.shop.shop_async import Product, cache
-from examples.shop.slow_query_async import get_product
+from pashe import AsyncCache
+from pashe.backends import AsyncMemoryBackend
+from pashe.contrib.msgspec import MsgspecJsonCodec
+
+cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:", codec=MsgspecJsonCodec())
+
+
+@dataclass
+class Product:
+    id: int
+    name: str
+    category: str
+    price_cents: int
+
+
+products = {1: Product(1, "Coffee beans", "coffee", 1290)}  # your database
+
+
+async def save_price(product_id: int, price_cents: int) -> None:  # a transaction of your database
+    products[product_id] = replace(products[product_id], price_cents=price_cents)
+
+
+@cache(ttl=300, key="product:{product_id}")
+async def get_product(product_id: int) -> Product:
+    return products[product_id]
 
 
 @cache(ttl=600, key="category:{category}", tags=["category:{category}"])
 async def list_category(category: str) -> list[Product]:
-    rows = await db.execute_fetchall("SELECT * FROM products WHERE category = ?", (category,))
-    return [Product(*row) for row in rows]
+    return [product for product in products.values() if product.category == category]
 
 
 async def change_price(product: Product, price_cents: int) -> None:
-    await db.execute("UPDATE products SET price_cents = ? WHERE id = ?", (price_cents, product.id))
-    await db.commit()  # first: a read between an invalidation and the commit would store the old price
+    await save_price(product.id, price_cents)  # commits first: a read before it would store the old price
     await get_product.set(replace(product, price_cents=price_cents), product.id)
     await cache.invalidate_tags(f"category:{product.category}")
 
 
 async def main() -> None:
-    await start()  # opens the database of the shop
+    await list_category("coffee")
     await change_price(await get_product(1), 990)
     assert (await get_product(1)).price_cents == 990
+    assert (await list_category("coffee"))[0].price_cents == 990

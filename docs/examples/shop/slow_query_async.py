@@ -1,18 +1,32 @@
-from examples.shop.data_async import db, start
-from examples.shop.shop_async import Product, cache
+from dataclasses import dataclass
+
+from pashe import AsyncCache
+from pashe.backends import AsyncMemoryBackend
+from pashe.contrib.msgspec import MsgspecJsonCodec
+
+cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:", codec=MsgspecJsonCodec())
+queries: list[int] = []  # what the database was asked
+
+
+@dataclass
+class Product:
+    id: int
+    name: str
+    category: str
+    price_cents: int
+
+
+async def query_product(product_id: int) -> Product:  # your database
+    queries.append(product_id)
+    return Product(product_id, "Coffee beans", "coffee", 1290)
 
 
 @cache(ttl=300, key="product:{product_id}")
 async def get_product(product_id: int) -> Product:
-    cursor = await db.execute("SELECT * FROM products WHERE id = ?", (product_id,))
-    row = await cursor.fetchone()
-    if row is None:
-        raise LookupError(product_id)
-    return Product(*row)
+    return await query_product(product_id)
 
 
 async def main() -> None:
-    await start()  # opens the database of the shop
-    await get_product(1)  # reads the database and stores the product
+    await get_product(1)  # asks the database and stores the product
     await get_product(1)  # answered from the cache
-    assert (await get_product(1)).name == "Coffee beans"
+    assert queries == [1]

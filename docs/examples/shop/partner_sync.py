@@ -1,11 +1,24 @@
+import contextlib
 from datetime import timedelta
 
 import httpx
 
+from pashe import Cache
+from pashe.backends import MemoryBackend
+from pashe.errors import NotFoundError
 from pashe.options import Negative, Stale
 
-from examples.shop.data_sync import partner
-from examples.shop.shop_sync import cache
+cache = Cache(MemoryBackend(), prefix="shop:")
+
+
+def answer(request: httpx.Request) -> httpx.Response:  # the partner; leave transport= out for yours
+    rates = {"/rates/EUR": 0.92}
+    if request.url.path not in rates:
+        return httpx.Response(404)
+    return httpx.Response(200, json={"rate": rates[request.url.path]})
+
+
+partner = httpx.Client(base_url="https://partner.example", transport=httpx.MockTransport(answer))
 
 
 class UnknownCurrencyError(LookupError):
@@ -27,3 +40,5 @@ def get_rate(currency: str) -> float:
 
 def main() -> None:
     assert get_rate("EUR") == 0.92
+    with contextlib.suppress(NotFoundError):  # the cache remembers it for 10 minutes
+        get_rate("XXX")

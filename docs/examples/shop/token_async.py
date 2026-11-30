@@ -1,7 +1,10 @@
 from dataclasses import dataclass
 
-from examples.shop.data_async import payments, start
-from examples.shop.shop_async import cache
+from pashe import AsyncCache
+from pashe.backends import AsyncMemoryBackend
+from pashe.contrib.msgspec import MsgspecJsonCodec
+
+cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:", codec=MsgspecJsonCodec())
 
 
 @dataclass
@@ -10,12 +13,14 @@ class Token:
     expires_in: int  # seconds
 
 
+async def ask_for_token() -> Token:  # your payment provider
+    return Token("a token", expires_in=3600)
+
+
 @cache(ttl=lambda token: token.expires_in - 60, key="payments:token")
 async def get_token() -> Token:
-    response = await payments.post("/oauth/token", data={"grant_type": "client_credentials"})
-    return Token(**response.json())
+    return await ask_for_token()
 
 
 async def main() -> None:
-    await start()  # opens the database of the shop
-    await get_token()
+    assert await get_token() == Token("a token", expires_in=3600)

@@ -31,13 +31,13 @@ get the old data until its TTL ends.
 
 === "Sync"
 
-    ```python hl_lines="16 18"
+    ```python hl_lines="36 38"
     --8<-- "shop/data_changes_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="16 18"
+    ```python hl_lines="36 38"
     --8<-- "shop/data_changes_async.py"
     ```
 

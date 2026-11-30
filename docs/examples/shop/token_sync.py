@@ -1,7 +1,10 @@
 from dataclasses import dataclass
 
-from examples.shop.data_sync import payments
-from examples.shop.shop_sync import cache
+from pashe import Cache
+from pashe.backends import MemoryBackend
+from pashe.contrib.msgspec import MsgspecJsonCodec
+
+cache = Cache(MemoryBackend(), prefix="shop:", codec=MsgspecJsonCodec())
 
 
 @dataclass
@@ -10,11 +13,14 @@ class Token:
     expires_in: int  # seconds
 
 
+def ask_for_token() -> Token:  # your payment provider
+    return Token("a token", expires_in=3600)
+
+
 @cache(ttl=lambda token: token.expires_in - 60, key="payments:token")
 def get_token() -> Token:
-    response = payments.post("/oauth/token", data={"grant_type": "client_credentials"})
-    return Token(**response.json())
+    return ask_for_token()
 
 
 def main() -> None:
-    get_token()
+    assert get_token() == Token("a token", expires_in=3600)

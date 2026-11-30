@@ -1,16 +1,21 @@
-from examples.shop.data_async import db, start
-from examples.shop.shop_async import cache
+from pashe import AsyncCache
+from pashe.backends import AsyncMemoryBackend
+
+cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:")
+queries: list[list[int]] = []  # what the database was asked
+
+
+async def query_prices(product_ids: list[int]) -> dict[int, int]:  # your database: one query for all of them
+    queries.append(product_ids)
+    return {product_id: 100 * product_id for product_id in product_ids}
 
 
 @cache.batch(ttl=300, key="price:{}")
 async def get_prices(product_ids: list[int]) -> dict[int, int]:
-    marks = ", ".join("?" * len(product_ids))
-    sql = f"SELECT id, price_cents FROM products WHERE id IN ({marks})"
-    rows = await db.execute_fetchall(sql, product_ids)
-    return {row[0]: row[1] for row in rows}  # id: price_cents
+    return await query_prices(product_ids)
 
 
 async def main() -> None:
-    await start()  # opens the database of the shop
     await get_prices([1, 2])  # one query for both
     await get_prices([1, 2, 3])  # a query only for 3
+    assert queries == [[1, 2], [3]]
