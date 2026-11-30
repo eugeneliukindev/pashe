@@ -13,8 +13,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
     from pashe._internal.keys.function import EntryKey, EntryKeys
-    from pashe._internal.sync.cache.entries import Entries
-    from pashe._internal.sync.cache.function_cache import FunctionCache, Load
+    from pashe._internal.sync.cache.function_calls import FunctionCalls, Load
+    from pashe._internal.sync.cache.manual_results import ManualResults
 
 
 @final
@@ -39,15 +39,15 @@ class CachedFunction[**P, R]:
         True
     """
 
-    __slots__ = ("__dict__", "_entries", "_function", "_function_cache", "_instance", "_keys")
+    __slots__ = ("__dict__", "_calls", "_function", "_instance", "_keys", "_manual_results")
 
     def __init__(
         self,
         function: Callable[P, R],
         keys: EntryKeys,
         *,
-        entries: Entries[R],
-        function_cache: FunctionCache[R],
+        manual_results: ManualResults[R],
+        calls: FunctionCalls[R],
         instance: object | None = None,
     ) -> None:
         """Made by ``@cache(...)``, not by hand.
@@ -55,14 +55,14 @@ class CachedFunction[**P, R]:
         Args:
             function: the function to cache the results of.
             keys: builds the key and the tags of a call.
-            entries: reads and writes the results in the backend.
-            function_cache: answers from the entries, or calls the function.
+            manual_results: reads and writes the results in the backend.
+            calls: answers from the cache, or calls the function.
             instance: the instance a method was read from.
         """
         self._function = function
         self._keys = keys
-        self._entries = entries
-        self._function_cache = function_cache
+        self._manual_results = manual_results
+        self._calls = calls
         self._instance = instance
         functools.update_wrapper(self, function)
 
@@ -92,7 +92,7 @@ class CachedFunction[**P, R]:
             >>> get_user(1)
             {'id': 1}
         """
-        return self._function_cache.get_or_load(self._entry_key(args, kwargs), self._load(args, kwargs))
+        return self._calls.get_or_load(self._entry_key(args, kwargs), self._load(args, kwargs))
 
     def get(self, *args: P.args, **kwargs: P.kwargs) -> R | None:
         """Return the fresh result of the call, loading nothing.
@@ -118,7 +118,7 @@ class CachedFunction[**P, R]:
             >>> get_user.get(1) is None
             True
         """
-        return self._entries.get(self._entry_key(args, kwargs))
+        return self._manual_results.get(self._entry_key(args, kwargs))
 
     def set(
         self,
@@ -148,7 +148,7 @@ class CachedFunction[**P, R]:
             ...     return {"id": user_id}
             >>> get_user.set({"id": 1}, 1)
         """
-        self._entries.set(self._entry_key(args, kwargs), value)
+        self._manual_results.set(self._entry_key(args, kwargs), value)
 
     def delete(self, *args: P.args, **kwargs: P.kwargs) -> bool:
         """Delete the stored result of the call from the backend.
@@ -174,7 +174,7 @@ class CachedFunction[**P, R]:
             >>> get_user.delete(1), get_user.delete(1)
             (True, False)
         """
-        return self._entries.delete(self._entry_key(args, kwargs).key)
+        return self._manual_results.delete(self._entry_key(args, kwargs).key)
 
     def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make every result stored for the function a miss at once, whatever its arguments; no scan.
@@ -203,7 +203,7 @@ class CachedFunction[**P, R]:
             True
         """
         validate_type("invalidation", invalidation, Invalidation)
-        self._entries.invalidate(function_tag(self._function), invalidation)
+        self._manual_results.invalidate(function_tag(self._function), invalidation)
 
     def refresh(self, *args: P.args, **kwargs: P.kwargs) -> R:
         """Call the function and cache its result whatever is cached, as after the data changed.
@@ -231,7 +231,7 @@ class CachedFunction[**P, R]:
             >>> get_user.refresh(1)
             {'id': 1}
         """
-        return self._function_cache.refresh(self._entry_key(args, kwargs), self._load(args, kwargs))
+        return self._calls.refresh(self._entry_key(args, kwargs), self._load(args, kwargs))
 
     @override
     def __repr__(self) -> str:
@@ -255,8 +255,8 @@ class CachedFunction[**P, R]:
         return CachedFunction(
             self._function,
             self._keys,
-            entries=self._entries,
-            function_cache=self._function_cache,
+            manual_results=self._manual_results,
+            calls=self._calls,
             instance=instance,
         )
 

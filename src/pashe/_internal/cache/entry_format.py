@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.cache.answer import CachedResult, NotFound, StaleResult
+from pashe._internal.cache.answer import CachedResult, NotFound
 from pashe._internal.cache.entry import Entry, NewEntry
 from pashe.errors import CodecError, InvalidOptionsError
 from pashe.hooks import Failure, Operation
@@ -12,27 +12,27 @@ from pashe.hooks import Failure, Operation
 if TYPE_CHECKING:
     from pashe._internal.cache.entry import StoredEntry
     from pashe._internal.cache.policy import Policy
-    from pashe._internal.cache.result_format import ResultFormat
+    from pashe._internal.cache.result_codec import ResultCodec
     from pashe.hooks import Hook
 
 
 @final
 class EntryFormat[R]:
-    # A policy decides, a result format makes the payload. What they cannot use goes to the hooks, as a miss,
+    # A policy decides, a result codec makes the payload. What they cannot use goes to the hooks, as a miss,
     # not an error: None is a result that is not stored.
-    __slots__ = ("_hooks", "_key_prefix", "_policy", "_result_format")
+    __slots__ = ("_hooks", "_key_prefix", "_policy", "_result_codec")
 
     def __init__(
         self,
         policy: Policy,
-        result_format: ResultFormat[R],
+        result_codec: ResultCodec[R],
         *,
         hooks: Hook,
         key_prefix: str,
     ) -> None:
         """``key_prefix``: of the cache, which the key of a NotFound starts with."""
         self._policy = policy
-        self._result_format = result_format
+        self._result_codec = result_codec
         self._hooks = hooks
         self._key_prefix = key_prefix
 
@@ -45,20 +45,20 @@ class EntryFormat[R]:
     ) -> CachedResult[R]:
         """What stored says of a call now. ``writes``: kept in what it returns, as given."""
         entry = stored.entry
-        if entry is None or not self._result_format.matches(entry):
+        if entry is None or not self._result_codec.matches(entry):
             return CachedResult(None, None, stored, writes)
         if entry.not_found:
             not_found = NotFound(self._key_prefix + stored.key, now) if now < entry.stale_at else None
             return CachedResult(not_found, None, stored, writes)
 
         try:
-            result = self._result_format.decode(entry)
+            result = self._result_codec.decode(entry)
         except CodecError as error:
             self._hooks.on_error(Failure(Operation.DECODE, stored.key, error))
             return CachedResult(None, None, stored, writes)
 
         answer = self._policy.answer_for(result, entry, now, from_fallback=stored.from_fallback)
-        stale = StaleResult(result, entry.stale_at, entry.load_seconds) if answer is None else None
+        stale = self._policy.stale_result(result, entry, now) if answer is None else None
         return CachedResult(answer, stale, stored, writes)
 
     def encode_loaded(
@@ -96,7 +96,7 @@ class EntryFormat[R]:
             load_seconds=0,
             not_found=True,
             compressed=False,
-            type_fingerprint=self._result_format.type_fingerprint,
+            type_fingerprint=self._result_codec.type_fingerprint,
             payload=b"",
         )
         return NewEntry(entry, fresh_seconds, storage_seconds=fresh_seconds)
@@ -119,7 +119,7 @@ class EntryFormat[R]:
             return None
 
         try:
-            payload, compressed = self._result_format.encode(result)
+            payload, compressed = self._result_codec.encode(result)
         except CodecError as error:
             self._hooks.on_error(Failure(Operation.ENCODE, key, error))
             return None
@@ -131,7 +131,7 @@ class EntryFormat[R]:
             load_seconds=load_seconds,
             not_found=False,
             compressed=compressed,
-            type_fingerprint=self._result_format.type_fingerprint,
+            type_fingerprint=self._result_codec.type_fingerprint,
             payload=payload,
         )
         return NewEntry(entry, fresh_seconds, self._policy.storage_seconds(fresh_seconds))

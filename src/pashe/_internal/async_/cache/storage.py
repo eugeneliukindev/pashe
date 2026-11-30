@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.async_.cache.fallback_storage import AsyncFallbackStorage
 from pashe._internal.async_.cache.tag_versions import AsyncTagVersions
+from pashe._internal.cache.context import clear_memo
 from pashe._internal.cache.entry import Entry, NewEntry, OnError, StoredEntry
 from pashe._internal.cache.tag_versions import Validity, Versions, validity
 from pashe.errors import BackendError, CodecError, ValueTooLargeError
@@ -165,6 +166,8 @@ class AsyncStorage:
         return await self._backend.delete_many(keys)
 
     async def invalidate_tags(self, tags: Sequence[str], invalidation: Invalidation) -> None:
+        # names no keys: whatever a memo block keeps may be of one of the tags
+        clear_memo()
         try:
             for tag in tags:
                 await self._tag_versions.invalidate(tag, invalidation)  # noqa: WPS476 - rare: one write after another is fine

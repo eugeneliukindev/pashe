@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final, final
 
+from pashe._internal.cache.context import clear_memo
 from pashe._internal.cache.entry import Entry, NewEntry, OnError, StoredEntry
 from pashe._internal.cache.tag_versions import Validity, Versions, validity
 from pashe._internal.sync.cache.fallback_storage import FallbackStorage
@@ -167,6 +168,8 @@ class Storage:
         return self._backend.delete_many(keys)
 
     def invalidate_tags(self, tags: Sequence[str], invalidation: Invalidation) -> None:
+        # names no keys: whatever a memo block keeps may be of one of the tags
+        clear_memo()
         try:
             for tag in tags:
                 self._tag_versions.invalidate(tag, invalidation)  # noqa: WPS476 - rare: one write after another is fine

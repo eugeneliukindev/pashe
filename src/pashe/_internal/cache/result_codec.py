@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 @final
-class ResultFormat[R]:
+class ResultCodec[R]:
     # The codec and the compressor make the payload, and the fingerprint of the type tells an entry of another type.
     __slots__ = ("_codec", "_compressor", "_type", "type_fingerprint")
 

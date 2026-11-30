@@ -9,8 +9,8 @@ from pashe.options import Invalidation
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable, Mapping
 
-    from pashe._internal.async_.cache.entries import AsyncEntries
-    from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
+    from pashe._internal.async_.cache.function_calls import AsyncFunctionCalls
+    from pashe._internal.async_.cache.manual_results import AsyncManualResults
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys.function import EntryKey, EntryKeys
     from pashe.options import Duration
@@ -37,15 +37,15 @@ class AsyncValues[R]:
         True
     """
 
-    __slots__ = ("_entries", "_function_cache", "_keys", "_name", "_policy")
+    __slots__ = ("_calls", "_keys", "_manual_results", "_name", "_policy")
 
     def __init__(
         self,
         name: str,
         keys: EntryKeys,
         *,
-        entries: AsyncEntries[R],
-        function_cache: AsyncFunctionCache[R],
+        manual_results: AsyncManualResults[R],
+        calls: AsyncFunctionCalls[R],
         policy: Policy,
     ) -> None:
         """Made by cache.values, not by hand.
@@ -53,15 +53,15 @@ class AsyncValues[R]:
         Args:
             name: the name of the values, for the hooks and for invalidate_all.
             keys: builds the stored key and the tags of a key of yours.
-            entries: reads and writes the values in the backend.
-            function_cache: answers from the entries, or loads.
+            manual_results: reads and writes the values in the backend.
+            calls: answers from the cache, or loads.
             policy: checks the ttl of a call, as the one of every value was.
         """
         self._name = name
         self._keys = keys
         self._policy = policy
-        self._entries = entries
-        self._function_cache = function_cache
+        self._manual_results = manual_results
+        self._calls = calls
 
     async def get_or_load(
         self,
@@ -98,7 +98,7 @@ class AsyncValues[R]:
             >>> await users.get_or_load("1", load_ada)
             {'email': 'ada@example.com'}
         """
-        return await self._function_cache.get_or_load(self._entry_key(key), load)
+        return await self._calls.get_or_load(self._entry_key(key), load)
 
     async def get(self, key: str, /) -> R | None:
         """Return the fresh value of key, loading nothing; None if none is fresh.
@@ -122,7 +122,7 @@ class AsyncValues[R]:
             >>> await flags.get("search") is None
             True
         """
-        return await self._entries.get(self._entry_key(key))
+        return await self._manual_results.get(self._entry_key(key))
 
     async def get_many(self, keys: Iterable[str], /) -> dict[str, R]:
         """Return the fresh values of keys, loading nothing, in one read of the backend.
@@ -145,7 +145,7 @@ class AsyncValues[R]:
             {'EUR': 1.08, 'GBP': 1.27}
         """
         by_stored_key = {self._entry_key(key): key for key in keys}
-        found = await self._entries.get_many(list(by_stored_key))
+        found = await self._manual_results.get_many(list(by_stored_key))
         return {key: found[stored.key] for stored, key in by_stored_key.items() if stored.key in found}
 
     async def set(
@@ -180,7 +180,7 @@ class AsyncValues[R]:
             >>> await users.get_or_load("1", load_ada)
             {'email': 'ada@example.com'}
         """
-        await self._entries.set(self._entry_key(key), value, ttl=self._policy.parse_call_ttl(ttl))
+        await self._manual_results.set(self._entry_key(key), value, ttl=self._policy.parse_call_ttl(ttl))
 
     async def set_many(
         self,
@@ -208,7 +208,7 @@ class AsyncValues[R]:
             1.08
         """
         by_entry_key = {self._entry_key(key): value for key, value in values.items()}
-        await self._entries.set_many(by_entry_key, ttl=self._policy.parse_call_ttl(ttl))
+        await self._manual_results.set_many(by_entry_key, ttl=self._policy.parse_call_ttl(ttl))
 
     async def add(
         self,
@@ -247,7 +247,7 @@ class AsyncValues[R]:
             >>> await rates.get("EUR")
             1.08
         """
-        return await self._entries.add(self._entry_key(key), value, ttl=self._policy.parse_call_ttl(ttl))
+        return await self._manual_results.add(self._entry_key(key), value, ttl=self._policy.parse_call_ttl(ttl))
 
     async def touch(
         self,
@@ -277,7 +277,7 @@ class AsyncValues[R]:
             >>> await sessions.touch("abc", ttl=3600), await sessions.touch("gone")
             (True, False)
         """
-        return await self._entries.touch(self._entry_key(key), ttl=self._policy.parse_call_ttl(ttl))
+        return await self._manual_results.touch(self._entry_key(key), ttl=self._policy.parse_call_ttl(ttl))
 
     async def delete(self, key: str, /) -> bool:
         """Delete the value of key from the backend.
@@ -301,7 +301,7 @@ class AsyncValues[R]:
             >>> await users.delete("1")
             False
         """
-        return await self._entries.delete(self._entry_key(key).key)
+        return await self._manual_results.delete(self._entry_key(key).key)
 
     async def delete_many(self, keys: Iterable[str], /) -> int:
         """Delete the values of keys from the backend, in one call where it has one, as Redis does.
@@ -323,7 +323,7 @@ class AsyncValues[R]:
             >>> await rates.delete_many(["EUR", "GBP", "JPY"])
             2
         """
-        return await self._entries.delete_many([self._entry_key(key).key for key in keys])
+        return await self._manual_results.delete_many([self._entry_key(key).key for key in keys])
 
     async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make every one of these values a miss at once, whatever its key; no scan.
@@ -353,7 +353,7 @@ class AsyncValues[R]:
             {'id': 7}
         """
         validate_type("invalidation", invalidation, Invalidation)
-        await self._entries.invalidate(OwnTag.FUNCTION + self._name, invalidation)
+        await self._manual_results.invalidate(OwnTag.FUNCTION + self._name, invalidation)
 
     @override
     def __repr__(self) -> str:

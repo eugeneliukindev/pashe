@@ -3,9 +3,9 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final, NamedTuple, Self, final
+from typing import TYPE_CHECKING, Any, Final, Self, final
 
-from pashe._internal.cache.answer import Answer
+from pashe._internal.cache.answer import Answer, StaleResult
 from pashe._internal.cache.loads import WhenFull
 from pashe._internal.checks import duration_seconds, parse_seconds, parse_ttl, validate_type
 from pashe.errors import InvalidOptionsError, NotFoundError, OverloadedError
@@ -15,7 +15,6 @@ from pashe.options import Load, Negative, Stale, Stampede, Store, XFetch
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pashe._internal.cache.answer import StaleResult
     from pashe._internal.cache.entry import Entry
     from pashe.options import TTL, Duration
 
@@ -188,9 +187,21 @@ class Policy:
         due = answer.stale_at is not None and answer.stale_at - answer.answered_at < ahead
         return answer.status is CacheStatus.HIT and due
 
-    def stale_windows(self, stale: StaleResult[Any], now: float) -> StaleWindows:
-        since = now - stale.stale_at
-        return StaleWindows(within_if_error=since < self.stale.if_error, within_if_slow=since < self.stale.if_slow)
+    def stale_result[R](
+        self,
+        result: R,
+        entry: Entry,
+        now: float,
+    ) -> StaleResult[R]:
+        """``result``: what entry keeps; the windows of Stale count from now, not from the end of a load after it."""
+        since = now - entry.stale_at
+        return StaleResult(
+            result,
+            entry.stale_at,
+            entry.load_seconds,
+            within_if_error=since < self.stale.if_error,
+            within_if_slow=since < self.stale.if_slow,
+        )
 
     def stale_answer[R](
         self,
@@ -198,7 +209,6 @@ class Policy:
         error: Exception,
         now: float,
         *,
-        windows: StaleWindows,
         load_seconds: float,
         when_full: WhenFull,
     ) -> Answer[R] | None:
@@ -207,10 +217,10 @@ class Policy:
         ``when_full``: what the load that failed did at a full limit: this result answers what it refused.
         """
         if isinstance(error, OverloadedError) and when_full is WhenFull.REFUSE:
-            status = CacheStatus.STALE_IF_SLOW if windows.within_if_slow else CacheStatus.STALE_IF_ERROR
+            status = CacheStatus.STALE_IF_SLOW if stale.within_if_slow else CacheStatus.STALE_IF_ERROR
             return stale.answer(status, answered_at=now, load_seconds=load_seconds)
         answers = isinstance(error, self.stale.if_error_on) and not self.is_not_found(error)
-        if windows.within_if_error and answers and not isinstance(error, NotFoundError):
+        if stale.within_if_error and answers and not isinstance(error, NotFoundError):
             return stale.answer(CacheStatus.STALE_IF_ERROR, answered_at=now, load_seconds=load_seconds)
         return None
 
@@ -228,10 +238,3 @@ class Policy:
                 "it refreshes in the last seconds of the TTL, so it must be shorter, jitter counted"
             )
             raise InvalidOptionsError(msg)
-
-
-@final
-class StaleWindows(NamedTuple):
-    # which windows of Stale a stale result is still inside, for the refresh it waits on
-    within_if_error: bool
-    within_if_slow: bool

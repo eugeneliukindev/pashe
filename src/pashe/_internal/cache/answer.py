@@ -63,6 +63,8 @@ class StaleResult[R](NamedTuple):
     result: R
     stale_at: float
     load_seconds: float
+    within_if_error: bool
+    within_if_slow: bool
 
     def answer(
         self,

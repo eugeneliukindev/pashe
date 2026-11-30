@@ -10,8 +10,8 @@ from pashe.options import Invalidation
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
-    from pashe._internal.async_.cache.entries import AsyncEntries
-    from pashe._internal.async_.cache.function_cache import AsyncFunctionCache, AsyncLoad
+    from pashe._internal.async_.cache.function_calls import AsyncFunctionCalls, AsyncLoad
+    from pashe._internal.async_.cache.manual_results import AsyncManualResults
     from pashe._internal.keys.function import EntryKey, EntryKeys
 
 
@@ -37,15 +37,15 @@ class AsyncCachedFunction[**P, R]:
         True
     """
 
-    __slots__ = ("__dict__", "_entries", "_function", "_function_cache", "_instance", "_keys")
+    __slots__ = ("__dict__", "_calls", "_function", "_instance", "_keys", "_manual_results")
 
     def __init__(
         self,
         function: Callable[P, Awaitable[R]],
         keys: EntryKeys,
         *,
-        entries: AsyncEntries[R],
-        function_cache: AsyncFunctionCache[R],
+        manual_results: AsyncManualResults[R],
+        calls: AsyncFunctionCalls[R],
         instance: object | None = None,
     ) -> None:
         """Made by ``@cache(...)``, not by hand.
@@ -53,14 +53,14 @@ class AsyncCachedFunction[**P, R]:
         Args:
             function: the function to cache the results of.
             keys: builds the key and the tags of a call.
-            entries: reads and writes the results in the backend.
-            function_cache: answers from the entries, or calls the function.
+            manual_results: reads and writes the results in the backend.
+            calls: answers from the cache, or calls the function.
             instance: the instance a method was read from.
         """
         self._function = function
         self._keys = keys
-        self._entries = entries
-        self._function_cache = function_cache
+        self._manual_results = manual_results
+        self._calls = calls
         self._instance = instance
         functools.update_wrapper(self, function)
 
@@ -90,7 +90,7 @@ class AsyncCachedFunction[**P, R]:
             >>> await get_user(1)
             {'id': 1}
         """
-        return await self._function_cache.get_or_load(self._entry_key(args, kwargs), self._load(args, kwargs))
+        return await self._calls.get_or_load(self._entry_key(args, kwargs), self._load(args, kwargs))
 
     async def get(self, *args: P.args, **kwargs: P.kwargs) -> R | None:
         """Return the fresh result of the call, loading nothing.
@@ -116,7 +116,7 @@ class AsyncCachedFunction[**P, R]:
             >>> await get_user.get(1) is None
             True
         """
-        return await self._entries.get(self._entry_key(args, kwargs))
+        return await self._manual_results.get(self._entry_key(args, kwargs))
 
     async def set(
         self,
@@ -146,7 +146,7 @@ class AsyncCachedFunction[**P, R]:
             ...     return {"id": user_id}
             >>> await get_user.set({"id": 1}, 1)
         """
-        await self._entries.set(self._entry_key(args, kwargs), value)
+        await self._manual_results.set(self._entry_key(args, kwargs), value)
 
     async def delete(self, *args: P.args, **kwargs: P.kwargs) -> bool:
         """Delete the stored result of the call from the backend.
@@ -172,7 +172,7 @@ class AsyncCachedFunction[**P, R]:
             >>> await get_user.delete(1), await get_user.delete(1)
             (True, False)
         """
-        return await self._entries.delete(self._entry_key(args, kwargs).key)
+        return await self._manual_results.delete(self._entry_key(args, kwargs).key)
 
     async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make every result stored for the function a miss at once, whatever its arguments; no scan.
@@ -201,7 +201,7 @@ class AsyncCachedFunction[**P, R]:
             True
         """
         validate_type("invalidation", invalidation, Invalidation)
-        await self._entries.invalidate(function_tag(self._function), invalidation)
+        await self._manual_results.invalidate(function_tag(self._function), invalidation)
 
     async def refresh(self, *args: P.args, **kwargs: P.kwargs) -> R:
         """Call the function and cache its result whatever is cached, as after the data changed.
@@ -229,7 +229,7 @@ class AsyncCachedFunction[**P, R]:
             >>> await get_user.refresh(1)
             {'id': 1}
         """
-        return await self._function_cache.refresh(self._entry_key(args, kwargs), self._load(args, kwargs))
+        return await self._calls.refresh(self._entry_key(args, kwargs), self._load(args, kwargs))
 
     @override
     def __repr__(self) -> str:
@@ -253,8 +253,8 @@ class AsyncCachedFunction[**P, R]:
         return AsyncCachedFunction(
             self._function,
             self._keys,
-            entries=self._entries,
-            function_cache=self._function_cache,
+            manual_results=self._manual_results,
+            calls=self._calls,
             instance=instance,
         )
 

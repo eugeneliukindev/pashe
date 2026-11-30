@@ -10,8 +10,8 @@ from pashe.options import Invalidation
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable, Mapping
 
-    from pashe._internal.async_.cache.batch_cache import AsyncBatchCache, AsyncBatchFunction
-    from pashe._internal.async_.cache.entries import AsyncEntries
+    from pashe._internal.async_.cache.batch_calls import AsyncBatchCalls, AsyncBatchFunction
+    from pashe._internal.async_.cache.manual_results import AsyncManualResults
     from pashe._internal.keys.function import EntryKey, EntryKeys
 
 
@@ -33,28 +33,28 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
         {1: {'id': 1}, 2: {'id': 2}}
     """
 
-    __slots__ = ("__dict__", "_batch_cache", "_entries", "_function", "_keys")
+    __slots__ = ("__dict__", "_calls", "_function", "_keys", "_manual_results")
 
     def __init__(
         self,
         function: AsyncBatchFunction[K, R],
         keys: EntryKeys,
         *,
-        entries: AsyncEntries[R],
-        batch_cache: AsyncBatchCache[K, R],
+        manual_results: AsyncManualResults[R],
+        calls: AsyncBatchCalls[K, R],
     ) -> None:
         """Made by the batch decorator of a cache, not by hand.
 
         Args:
             function: the batch function whose results are cached per item.
             keys: builds the key and the tags of an item.
-            entries: reads and writes the results in the backend.
-            batch_cache: answers the items from the backend or by calling the function.
+            manual_results: reads and writes the results in the backend.
+            calls: answers the items from the backend or by calling the function.
         """
         self._function = function
         self._keys = keys
-        self._entries = entries
-        self._batch_cache = batch_cache
+        self._manual_results = manual_results
+        self._calls = calls
 
         functools.update_wrapper(self, function)
 
@@ -82,7 +82,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             >>> await get_users([0, 1])
             {1: {'id': 1}}
         """
-        return await self._batch_cache.get_or_load(self._entry_keys(items), self._function)
+        return await self._calls.get_or_load(self._entry_keys(items), self._function)
 
     async def get(self, items: Iterable[K], /) -> dict[K, R]:
         """Return the fresh results of items, loading nothing, in one read of the backend.
@@ -110,7 +110,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             {1: {'id': 1}}
         """
         entry_keys = self._entry_keys(items)
-        fresh = await self._entries.get_many(list(entry_keys.values()))
+        fresh = await self._manual_results.get_many(list(entry_keys.values()))
         return {item: fresh[entry_key.key] for item, entry_key in entry_keys.items() if entry_key.key in fresh}
 
     async def set(self, values: Mapping[K, R], /) -> None:
@@ -136,7 +136,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             {1: {'id': 7}}
         """
         by_entry_key = {self._keys.entry_key((item,), {}): value for item, value in values.items()}
-        await self._entries.set_many(by_entry_key)
+        await self._manual_results.set_many(by_entry_key)
 
     async def refresh(self, items: Iterable[K], /) -> dict[K, R]:
         """Call the function with items and cache what it returns, whatever is cached.
@@ -164,7 +164,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             >>> await get_users.refresh([1])
             {1: {'id': 1}}
         """
-        return await self._batch_cache.refresh(self._entry_keys(items), self._function)
+        return await self._calls.refresh(self._entry_keys(items), self._function)
 
     async def delete(self, items: Iterable[K], /) -> int:
         """Delete the cached results of items from the backend, in one call where it has one, as Redis does.
@@ -190,7 +190,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             >>> await get_users.delete([1, 2])
             1
         """
-        return await self._entries.delete_many([key for key, _ in self._entry_keys(items).values()])
+        return await self._manual_results.delete_many([key for key, _ in self._entry_keys(items).values()])
 
     async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make the cached result of every item a miss at once; no scan, the entries go with their TTL.
@@ -215,7 +215,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             >>> await get_users.invalidate_all()
         """
         validate_type("invalidation", invalidation, Invalidation)
-        await self._entries.invalidate(function_tag(self._function), invalidation)
+        await self._manual_results.invalidate(function_tag(self._function), invalidation)
 
     @override
     def __repr__(self) -> str:

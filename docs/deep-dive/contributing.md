@@ -28,7 +28,7 @@ codespell and tombi.
 | `just bench` | the benchmarks in `benchmarks/`: the codecs, the compressors and a cache call over each backend, with Redis in Docker |
 | `just docs-links` | every link of the docs and the docstrings |
 | `just api-changes` | what breaks the public API since the last release |
-| `just docs-serve` | the documentation with live refresh |
+| `just docs-serve` | the documentation with live reload |
 
 Every check starts from `just`. The hooks in `prek.toml` and the CI jobs call its recipes, so a
 check runs the same way everywhere. `just --list` shows them all.
@@ -89,25 +89,26 @@ into a comment.
 
 ## How the engine works
 
-A call of a cached function goes through four files, and a read or a write by hand through three:
+A wrapper, such as `CachedFunction`, has two things under it: the calls, which load, and the results by
+hand, which do not.
 
 ```text
-CachedFunction.__call__          the key and the tags, from the arguments
-  FunctionCache.get_or_load      memo -> shared load -> get -> [lock] -> load -> set -> report
-    Entries.get_cached           what a call may be answered with, and which writes by hand came since
-      Storage.get                one get_many: the entry and the versions of its tags; the fallback on an error
-        Backend.get_many
+CachedFunction.__call__            the key and the tags, from the arguments
+  FunctionCalls.get_or_load        memo -> shared load -> get -> [lock] -> load -> set -> report
+    CachedResults.get, set         what the cache has before a load, and what it stores after one
+      Storage.get, set_loaded      the entry and the versions of its tags in one call; the fallback on an error
+        Backend.get_many, set
 
-CachedFunction.set               the key and the tags, from the arguments
-  Entries.set                    a write by hand is counted, and the memo forgets
-    Storage.set                  under the versions of the tags of now
-      Backend.set
+CachedFunction.get, set, delete    the key and the tags, from the arguments
+  ManualResults.get, set, delete   with no load
+    Storage                        under the versions of the tags of now
+      Backend
 ```
 
-`FunctionCache` knows the order of a call: shared loads, locks and stale results. `Entries` knows which
-writes came since a read, and the memo. `Storage` knows no type of a result and no policy. `EntryFormat`,
-`Policy` and `ResultFormat` are pure: they take the moment as `now`, and read no clock and no backend.
-import-linter holds the layers.
+`FunctionCalls` and `ManualResults` do not know each other. `Changes` joins them: it counts the writes by hand
+and holds what a memo block remembers, so a load that started before a write stores nothing over it.
+`Storage` knows no type of a result and no policy. `EntryFormat`, `Policy` and `ResultCodec` are pure: they
+take the moment as `now`, and read no clock and no backend. import-linter holds the layers.
 
 | File of `_internal` | What it alone knows |
 | --- | --- |
@@ -120,13 +121,15 @@ import-linter holds the layers.
 | `cache/policy.py` | what the options decide |
 | `cache/entry.py` | what lies under a key, and its bytes |
 | `cache/entry_format.py` | how a result becomes an entry, and how an entry answers a call |
-| `cache/result_format.py` | how a result becomes the payload of an entry |
+| `cache/result_codec.py` | how a result becomes the payload of an entry |
 | `cache/tag_versions.py` | what the version of a tag says of an entry |
 | `async_/side.py` | what a side is: the functions its decorators take |
 | `async_/cache/cache.py` | the options of a cache, checked, and the parts made of them |
 | `async_/cache/cached.py`, `cached_batch.py`, `values.py` | what a user calls |
-| `async_/cache/function_cache.py`, `batch_cache.py` | the order of what one call does, or one batch |
-| `async_/cache/entries.py` | the writes by hand since a read, and what a memo block remembers |
+| `async_/cache/function_calls.py`, `batch_calls.py` | the order of what one call does, or one batch |
+| `async_/cache/manual_results.py` | what is done with results by hand |
+| `async_/cache/cached_results.py` | what the cache has before a load, and what it stores after one |
+| `async_/cache/changes.py` | the writes by hand and the invalidations since a call started, and what a memo block remembers |
 | `async_/cache/storage.py` | where entries lie: the backend, under the versions of their tags, or the fallback |
 | `async_/cache/tag_versions.py` | how the version of a tag starts, lives and ends |
 | `async_/cache/fallback_storage.py` | how long the fallback stores an entry |
@@ -137,7 +140,7 @@ import-linter holds the layers.
 ## Names
 
 **A verb names an action, a class names its layer.** One action has one verb on every layer: what
-`Values.set` does goes on as `Entries.set`, `Storage.set` and `Backend.set`. A difference is a word
+`Values.set` does goes on as `ManualResults.set`, `Storage.set` and `Backend.set`. A difference is a word
 after the verb, such as `set_loaded`, and not another verb.
 
 | Verb | What it means on every layer | Not |

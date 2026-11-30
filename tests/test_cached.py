@@ -805,6 +805,40 @@ async def test_stale_if_error_answers_a_failing_function(new_process_cache: NewC
     assert isinstance(failures[-1].error, RuntimeError)
 
 
+@pytest.mark.parametrize("batch", [False, True], ids=["function", "batch"])
+async def test_a_stale_result_whose_window_ends_while_the_load_fails_still_answers(
+    side: Side,
+    clock: Clock,
+    *,
+    batch: bool,
+) -> None:
+    cache = side.new_cache(clock=clock)
+    fails = False
+
+    def load_one(item: int) -> int:
+        if fails:
+            clock.now += 600
+            msg = "down"
+            raise RuntimeError(msg)
+        return item
+
+    def load_many(items: list[int]) -> dict[int, int]:
+        return {item: load_one(item) for item in items}
+
+    decorator: Any = cache.batch if batch else cache
+    function: Any = load_many if batch else load_one
+    get_items = decorator(ttl=60, stale=Stale(if_error=600))(side.function(function))
+    asked: Any = [1] if batch else 1
+    expected: Any = {1: 1} if batch else 1
+    await call(get_items, asked)
+    clock.now += 61
+    fails = True
+
+    answered = await call(get_items, asked)
+
+    assert answered == expected
+
+
 async def test_stale_if_error_lets_other_errors_through(new_process_cache: NewCache, clock: Clock) -> None:
     cache = new_process_cache(clock=clock)
     source = Source()

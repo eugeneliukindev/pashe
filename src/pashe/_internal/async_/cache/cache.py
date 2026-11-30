@@ -4,26 +4,27 @@ import contextlib
 import functools
 import time
 import warnings
-from typing import TYPE_CHECKING, Any, Self, final, override
+from typing import TYPE_CHECKING, Any, NamedTuple, Self, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend, AsyncScanningBackend
 from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
 from pashe._internal.async_.cache.background_refresh import AsyncBackgroundRefresh
-from pashe._internal.async_.cache.batch_cache import AsyncBatchCache
+from pashe._internal.async_.cache.batch_calls import AsyncBatchCalls
 from pashe._internal.async_.cache.cached import AsyncCachedFunction
 from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunction
-from pashe._internal.async_.cache.entries import AsyncEntries
-from pashe._internal.async_.cache.function_cache import AsyncFunctionCache
+from pashe._internal.async_.cache.cached_results import AsyncCachedResults
+from pashe._internal.async_.cache.changes import AsyncChanges
+from pashe._internal.async_.cache.function_calls import AsyncFunctionCalls
 from pashe._internal.async_.cache.loads import AsyncBackgroundTasks
+from pashe._internal.async_.cache.manual_results import AsyncManualResults
 from pashe._internal.async_.cache.storage import AsyncStorage
 from pashe._internal.async_.cache.values import AsyncValues
 from pashe._internal.async_.locks.leases import AsyncLeases
 from pashe._internal.async_.side import avalidate_load_timeout, validate_async
 from pashe._internal.cache.answer import CallReporter
-from pashe._internal.cache.context import clear_memo
 from pashe._internal.cache.entry_format import EntryFormat
 from pashe._internal.cache.policy import Policy
-from pashe._internal.cache.result_format import ResultFormat
+from pashe._internal.cache.result_codec import ResultCodec
 from pashe._internal.cache.value_types import batch_value_type, return_type
 from pashe._internal.checks import FUNCTION, validate_item_types, validate_type
 from pashe._internal.hooks import Hooks
@@ -39,7 +40,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Hashable
     from types import TracebackType
 
-    from pashe._internal.async_.cache.batch_cache import AsyncBatchFunction
+    from pashe._internal.async_.cache.batch_calls import AsyncBatchFunction
     from pashe._internal.async_.cache.cached import AsyncCachedFunctionDecorator
     from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunctionDecorator
     from pashe._internal.async_.side import AsyncDecorator
@@ -237,13 +238,12 @@ class AsyncCache:
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> AsyncCachedFunction[P, R]:
             validate_async(function, "cache", self)
-            reporter = self._reporter(qualified_name(function), policy)
-            entries = self._entries(policy, return_type(function), reporter)
+            parts = self._parts(qualified_name(function), policy, return_type(function))
             return AsyncCachedFunction(
                 function,
                 self._key_format.entry_keys(function, key_template, tag_templates),
-                entries=entries,
-                function_cache=self._function_cache(policy, entries, reporter),
+                manual_results=parts.manual_results,
+                calls=self._function_calls(policy, parts),
             )
 
         return decorator
@@ -311,16 +311,15 @@ class AsyncCache:
         def decorator[K: Hashable, R](function: AsyncBatchFunction[K, R], /) -> AsyncCachedBatchFunction[K, R]:
             validate_async(function, "cache", self)
             keys = self._key_format.item_keys(function, key_template, tag_templates)
-            reporter = self._reporter(qualified_name(function), policy)
-            entries = self._entries(policy, batch_value_type(function), reporter)
-            batch_cache = AsyncBatchCache[K, R](
+            parts = self._parts(qualified_name(function), policy, batch_value_type(function))
+            calls = AsyncBatchCalls[K, R](
                 policy,
-                entries=entries,
-                reporter=reporter,
+                cached_results=parts.cached_results,
+                reporter=parts.reporter,
                 hooks=self._hooks,
                 clock=self._clock,
             )
-            return AsyncCachedBatchFunction(function, keys, entries=entries, batch_cache=batch_cache)
+            return AsyncCachedBatchFunction(function, keys, manual_results=parts.manual_results, calls=calls)
 
         return decorator
 
@@ -389,10 +388,9 @@ class AsyncCache:
             negative=negative,
         )
         avalidate_load_timeout(policy.load.timeout)
-        reporter = self._reporter(name, policy)
-        entries = self._entries(policy, value_type, reporter)
-        function_cache = self._function_cache(policy, entries, reporter)
-        return AsyncValues(name, keys, entries=entries, function_cache=function_cache, policy=policy)
+        parts = self._parts(name, policy, value_type)
+        calls = self._function_calls(policy, parts)
+        return AsyncValues(name, keys, manual_results=parts.manual_results, calls=calls, policy=policy)
 
     def fill(
         self,
@@ -455,7 +453,7 @@ class AsyncCache:
         """
         validate_item_types("tags", tags, str)
         validate_type("invalidation", invalidation, Invalidation)
-        await self._invalidate(tags, invalidation)
+        await self._storage.invalidate_tags(tags, invalidation)
 
     async def invalidate_all(self, *, invalidation: Invalidation = Invalidation.HARD) -> None:
         """Make every result and value of the cache a miss at once: one version in the backend, no scan.
@@ -481,7 +479,7 @@ class AsyncCache:
             >>> await cache.invalidate_all()
         """
         validate_type("invalidation", invalidation, Invalidation)
-        await self._invalidate((OwnTag.ALL,), invalidation)
+        await self._storage.invalidate_tags((OwnTag.ALL,), invalidation)
 
     async def delete_all(self, *, starting_with: str = "") -> int:
         """Delete every entry of the cache from the backend now, to free its space; a scan of every key.
@@ -650,15 +648,34 @@ class AsyncCache:
         """Close the cache."""
         await self.aclose()
 
-    def _function_cache(
+    def _parts(
         self,
+        name: str,
         policy: Policy,
-        entries: AsyncEntries[Any],
-        reporter: CallReporter,
-    ) -> AsyncFunctionCache[Any]:
-        return AsyncFunctionCache(
+        value_type: object,
+    ) -> _Parts:
+        """``value_type``: of a result, or of an item of a batch."""
+        self._codec.validate(value_type)
+        result_codec = ResultCodec[Any](value_type, codec=self._codec, compressor=self._compressor)
+        entry_format = EntryFormat(policy, result_codec, hooks=self._hooks, key_prefix=self._backend.prefix)
+        reporter = CallReporter(name, policy.stale, hooks=self._hooks, key_prefix=self._backend.prefix)
+
+        changes = AsyncChanges(self._storage, clock=self._clock)
+        cached_results = AsyncCachedResults(entry_format, storage=self._storage, changes=changes, clock=self._clock)
+        manual_results = AsyncManualResults(
+            entry_format,
+            cached_results=cached_results,
+            storage=self._storage,
+            changes=changes,
+            reporter=reporter,
+            clock=self._clock,
+        )
+        return _Parts(manual_results, cached_results, reporter)
+
+    def _function_calls(self, policy: Policy, parts: _Parts) -> AsyncFunctionCalls[Any]:
+        return AsyncFunctionCalls(
             policy,
-            entries=entries,
+            cached_results=parts.cached_results,
             leases=self._leases,
             background_refresh=AsyncBackgroundRefresh(
                 leases=self._leases,
@@ -666,35 +683,24 @@ class AsyncCache:
                 refresh_for=policy.stale.refresh_for,
                 hooks=self._hooks,
             ),
-            reporter=reporter,
+            reporter=parts.reporter,
             hooks=self._hooks,
             key_prefix=self._backend.prefix,
             clock=self._clock,
         )
 
-    def _entries(
-        self,
-        policy: Policy,
-        value_type: object,
-        reporter: CallReporter,
-    ) -> AsyncEntries[Any]:
-        """``value_type``: of a result, or of an item of a batch."""
-        self._codec.validate(value_type)
-        result_format = ResultFormat[Any](value_type, codec=self._codec, compressor=self._compressor)
-        entry_format = EntryFormat(policy, result_format, hooks=self._hooks, key_prefix=self._backend.prefix)
-        return AsyncEntries(entry_format, storage=self._storage, reporter=reporter, clock=self._clock)
-
-    def _reporter(self, name: str, policy: Policy) -> CallReporter:
-        return CallReporter(name, policy.stale, hooks=self._hooks, key_prefix=self._backend.prefix)
-
-    async def _invalidate(self, tags: tuple[str, ...], invalidation: Invalidation) -> None:
-        clear_memo()
-        await self._storage.invalidate_tags(tags, invalidation)
-
     async def _invalidate_after_write(self, tags: tuple[str, ...], invalidation: Invalidation) -> None:
         """A failing backend goes to on_error: the write returns or raises as it would without it."""
         try:
-            await self._invalidate(tags, invalidation)
+            await self._storage.invalidate_tags(tags, invalidation)
         except BackendError as error:
             for tag in tags:
                 self._hooks.on_error(Failure(Operation.INVALIDATE, tag, error))
+
+
+@final
+class _Parts(NamedTuple):
+    # what one cached function, batch function or values is made of
+    manual_results: AsyncManualResults[Any]
+    cached_results: AsyncCachedResults[Any]
+    reporter: CallReporter

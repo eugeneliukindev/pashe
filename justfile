@@ -195,7 +195,7 @@ bench *args:
     uv run pytest -n 0 --no-cov -p no:randomly --benchmark-enable --benchmark-columns=median,iqr,rounds \
         --benchmark-sort=name benchmarks "$@"
 
-[doc('Serve the documentation with live refresh')]
+[doc('Serve the documentation with live reload')]
 [group('docs')]
 docs-serve:
     uv run zensical serve

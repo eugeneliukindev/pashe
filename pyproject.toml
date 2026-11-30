@@ -264,15 +264,16 @@ containers = ["pashe._internal.async_", "pashe._internal.sync"]
 layers = ["cache", "locks | limiter", "backends", "side"]
 
 [[tool.importlinter.contracts]]
-name = "Inside the cache of each side a call goes one way: the wrappers, the order, the entries, the storage"
+name = "Inside the cache of each side a call goes one way: the wrappers, the order, the results, the storage"
 type = "layers"
 containers = ["pashe._internal.async_.cache", "pashe._internal.sync.cache"]
 layers = [
     "cache",
     "cached | cached_batch | values",
-    "function_cache | batch_cache",
+    "function_calls | batch_calls | manual_results",
     "background_refresh",
-    "entries",
+    "cached_results",
+    "changes",
     "storage",
     "tag_versions | fallback_storage",
     "loads",
@@ -544,17 +545,19 @@ ruff_format = true
 "src/pashe/_internal/async_/cache/__init__.py" = "src/pashe/_internal/sync/cache/__init__.py"
 "src/pashe/_internal/async_/locks/__init__.py" = "src/pashe/_internal/sync/locks/__init__.py"
 "src/pashe/_internal/async_/backends/backend.py" = "src/pashe/_internal/sync/backends/backend.py"
-"src/pashe/_internal/async_/cache/batch_cache.py" = "src/pashe/_internal/sync/cache/batch_cache.py"
+"src/pashe/_internal/async_/cache/batch_calls.py" = "src/pashe/_internal/sync/cache/batch_calls.py"
 "src/pashe/_internal/async_/cache/cache.py" = "src/pashe/_internal/sync/cache/cache.py"
 "src/pashe/_internal/async_/cache/cached.py" = "src/pashe/_internal/sync/cache/cached.py"
 "src/pashe/_internal/async_/cache/cached_batch.py" = "src/pashe/_internal/sync/cache/cached_batch.py"
 "src/pashe/_internal/async_/cache/values.py" = "src/pashe/_internal/sync/cache/values.py"
-"src/pashe/_internal/async_/cache/entries.py" = "src/pashe/_internal/sync/cache/entries.py"
+"src/pashe/_internal/async_/cache/manual_results.py" = "src/pashe/_internal/sync/cache/manual_results.py"
+"src/pashe/_internal/async_/cache/cached_results.py" = "src/pashe/_internal/sync/cache/cached_results.py"
+"src/pashe/_internal/async_/cache/changes.py" = "src/pashe/_internal/sync/cache/changes.py"
 "src/pashe/_internal/async_/cache/storage.py" = "src/pashe/_internal/sync/cache/storage.py"
 "src/pashe/_internal/async_/cache/fallback_storage.py" = "src/pashe/_internal/sync/cache/fallback_storage.py"
 "src/pashe/_internal/async_/cache/tag_versions.py" = "src/pashe/_internal/sync/cache/tag_versions.py"
 "src/pashe/_internal/async_/limiter.py" = "src/pashe/_internal/sync/limiter.py"
-"src/pashe/_internal/async_/cache/function_cache.py" = "src/pashe/_internal/sync/cache/function_cache.py"
+"src/pashe/_internal/async_/cache/function_calls.py" = "src/pashe/_internal/sync/cache/function_calls.py"
 "src/pashe/_internal/async_/cache/background_refresh.py" = "src/pashe/_internal/sync/cache/background_refresh.py"
 "src/pashe/_internal/async_/locks/leases.py" = "src/pashe/_internal/sync/locks/leases.py"
 "src/pashe/_internal/async_/locks/locks.py" = "src/pashe/_internal/sync/locks/locks.py"
@@ -571,20 +574,24 @@ ruff_format = true
 [tool.unasyncd.add_replacements]
 # A sibling has a name of its own on each side, as the public classes do: unasyncd renames it bare
 # and by its full name, and ruff drops the import of the async one, which is then unused.
-AsyncBatchCache = "BatchCache"
-"pashe._internal.async_.cache.batch_cache.AsyncBatchCache" = "pashe._internal.sync.cache.batch_cache.BatchCache"
+AsyncBatchCalls = "BatchCalls"
+"pashe._internal.async_.cache.batch_calls.AsyncBatchCalls" = "pashe._internal.sync.cache.batch_calls.BatchCalls"
 AsyncCachedFunctionDecorator = "CachedFunctionDecorator"
 "pashe._internal.async_.cache.cached.AsyncCachedFunctionDecorator" = "pashe._internal.sync.cache.cached.CachedFunctionDecorator"
 AsyncCachedBatchFunctionDecorator = "CachedBatchFunctionDecorator"
 "pashe._internal.async_.cache.cached_batch.AsyncCachedBatchFunctionDecorator" = "pashe._internal.sync.cache.cached_batch.CachedBatchFunctionDecorator"
 AsyncLoad = "Load"
-"pashe._internal.async_.cache.function_cache.AsyncLoad" = "pashe._internal.sync.cache.function_cache.Load"
+"pashe._internal.async_.cache.function_calls.AsyncLoad" = "pashe._internal.sync.cache.function_calls.Load"
 AsyncRateLimiter = "RateLimiter"
 "pashe._internal.async_.limiter.AsyncRateLimiter" = "pashe._internal.sync.limiter.RateLimiter"
-AsyncFunctionCache = "FunctionCache"
-"pashe._internal.async_.cache.function_cache.AsyncFunctionCache" = "pashe._internal.sync.cache.function_cache.FunctionCache"
-AsyncEntries = "Entries"
-"pashe._internal.async_.cache.entries.AsyncEntries" = "pashe._internal.sync.cache.entries.Entries"
+AsyncFunctionCalls = "FunctionCalls"
+"pashe._internal.async_.cache.function_calls.AsyncFunctionCalls" = "pashe._internal.sync.cache.function_calls.FunctionCalls"
+AsyncManualResults = "ManualResults"
+"pashe._internal.async_.cache.manual_results.AsyncManualResults" = "pashe._internal.sync.cache.manual_results.ManualResults"
+AsyncCachedResults = "CachedResults"
+"pashe._internal.async_.cache.cached_results.AsyncCachedResults" = "pashe._internal.sync.cache.cached_results.CachedResults"
+AsyncChanges = "Changes"
+"pashe._internal.async_.cache.changes.AsyncChanges" = "pashe._internal.sync.cache.changes.Changes"
 AsyncStorage = "Storage"
 "pashe._internal.async_.cache.storage.AsyncStorage" = "pashe._internal.sync.cache.storage.Storage"
 AsyncLease = "Lease"
@@ -660,7 +667,7 @@ AsyncCachedFunction = "CachedFunction"
 AsyncCachedBatchFunction = "CachedBatchFunction"
 "pashe._internal.async_.cache.cached_batch.AsyncCachedBatchFunction" = "pashe._internal.sync.cache.cached_batch.CachedBatchFunction"
 AsyncBatchFunction = "BatchFunction"
-"pashe._internal.async_.cache.batch_cache.AsyncBatchFunction" = "pashe._internal.sync.cache.batch_cache.BatchFunction"
+"pashe._internal.async_.cache.batch_calls.AsyncBatchFunction" = "pashe._internal.sync.cache.batch_calls.BatchFunction"
 AsyncCache = "Cache"
 "pashe._internal.async_.cache.cache.AsyncCache" = "pashe._internal.sync.cache.cache.Cache"
 

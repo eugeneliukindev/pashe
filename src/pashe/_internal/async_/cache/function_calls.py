@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from pashe._internal.async_.cache.background_refresh import AsyncBackgroundRefresh
-    from pashe._internal.async_.cache.entries import AsyncEntries
+    from pashe._internal.async_.cache.cached_results import AsyncCachedResults
     from pashe._internal.async_.locks.leases import AsyncLeases
     from pashe._internal.cache.answer import CallReporter
     from pashe._internal.cache.policy import Policy
@@ -22,13 +22,13 @@ if TYPE_CHECKING:
 
 
 @final
-class AsyncFunctionCache[R]:
-    # The calls of one function: the order of what a call does. It answers from what its entries have, or loads
+class AsyncFunctionCalls[R]:
+    # The calls of one function: the order of what a call does. It answers from what is cached, or loads
     # and sets. Its policy decides, and the hooks hear of what it works around.
     __slots__ = (
         "_background_refresh",
+        "_cached_results",
         "_clock",
-        "_entries",
         "_hooks",
         "_key_prefix",
         "_leases",
@@ -42,7 +42,7 @@ class AsyncFunctionCache[R]:
         self,
         policy: Policy,
         *,
-        entries: AsyncEntries[R],
+        cached_results: AsyncCachedResults[R],
         leases: AsyncLeases,
         background_refresh: AsyncBackgroundRefresh[R],
         reporter: CallReporter,
@@ -52,7 +52,7 @@ class AsyncFunctionCache[R]:
     ) -> None:
         """``key_prefix``: of the cache, which the keys of the errors it raises start with, as in the backend."""
         self._policy = policy
-        self._entries = entries
+        self._cached_results = cached_results
         self._leases = leases
         self._background_refresh = background_refresh
         self._reporter = reporter
@@ -79,34 +79,34 @@ class AsyncFunctionCache[R]:
                 self._reporter.report(entry_key, answer)
 
     async def refresh(self, entry_key: EntryKey, load: AsyncLoad[R]) -> R:
-        cached = await self._entries.get_uncached(entry_key)
+        cached = await self._cached_results.get_uncached(entry_key)
         stopwatch = Stopwatch()
         result = await self._load_limit.run(
             load, stopwatch, key=self._key_prefix + entry_key.key, when_full=WhenFull.WAIT
         )
-        await self._entries.set_refreshed(cached, result, load_seconds=stopwatch.seconds)
+        await self._cached_results.set_refreshed(cached, result, load_seconds=stopwatch.seconds)
         return result
 
     async def _answer(self, call: _Call[R]) -> Answer[R] | NotFound:
         entry_key = call.entry_key
         if in_no_cache():
-            return await self._load(call, await self._entries.get_uncached(entry_key))
+            return await self._load(call, await self._cached_results.get_uncached(entry_key))
 
-        remembered = self._entries.get_remembered(entry_key)
+        remembered = self._cached_results.changes.get_remembered(entry_key)
         if remembered is not None:
             return remembered
 
-        state = self._entries.state
+        state = self._cached_results.changes.state
         if self._policy.stampede.share_loads:
             # a load that started before a write by hand or an invalidation is shared with no call after it
             answer = await self._shared_loads.share((entry_key.key, state), self._serve, call)
         else:
             answer = await self._serve(call)
-        self._entries.remember(entry_key, answer, state=state)
+        self._cached_results.changes.remember(entry_key, answer, state=state)
         return answer
 
     async def _serve(self, call: _Call[R]) -> Answer[R] | NotFound:
-        cached = await self._entries.get_cached(call.entry_key, on_error=OnError.IGNORE)
+        cached = await self._cached_results.get(call.entry_key, on_error=OnError.IGNORE)
         answer = cached.answer
         if answer is not None:
             if isinstance(answer, Answer) and self._policy.should_refresh(answer):
@@ -139,11 +139,11 @@ class AsyncFunctionCache[R]:
         except Exception as error:
             if not self._policy.is_not_found(error):
                 raise
-            await self._entries.set_not_found(cached)
+            await self._cached_results.set_not_found(cached)
             raise NotFoundError(key) from error
         finally:
             call.load_seconds = stopwatch.seconds
-        return await self._entries.set_loaded(cached, result, load_seconds=stopwatch.seconds)
+        return await self._cached_results.set(cached, result, load_seconds=stopwatch.seconds)
 
     async def _load_under_lock(self, call: _Call[R], cached: CachedResult[R]) -> Answer[R] | NotFound:
         key = call.entry_key.key
@@ -162,7 +162,7 @@ class AsyncFunctionCache[R]:
     async def _get_again(self, call: _Call[R], cached: CachedResult[R]) -> CachedResult[R]:
         """What the load this call waited for left, a result as a hit; cached itself if the backend fails now."""
         try:
-            again = await self._entries.get_cached(call.entry_key, on_error=OnError.RAISE)
+            again = await self._cached_results.get(call.entry_key, on_error=OnError.RAISE)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.GET, call.entry_key.key, error))
             return cached
@@ -177,10 +177,9 @@ class AsyncFunctionCache[R]:
         stale: StaleResult[R],
     ) -> Answer[R]:
         """A result past its TTL that a window of Stale keeps: it answers if the load fails or is slow."""
-        windows = self._policy.stale_windows(stale, self._clock())
-        when_full = WhenFull.REFUSE if windows.within_if_error or windows.within_if_slow else WhenFull.WAIT
+        when_full = WhenFull.REFUSE if stale.within_if_error or stale.within_if_slow else WhenFull.WAIT
         try:
-            if windows.within_if_slow:
+            if stale.within_if_slow:
                 loaded = await self._background_refresh.wait(
                     call.entry_key.key,
                     lambda: self._load(call, cached, when_full=when_full),
@@ -190,7 +189,7 @@ class AsyncFunctionCache[R]:
                 loaded = await self._load(call, cached, when_full=when_full)
         except Exception as error:
             stale_answer = self._policy.stale_answer(
-                stale, error, self._clock(), windows=windows, load_seconds=call.load_seconds, when_full=when_full
+                stale, error, self._clock(), load_seconds=call.load_seconds, when_full=when_full
             )
             if stale_answer is None:
                 raise
