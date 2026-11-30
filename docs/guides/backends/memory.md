@@ -2,6 +2,10 @@
 
 [`MemoryBackend`][pashe.backends.MemoryBackend] keeps entries in the process's own memory.
 
+!!! abstract "API Reference"
+
+    [`MemoryBackend`][pashe.backends.MemoryBackend]
+
 === "Sync"
 
     ```python

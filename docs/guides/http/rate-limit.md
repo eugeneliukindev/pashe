@@ -1,10 +1,16 @@
 # RateLimitMiddleware
 
-There are two ways to apply [rate limits](../ratelimit.md) to a web application:
+[`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware] applies a [rate limit](../ratelimit/index.md) to an ASGI application.
+
+!!! abstract "API Reference"
+
+    [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
+
+## Which to take
 
 - [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware], from `pashe.asgi`, limits the whole
   application in any ASGI framework, or one route in Starlette or Litestar.
-- [`rate_limit`](../frameworks/fastapi.md), from `pashe.contrib.fastapi`, limits one FastAPI route, or limits
+- [`rate_limit`](../frameworks/asgi/fastapi.md), from `pashe.contrib.fastapi`, limits one FastAPI route, or limits
   by a user that other dependencies give you.
 
 Both count the same way. Both report what's left in the same `RateLimit-Limit`,
@@ -19,29 +25,11 @@ The FastAPI dependency runs with the route. It takes the `Request` and whatever 
 produced, such as the current user. It raises `RateLimitedError`, and your handler turns it into a
 response in your API's format.
 
-## Parameters
-
-| Parameter | What it is |
-| --- | --- |
-| [`limiter`][pashe.asgi.RateLimitMiddleware(limiter)] | counts the requests in its backend |
-| [`limit`][pashe.asgi.RateLimitMiddleware(limit)] | the limit, such as `SlidingWindow.per_minute(100)` |
-| [`key`][pashe.asgi.RateLimitMiddleware(key)] | what a request counts under, from its scope; required |
-| [`cost`][pashe.asgi.RateLimitMiddleware(cost)] | how many calls a request counts as |
-| [`fail_open`][pashe.asgi.RateLimitMiddleware(fail_open)] | lets a request through when the backend fails; off, it raises `BackendError` |
-
 ## Application
 
-=== "Starlette"
-
-    ```python hl_lines="21-23 32"
-    --8<-- "web/rate_limit_starlette.py"
-    ```
-
-=== "FastAPI"
-
-    ```python
-    --8<-- "web/rate_limit_fastapi.py"
-    ```
+```python hl_lines="21-23 32"
+--8<-- "web/rate_limit_starlette.py"
+```
 
 The 101st request within the minute:
 
@@ -55,31 +43,12 @@ content-length: 17
 Too Many Requests
 ```
 
-## Route
+## Frameworks
 
-=== "Litestar"
+[Starlette](../frameworks/asgi/starlette.md#route-limit), [Litestar](../frameworks/asgi/litestar.md#route-limit) and
+[FastAPI](../frameworks/asgi/fastapi.md#route-limit) show a limit of one route.
 
-    ```python hl_lines="16 24 32"
-    --8<-- "web/rate_limit_litestar.py"
-    ```
-
-=== "Starlette"
-
-    ```python
-    --8<-- "web/rate_limit_route_starlette.py"
-    ```
-
-=== "FastAPI"
-
-    ```python
-    --8<-- "web/rate_limit_route_fastapi.py"
-    ```
-
-!!! note "mypy and Litestar"
-
-    Litestar types ASGI with TypedDicts, while Starlette, httpx and pashe type it with mappings.
-    So mypy refuses any Starlette-style ASGI middleware in `DefineMiddleware`, which is what the
-    `type: ignore` above is for. The code runs fine as it is.
+## `key`
 
 !!! warning "`key` is required"
 

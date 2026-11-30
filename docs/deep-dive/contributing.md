@@ -292,13 +292,19 @@ The site has five tabs: **Learn** takes a reader by the hand, **Guides** explain
   alone is under it, such as a bus under the near cache, what several take is apart, and a heading is a
   parameter by its name, in the order of the signature. So what you change in the
   code has one place here, under the same word. What has no name there is a noun phrase, such as `Eviction`.
+- Under its first paragraph a guide has the box `!!! abstract "API Reference"`, links to its classes and nothing
+  else: the main one first, of two sides the sync one. The box is for this alone. The reference says what a
+  parameter is, its type and its default; a guide says when to take it and what comes of it, and lists none.
 - Under the name of a parameter stands a link to it in the reference: the build fails once it's renamed or gone.
 - Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
+- A small page rather than a large one: a method, an option or a class to choose has a page of its own, under the one
+  that says which to take.
 - Two levels: `##` is an option or a topic, `###` a part of it.
 - A page goes from what to take to how to use it, then to the options, the failures and every option.
 - What happens step by step is a numbered list.
-- A diagram is text, a row per call: the time, the status, how far the call went, what it gets. It stands under an
-  example where it matters who is asked and when. Core concepts explain its signs.
+- A diagram is a `text` block with the title "Who is asked", a row per call: the time or the process, the status, how
+  far the call went, what it gets. It stands under an example whose option makes an arrow appear, go, go behind or
+  break. An example that takes the usual way, as of a codec or a key, has none. Core concepts explain the signs.
 - A guide has no recap and no link to the next page: the footer has it. A recipe ends
   with the guides that explain it.
 - Troubleshooting has the text of an error as a heading, so a search finds it.

@@ -1,0 +1,5 @@
+assert get_name(1) == "Ada"    # MISS: asks the database, keeps it for 60 s
+rename(1, "Grace")             # changes the database
+assert get_name.delete(1)      # there was a result: removed
+assert not get_name.delete(1)  # there is none any more
+assert get_name(1) == "Grace"  # MISS: asks the database, keeps it for 60 s

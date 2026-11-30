@@ -1,4 +1,4 @@
-# Hooks
+# pashe.hooks
 
 ::: pashe.hooks
     options:

@@ -1,0 +1,4 @@
+assert build_report("ada") == 65  # 1 of 2 left
+assert build_report("ada") == 65  # 0 of 2 left
+build_report("ada")               # raises RateLimitedError: over the limit
+assert build_report("bob") == 65  # 1 of 2 left: another key

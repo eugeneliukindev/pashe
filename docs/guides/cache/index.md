@@ -3,6 +3,10 @@
 A cache joins a backend with the options its functions share. Every option has a default, so you
 only pass the ones you need.
 
+!!! abstract "API Reference"
+
+    [`Cache`][pashe.Cache]
+
 === "Sync"
 
     ```python
@@ -36,7 +40,7 @@ such as `"shop:"`, and several services can share one Redis without their keys m
 
 A result goes to the backend as bytes. The [`codec`][pashe.Cache(codec)] turns it into bytes and
 back, and the [`compressor`][pashe.Cache(compressor)] shrinks the bytes. The defaults are JSON
-and no compression. See [Codecs](codecs.md) and [Compressors](compressors.md).
+and no compression. See [Codecs](codecs/index.md) and [Compressors](compressors/index.md).
 
 ### `hooks`
 
@@ -54,12 +58,7 @@ fails, so your source gets one load per key and process instead of one per call.
 
 [`key_secret`][pashe.Cache(key_secret)] signs the `{email:hmac}` parts of keys and tags, so an
 email never shows up in Redis as it is. You need it only if a template uses `hmac`. See
-[key](key.md).
-
-### `clock`
-
-[`clock`][pashe.Cache(clock)] gives the seconds of the Unix time. You pass one only in tests, to
-move time forward without waiting: see [Testing](../operations/testing.md).
+[key](key/index.md).
 
 ## `close`
 

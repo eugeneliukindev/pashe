@@ -3,6 +3,15 @@
 A backend stores bytes. The cache encodes values with its codec. It keeps its own keys, for tags,
 locks and rate limits, under `prefix + "__"`.
 
+!!! abstract "API Reference"
+
+    [`Backend`][pashe.backends.Backend] -
+    [`MemoryBackend`][pashe.backends.MemoryBackend] -
+    [`SQLiteBackend`][pashe.backends.SQLiteBackend] -
+    [`RedisBackend`][pashe.contrib.redis.RedisBackend] -
+    [`MemcachedBackend`][pashe.backends.MemcachedBackend] -
+    [`NearCacheBackend`][pashe.backends.NearCacheBackend]
+
 ## Which backend to take
 
 | You have | Take |
@@ -13,7 +22,7 @@ locks and rate limits, under `prefix + "__"`.
 | several processes or machines, and a memcached already running | [`MemcachedBackend`](memcached.md), with the same fallback; keep locks and rate limits on Redis if memcached runs full |
 | hot keys read by every request | [`NearCacheBackend`][pashe.backends.NearCacheBackend] in front of Redis |
 | a near cache | [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus]; a service that writes past pashe publishes what it wrote |
-| sync code and Redis 6 or later | the client-side cache of redis-py, see [`RedisBackend`](redis.md) |
+| sync code and Redis 6 or later | the client-side cache of redis-py, see [`RedisBackend`](redis/index.md) |
 
 ## Which processes share it
 

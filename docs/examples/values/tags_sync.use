@@ -1,0 +1,5 @@
+sessions.set("s1", "Ada")            # kept for 600 s
+sessions.set("s2", "Bob")            # kept for 600 s
+cache.invalidate_tags("session:s1")  # drops everything tagged session:s1
+assert sessions.get("s1") is None    # MISS: invalidated
+assert sessions.get("s2") == "Bob"   # HIT: from the cache

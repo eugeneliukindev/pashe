@@ -4,6 +4,11 @@ Someone asks for user 7, and there's no user 7. Without a cache, every request f
 source again, and gets the same answer. [`Negative`][pashe.options.Negative] caches that "not
 found" instead.
 
+!!! abstract "API Reference"
+
+    [`Negative`][pashe.options.Negative] -
+    [`NotFoundError`][pashe.errors.NotFoundError]
+
 ## `on` and `ttl`
 
 List the errors that mean "there's no such data" in
@@ -26,6 +31,12 @@ List the errors that mean "there's no such data" in
 
     --8<-- "staleness/not_found_async.use"
     ```
+
+```text title="Who is asked"
+ 0 s   MISS        you ---> cache ---> database    no such user: kept for 30 s
+ 1 s   NOT_FOUND   you ---> cache                  no such user
+31 s   MISS        you ---> cache ---> database    no such user: kept for 30 s
+```
 
 1. The function returns a user: it's stored for 300 seconds.
 2. It raises `UserNotFoundError`: the call raises `NotFoundError`, and that answer is kept for 30 seconds.

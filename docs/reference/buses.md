@@ -1,4 +1,4 @@
-# Invalidation buses
+# pashe.buses
 
 ::: pashe.buses
     options:

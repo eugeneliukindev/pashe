@@ -5,10 +5,6 @@
       members: false
       show_root_heading: false
 
-::: pashe.Locks
-
-::: pashe.AsyncLocks
-
 ::: pashe.locks.Lock
     options:
       merge_init_into_class: false  # made by Locks, not by hand

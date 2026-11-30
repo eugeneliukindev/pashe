@@ -20,7 +20,7 @@ That brings three questions of its own, and pashe is about them:
 
 ## The parts
 
-```text
+```text title="Who is asked"
 0 s   MISS   you ---> cache ---> database    Ada, now stored as user:1
 1 s   HIT    you ---> cache                  Ada, the database isn't asked
 ```
@@ -35,7 +35,8 @@ signs:
 | `--x` | asks, and gets an error |
 | no arrow | doesn't ask |
 
-On the left stand the time and the status, with `STALE` for any of the stale ones, and on the right what you get.
+On the left stand the time or the process, and the status, with `STALE` for any of the stale ones. On the right
+stands what you get.
 
 - The **source** is what your function asks: a database, an API, a slow computation.
 - A **cached function** is yours, under [`@cache(...)`](guides/cache/function.md). You call it as before.
@@ -44,7 +45,7 @@ On the left stand the time and the status, with `STALE` for any of the stale one
 - The **backend** is where entries live: the memory of the process, a file, Redis.
 - The **cache** joins them: `cache = Cache(backend)`.
 
-A result is stored as bytes. A [codec](guides/cache/codecs.md) makes them, and builds the result back by
+A result is stored as bytes. A [codec](guides/cache/codecs/index.md) makes them, and builds the result back by
 the return annotation of your function. So a hit gives you the same type as a miss.
 
 ### Functions and values
@@ -56,12 +57,12 @@ cache keeps two kinds of things:
 | --- | --- | --- |
 | a function that computes the data | [`@cache(...)`](guides/cache/function.md) | the function runs |
 | a function that loads many items at once | [`@cache.batch(...)`](guides/cache/batch.md) | it runs for the missing items |
-| data your code writes | [`cache.values(...)`](guides/cache/values.md) | you get `None` |
-| a key and a load, but no function | [`cache.values(...).get_or_load`](guides/cache/values.md#get_or_load) | the load runs |
+| data your code writes | [`cache.values(...)`](guides/cache/values/index.md) | you get `None` |
+| a key and a load, but no function | [`cache.values(...).get_or_load`](guides/cache/values/get-or-load.md) | the load runs |
 
 ## Keys
 
-Two calls share an entry when their keys are equal, and only then. The [key](guides/cache/key.md) is a template
+Two calls share an entry when their keys are equal, and only then. The [key](guides/cache/key/index.md) is a template
 over the arguments:
 
 | Template | Call | Key |
@@ -81,11 +82,11 @@ Each cache has a `prefix`, such as `shop:`, so several services can share one Re
 A result is **fresh** for its [`ttl`](guides/cache/ttl.md), and answers. Then it's **stale**: it may be wrong. By
 default a stale result is gone, and the next call loads again and waits.
 
-Often an old answer is better than waiting, or than an error. [`Stale`](guides/options/stale.md) lets a stale
+Often an old answer is better than waiting, or than an error. [`Stale`](guides/options/stale/index.md) lets a stale
 result answer a while longer, each window in its own case. With
 `@cache(ttl=60, stale=Stale(while_revalidate=30, if_error=600))`, one call of a result stored at 0 s gets:
 
-```text
+```text title="Who is asked"
  10 s   HIT     you ---> cache                  the result
  70 s   STALE   you ---> cache                  the old one, at once
                          cache ...> database    a new one, behind your back
@@ -123,8 +124,8 @@ The data changed. There are three ways to tell the cache, and they differ in wha
 
 | You know | Call | What happens to the entry |
 | --- | --- | --- |
-| the new result | [`get_user.set(user, 1)`](guides/cache/methods.md) | replaced |
-| which call is wrong | [`get_user.delete(1)`](guides/cache/methods.md) | removed |
+| the new result | [`get_user.set(user, 1)`](guides/cache/methods/index.md) | replaced |
+| which call is wrong | [`get_user.delete(1)`](guides/cache/methods/index.md) | removed |
 | what changed, not which results show it | [`cache.invalidate_tags("user:1")`](guides/cache/invalidation/tags.md) | stays, and answers no more |
 
 ### Tags
@@ -132,17 +133,23 @@ The data changed. There are three ways to tell the cache, and they differ in wha
 One change makes many results wrong: the user, the team's list, the page of orders. You can't name all their
 keys, so you name what they're about. That's a tag:
 
-```python
-@cache(ttl=600, key="user:{user_id}", tags=["user:{user_id}"])
-def get_user(user_id: int) -> dict: ...
+=== "Sync"
+
+    ```python hl_lines="34 40 47"
+    --8<-- "concepts/tags_sync.py"
 
 
-@cache(ttl=600, key="team:{team_id}", tags=["team:{team_id}"])
-def list_team(team_id: int) -> list: ...
+    --8<-- "concepts/tags_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="37 43 50"
+    --8<-- "concepts/tags_async.py"
 
 
-cache.invalidate_tags("user:1", "team:7")  # both, and whatever else carries these tags
-```
+    --8<-- "concepts/tags_async.use"
+    ```
 
 How does one call drop a million entries? It doesn't touch them. A tag has a **version**, a random value in the
 backend. An entry remembers the versions it was stored under. An invalidation writes another version:
@@ -164,14 +171,14 @@ ends.
 ### Many callers at once
 
 A popular entry ends, and a thousand callers miss in the same moment. That's a
-[stampede](guides/options/stampede.md), and the source gets a thousand equal queries. pashe makes it one:
+[stampede](guides/options/stampede/index.md), and the source gets a thousand equal queries. pashe makes it one:
 
 - In a process, callers of one key share one load. It's on by default.
 - Across processes, `Stampede(lock_for=...)` takes a lock in the backend: one loads, the others wait and read
   what it stored.
 - `Stampede(refresh_early=...)` reloads before the end, so nobody misses at all.
 
-[`Load`](guides/options/load.md) limits how many loads of different keys run at once.
+[`Load`](guides/options/load/index.md) limits how many loads of different keys run at once.
 
 ### The source fails
 

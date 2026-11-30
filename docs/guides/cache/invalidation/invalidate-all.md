@@ -1,7 +1,13 @@
-# invalidate_all and delete_all
+# invalidate_all
 
 Sometimes a tag is too narrow. You fixed a bug in how reports are built, and every stored report
-is wrong, whatever its day. Or the cache takes space you need back now. Let's drop them all.
+is wrong, whatever its day. Drop them all.
+Need the space back? See [`delete_all`](delete-all.md).
+
+!!! abstract "API Reference"
+
+    [`Cache.invalidate_all`][pashe.Cache.invalidate_all] -
+    [`CachedFunction.invalidate_all`][pashe.CachedFunction.invalidate_all]
 
 === "Sync"
 
@@ -21,7 +27,13 @@ is wrong, whatever its day. Or the cache takes space you need back now. Let's dr
     --8<-- "invalidation/all_async.use"
     ```
 
-## `invalidate_all`
+```text title="Who is asked"
+MISS   you ---> cache ---> database    40
+       get_report.invalidate_all()     every report is dropped
+MISS   you ---> cache ---> database    40
+```
+
+## What it drops
 
 Each entry carries two tags of pashe's own, besides yours: one of its function and one of the
 whole cache. So dropping everything costs what one tag costs, with no scan:
@@ -39,16 +51,3 @@ As with tags, the entries stay in the backend until their TTL ends. pashe's own 
 
 Did the type of a result change? Then there's nothing to drop. An entry stored for another return
 type is a miss already.
-
-## `delete_all`
-
-[`cache.delete_all()`][pashe.Cache.delete_all] removes the entries from the backend: every one
-under the cache's `prefix`, or with `starting_with="report:"`, those whose key starts with
-`report:`. The cache's own keys, such as its locks and rate limits, stay. It returns how many
-keys it removed.
-
-### Cost
-
-It's a scan of every key of the backend, a page at a time: on Redis, `SCAN` and `UNLINK`. A big
-database takes a while, though no call blocks Redis for long. Only a backend that can find its
-keys does it: memory, SQLite and Redis. Memcached can't, and neither can a near cache.

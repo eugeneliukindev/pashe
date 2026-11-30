@@ -3,6 +3,10 @@
 A write changes the data, so the results about it must go. You can call
 `cache.invalidate_tags(...)` after each write by hand, or let the write do it.
 
+!!! abstract "API Reference"
+
+    [`Cache.invalidates`][pashe.Cache.invalidates]
+
 ## `tags`
 
 Put [`cache.invalidates(tags=...)`][pashe.Cache.invalidates] on a function that writes, and it
@@ -26,6 +30,12 @@ way as [`tags=`][pashe.Cache.invalidates(tags)]. So writing user 1 drops only th
 
     --8<-- "caching_functions/invalidates_async.use"
     ```
+
+```text title="Who is asked"
+process 1   MISS   you ---> cache ---> database    Ada
+process 2          rename(1, "Grace")              the tag user:1 is dropped
+process 1   MISS   you ---> cache ---> database    Grace
+```
 
 !!! warning "`invalidates` alone invalidates nothing"
 
@@ -73,7 +83,7 @@ calls several writes in one transaction. Then wait for that commit:
 | Where the transaction commits | What to use |
 | --- | --- |
 | in the function that writes | `@cache.invalidates(tags=[...])` |
-| in a caller, with Django | `transaction.on_commit(functools.partial(cache.invalidate_tags, ...), robust=True)` in the function that writes, see [Django](../../frameworks/django.md#invalidation) |
+| in a caller, with Django | `transaction.on_commit(functools.partial(cache.invalidate_tags, ...), robust=True)` in the function that writes, see [Django](../../frameworks/wsgi/django/invalidation.md) |
 | in a caller, with SQLAlchemy | `after_commit(session, cache.invalidate_tags, ...)` in the function that writes, see [SQLAlchemy](../../frameworks/sqlalchemy.md) |
 
 Both run the invalidation after the commit of the outermost transaction, and not at all after a

@@ -3,6 +3,12 @@
 [`ttl`][pashe.Cache.__call__(ttl)] sets how long a result stays fresh. Give it seconds, a
 `timedelta`, or a function of the result.
 
+!!! abstract "API Reference"
+
+    [`Cache.__call__`][pashe.Cache.__call__] -
+    [`TTL`][pashe.options.TTL] -
+    [`Duration`][pashe.options.Duration]
+
 ## Which to take
 
 === "Seconds"
@@ -63,4 +69,4 @@ of the result:
 
 If your function gives a result a negative TTL, pashe doesn't store it, and the error goes to
 `on_error`. To leave a result out on purpose, use
-[`Store(when=...)`](../options/store.md#when).
+[`Store(when=...)`](../options/store/when.md).

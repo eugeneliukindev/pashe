@@ -3,6 +3,10 @@
 [`SQLiteBackend`][pashe.backends.SQLiteBackend] keeps entries in an SQLite file. It uses `sqlite3`
 from the standard library, so you need no server and no extra.
 
+!!! abstract "API Reference"
+
+    [`SQLiteBackend`][pashe.backends.SQLiteBackend]
+
 === "Sync"
 
     ```python
@@ -27,14 +31,6 @@ waits up to [`busy_timeout`][pashe.backends.SQLiteBackend(busy_timeout)] for ano
 seconds by default, then raises `BackendError`.
 [`AsyncSQLiteBackend`][pashe.backends.AsyncSQLiteBackend] runs every call in a thread, so that wait
 doesn't block any task.
-
-## Comparison
-
-| | `MemoryBackend` | `SQLiteBackend` | `RedisBackend` |
-| --- | --- | --- | --- |
-| shared by | one process | the processes of one machine | every machine |
-| after a restart | empty | the entries are there | the entries are there |
-| needs | nothing | a local disk | a Redis server |
 
 ## `path`
 

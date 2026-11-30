@@ -1,0 +1,3 @@
+log_in("s1", "Ada", remember=False)  # kept for 600 s
+log_in("s2", "Bob", remember=True)   # kept for 86400 s
+assert sessions.get("s2") == "Bob"   # HIT: from the cache

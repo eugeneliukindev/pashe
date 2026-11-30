@@ -3,6 +3,10 @@
 [`MemcachedBackend`][pashe.backends.MemcachedBackend] keeps entries in memcached 1.6.13 or later.
 pashe speaks memcached's protocol itself, so you need no extra and no client library.
 
+!!! abstract "API Reference"
+
+    [`MemcachedBackend`][pashe.backends.MemcachedBackend]
+
 === "Sync"
 
     ```python
@@ -18,24 +22,17 @@ pashe speaks memcached's protocol itself, so you need no extra and no client lib
 Every process that uses the same memcached shares the entries, tags, locks and rate limits. The
 backend opens its connections at the first call and closes them when you close the cache.
 
-## `host` and `port`
+## Address
 
-[`host`][pashe.backends.MemcachedBackend(host)] is `localhost` by default, and
-[`port`][pashe.backends.MemcachedBackend(port)] is 11211. The address is one server: pashe doesn't spread keys
-over several.
+The address is one server: pashe doesn't spread keys over several.
 
 ## `timeout`
 
 A call
 waits up to [`timeout`][pashe.backends.MemcachedBackend(timeout)], 1 second by default, then
-raises `BackendError`, so a fallback or a breaker can step in. A value bigger than memcached
+raises `BackendError`, so a fallback or a [breaker](circuit-breaker.md) can step in. A value bigger than memcached
 takes, 1 MB unless it runs with `-I`, raises `ValueTooLargeError` instead: memcached is up, so the
 breaker doesn't count it, and a cached function answers with the value and tells `on_error`.
-
-## `breaker`
-
-A [`breaker`][pashe.backends.MemcachedBackend(breaker)] skips a memcached that's down for a while: see
-[CircuitBreaker](circuit-breaker.md).
 
 ## Protocol
 

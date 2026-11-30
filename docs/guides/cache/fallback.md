@@ -3,6 +3,10 @@
 Redis goes down. What happens to your cached functions? They keep working: each call loads from
 the source, and the error goes to `on_error`. But now every call hits the source.
 
+!!! abstract "API Reference"
+
+    [`Fallback`][pashe.options.Fallback]
+
 ## Which one to take
 
 | You have | Take | See |
@@ -35,6 +39,12 @@ per key and process instead of one per call:
     --8<-- "staleness/fallback_async.use"
     ```
 
+```text title="Who is asked"
+ 0 s   MISS       you --x  Redis   ---> memory ---> database    Ada
+ 1 s   FALLBACK   you --x  Redis   ---> memory                  Ada
+31 s   MISS       you --x  Redis   ---> memory ---> database    Ada
+```
+
 1. While Redis answers, calls use it, and the fallback is left alone.
 2. While Redis is down, a call looks in the fallback: the memory of its process.
 3. On a miss there, it runs the function, and the fallback keeps the result for 30 seconds.
@@ -43,11 +53,7 @@ per key and process instead of one per call:
 
 ### Values
 
-The fallback serves values you read and write by hand too: `get`, `set`, `get_many` and
-`set_many` of [values](values.md) go to it while the backend fails, and the error goes to
-`on_error`. Without a fallback they raise `BackendError`. `add` raises either way: a fallback in
-one process can't promise one write
-across processes.
+It serves [values](values/index.md#failures) too.
 
 ### `ttl`
 

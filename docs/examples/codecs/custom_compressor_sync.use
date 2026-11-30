@@ -1,0 +1,2 @@
+assert len(list_names(1000)) == 2000  # MISS: asks the database, keeps it compressed for 60 s
+assert len(list_names(1000)) == 2000  # HIT: from the cache

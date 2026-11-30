@@ -20,7 +20,7 @@ Invalidated before the commit, a read in between would store the old row again. 
 
 ## Other frameworks
 
-- With Django, use `transaction.on_commit`: see [Django](../guides/frameworks/django.md#invalidation).
+- With Django, use `transaction.on_commit`: see [Django](../guides/frameworks/wsgi/django/invalidation.md).
 - When the function that writes commits too, put
   [`@cache.invalidates`](../guides/cache/invalidation/invalidates.md) on it.
 

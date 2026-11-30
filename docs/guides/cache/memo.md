@@ -1,8 +1,12 @@
-# memo and no_cache
+# memo
 
 A request often needs the same data in several places: the view, a permission check, a
 template. Each call reads the backend, and over Redis that's a round trip each time. Let's make
 one request read each key once.
+
+!!! abstract "API Reference"
+
+    [`memo`][pashe.memo]
 
 ## `memo`
 
@@ -26,6 +30,13 @@ Wrap the request in [`pashe.memo()`][pashe.memo]:
     --8<-- "caching_functions/memo_async.use"
     ```
 
+```text title="Who is asked"
+request 1   MISS   you ---> memo ---> Redis ---> database    Ada
+request 1   HIT    you ---> memo                             Ada
+request 2   HIT    you ---> memo ---> Redis                  Ada
+request 2   HIT    you ---> memo                             Ada
+```
+
 The first call of a key reads the backend. The other calls of that key in the block take its
 answer from memory: `can_edit` gets the user without a round trip.
 
@@ -48,9 +59,3 @@ when keys change. `memo` keeps them for one request, so it needs no bus. You can
 ### Batches
 
 A batch takes the items the block has from memory, and reads the others in one call.
-
-## `no_cache`
-
-Inside `with` [`pashe.no_cache()`][pashe.no_cache], every cached call loads, and stores what it loaded for
-the calls after the block. [`honor_no_cache`](../http/cache-headers/index.md#honor_no_cache) does this for a
-request that asks for fresh data.

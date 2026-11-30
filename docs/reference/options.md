@@ -1,7 +1,6 @@
-# Options
+# pashe.options
 
-The groups of options of `@cache(...)` and of a cache. What `Cache(...)`, `@cache(...)`,
-`cache.values(...)` and `@cache.batch(...)` take is in [Caches](caches.md).
+The groups of options of `@cache(...)` and of a cache.
 
 ::: pashe.options
     options:

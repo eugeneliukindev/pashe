@@ -31,4 +31,4 @@ The key holds a hash of the email under your secret. The tag does too, so the wr
   orders.
 - Keep the secret out of Redis, and the same in every process.
 
-See [key](../guides/cache/key.md) and [Security](../deep-dive/security.md).
+See [key](../guides/cache/key/index.md) and [Security](../deep-dive/security.md).

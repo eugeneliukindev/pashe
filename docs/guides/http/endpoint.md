@@ -3,6 +3,11 @@
 Decorate the endpoint itself with `@cache(...)`, under its route decorator. The framework still
 routes, validates and serializes, and the endpoint's body runs once per key and TTL.
 
+!!! abstract "API Reference"
+
+    [`Cache.__call__`][pashe.Cache.__call__] -
+    [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware]
+
 ## `@cache` on an endpoint
 
 Add [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] from `pashe.asgi`, or from

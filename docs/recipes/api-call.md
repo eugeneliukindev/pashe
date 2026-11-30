@@ -33,4 +33,4 @@ there is no such thing is kept too, so it isn't asked for again:
 
 Name your client's errors in `if_error_on`: the default covers your own bugs too.
 
-See [Stale](../guides/options/stale.md) and [Negative](../guides/options/negative.md).
+See [Stale](../guides/options/stale/index.md) and [Negative](../guides/options/negative.md).

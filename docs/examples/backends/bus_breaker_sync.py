@@ -1,0 +1,14 @@
+from redis import Redis
+
+from pashe import Cache
+from pashe.backends import CircuitBreaker, MemoryBackend, NearCacheBackend
+from pashe.contrib.redis import RedisBackend, RedisPubSubBus
+
+client = Redis.from_url("redis://localhost:6379")
+breaker = CircuitBreaker()
+backend = NearCacheBackend(
+    MemoryBackend(max_entries=1000),
+    RedisBackend(client, breaker=breaker),
+    bus=RedisPubSubBus(client, breaker=breaker),  # the same one
+)
+cache = Cache(backend)

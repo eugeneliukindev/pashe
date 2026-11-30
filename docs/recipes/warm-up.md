@@ -26,7 +26,7 @@ Call `warm_up` when your application starts. A price another process has stored 
 
 ## What to watch
 
-Entries stored together end together. Give them [`jitter`](../guides/options/stampede.md#jitter), so they don't all
+Entries stored together end together. Give them [`jitter`](../guides/options/stampede/jitter.md), so they don't all
 load in one moment an hour later.
 
-See [Stampede](../guides/options/stampede.md).
+See [Stampede](../guides/options/stampede/index.md).

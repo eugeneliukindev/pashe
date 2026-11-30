@@ -30,4 +30,4 @@ Tag a result with what it depends on. After the write, set the one you know and 
 2. `invalidate_tags` makes every list of the category a miss, in one call to the backend.
 3. Both come after the write is committed: a read before it would store the old price again.
 
-See [get, set, refresh, delete](../guides/cache/methods.md) and [tags](../guides/cache/invalidation/tags.md).
+See [get, set, refresh, delete](../guides/cache/methods/index.md) and [tags](../guides/cache/invalidation/tags.md).

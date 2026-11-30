@@ -5,6 +5,11 @@
 function and stores its result. Later calls with the same arguments get it from the backend, until
 its TTL ends.
 
+!!! abstract "API Reference"
+
+    [`Cache.__call__`][pashe.Cache.__call__] -
+    [`CachedFunction`][pashe.CachedFunction]
+
 ## `@cache`
 
 === "Sync"
@@ -35,12 +40,12 @@ What happened:
 
     When several calls miss the same key at once, they share one load and get the same object.
     So if one caller changes it, the others see the change. Copy a result before you change it.
-    See [`share_loads`](../options/stampede.md#share_loads).
+    See [`share_loads`](../options/stampede/share-loads.md).
 
 ## Methods
 
 A cached function keeps its signature and gets methods, such as `get_user.get(1)` and
-`get_user.delete(1)`: see [get, set, refresh, delete](methods.md).
+`get_user.delete(1)`: see [get, set, refresh, delete](methods/index.md).
 
 ## Methods of a class
 
@@ -52,20 +57,8 @@ You can cache a method too.
     arguments. If the result depends on the instance, put it in the template, such as
     `key="user:{self.id}"`.
 
-## Every option
+## Options
 
-=== "Sync"
-
-    ```python
-    --8<-- "caching_functions/decorator_options_sync.py"
-    ```
-
-=== "Async"
-
-    ```python
-    --8<-- "caching_functions/decorator_options_async.py"
-    ```
-
-Each option has its own page: [`ttl`](ttl.md), [`key`](key.md), [`tags`](invalidation/tags.md),
-[`stale`](../options/stale.md), [`stampede`](../options/stampede.md), [`load`](../options/load.md),
-[`store`](../options/store.md) and [`negative`](../options/negative.md).
+Each option has its own page: [`ttl`](ttl.md), [`key`](key/index.md), [`tags`](invalidation/tags.md),
+[`stale`](../options/stale/index.md), [`stampede`](../options/stampede/index.md), [`load`](../options/load/index.md),
+[`store`](../options/store/index.md) and [`negative`](../options/negative.md).

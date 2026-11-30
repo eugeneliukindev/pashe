@@ -2,11 +2,15 @@
 
 A backend of your own keeps entries in any store that holds bytes.
 
+!!! abstract "API Reference"
+
+    [`Backend`][pashe.backends.Backend] -
+    [`ScanningBackend`][pashe.backends.ScanningBackend]
+
 ## Methods
 
 Subclass [`Backend`][pashe.backends.Backend], or [`AsyncBackend`][pashe.backends.AsyncBackend], and
-implement its abstract methods: `get_many`, `set_many`, `add`, `delete`, `incr`, `expire`,
-`ttl`, `delete_if_equals`, `expire_if_equals`, `ping` and `close`, or `aclose` on `AsyncBackend`.
+implement its abstract methods.
 `get` and `set` go through the batch methods, and `delete_many` through `delete`, unless you write
 faster ones.
 
@@ -19,7 +23,7 @@ Some part of a cache uses every method:
 
 - entries need the reads and writes;
 - tags need `add`, `set_many` and `expire`;
-- locks, and the load lock of [`Stampede.lock_for`](../options/stampede.md#lock_for),
+- locks, and the load lock of [`Stampede.lock_for`](../options/stampede/lock-for.md),
 need `add`, `delete_if_equals` and
   `expire_if_equals`;
 - rate limits need `incr`, `expire` and `ttl`.
@@ -31,7 +35,7 @@ Can your store find its keys by how they start? Subclass
 [`AsyncScanningBackend`][pashe.backends.AsyncScanningBackend], and implement
 [`delete_starting_with`][pashe.backends.ScanningBackend.delete_starting_with] too. Its
 `sparing` is the start of keys it leaves, such as those of pashe itself:
-[`cache.delete_all()`](../cache/invalidation/invalidate-all.md#delete_all) needs it.
+[`cache.delete_all()`](../cache/invalidation/delete-all.md) needs it.
 
 ## Atomicity
 
