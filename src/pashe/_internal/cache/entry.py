@@ -1,145 +1,14 @@
+"""What the cache keeps under a key, and what a call reads there."""
+
 from __future__ import annotations
 
 import enum
-import struct
-from typing import TYPE_CHECKING, Any, Final, NamedTuple, final, override
+from typing import TYPE_CHECKING, NamedTuple, final, override
 
-from pashe._internal.cache.value_types import fingerprint
-from pashe.errors import CodecError, InvalidOptionsError
-from pashe.hooks import CacheStatus, Failure, Operation
+from pashe.hooks import CacheStatus
 
 if TYPE_CHECKING:
-    from pashe._internal.cache.policy import Policy
-    from pashe.codecs import Codec
-    from pashe.compressors import Compressor
-    from pashe.hooks import Hook
-
-_VERSION: Final = b"\x04"  # the format of an entry, its first byte; 4 keeps how long its load took
-_HEADER: Final = struct.Struct("!dfBQH")
-_NEGATIVE: Final = 1
-_COMPRESSED: Final = 2
-_HEADER_END: Final = len(_VERSION) + _HEADER.size
-_GENERATION_BYTES: Final = 8
-
-
-@final
-class EntryFormat:
-    # How the results of one cached function become entries and back. Its policy decides which are
-    # stored and for how long, the codec and the compressor make the payload, and the fingerprint
-    # of the type tells an entry of another type. What fails on the way goes to the hooks, as a
-    # miss, not an error.
-    __slots__ = ("_codec", "_compressor", "_hooks", "_policy", "_type", "_type_fingerprint")
-
-    def __init__(
-        self,
-        policy: Policy,
-        type_: object,
-        *,
-        codec: Codec,
-        compressor: Compressor,
-        hooks: Hook,
-    ) -> None:
-        self._policy = policy
-        self._type: Any = type_
-        self._codec = codec
-        self._compressor = compressor
-        self._hooks = hooks
-
-        self._type_fingerprint = fingerprint(type_)
-
-    def encode_loaded(
-        self,
-        result: object,
-        *,
-        load_seconds: float,
-        key: str,
-    ) -> Stored | None:
-        """``key`` names a failure for the hooks."""
-        if not self._policy.should_store_loaded(result, load_seconds):
-            return None
-        return self._encode(result, key=key, load_seconds=load_seconds, ttl=None)
-
-    def encode(
-        self,
-        result: object,
-        *,
-        key: str,
-        ttl: float | None = None,
-    ) -> Stored | None:
-        """A result set by hand: how long a load takes does not count; ``ttl`` in place of the policy's."""
-        if not self._policy.should_store(result):
-            return None
-        return self._encode(result, key=key, load_seconds=0, ttl=ttl)
-
-    def encode_not_found(self) -> Stored | None:
-        fresh_seconds = self._policy.negative_fresh_seconds()
-        if fresh_seconds is None:
-            return None
-        entry = Entry(
-            self._policy.clock() + fresh_seconds,
-            load_seconds=0,
-            negative=True,
-            compressed=False,
-            type_fingerprint=self._type_fingerprint,
-            tag_generations=(),
-            payload=b"",
-        )
-        return Stored(entry, None, fresh_seconds, storage_seconds=fresh_seconds)
-
-    def decode(self, lookup: Lookup) -> Stored | None:
-        """None for no entry, or one stored as another type, such as before a deploy changed it."""
-        entry = lookup.entry
-        if entry is None or entry.type_fingerprint != self._type_fingerprint:
-            return None
-        if entry.negative:
-            return Stored(entry, None)
-        try:
-            data = self._compressor.decompress(entry.payload) if entry.compressed else entry.payload
-            return Stored(entry, self._codec.decode(data, self._type))
-        except CodecError as error:
-            self._hooks.on_error(Failure(Operation.DECODE, lookup.key, error))
-            return None
-
-    def _encode(
-        self,
-        result: object,
-        *,
-        key: str,
-        load_seconds: float,
-        ttl: float | None,
-    ) -> Stored | None:
-        try:
-            fresh_seconds = self._policy.fresh_seconds(result, ttl=ttl)
-        except InvalidOptionsError as error:
-            self._hooks.on_error(Failure(Operation.TTL, key, error))
-            return None
-        if fresh_seconds is None:
-            return None
-        # A miss answers with the result itself: a type validate took comes back from the codec as it
-        # went in. One left open by Any, or by no annotation, may come back as another type on a hit.
-        try:
-            data = self._codec.encode(result)
-        except CodecError as error:
-            self._hooks.on_error(Failure(Operation.ENCODE, key, error))
-            return None
-        payload = data
-        if len(data) >= self._compressor.min_bytes:
-            packed = self._compressor.compress(data)
-            if len(packed) < len(data):
-                payload = packed
-        max_bytes = self._policy.store.max_bytes
-        if max_bytes is not None and len(payload) > max_bytes:
-            return None
-        entry = Entry(
-            self._policy.clock() + fresh_seconds,
-            load_seconds=load_seconds,
-            negative=False,
-            compressed=payload is not data,
-            type_fingerprint=self._type_fingerprint,
-            tag_generations=(),
-            payload=payload,
-        )
-        return Stored(entry, result, fresh_seconds, self._policy.storage_seconds(fresh_seconds))
+    from pashe._internal.cache.generations import Generations
 
 
 @final
@@ -189,37 +58,3 @@ class Entry(NamedTuple):
         fields = f"stale_at={self.stale_at}, load_seconds={self.load_seconds}, negative={self.negative}, compressed={self.compressed}"
         tags = f"type_fingerprint={self.type_fingerprint}, tag_generations={self.tag_generations}"
         return f"Entry({fields}, {tags}, payload=<{len(self.payload)} bytes>)"
-
-
-type Generations = tuple[int, ...]
-
-
-def pack(entry: Entry) -> bytes:
-    count = len(entry.tag_generations)
-    flags = _NEGATIVE * entry.negative | _COMPRESSED * entry.compressed
-    header = _HEADER.pack(entry.stale_at, entry.load_seconds, flags, entry.type_fingerprint, count)
-    generations = struct.pack(f"!{count}q", *entry.tag_generations) if count else b""
-    return _VERSION + header + generations + entry.payload
-
-
-def unpack(raw: bytes) -> Entry:
-    if not raw.startswith(_VERSION):
-        msg = "not a cached result of this format"
-        raise CodecError(msg)
-    try:
-        stale_at, load_seconds, flags, type_fingerprint, tag_count = _HEADER.unpack_from(raw, len(_VERSION))  # noqa: WPS236 - the fields of the header, in its order
-        # each generation a signed 64-bit integer; struct caches the formats it was given as str
-        generations = struct.unpack_from(f"!{tag_count}q", raw, _HEADER_END) if tag_count else ()
-    except struct.error as error:
-        msg = "not a cached result: it is cut short"
-        raise CodecError(msg) from error
-    payload = raw[_HEADER_END + _GENERATION_BYTES * tag_count :]
-    return Entry(
-        stale_at,
-        load_seconds,
-        bool(flags & _NEGATIVE),
-        bool(flags & _COMPRESSED),
-        type_fingerprint,
-        generations,
-        payload,
-    )

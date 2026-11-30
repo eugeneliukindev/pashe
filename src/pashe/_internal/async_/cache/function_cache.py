@@ -18,7 +18,8 @@ if TYPE_CHECKING:
     from pashe._internal.async_.locks.locking import AsyncLoadLocks
     from pashe._internal.async_.tasks import AsyncBackgroundTasks
     from pashe._internal.cache.call import CallReporter
-    from pashe._internal.cache.entry import EntryFormat, Lookup, Stored
+    from pashe._internal.cache.entry import Lookup, Stored
+    from pashe._internal.cache.entry_format import EntryFormat
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys import KeyAndTags
     from pashe.hooks import Hook

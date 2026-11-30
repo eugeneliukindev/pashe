@@ -9,12 +9,14 @@ scripts that run in one round trip. pashe's tests count these calls, so the tabl
 | Call | Calls to the backend | Round trips |
 | --- | --- | --- |
 | a hit | one `MGET` of the entry and its tags' counters | 1 |
-| a miss | `MGET`, then `SET` after the load; for each new tag, a `SET NX` of its counter | 2, and 1 per new tag |
-| a miss under `Stampede(lock_for=...)` | `MGET`, `SET NX` of the lock, `MGET` once it holds the lock, `SET`, the release | 5, and 1 per new tag |
+| a miss | `MGET`, then `SET` after the load; for each new tag of yours, a `SET NX` and an `EXPIRE` of its counter | 2, and 2 per new tag |
+| a miss under `Stampede(lock_for=...)` | `MGET`, `SET NX` of the lock, `MGET` once it holds the lock, `SET`, the release | 5, and 2 per new tag |
 | a stale result under `Stale(while_revalidate=...)` | `MGET`; in the background, `SET NX` of the lock, `SET`, the release | 1 for the call, 3 in the background |
 | `get` or `delete` of a result | `MGET` or `DEL` | 1 |
 | `set` of a result | `MGET` of its tags' counters, then `SET` | 2 |
 | a call inside `no_cache()` | `MGET` of its tags' counters, then `SET` | 2 |
+
+One read in a thousand takes one more call, an `EXPIRE` of the counter of one of its tags.
 
 Inside `pashe.memo()`, a second call of a key in the block costs nothing: it's answered from
 memory. A lookup costs one round trip, with or without tags of yours: the tags' counters come in the same
@@ -73,6 +75,6 @@ tags, so a read is one `MGET` with their counters, as a call of a cached functio
 
 ## What an entry takes
 
-An entry is its key, with the cache's prefix, plus a 24-byte header, 8 bytes per tag and the
+An entry is its key, with the cache's prefix, plus a 25-byte header, 8 bytes per tag and the
 codec's payload. Each tag is one more key with a counter, shared by every entry with that tag.
 [What is in Redis](storage.md) shows each byte and each key.

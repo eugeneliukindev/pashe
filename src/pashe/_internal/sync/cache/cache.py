@@ -9,7 +9,7 @@ import warnings
 from typing import TYPE_CHECKING, Any, Self, final, override
 
 from pashe._internal.cache.call import CallReporter
-from pashe._internal.cache.entry import EntryFormat
+from pashe._internal.cache.entry_format import EntryFormat
 from pashe._internal.cache.policy import Policy
 from pashe._internal.cache.value_types import batch_value_type, return_type
 from pashe._internal.checks import FUNCTION, validate_item_types, validate_type

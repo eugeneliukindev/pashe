@@ -17,7 +17,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
     from pashe._internal.cache.call import CallReporter
-    from pashe._internal.cache.entry import EntryFormat, Lookup, Stored
+    from pashe._internal.cache.entry import Lookup, Stored
+    from pashe._internal.cache.entry_format import EntryFormat
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys import KeyAndTags
     from pashe._internal.sync.cache.storage import Storage

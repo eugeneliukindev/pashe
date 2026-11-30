@@ -231,11 +231,12 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         with self._lock:
             entry = self._live(key)
             if entry is None:
-                entry = _Entry(b"0", self._expires_at(ttl))
+                expires_at = self._expires_at(ttl)
+                entry = _Entry(b"0", expires_at, pinned=expires_at is not None)
             validate_int64("memory.by", by)
             new = parse_counter("memory", entry.value) + by
             validate_int64("memory.result", new)
-            self._put(key, str(new).encode(), entry.expires_at, pinned=entry.expires_at is not None)
+            self._put(key, str(new).encode(), entry.expires_at, pinned=entry.pinned)
             return new
 
     @override

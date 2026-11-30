@@ -6,6 +6,8 @@ import asyncio
 import enum
 import functools
 import logging
+import math
+import random
 import threading
 import time
 import warnings
@@ -383,10 +385,10 @@ async def test_a_hard_invalidation_after_a_soft_one_is_a_miss(new_process_cache:
     assert user["version"] == 2
 
 
-async def test_soft_invalidations_past_the_soft_bits_of_a_counter_are_a_miss(side: Side) -> None:
+async def test_a_soft_invalidation_past_a_million_is_a_miss(side: Side) -> None:
     backend = side.memory()
     cache = side.new_cache(backend)
-    await call(backend.set, "__tag:users", str((5 << 32) + (1 << 32) - 1).encode())
+    await call(backend.set, "__tag:users", b"5999999")
     source = Source()
     get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
     await call(get_user, 1)
@@ -398,24 +400,45 @@ async def test_soft_invalidations_past_the_soft_bits_of_a_counter_are_a_miss(sid
     assert user["version"] == 2
 
 
-@pytest.mark.parametrize("invalidation", Invalidation)
-async def test_a_counter_at_the_end_of_64_bits_starts_again_and_revives_no_result(
-    new_process_cache: NewCache, invalidation: Invalidation
-) -> None:
-    cache = new_process_cache()
-    await call(cache._storage._backend.set, "__tag:users", str(2**63 - 1).encode())  # noqa: SLF001 - no call gets a counter there
-    source = Source()
-    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=30))
+async def test_a_tag_of_yours_keeps_its_counter_for_a_month_after_it_was_read(side: Side, clock: Clock) -> None:
+    backend = side.memory(clock=clock)
+    cache = side.new_cache(backend, clock=clock)
+    get_user = cached_function(cache, Source(), ttl=60, tags=["user:{user_id}"])
     await call(get_user, 1)
-    source.version = 2
+    at_first = await call(backend.ttl, "__tag:user:1")
 
-    await call(cache.invalidate_tags, "users", invalidation=invalidation)  # type: ignore[arg-type]  # mypy reads the keyword after *tags as one more position
-    after_the_end = await call(get_user, 1)
-    source.version = 3
-    await call(cache.invalidate_tags, "users")
-    after_the_next = await call(get_user, 1)
+    clock.now += 86_400 * 20
+    random.seed(0)
+    for _ in range(20_000):
+        await call(get_user, 1)
+    renewed = await call(backend.ttl, "__tag:user:1")
+    clock.now += 86_400 * 31
 
-    assert (after_the_end["version"], after_the_next["version"]) == (2, 3)
+    assert at_first == renewed == 86_400 * 30
+    assert await call(backend.get, "__tag:user:1") is None
+
+
+async def test_the_counters_of_pashe_have_no_end(side: Side) -> None:
+    backend = side.memory()
+    get_user = cached_function(side.new_cache(backend), Source(), ttl=60, tags=["users"])
+    await call(get_user, 1)
+
+    counters = [key for key in backend._entries if key.startswith("__tag:__")]  # noqa: SLF001 - no call lists the keys
+    ends = [await call(backend.ttl, counter) for counter in counters]
+
+    assert ends == [math.inf, math.inf]
+
+
+async def test_a_result_whose_counter_ended_is_a_miss(side: Side) -> None:
+    backend = side.memory()
+    source = Source()
+    get_user = cached_function(side.new_cache(backend), source, ttl=60, tags=["users"])
+    await call(get_user, 1)
+
+    await call(backend.delete, "__tag:users")
+    await call(get_user, 1)
+
+    assert source.calls == 2
 
 
 @pytest.mark.parametrize("whole", ["cache", "function"])

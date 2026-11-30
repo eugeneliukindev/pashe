@@ -11,7 +11,8 @@ from hypothesis import assume, given, strategies
 
 from pashe import RateLimiter
 from pashe._internal.backoff import Backoff, Retries
-from pashe._internal.cache.entry import Entry, pack, unpack
+from pashe._internal.cache.entry import Entry
+from pashe._internal.cache.wire import pack, unpack
 from pashe._internal.keys import canonical
 from pashe._internal.web.headers import has_matching_etag, parse_if_none_match
 from pashe.backends import MemoryBackend
@@ -36,7 +37,7 @@ _ENTRIES = strategies.builds(
 
 @given(_ENTRIES)
 def test_an_entry_reads_back_as_it_was_stored(entry: Entry) -> None:
-    assert unpack(pack(entry)) == entry
+    assert unpack(pack(entry, entry.tag_generations)) == entry
 
 
 @given(strategies.binary())
