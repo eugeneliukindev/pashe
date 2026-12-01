@@ -20,45 +20,47 @@ nav = [
         { "Migration" = "migration.md" },
     ] },
     { "Concepts" = [
-        { "Caching" = [
-            { "Cache" = "concepts/cache.md" },
-            { "Functions" = "concepts/functions.md" },
-            { "Keys" = "concepts/keys.md" },
-            { "Freshness" = "concepts/freshness.md" },
-            { "Batches" = "concepts/batches.md" },
-            { "Values" = "concepts/values.md" },
-            { "Reading and writing" = "concepts/reading-and-writing.md" },
-            { "Invalidation" = "concepts/invalidation.md" },
-            { "Memo" = "concepts/memo.md" },
+        { "Cache" = [
+            "concepts/cache/index.md",
+            { "@cache" = "concepts/cache/cached.md" },
+            { "@cache.batch" = "concepts/cache/batch.md" },
+            { "values" = "concepts/cache/values.md" },
+            { "key" = "concepts/cache/key.md" },
+            { "tags" = "concepts/cache/tags.md" },
+            { "Options" = [
+                "concepts/cache/options/index.md",
+                { "Stale" = "concepts/cache/options/stale.md" },
+                { "Stampede" = "concepts/cache/options/stampede.md" },
+                { "Load" = "concepts/cache/options/load.md" },
+                { "Store" = "concepts/cache/options/store.md" },
+                { "Negative" = "concepts/cache/options/negative.md" },
+            ] },
+            { "Codecs" = [
+                "concepts/cache/codecs/index.md",
+                { "Types" = "concepts/cache/codecs/types.md" },
+            ] },
+            { "Compressors" = "concepts/cache/compressors.md" },
+            { "Fallback" = "concepts/cache/fallback.md" },
         ] },
-        { "Policies" = [
-            { "Options" = "concepts/options.md" },
-            { "Stale" = "concepts/stale.md" },
-            { "Stampede" = "concepts/stampede.md" },
-            { "Load" = "concepts/load.md" },
-            { "Store" = "concepts/store.md" },
-            { "Negative" = "concepts/negative.md" },
-            { "Fallback" = "concepts/fallback.md" },
+        { "Backends" = [
+            "concepts/backends/index.md",
+            { "MemoryBackend" = "concepts/backends/memory-backend.md" },
+            { "SQLiteBackend" = "concepts/backends/sqlite-backend.md" },
+            { "RedisBackend" = "concepts/backends/redis-backend.md" },
+            { "MemcachedBackend" = "concepts/backends/memcached-backend.md" },
+            { "NearCacheBackend" = [
+                "concepts/backends/near-cache-backend/index.md",
+                { "RedisPubSubBus" = "concepts/backends/near-cache-backend/redis-pubsub-bus.md" },
+                { "Custom bus" = "concepts/backends/near-cache-backend/custom-bus.md" },
+            ] },
+            { "CircuitBreaker" = "concepts/backends/circuit-breaker.md" },
+            { "Custom backend" = "concepts/backends/custom-backend.md" },
         ] },
-        { "Storage" = [
-            { "Backends" = "concepts/backends.md" },
-            { "Memory" = "concepts/memory.md" },
-            { "SQLite" = "concepts/sqlite.md" },
-            { "Redis" = "concepts/redis.md" },
-            { "Memcached" = "concepts/memcached.md" },
-            { "Near cache" = "concepts/near-cache.md" },
-            { "Custom backend" = "concepts/custom-backend.md" },
-            { "Codecs" = "concepts/codecs.md" },
-            { "Compressors" = "concepts/compressors.md" },
-            { "Types" = "concepts/types.md" },
-        ] },
-        { "Coordination" = [
-            { "Locks" = "concepts/locks.md" },
-            { "Rate limits" = "concepts/rate-limits.md" },
-            { "Breakers" = "concepts/breakers.md" },
-        ] },
+        { "Locks" = "concepts/locks.md" },
+        { "RateLimiter" = "concepts/rate-limiter.md" },
+        { "memo and no_cache" = "concepts/memo.md" },
+        { "Hook" = "concepts/hook.md" },
         { "Operations" = [
-            { "Hooks" = "concepts/hooks.md" },
             { "Performance" = "concepts/performance.md" },
             { "Recommended setup" = "concepts/recommended.md" },
             { "Testing" = "concepts/testing.md" },
@@ -73,25 +75,25 @@ nav = [
             { "Flask" = "integrations/flask.md" },
             { "ASGI and WSGI" = "integrations/asgi-and-wsgi.md" },
         ] },
-        { "HTTP" = [
-            { "Cache headers" = "integrations/cache-headers.md" },
+        { "pashe.asgi and pashe.wsgi" = [
+            { "CacheHeadersMiddleware" = "integrations/cache-headers.md" },
             { "CDN" = "integrations/cdn.md" },
-            { "Rate limit of requests" = "integrations/rate-limit.md" },
+            { "RateLimitMiddleware" = "integrations/rate-limit.md" },
             { "Cached endpoints" = "integrations/endpoints.md" },
         ] },
         { "Databases" = [
             { "SQLAlchemy" = "integrations/sqlalchemy.md" },
         ] },
-        { "Types" = [
-            { "Pydantic" = "integrations/pydantic.md" },
+        { "Codecs" = [
+            { "PydanticCodec" = "integrations/pydantic.md" },
             { "msgspec" = "integrations/msgspec.md" },
-            { "orjson" = "integrations/orjson.md" },
+            { "OrjsonCodec" = "integrations/orjson.md" },
         ] },
-        { "Observability" = [
-            { "Logging" = "integrations/logging.md" },
-            { "Prometheus" = "integrations/prometheus.md" },
+        { "Hooks" = [
+            { "LoggingHook" = "integrations/logging.md" },
+            { "PrometheusMetricsHook" = "integrations/prometheus.md" },
             { "OpenTelemetry" = "integrations/opentelemetry.md" },
-            { "Sentry" = "integrations/sentry.md" },
+            { "SentryHook" = "integrations/sentry.md" },
         ] },
     ] },
     { "Recipes" = [
@@ -185,7 +187,6 @@ features = [
     "navigation.instant",
     "navigation.instant.prefetch",
     "navigation.path",
-    "navigation.sections",
     "navigation.tabs",
     "navigation.tabs.sticky",
     "navigation.top",
@@ -310,7 +311,7 @@ markdown_description = "pashe caches the results of Python functions in Redis, V
     "choosing.md",
     "migration.md"
 ]
-"Concepts" = ["concepts/*.md"]
+"Concepts" = ["concepts/*.md", "concepts/*/*.md", "concepts/*/*/*.md"]
 "Integrations" = ["integrations/*.md"]
 "Errors" = ["errors/*.md"]
 "Recipes" = ["recipes/*.md"]

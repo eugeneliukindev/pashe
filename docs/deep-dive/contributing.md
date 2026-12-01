@@ -286,18 +286,23 @@ A page of a concept is in `docs/concepts/`, of another library in `docs/integrat
 
 The site has seven tabs: **Get started** takes a reader by the hand, **Concepts** explain one thing each, **Integrations**
 join pashe to a library, **Recipes** solve one problem with a program to copy, **Errors** tell what went wrong, **API**
-looks up, **About** tells the rest. The menu has two levels: a group, which is always open, and its pages.
+looks up, **About** tells the rest. The menu has three
+levels at most, and a parent is a page.
 
 - The first line says what the thing is. A pitfall stands in a box next to what it spoils.
-- A page is a topic, named by a noun, such as Freshness: the class stands in its first line. A class to choose is a
-  section of the page of its topic.
+- A page is an object you make or get, by its name in the code, `@cache` or `RedisBackend`, so a reader goes from the
+  code to its page and back by one word. What one object alone takes is under it in the menu: a bus is only of
+  `NearCacheBackend`. What several take stands beside them: a breaker is of three. A page under another one says what it
+  needs in a line. The import stands on top, unless the first example shows it.
+- Every public name has one home: a row of a list and a heading, both by that name. Elsewhere it's a link. What several
+  objects take alike, such as `stale`, has a page of its own, and an object says only what differs, as a batch does.
 - A guide begins with the name it is about, a link to the reference: the first mention of a name is a link, the next
   ones are not. The reference says what a parameter is, its type and its default; a guide says when to take it and
   what comes of it, and lists none.
-- A guide leads from simple to hard: what it is in a sentence, `## Basic usage`, where one example grows a step at a
-  time and stands whole at the end, folded, then `## Parameters` and `## Methods`, each a full list of a name, a few
-  words and a link to its topic, then the topics, named by what happens, and which one to take at the end. A parameter
-  is explained in its topic.
+- A page leads from simple to hard: what it is in a sentence, `## Basic usage`, where one example grows a step at a
+  time and stands whole at the end, folded, then the tables `## Parameters` and `## Methods`, a name and a few words,
+  then a section for each name that needs one, then what has no name in the code, such as races, and which one to take
+  at the end.
 - Under the name of a parameter stands a link to it in the reference: the build fails once it's renamed or gone.
 - Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
 - Two levels: `##` is a topic, `###` a part of it.

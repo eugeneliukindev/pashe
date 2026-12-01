@@ -1,4 +1,8 @@
-# orjson
+# OrjsonCodec
+
+```python
+from pashe.contrib.orjson import OrjsonCodec
+```
 
 [`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec] stores JSON, fast.
 If your values are plain JSON data, it encodes

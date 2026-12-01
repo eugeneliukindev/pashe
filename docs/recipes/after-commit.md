@@ -22,6 +22,6 @@ Invalidated before the commit, a read in between would store the old row again. 
 
 - With Django, use `transaction.on_commit`: see [Django](../integrations/django.md#invalidation).
 - When the function that writes commits too, put
-  [`@cache.invalidates`](../concepts/invalidation.md#after-a-write) on it.
+  [`@cache.invalidates`](../concepts/cache/tags.md#invalidates) on it.
 
 See [SQLAlchemy](../integrations/sqlalchemy.md).

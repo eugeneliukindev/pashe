@@ -22,4 +22,4 @@ The token is kept as long as it's valid, minus a minute, so no call uses one tha
     --8<-- "shop/token_async.use"
     ```
 
-See [ttl](../concepts/freshness.md).
+See [ttl](../concepts/cache/cached.md#ttl).

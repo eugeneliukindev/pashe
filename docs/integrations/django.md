@@ -1,5 +1,9 @@
 # Django
 
+```python
+from pashe.contrib.django import PasheCache
+```
+
 [`PasheCache`][pashe.contrib.django.PasheCache] puts pashe under the cache of Django.
 pashe works under the cache of Django, which sessions, `cache_page` and template fragments use, and
 drops the results of your cached functions when a row changes.
@@ -58,7 +62,7 @@ work as Django says.
 
 ### Methods
 
-Underneath it's [values](../concepts/values.md), and every method of Django
+Underneath it's [values](../concepts/cache/values.md), and every method of Django
 maps to one of theirs:
 
 | Django | [`Values`][pashe.Values] |
@@ -90,7 +94,7 @@ of Django is sync, and its `aget` and the other async methods run the sync ones 
 
 ## Invalidation
 
-Your cached functions carry tags, as in [tags](../concepts/invalidation.md#tags). Say the shop has a model,
+Your cached functions carry tags, as in [tags](../concepts/cache/tags.md#basic-usage). Say the shop has a model,
 a cached function that reads it, and a function that writes it.
 
 ```python

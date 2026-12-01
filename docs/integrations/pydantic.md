@@ -1,4 +1,8 @@
-# Pydantic
+# PydanticCodec
+
+```python
+from pashe.contrib.pydantic import PydanticCodec
+```
 
 [`PydanticCodec`][pashe.contrib.pydantic.PydanticCodec] stores pydantic models.
 If your function returns pydantic models, or anything a `TypeAdapter` validates, use

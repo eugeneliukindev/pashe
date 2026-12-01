@@ -1,4 +1,4 @@
-# Sentry
+# SentryHook
 
 [`SentryHook`][pashe.contrib.sentry.SentryHook], from the `sentry` extra, leaves every error a
 cache works around as a breadcrumb in Sentry.
@@ -19,8 +19,9 @@ cache works around as a breadcrumb in Sentry.
 
 ## Parameters
 
-- [`capture_errors`][pashe.contrib.sentry.SentryHook(capture_errors)]: sends every error as an event too. See
-  [Events](#events).
+| Name | What it is |
+| --- | --- |
+| [`capture_errors`](#capture_errors) | sends every error as an event too |
 
 ## Breadcrumbs
 
@@ -31,7 +32,7 @@ such as the request's error, as a warning with
 
 The call's key and the error's text are left out, since either one may name a user.
 
-## Events
+## `capture_errors`
 
 Turn on [`capture_errors`][pashe.contrib.sentry.SentryHook(capture_errors)], and it also sends
 every such error as its own event. Leave it off unless you need it. While a backend is down,

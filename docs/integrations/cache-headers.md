@@ -1,4 +1,8 @@
-# Cache headers
+# CacheHeadersMiddleware
+
+```python
+from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware, Sharing  # or pashe.wsgi
+```
 
 [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] adds caching headers to every
 successful `GET` response. Use the one from `pashe.wsgi` for a sync app and the one from
@@ -26,13 +30,65 @@ It adds:
 
 ## Parameters
 
-- [`app`][pashe.asgi.CacheHeadersMiddleware(app)]: your application.
-- [`hook`][pashe.asgi.CacheHeadersMiddleware(hook)]: records the cached calls of a request. See [The hook](#the-hook).
-- [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)]: who may keep a response. See [Who may keep
-  it](#who-may-keep-it).
-- [`tag_header`][pashe.asgi.CacheHeadersMiddleware(tag_header)]: names the tags for a CDN. See [CDN](cdn.md).
-- [`honor_no_cache`][pashe.asgi.CacheHeadersMiddleware(honor_no_cache)]: who may ask for fresh data. See [Asking for
-  fresh data](#asking-for-fresh-data).
+| Name | What it is |
+| --- | --- |
+| [`hook`](#hook) | records the cached calls of a request |
+| [`sharing`](#sharing) | who may keep a response |
+| [`tag_header`](cdn.md#tag_header) | names the tags for a CDN |
+| [`honor_no_cache`](#honor_no_cache) | who may ask for fresh data |
+
+## `hook`
+
+How does the middleware know about a request's cached calls? Through a
+[`CacheHeadersHook`][pashe.asgi.CacheHeadersHook] from `pashe.asgi`, or
+`pashe.wsgi`. Give it to every cache your app calls, and to the middleware as
+[`hook`][pashe.asgi.CacheHeadersMiddleware(hook)]. Your endpoint code doesn't change.
+
+Calls to a cache without the hook are left out of `Cache-Control` and `Cache-Status`. `ETag` and
+`304` work either way. The ETag is a hash of the response, not of a cached value, so it's correct
+whatever else the response holds.
+
+## `sharing`
+
+The default [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)], `Sharing.PRIVATE`,
+lets only the client keep a response, since cached data may belong to one user. Set
+`sharing=Sharing.PUBLIC` only when responses are the same for everyone. Then shared caches
+and proxies keep them too.
+
+## `honor_no_cache`
+
+A browser on a hard refresh, or `curl -H 'Cache-Control: no-cache'`, asks to skip every stored
+response. So does HTTP/1.0's `Pragma: no-cache`.
+
+### Allowing
+
+The middleware lets such a request through to the source only if
+[`honor_no_cache`][pashe.asgi.CacheHeadersMiddleware(honor_no_cache)] allows it. Then its cached
+calls load, store what they loaded for the next requests, and answer with
+`Cache-Status: pashe; fwd=request`. Any other request with the header is answered from the cache,
+as if the header weren't there.
+
+```python hl_lines="15-16 19"
+--8<-- "web/no_cache_fastapi.py"
+```
+
+```console hl_lines="2 4"
+$ curl -si http://localhost:8000/products/1 -H 'Cache-Control: no-cache' | grep cache-status
+cache-status: pashe; hit; ttl=59
+$ curl -si http://localhost:8000/products/1 -H 'Cache-Control: no-cache' -H 'X-Role: staff' | grep cache-status
+cache-status: pashe; fwd=request; ttl=60
+```
+
+### `no_cache`
+
+`Cache-Control: max-age=0`, which a browser sends on a plain refresh, doesn't count. In code,
+`with` [`pashe.no_cache()`][pashe.no_cache] does the same for every cached call in the block.
+
+!!! warning "Any client can send the header"
+
+    Every allowed request loads from the source, so an allowed client could skip the cache
+    whenever it wants. By default no one is allowed. Allow only those you trust, such as staff
+    behind your login.
 
 ## Responses
 
@@ -94,17 +150,6 @@ result     MISS          HIT           HIT
 -----------+-------------+-------------+-------------> time
 ```
 
-## The hook
-
-How does the middleware know about a request's cached calls? Through a
-[`CacheHeadersHook`][pashe.asgi.CacheHeadersHook] from `pashe.asgi`, or
-`pashe.wsgi`. Give it to every cache your app calls, and to the middleware as
-[`hook`][pashe.asgi.CacheHeadersMiddleware(hook)]. Your endpoint code doesn't change.
-
-Calls to a cache without the hook are left out of `Cache-Control` and `Cache-Status`. `ETag` and
-`304` work either way. The ETag is a hash of the response, not of a cached value, so it's correct
-whatever else the response holds.
-
 ## `Cache-Control`
 
 When the endpoint sets no `Cache-Control`, the middleware picks one like this.
@@ -117,7 +162,7 @@ When the endpoint sets no `Cache-Control`, the middleware picks one like this.
 
 ### Stale windows
 
-A result with [`Stale`](../concepts/stale.md) windows tells them too, as RFC 5861 names them. A function
+A result with [`Stale`](../concepts/cache/options/stale.md) windows tells them too, as RFC 5861 names them. A function
 with `stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600))` gets
 `cache-control: private, max-age=59, stale-while-revalidate=30, stale-if-error=600`. A response of
 several results takes the shortest window of each kind, and a window under a second is left out.
@@ -126,45 +171,3 @@ several results takes the shortest window of each kind, and a window under a sec
 
 Behind a CDN, the headers can keep the freshness for the CDN alone, and name tags for its purge:
 see [CDN](cdn.md).
-
-## Who may keep it
-
-The default [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)], `Sharing.PRIVATE`,
-lets only the client keep a response, since cached data may belong to one user. Set
-`sharing=Sharing.PUBLIC` only when responses are the same for everyone. Then shared caches
-and proxies keep them too.
-
-## Asking for fresh data
-
-A browser on a hard refresh, or `curl -H 'Cache-Control: no-cache'`, asks to skip every stored
-response. So does HTTP/1.0's `Pragma: no-cache`.
-
-### Allowing
-
-The middleware lets such a request through to the source only if
-[`honor_no_cache`][pashe.asgi.CacheHeadersMiddleware(honor_no_cache)] allows it. Then its cached
-calls load, store what they loaded for the next requests, and answer with
-`Cache-Status: pashe; fwd=request`. Any other request with the header is answered from the cache,
-as if the header weren't there.
-
-```python hl_lines="15-16 19"
---8<-- "web/no_cache_fastapi.py"
-```
-
-```console hl_lines="2 4"
-$ curl -si http://localhost:8000/products/1 -H 'Cache-Control: no-cache' | grep cache-status
-cache-status: pashe; hit; ttl=59
-$ curl -si http://localhost:8000/products/1 -H 'Cache-Control: no-cache' -H 'X-Role: staff' | grep cache-status
-cache-status: pashe; fwd=request; ttl=60
-```
-
-### `no_cache`
-
-`Cache-Control: max-age=0`, which a browser sends on a plain refresh, doesn't count. In code,
-`with` [`pashe.no_cache()`][pashe.no_cache] does the same for every cached call in the block.
-
-!!! warning "Any client can send the header"
-
-    Every allowed request loads from the source, so an allowed client could skip the cache
-    whenever it wants. By default no one is allowed. Allow only those you trust, such as staff
-    behind your login.

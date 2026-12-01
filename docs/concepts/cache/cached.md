@@ -1,0 +1,300 @@
+# @cache
+
+```python
+from pashe import AsyncCache, Cache
+```
+
+[`@cache(...)`][pashe.Cache.__call__] caches what your function returns.
+
+Needs: a [`Cache`](index.md).
+
+## Basic usage
+
+You have a function that asks a database:
+
+=== "Sync"
+
+    ```python
+    def get_user(user_id: int) -> dict:
+        return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
+    ```
+
+=== "Async"
+
+    ```python
+    async def get_user(user_id: int) -> dict:
+        return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
+    ```
+
+Decorate it. `ttl` is how long a result stays fresh, and `key` names the entry of a call:
+
+=== "Sync"
+
+    ```python
+    @cache(ttl=300, key="user:{user_id}")
+    def get_user(user_id: int) -> dict:
+        return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
+    ```
+
+=== "Async"
+
+    ```python
+    @cache(ttl=300, key="user:{user_id}")
+    async def get_user(user_id: int) -> dict:
+        return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
+    ```
+
+You call it as before. The first call finds nothing and runs the function: a `MISS`. The next one finds the result: a
+`HIT`, and the database isn't asked:
+
+=== "Sync"
+
+    ```python
+    assert get_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it for 300 s
+    assert get_user(1) == {"id": 1, "name": "Ada"}  # HIT: from the cache
+    assert get_user(2) == {"id": 2, "name": "Bob"}  # MISS: another key
+    ```
+
+=== "Async"
+
+    ```python
+    assert await get_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it for 300 s
+    assert await get_user(1) == {"id": 1, "name": "Ada"}  # HIT: from the cache
+    assert await get_user(2) == {"id": 2, "name": "Bob"}  # MISS: another key
+    ```
+
+??? example "The whole example"
+
+    === "Sync"
+
+        ```python hl_lines="30"
+        --8<-- "caching_functions/decorator_sync.py"
+
+        --8<-- "caching_functions/decorator_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="33"
+        --8<-- "caching_functions/decorator_async.py"
+
+        --8<-- "caching_functions/decorator_async.use"
+        ```
+
+!!! warning "Don't change a result in place"
+
+    When several calls miss the same key at once, they share one load and get the same object.
+    So if one caller changes it, the others see the change. Copy a result before you change it.
+    See [`share_loads`](options/stampede.md#share_loads).
+
+## Parameters
+
+| Name | What it is |
+| --- | --- |
+| [`ttl`](#ttl) | how long a result is fresh |
+| [`key`](key.md) | names the entry of a call |
+| [`tags`](tags.md) | what drops the result |
+| [`stale`](options/stale.md), [`stampede`](options/stampede.md), [`load`](options/load.md), [`store`](options/store.md), [`negative`](options/negative.md) | the groups of [pashe.options](options/index.md) |
+
+## Methods
+
+The function becomes a [`CachedFunction`][pashe.CachedFunction]: it keeps its signature and gets methods, which take
+its arguments.
+
+| Name | What it is |
+| --- | --- |
+| [`get`](#get) | the stored result, without a load |
+| [`set`](#set) | stores a result you know |
+| [`refresh`](#refresh) | runs the function now |
+| [`delete`](#delete) | removes the result |
+| [`invalidate_all`](tags.md#invalidate_all) | drops every result of the function |
+
+## `ttl`
+
+[`ttl`][pashe.Cache.__call__(ttl)] is how long a result is fresh: seconds, a `timedelta`, or a function of the result. A
+`Duration` in a signature is either of the first two, and every time of pashe is one.
+
+=== "Sync"
+
+    ```python hl_lines="30"
+    --8<-- "caching_functions/ttl_sync.py"
+
+    --8<-- "caching_functions/ttl_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="33"
+    --8<-- "caching_functions/ttl_async.py"
+
+    --8<-- "caching_functions/ttl_async.use"
+    ```
+
+### A function of the result
+
+Sometimes the result itself says how long it's valid, as a token does. Then give `ttl` a function of the
+result:
+
+=== "Sync"
+
+    ```python hl_lines="22"
+    --8<-- "caching_functions/ttl_from_result_sync.py"
+
+    --8<-- "caching_functions/ttl_from_result_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="22"
+    --8<-- "caching_functions/ttl_from_result_async.py"
+
+    --8<-- "caching_functions/ttl_from_result_async.use"
+    ```
+
+### Negative TTL
+
+If your function gives a result a negative TTL, pashe doesn't store it, and the error goes to
+`on_error`. To leave a result out on purpose, use
+[`Store(when=...)`](options/store.md#basic-usage).
+
+## `get`
+
+[`get_name.get(1)`][pashe.CachedFunction.get] is not a call of the function: it reads the fresh
+result and loads nothing. It's
+`None` when there's none, and `get_name(1)` loads then.
+
+=== "Sync"
+
+    ```python
+    --8<-- "methods/get_sync.py"
+
+    --8<-- "methods/get_sync.use"
+    ```
+
+=== "Async"
+
+    ```python
+    --8<-- "methods/get_async.py"
+
+    --8<-- "methods/get_async.use"
+    ```
+
+## `set`
+
+You know the new result, so nobody has to ask for it: [`get_name.set(result, ...)`][pashe.CachedFunction.set] stores it
+under the call those arguments make, fresh for the `ttl` of the function.
+
+=== "Sync"
+
+    ```python
+    --8<-- "methods/set_sync.py"
+
+    --8<-- "methods/set_sync.use"
+    ```
+
+=== "Async"
+
+    ```python
+    --8<-- "methods/set_async.py"
+
+    --8<-- "methods/set_async.use"
+    ```
+
+A load in another process may store the old result over yours: see [Races](#races).
+
+## `refresh`
+
+[`get_name.refresh(1)`][pashe.CachedFunction.refresh] runs the function now, whatever is stored, and stores what it returns.
+
+=== "Sync"
+
+    ```python
+    --8<-- "methods/refresh_sync.py"
+
+    --8<-- "methods/refresh_sync.use"
+    ```
+
+=== "Async"
+
+    ```python
+    --8<-- "methods/refresh_async.py"
+
+    --8<-- "methods/refresh_async.use"
+    ```
+
+When [`refresh`][pashe.CachedFunction.refresh] fails, its error reaches you, and the stored result stays.
+
+## `delete`
+
+One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes it, and the next call loads.
+
+=== "Sync"
+
+    ```python
+    --8<-- "methods/delete_sync.py"
+
+    --8<-- "methods/delete_sync.use"
+    ```
+
+=== "Async"
+
+    ```python
+    --8<-- "methods/delete_async.py"
+
+    --8<-- "methods/delete_async.use"
+    ```
+
+One write makes several results wrong? [Tags](tags.md#basic-usage) find them all.
+
+## Which method to take
+
+!!! tip "Not sure? Invalidate by tag"
+
+    One write often makes several results wrong: the user, the list of users, the page of a team. A
+    tag finds them all, and `delete` has to name each one.
+
+```text title="Who is asked"
+call       get           refresh       set           delete
+cache      reads         stores        stores        removes
+SQL                      SELECT
+```
+
+| What happened | Call | The entry in the backend | The next call gets |
+| --- | --- | --- | --- |
+| you know the new result | `get_user.set(user, 1)` | replaced | the new result |
+| you want it loaded now | `get_user.refresh(1)` | replaced | the new result |
+| one result is wrong | `get_user.delete(1)` | **removed** | a load |
+| a group of results is wrong | [`cache.invalidate_tags("users")`](tags.md#basic-usage) | **stays**, and answers no more | a load |
+| a function that writes makes them wrong | [`@cache.invalidates(tags=["users"])`](tags.md#invalidates) | stays, and answers no more | a load |
+| every result of a function is wrong | [`get_user.invalidate_all()`](tags.md#invalidate_all) | stays, and answers no more | a load |
+| everything in the cache is wrong | [`cache.invalidate_all()`](tags.md#invalidate_all) | stays, and answers no more | a load |
+| you need the space back | [`cache.delete_all()`](tags.md#delete_all) | **every one removed** | a load |
+
+## Delete or invalidate
+
+**`delete` removes an entry. `invalidate` declares entries old.**
+
+`delete` needs to know the key, and takes one call for one entry. `invalidate` needs a tag alone:
+it changes one version, however many entries carry the tag. An entry stored with the old one
+answers no more, and stays in the backend until its TTL ends.
+
+## Races
+
+A load that started before your `set` or `delete` read the old data:
+
+1. In the same process pashe knows of your write, and that load stores nothing.
+2. In another process it doesn't know, and stores the old result over yours, until its TTL ends.
+3. A tag has no such gap: a load stores its result under the versions of the tags it read first, so
+   one that started before `invalidate_tags` is a miss in every process.
+
+With more than one process, invalidate after a write to the source.
+
+## Methods of a class
+
+You can cache a method too.
+
+!!! warning "Cached methods share one entry across instances"
+
+    The default key leaves out `self` and `cls`, so all instances share one entry for the same
+    arguments. If the result depends on the instance, put it in the template, such as
+    `key="user:{self.id}"`.

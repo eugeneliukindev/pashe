@@ -33,13 +33,13 @@ Time goes to the right. Go down a column, and you read what one request met: an 
 once have a row each, as long as they took. The distances aren't to scale, and the numbers are.
 
 - The **source** is what your function asks: a database, an API, a slow computation.
-- A **cached function** is yours, under [`@cache(...)`](concepts/functions.md). You call it as before.
+- A **cached function** is yours, under [`@cache(...)`](concepts/cache/cached.md). You call it as before.
 - The **key** names one answer: `get_user(1)` is under `user:1`.
 - The **entry** is what is stored under a key: the result, and until when it's fresh.
 - The **backend** is where entries live: the memory of the process, a file, Redis.
 - The **cache** joins them: `cache = Cache(backend)`.
 
-A result is stored as bytes. A [codec](concepts/codecs.md) makes them, and builds the result back by
+A result is stored as bytes. A [codec](concepts/cache/codecs/index.md) makes them, and builds the result back by
 the return annotation of your function. So a hit gives you the same type as a miss.
 
 ### Functions and values
@@ -49,14 +49,14 @@ cache keeps two kinds of things:
 
 | You have | Take | When nothing is stored |
 | --- | --- | --- |
-| a function that computes the data | [`@cache(...)`](concepts/functions.md) | the function runs |
-| a function that loads many items at once | [`@cache.batch(...)`](concepts/batches.md) | it runs for the missing items |
-| data your code writes | [`cache.values(...)`](concepts/values.md) | you get `None` |
-| a key and a load, but no function | [`cache.values(...).get_or_load`](concepts/values.md#loading-on-a-miss) | the load runs |
+| a function that computes the data | [`@cache(...)`](concepts/cache/cached.md) | the function runs |
+| a function that loads many items at once | [`@cache.batch(...)`](concepts/cache/batch.md) | it runs for the missing items |
+| data your code writes | [`cache.values(...)`](concepts/cache/values.md) | you get `None` |
+| a key and a load, but no function | [`cache.values(...).get_or_load`](concepts/cache/values.md#get_or_load) | the load runs |
 
 ## Keys
 
-Two calls share an entry when their keys are equal, and only then. The [key](concepts/keys.md) is a template
+Two calls share an entry when their keys are equal, and only then. The [key](concepts/cache/key.md) is a template
 over the arguments:
 
 | Template | Call | Key |
@@ -73,10 +73,10 @@ Each cache has a `prefix`, such as `shop:`, so several services can share one Re
 
 ## Freshness
 
-A result is **fresh** for its [`ttl`](concepts/freshness.md), and answers. Then it's **stale**: it may be wrong. By
+A result is **fresh** for its [`ttl`](concepts/cache/cached.md#ttl), and answers. Then it's **stale**: it may be wrong. By
 default a stale result is gone, and the next call loads again and waits.
 
-Often an old answer is better than waiting, or than an error. [`Stale`](concepts/stale.md) lets a stale
+Often an old answer is better than waiting, or than an error. [`Stale`](concepts/cache/options/stale.md) lets a stale
 result answer a while longer, each window in its own case. With
 `@cache(ttl=60, stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600)))`, one call of a result stored at
 0 s gets:
@@ -102,8 +102,8 @@ What a call gets has a name, the same in hooks, in metrics and under the example
 | `STALE_WHILE_REVALIDATE` | a stale result in `while_revalidate` | it, and a refresh runs behind | nobody |
 | `STALE_IF_SLOW` | a stale result in `if_slow`, and the load takes long | it, and the load goes on | the caller, for its `after` |
 | `STALE_IF_ERROR` | a stale result in `if_error`, and the load failed | it instead of the error | the caller |
-| `NOT_FOUND` | "there's no such data", kept by [`Negative`](concepts/negative.md) | `NotFoundError` | nobody |
-| `FALLBACK` | the backend is down, and the [fallback](concepts/fallback.md) has a result | it | the caller, for the backend to fail |
+| `NOT_FOUND` | "there's no such data", kept by [`Negative`](concepts/cache/options/negative.md) | `NotFoundError` | nobody |
+| `FALLBACK` | the backend is down, and the [fallback](concepts/cache/fallback.md) has a result | it | the caller, for the backend to fail |
 
 pashe decides in this order:
 
@@ -120,9 +120,9 @@ The data changed. There are three ways to tell the cache, and they differ in wha
 
 | You know | Call | What happens to the entry |
 | --- | --- | --- |
-| the new result | [`get_user.set(user, 1)`](concepts/reading-and-writing.md) | replaced |
-| which call is wrong | [`get_user.delete(1)`](concepts/reading-and-writing.md) | removed |
-| what changed, not which results show it | [`cache.invalidate_tags("user:1")`](concepts/invalidation.md#tags) | stays, and answers no more |
+| the new result | [`get_user.set(user, 1)`](concepts/cache/cached.md#methods) | replaced |
+| which call is wrong | [`get_user.delete(1)`](concepts/cache/cached.md#methods) | removed |
+| what changed, not which results show it | [`cache.invalidate_tags("user:1")`](concepts/cache/tags.md#basic-usage) | stays, and answers no more |
 
 ### Tags
 
@@ -165,27 +165,27 @@ ends.
 ### Many callers at once
 
 A popular entry ends, and a thousand callers miss in the same moment. That's a
-[stampede](concepts/stampede.md), and the source gets a thousand equal queries. pashe makes it one:
+[stampede](concepts/cache/options/stampede.md), and the source gets a thousand equal queries. pashe makes it one:
 
 - In a process, callers of one key share one load. It's on by default.
 - Across processes, `Stampede(lock_for=...)` takes a lock in the backend: one loads, the others wait and read
   what it stored.
 - `Stampede(refresh_early=...)` reloads before the end, so nobody misses at all.
 
-[`Load`](concepts/load.md) limits how many loads of different keys run at once.
+[`Load`](concepts/cache/options/load.md) limits how many loads of different keys run at once.
 
 ### The source fails
 
 Without a stale window, its error reaches the caller. With `Stale(if_error=...)`, the last result answers.
-"There's no such user" isn't a failure: [`Negative`](concepts/negative.md) keeps it as an answer.
+"There's no such user" isn't a failure: [`Negative`](concepts/cache/options/negative.md) keeps it as an answer.
 
 ### The backend fails
 
 A call of a cached function never fails because of the cache. It runs the function, and the error goes to the
-[hooks](concepts/hooks.md). So give every cache a hook, or nobody notices.
+[hooks](concepts/hook.md). So give every cache a hook, or nobody notices.
 
-But then every call reaches the source. A [`Fallback`](concepts/fallback.md) keeps results in memory meanwhile,
-and a [`CircuitBreaker`](concepts/breakers.md#circuit-breaker) stops waiting for a backend that's down.
+But then every call reaches the source. A [`Fallback`](concepts/cache/fallback.md) keeps results in memory meanwhile,
+and a [`CircuitBreaker`](concepts/backends/circuit-breaker.md) stops waiting for a backend that's down.
 
 What you do by hand is different: `set`, `delete` and `invalidate_tags` raise `BackendError`, as you have to know.
 
@@ -213,10 +213,10 @@ A process has its own memory, and a service runs many. So ask of everything: whe
 - **What lives in the cache** is of one process: shared loads, `max_at_once`, the fallback.
 
 So over `MemoryBackend` an invalidation in one process isn't seen in another, and over `RedisBackend` it is.
-[Which processes share it](concepts/backends.md#which-processes-share-it) shows one program over three backends,
+[Which processes share it](concepts/backends/index.md#which-processes-share-it) shows one program over three backends,
 and [What to choose](choosing.md#where-each-feature-works) lists every feature.
 
-A [near cache](concepts/near-cache.md) keeps copies of hot entries in each process, in front of
+A [near cache](concepts/backends/near-cache-backend/index.md) keeps copies of hot entries in each process, in front of
 Redis. A bus
 tells the others when a key changed.
 

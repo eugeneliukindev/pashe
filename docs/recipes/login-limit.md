@@ -27,4 +27,4 @@ The fourth attempt in 15 minutes bans the address for an hour, the right passwor
 `fail_open=False` makes a failing backend refuse the attempt with `BackendError`. By default it would let
 everyone through.
 
-See [RateLimiter](../concepts/rate-limits.md).
+See [RateLimiter](../concepts/rate-limiter.md).

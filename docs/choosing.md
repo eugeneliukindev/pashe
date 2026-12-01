@@ -8,19 +8,19 @@ has a table that tells which option to take.
 | Your question | Where the answer is |
 | --- | --- |
 | cache a function, many items, or values of mine? | [Functions and values](concepts.md#functions-and-values) |
-| delete or invalidate? | [Writing and dropping a result](concepts/reading-and-writing.md#which-call-to-take) |
-| where do the entries live? | [Choosing a backend](concepts/backends.md#which-backend-to-take) |
-| memory, near cache, fallback or memo? | [Four kinds of memory](concepts/backends.md#four-kinds-of-memory) |
-| do I need a near cache, and which bus? | [Near cache](concepts/near-cache.md#whether-to-take-one) |
-| what if Redis goes down? | [Fallback and breaker](concepts/fallback.md#which-one-to-take) |
-| which codec? | [Codecs](concepts/codecs.md#which-codec-to-take) |
-| which compressor, if any? | [Compressors](concepts/compressors.md#which-compressor-to-take) |
-| may a result be old, and how old? | [Allow old results](concepts/options.md#allow-old-results) |
-| how do I spare the source? | [Protect the source](concepts/options.md#protect-the-source) |
-| which refresh is which? | [Stampede](concepts/stampede.md#which-refresh-to-take) |
+| delete or invalidate? | [Writing and dropping a result](concepts/cache/cached.md#which-method-to-take) |
+| where do the entries live? | [Choosing a backend](concepts/backends/index.md#which-backend-to-take) |
+| memory, near cache, fallback or memo? | [Four kinds of memory](concepts/backends/index.md#four-kinds-of-memory) |
+| do I need a near cache, and which bus? | [NearCacheBackend](concepts/backends/near-cache-backend/index.md#whether-to-take-one) |
+| what if Redis goes down? | [Fallback and breaker](concepts/cache/fallback.md#which-one-to-take) |
+| which codec? | [Codecs](concepts/cache/codecs/index.md#which-codec-to-take) |
+| which compressor, if any? | [Compressors](concepts/cache/compressors.md#which-compressor-to-take) |
+| may a result be old, and how old? | [Allow old results](concepts/cache/options/index.md#allow-old-results) |
+| how do I spare the source? | [Protect the source](concepts/cache/options/index.md#protect-the-source) |
+| which refresh is which? | [Stampede](concepts/cache/options/stampede.md#which-refresh-to-take) |
 | which lock? | [Locks](concepts/locks.md#which-lock-to-take) |
-| which rate limit? | [RateLimiter](concepts/rate-limits.md#which-limit-to-take) |
-| logs, metrics or traces? | [How hooks work](concepts/hooks.md#which-hook-to-take) |
+| which rate limit? | [RateLimiter](concepts/rate-limiter.md#which-limit-to-take) |
+| logs, metrics or traces? | [How hooks work](concepts/hook.md#which-hook-to-take) |
 
 ## A whole setup
 

@@ -1,5 +1,9 @@
 # OpenTelemetry
 
+```python
+from pashe.contrib.opentelemetry import OtelMetricsHook, OtelSpanEventsHook
+```
+
 [`pashe.contrib.opentelemetry`][pashe.contrib.opentelemetry], from the `opentelemetry` extra, has
 two hooks. [`OtelMetricsHook`][pashe.contrib.opentelemetry.OtelMetricsHook] records metrics.
 [`OtelSpanEventsHook`][pashe.contrib.opentelemetry.OtelSpanEventsHook] adds every cached call to

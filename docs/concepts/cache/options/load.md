@@ -1,0 +1,73 @@
+# Load
+
+```python
+from pashe.options import Load
+```
+
+[`Load`][pashe.options.Load] limits what a load may cost the source.
+
+Needs: a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md).
+
+## Basic usage
+
+[`Stampede`](stampede.md) makes the callers of one key share a load. But a source can still drown in loads of different
+keys, such as a database with a pool of ten connections. Say how many may run at once:
+
+=== "Sync"
+
+    ```python hl_lines="32"
+    --8<-- "stampedes/max_at_once_sync.py"
+
+    --8<-- "stampedes/max_at_once_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="35"
+    --8<-- "stampedes/max_at_once_async.py"
+
+    --8<-- "stampedes/max_at_once_async.use"
+    ```
+
+```text title="Timeline"
+request 1  [ SELECT ========]                     MISS
+request 2  [ waits .........][ SELECT ========]   MISS: one query at a time
+-----------+----------------+-----------------+-----------> s
+           0                0.2               0.4
+```
+
+## Parameters
+
+| Name | What it is |
+| --- | --- |
+| [`max_at_once`](#max_at_once) | how many loads run at once in a process |
+| [`timeout`](#timeout) | the longest wait for a load |
+
+## `max_at_once`
+
+A call over the limit waits for a free place. If there's a stale result for it, the call returns
+that result right away instead, and your hooks get an `OverloadedError`. A batch counts as one
+load.
+
+### Processes
+
+The limit is per process: eight workers with `max_at_once=10` send up to 80 loads at once.
+
+## `timeout`
+
+`Stale(if_slow=...)` answers a slow call, but the load still runs to its end. A source that hangs
+holds a task, and a place of `max_at_once`, for as long as it hangs. Give the call a hard limit
+with [`timeout`][pashe.options.Load(timeout)].
+
+```python hl_lines="16"
+--8<-- "stampedes/timeout_async.py"
+```
+
+`timeout` counts the wait for a place and the load together. A call past it has its load
+cancelled and raises [`LoadTimeoutError`][pashe.errors.LoadTimeoutError], with the `key` and the
+`timeout_seconds` as its fields. `Stale(if_error=...)` answers it as any other error of the load.
+
+!!! warning "Only `AsyncCache` takes a timeout"
+
+    A `def` load can't be stopped from outside its thread, so `Cache` refuses a `timeout` when you
+    decorate the function.

@@ -34,4 +34,4 @@ The example's Redis is down on purpose. Three calls cost one query:
     redis-py 8 tries a failed command again for more than 4 seconds. With its default, each of those first five calls
     would wait that long.
 
-See [Fallback](../concepts/fallback.md).
+See [Fallback](../concepts/cache/fallback.md).

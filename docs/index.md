@@ -30,7 +30,7 @@ pip install "pashe[redis]"
 </div>
 
 pashe caches the results of your functions in Redis, Memcached, SQLite or memory. Redis here also means the
-[servers that speak its protocol](concepts/backends.md#supported-servers): Valkey,
+[servers that speak its protocol](concepts/backends/index.md#supported-servers): Valkey,
 Dragonfly, KeyDB, Garnet and Redis Cluster. Every process of your service sees the same entries,
 tags, locks and rate limits.
 

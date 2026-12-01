@@ -46,6 +46,6 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
   waiting on a backend that's gone.
 - **The result's type is kept.** A stored result decodes as the return annotation. If the codec
   can't rebuild a type, pashe refuses it when you decorate the function. See
-  [Types](../concepts/types.md).
+  [Types](../concepts/cache/codecs/types.md).
 
 pashe isn't released yet, so its API can still change, as the [changelog](changelog.md) says.

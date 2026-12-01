@@ -1,5 +1,9 @@
 # msgspec
 
+```python
+from pashe.contrib.msgspec import MsgspecJsonCodec, MsgspecMsgpackCodec
+```
+
 The codecs in [`pashe.contrib.msgspec`][pashe.contrib.msgspec], from the `msgspec` extra, rebuild your dataclasses, and
 they're fast.
 

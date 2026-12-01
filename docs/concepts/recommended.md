@@ -1,7 +1,7 @@
 # Recommended setup
 
 Here's what to install and configure for the common cases. The numbers behind these choices are
-on the [codecs](codecs.md#comparison) and [compressors](compressors.md#comparison)
+on the [codecs](cache/codecs/index.md#comparison) and [compressors](cache/compressors.md#comparison)
 pages.
 
 ## Setups to copy

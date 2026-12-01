@@ -116,4 +116,4 @@ hit is answered from the cache; a miss runs the function and stores what it retu
 
 Over Redis, most of a call's time goes to its round trips: one for a hit and two for a miss.
 See [What a call costs](cost.md). A near cache answers a hit from memory; see
-[NearCacheBackend](../concepts/near-cache.md).
+[NearCacheBackend](../concepts/backends/near-cache-backend/index.md).

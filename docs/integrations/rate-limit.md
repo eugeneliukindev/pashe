@@ -1,6 +1,6 @@
-# Rate limit of requests
+# RateLimitMiddleware
 
-[`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware] applies a [rate limit](../concepts/rate-limits.md) to an ASGI application.
+[`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware] applies a [rate limit](../concepts/rate-limiter.md) to an ASGI application.
 
 ## Basic usage
 
@@ -22,14 +22,15 @@ Too Many Requests
 
 ## Parameters
 
-- [`app`][pashe.asgi.RateLimitMiddleware(app)]: your application, or a route.
-- [`limiter`][pashe.asgi.RateLimitMiddleware(limiter)]: counts the requests in its backend.
-- [`limit`][pashe.asgi.RateLimitMiddleware(limit)]: a limit, such as `SlidingWindow.per_minute(100)`.
-- [`key`][pashe.asgi.RateLimitMiddleware(key)]: who is limited, from the scope. See [Behind a proxy](#behind-a-proxy).
-- [`cost`][pashe.asgi.RateLimitMiddleware(cost)]: how many calls a request counts as.
-- [`fail_open`][pashe.asgi.RateLimitMiddleware(fail_open)]: lets requests through a failing backend.
+| Name | What it is |
+| --- | --- |
+| [`limiter`][pashe.asgi.RateLimitMiddleware(limiter)] | counts the requests in its backend |
+| `limit` | a [limit](../concepts/rate-limiter.md#which-limit-to-take), such as `SlidingWindow.per_minute(100)` |
+| [`key`](#key) | who is limited, from the scope |
+| [`cost`](../concepts/rate-limiter.md#cost) | how many calls a request counts as |
+| [`fail_open`](../concepts/rate-limiter.md#fail_open) | lets requests through a failing backend |
 
-## Behind a proxy
+## `key`
 
 !!! warning "`key` is required"
 

@@ -1,11 +1,15 @@
 # SQLAlchemy
 
+```python
+from pashe.contrib.sqlalchemy import after_commit
+```
+
 [`after_commit`][pashe.contrib.sqlalchemy.after_commit] invalidates once a session of SQLAlchemy commits.
 Your cached functions read rows through SQLAlchemy, and you want their results dropped when a row
 changes, right after the commit.
 
 When the function that writes commits too, you need nothing from this page: put
-[`@cache.invalidates`](../concepts/invalidation.md#after-a-write) on it, and the tags go once it returns, after
+[`@cache.invalidates`](../concepts/cache/tags.md#invalidates) on it, and the tags go once it returns, after
 its commit. This page is for the other case: one place writes, and another one commits. Such as a
 FastAPI dependency that opens the session for every route, and commits after the route returns.
 

@@ -43,7 +43,7 @@ function's parameters. Fix the name, for example to `{user_id}`.
 ## 'user:{email:hmac}' uses hmac: give the cache a key_secret
 
 `hmac` signs a part of a key, so it needs a secret. Give the cache a `key_secret` of 16 bytes or more: see
-[Digests](../concepts/keys.md#digests).
+[Digests](../concepts/cache/key.md#digests).
 
 ```python
 --8<-- "errors/key_hmac.py"

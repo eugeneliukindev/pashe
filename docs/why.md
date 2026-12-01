@@ -24,7 +24,7 @@ the codec can't give back is refused when you decorate, not at the first hit in 
     --8<-- "caching_functions/types_async.use"
     ```
 
-Learn more: [Types](concepts/types.md).
+Learn more: [Types](concepts/cache/codecs/types.md).
 
 ## An old answer instead of a wait
 
@@ -46,7 +46,7 @@ When a result is past its TTL, calls may get it at once while one caller refresh
     --8<-- "staleness/while_revalidate_async.use"
     ```
 
-Learn more: [Stale](concepts/stale.md).
+Learn more: [Stale](concepts/cache/options/stale.md).
 
 ## An old answer instead of an error
 
@@ -68,7 +68,7 @@ The source goes down, and your service goes on.
     --8<-- "staleness/if_error_async.use"
     ```
 
-Learn more: [When the source fails](concepts/stale.md#when-the-source-fails).
+Learn more: [`if_error`](concepts/cache/options/stale.md#if_error).
 
 ## One load instead of a thousand
 
@@ -89,7 +89,7 @@ request 3      [ waits .....]       40 of request 1: 1 query
            0                0.2
 ```
 
-Learn more: [Stampede](concepts/stampede.md).
+Learn more: [Stampede](concepts/cache/options/stampede.md).
 
 ## Tags that cost the same for one entry and for a million
 
@@ -112,7 +112,7 @@ once.
     --8<-- "invalidation/tags_async.use"
     ```
 
-Learn more: [Invalidation](concepts/invalidation.md).
+Learn more: [tags](concepts/cache/tags.md).
 
 ## A cache that is down doesn't take you down
 
@@ -134,7 +134,7 @@ Your functions run, a fallback in memory keeps the source from drowning, and a b
     --8<-- "staleness/fallback_async.use"
     ```
 
-Learn more: [Fallback](concepts/fallback.md) and [Breakers](concepts/breakers.md).
+Learn more: [Fallback](concepts/cache/fallback.md) and [CircuitBreaker](concepts/backends/circuit-breaker.md).
 
 ## Sync and async are one API
 
@@ -147,12 +147,12 @@ Learn more: [Core concepts](concepts.md#sync-and-async).
 
 The line that makes the cache differs, and nothing else. Tests run in memory, production over Redis.
 
-Learn more: [Backends](concepts/backends.md#which-processes-share-it).
+Learn more: [Backends](concepts/backends/index.md#which-processes-share-it).
 
 ## More than results
 
-The same backend gives you [locks](concepts/locks.md) and [rate limits](concepts/rate-limits.md) across processes, a
-[near cache](concepts/near-cache.md) of hot keys, and [HTTP caching headers](integrations/cache-headers.md) with the
+The same backend gives you [locks](concepts/locks.md) and [rate limits](concepts/rate-limiter.md) across processes, a
+[near cache](concepts/backends/near-cache-backend/index.md) of hot keys, and [HTTP caching headers](integrations/cache-headers.md) with the
 purge of a CDN.
 
 Learn more: [What to choose](choosing.md).
@@ -161,7 +161,7 @@ Learn more: [What to choose](choosing.md).
 
 Every call tells the hooks how it was answered, and every error that was worked around.
 
-Learn more: [Hooks](concepts/hooks.md), [Prometheus](integrations/prometheus.md), [OpenTelemetry](integrations/opentelemetry.md).
+Learn more: [Hook](concepts/hook.md), [Prometheus](integrations/prometheus.md), [OpenTelemetry](integrations/opentelemetry.md).
 
 ## Mistakes fail at import
 

@@ -28,4 +28,4 @@ One process builds it, the others wait and take its result. Once there is an old
 2. Calls meanwhile, in every process, wait and get the same report.
 3. After a minute it's stale: for 10 minutes more a call gets it at once, and one process builds a new one.
 
-See [Stampede](../concepts/stampede.md) and [Stale](../concepts/stale.md).
+See [Stampede](../concepts/cache/options/stampede.md) and [Stale](../concepts/cache/options/stale.md).

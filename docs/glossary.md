@@ -26,7 +26,7 @@ that lives in the cache works only in its own process. See
 | function | a function you decorate with `@cache(...)`; once decorated, it's a cached function |
 | source | what the function asks: a database, an API, a slow computation |
 | result | what the function returns |
-| key | the name an entry is stored under: the cache's `prefix`, then the call's key |
+| `key` | the name an entry is stored under: the cache's `prefix`, then the call's key |
 | prefix | the start of every key a cache writes: `Cache(prefix="app:")` |
 | template | a key or a tag with argument names in braces, such as `"user:{user_id}"`; each call fills them in |
 | digest | a short hash of an argument, such as `{filters:blake2b}`, for a value that has no stable text or shouldn't show up in a key |

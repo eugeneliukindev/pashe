@@ -1,4 +1,4 @@
-# Logging
+# LoggingHook
 
 [`LoggingHook`][pashe.hooks.LoggingHook] logs every error a cache works around.
 When its backend fails, a cache calls the function and raises nothing. That's good for your
@@ -21,8 +21,9 @@ hook, or your own `on_error`.
 
 ## Parameters
 
-- [`logger`][pashe.hooks.LoggingHook(logger)]: where it writes: the `pashe` logger by default. See
-  [Records](#records).
+| Name | What it is |
+| --- | --- |
+| [`logger`](#records) | where it writes: the `pashe` logger by default |
 
 ## Records
 

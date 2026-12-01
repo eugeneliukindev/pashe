@@ -1,5 +1,12 @@
 # CDN
 
+```python
+from pashe.asgi import Sharing, TagHeader
+from pashe.contrib.cdn import HttpRequest, HttpResponse, PurgeError
+from pashe.contrib.cdn.cloudflare import CloudflareZone
+from pashe.contrib.cdn.fastly import FastlyService
+```
+
 [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] tells a CDN what to keep, and the adapters purge it.
 
 ## Basic usage
@@ -25,21 +32,13 @@ The CDN keeps it for its TTL, and answers stale while it fetches a new one, as
 `Stale(while_revalidate=30)` says. The client gets `no-cache` and asks the CDN each time, so a
 purge reaches it at once.
 
-## Parameters
-
-Of the middleware:
-
-- [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)]: the header your CDN reads. See [Who keeps
-  it](#who-keeps-it).
-- [`tag_header`][pashe.asgi.CacheHeadersMiddleware(tag_header)]: the header your CDN purges by. See [Tags](#tags).
-
-## Who keeps it
+## `sharing`
 
 Give [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] the header your CDN reads: `Sharing.CDN` for Cloudflare
 and Akamai, `Sharing.SURROGATE` for Fastly and Varnish. `Sharing.PUBLIC` lets browsers keep a response too, where no
 purge reaches it.
 
-## Tags
+## `tag_header`
 
 [`tag_header`][pashe.asgi.CacheHeadersMiddleware(tag_header)] names the header your CDN purges by, a
 [`TagHeader`][pashe.asgi.TagHeader].
@@ -51,7 +50,7 @@ The tags are those of the cached calls, as `invalidate_tags` takes them.
     A tag with a space or a comma, or tags past 16 KB, can't go in the header. Then the response
     is kept by no shared cache: a CDN could never purge it.
 
-## Purging
+## `CloudflareZone` and `FastlyService`
 
 The cache and the CDN are two places that keep old data. `invalidate_tags` reaches the cache alone,
 so purge the same tags from the CDN after it. pashe has adapters for Cloudflare and
@@ -94,7 +93,8 @@ Fastly; they make the requests, and your HTTP client sends them:
         --8<-- "web/cdn_purge_fastly_async.py"
         ```
 
-- `send` is yours: it sends a request with any client, and turns the client's errors into
+- `send`, a [`Send`][pashe.contrib.cdn.Send], is yours: it sends a request with any client, and turns the
+  client's errors into
   [`PurgeError`][pashe.contrib.cdn.PurgeError]. Give the client a timeout.
 - [`@zone.purges`][pashe.contrib.cdn.cloudflare.CloudflareZone] purges the tags after every call of
   a function that writes. Put it above `@cache.invalidates`: the cache has to drop the tags first,
@@ -102,7 +102,7 @@ Fastly; they make the requests, and your HTTP client sends them:
 - `zone.purge_tags(...)` purges them by hand. Not every invalidation needs it: only tags of the
   responses the CDN keeps.
 
-## When a purge fails
+## `PurgeError`
 
 When the CDN refuses or doesn't answer, the call raises `PurgeError`, after the write is done.
 The CDN keeps the old response until its TTL ends, so retry the purge: doing it twice does no
@@ -111,4 +111,4 @@ harm.
 ## Transactions
 
 When the write runs in a transaction, purge after the commit, as you
-[invalidate after it](../concepts/invalidation.md#transactions).
+[invalidate after it](../concepts/cache/tags.md#transactions).

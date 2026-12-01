@@ -1,4 +1,4 @@
-# Prometheus
+# PrometheusMetricsHook
 
 [`PrometheusMetricsHook`][pashe.contrib.prometheus.PrometheusMetricsHook], from the `prometheus`
 extra, records the same metrics as [OpenTelemetry](opentelemetry.md#otelmetricshook) through
@@ -20,10 +20,11 @@ extra, records the same metrics as [OpenTelemetry](opentelemetry.md#otelmetricsh
 
 ## Parameters
 
-- [`registry`][pashe.contrib.prometheus.PrometheusMetricsHook(registry)]: where the metrics live. See
-  [Registries](#registries).
+| Name | What it is |
+| --- | --- |
+| [`registry`](#registry) | where the metrics live |
 
-## Registries
+## `registry`
 
 Make one hook per registry and give it to every cache and every near cache. A second hook on the
 same registry raises a `prometheus_client` `ValueError`, because its metrics are there already.

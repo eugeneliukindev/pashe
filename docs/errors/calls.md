@@ -18,7 +18,7 @@ found" has none.
 The call waited for a place under `Load(max_at_once=...)` and for its load longer than
 `Load(timeout=...)`, so its load was cancelled. Give the function `Stale(if_error=...)`, and
 a stale result answers instead. A timeout far over your source's usual time means it hangs:
-see [`timeout`](../concepts/load.md#a-hanging-source).
+see [`timeout`](../concepts/cache/options/load.md#timeout).
 
 ```python
 --8<-- "errors/load_timed_out.py"
@@ -27,7 +27,7 @@ see [`timeout`](../concepts/load.md#a-hanging-source).
 ## RateLimitedError
 
 The call is over its limit. Its `retry_after_seconds` is what you put in a `Retry-After` header. See
-[Rate limits](../concepts/rate-limits.md).
+[RateLimiter](../concepts/rate-limiter.md).
 
 ```python
 --8<-- "errors/rate_limited.py"
@@ -35,7 +35,7 @@ The call is over its limit. Its `retry_after_seconds` is what you put in a `Retr
 
 ## LockTimeoutError
 
-Someone else held the lock for the whole `timeout` of the wait. See [Waiting](../concepts/locks.md#waiting).
+Someone else held the lock for the whole `timeout` of the wait. See [`timeout`](../concepts/locks.md#timeout).
 
 ```python
 --8<-- "errors/lock_timeout.py"

@@ -61,4 +61,4 @@ imported, so it fails in your tests and not at the first call.
 ## Give every cache a hook
 
 Without one, nobody sees an error that was worked around. [Logging](../integrations/logging.md) is the least, and
-[Hooks](../concepts/hooks.md#failure) tells what an error names.
+[Hook](../concepts/hook.md#failure) tells what an error names.

@@ -31,7 +31,7 @@ The middleware of [`pashe.wsgi`][pashe.wsgi] works in every WSGI framework, and 
 | You want | Take |
 | --- | --- |
 | headers for browsers and CDNs | [`CacheHeadersMiddleware`](cache-headers.md) |
-| a limit of a view | [`@limiter.limited`](../concepts/rate-limits.md#a-call): there's no WSGI middleware |
+| a limit of a view | [`@limiter.limited`](../concepts/rate-limiter.md#count): there's no WSGI middleware |
 | the cache of Django | [`PasheCache`](django.md#pashecache) |
 
 ### Any framework

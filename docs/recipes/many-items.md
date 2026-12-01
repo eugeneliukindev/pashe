@@ -22,4 +22,4 @@ A batch reads every item in one call to the backend, and queries only the missin
     --8<-- "shop/feed_async.use"
     ```
 
-See [batch](../concepts/batches.md).
+See [batch](../concepts/cache/batch.md).
