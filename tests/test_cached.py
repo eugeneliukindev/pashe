@@ -584,7 +584,7 @@ async def test_negative_caching_keeps_a_not_found(new_process_cache: NewCache) -
     cache = new_process_cache(hooks=[RecordingHook(outcomes=outcomes)])
     source = Source()
     source.error = UserNotFoundError()
-    get_user = cached_function(cache, source, ttl=60, negative=Negative(on=(UserNotFoundError,), ttl=30))
+    get_user = cached_function(cache, source, ttl=60, negative=Negative(ttl=30, on=(UserNotFoundError,)))
 
     with pytest.raises(NotFoundError) as loaded:
         await call(get_user, 1)
@@ -601,7 +601,7 @@ async def test_a_not_found_is_asked_again_after_its_ttl(new_process_cache: NewCa
     cache = new_process_cache(clock=clock)
     source = Source()
     source.error = UserNotFoundError()
-    get_user = cached_function(cache, source, ttl=60, negative=Negative(on=(UserNotFoundError,), ttl=30))
+    get_user = cached_function(cache, source, ttl=60, negative=Negative(ttl=30, on=(UserNotFoundError,)))
     with pytest.raises(NotFoundError):
         await call(get_user, 1)
     source.error = None
@@ -772,7 +772,7 @@ async def test_stale_if_error_lets_other_errors_through(new_process_cache: NewCa
 
 def test_one_error_stands_for_a_tuple_of_it() -> None:
     assert IfError(stale_for=60, on=KeyError) == IfError(stale_for=60, on=(KeyError,))
-    assert Negative(on=KeyError, ttl=60) == Negative(on=(KeyError,), ttl=60)
+    assert Negative(ttl=60, on=KeyError) == Negative(ttl=60, on=(KeyError,))
 
 
 async def test_stale_if_error_takes_a_timedelta(clock: Clock) -> None:
@@ -951,7 +951,7 @@ async def test_the_key_of_a_not_found_starts_with_the_prefix_of_the_cache(side: 
     source = Source()
     source.error = UserNotFoundError()
     get_user = cached_function(
-        cache, source, ttl=60, key="user:{user_id}", negative=Negative(on=(UserNotFoundError,), ttl=30)
+        cache, source, ttl=60, key="user:{user_id}", negative=Negative(ttl=30, on=(UserNotFoundError,))
     )
 
     with pytest.raises(NotFoundError) as raised:
@@ -2026,11 +2026,11 @@ def test_a_lock_across_processes_over_a_shared_backend_is_taken_as_it_is(tmp_pat
         ),
         (lambda: Stampede(share_loads=_as_untyped(1)), "Stampede.share_loads must be bool, not int"),
         (
-            lambda: Negative(on=_as_untyped((ValueError, 1)), ttl=30),
+            lambda: Negative(ttl=30, on=_as_untyped((ValueError, 1))),
             "Negative.on must be a class of exceptions, such as ValueError, or a tuple of them, not 1",
         ),
         (
-            lambda: Negative(on=_as_untyped([ValueError]), ttl=30),
+            lambda: Negative(ttl=30, on=_as_untyped([ValueError])),
             "Negative.on must be a class of exceptions, such as ValueError, or a tuple of them",
         ),
         (lambda: Store(when=_as_untyped("active")), "Store.when must be a function or None, not str"),

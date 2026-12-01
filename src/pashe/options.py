@@ -149,8 +149,8 @@ class IfSlow:
 
     Examples:
         >>> from pashe.options import IfSlow
-        >>> IfSlow(stale_for=300, after=0.1)
-        IfSlow(stale_for=300.0, after=0.1)
+        >>> IfSlow(stale_for=300, after=1)
+        IfSlow(stale_for=300.0, after=1.0)
     """
 
     stale_for: float
@@ -447,8 +447,8 @@ class Negative:
     hides it. By default no error is kept: Negative() turns it off.
 
     Attributes:
-        on: the errors of the function that mean "not found".
         ttl: how long a "not found" is kept, in seconds; positive once on names an error.
+        on: the errors of the function that mean "not found".
 
     Examples:
         The second call asks the source nothing:
@@ -460,7 +460,7 @@ class Negative:
         >>> class UserNotFoundError(LookupError):
         ...     pass
         >>> cache = Cache(MemoryBackend())
-        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(on=UserNotFoundError, ttl=30))
+        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(ttl=30, on=UserNotFoundError))
         ... def get_user(user_id: int) -> dict[str, int]:
         ...     print("load", user_id)
         ...     raise UserNotFoundError(user_id)
@@ -474,28 +474,28 @@ class Negative:
         'user:7' was not found
     """
 
-    on: tuple[type[Exception], ...]
     ttl: float
+    on: tuple[type[Exception], ...]
 
     def __init__(
         self,
         *,
-        on: type[Exception] | tuple[type[Exception], ...] = (),
         ttl: Duration = 0,
+        on: type[Exception] | tuple[type[Exception], ...] = (),
     ) -> None:
         """Check the options and keep ttl in seconds.
 
         Args:
-            on: the error of the function that means "not found", or a tuple of them.
             ttl: seconds or a timedelta.
+            on: the error of the function that means "not found", or a tuple of them.
 
         Raises:
             TypeError: an option is not of the type its annotation names.
             InvalidOptionsError: ttl is negative, on names errors without a positive ttl, or ttl is
                 set without errors in on.
         """
-        errors = parse_error_classes("Negative.on", on)
         seconds = parse_seconds("Negative.ttl", ttl, "how long a not found is kept")
+        errors = parse_error_classes("Negative.on", on)
         if errors and not seconds:
             msg = f"Negative.on names {len(errors)} errors and Negative.ttl is 0: set how long a not found is kept"
             raise InvalidOptionsError(msg)
@@ -503,8 +503,8 @@ class Negative:
             msg = "Negative.ttl is set and Negative.on is empty: name the errors of the function, such as UserNotFoundError"
             raise InvalidOptionsError(msg)
 
-        object.__setattr__(self, "on", errors)
         object.__setattr__(self, "ttl", seconds)
+        object.__setattr__(self, "on", errors)
 
 
 @final

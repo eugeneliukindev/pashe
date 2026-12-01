@@ -70,7 +70,7 @@ async def test_invalidate_drops_the_result_for_every_process(new_process_cache: 
 async def test_negative_caching_keeps_a_not_found(new_process_cache: NewCache) -> None:
     source = Source()
     source.error = UserNotFoundError()
-    negative = Negative(on=(UserNotFoundError,), ttl=30)
+    negative = Negative(ttl=30, on=(UserNotFoundError,))
     get_user = cached_function(new_process_cache(), source, ttl=60, negative=negative)
 
     for _ in range(2):

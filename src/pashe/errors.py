@@ -146,7 +146,7 @@ class NotFoundError(PasheError, LookupError):
         >>> class UserNotFoundError(LookupError):
         ...     pass
         >>> cache = Cache(MemoryBackend(), prefix="app:")
-        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(on=UserNotFoundError, ttl=30))
+        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(ttl=30, on=UserNotFoundError))
         ... def get_user(user_id: int) -> dict[str, int]:
         ...     raise UserNotFoundError(user_id)
         >>> try:
@@ -508,7 +508,7 @@ class OneProcessWarning(UserWarning):
         >>> cache = Cache(MemoryBackend())
         >>> with warnings.catch_warnings(record=True) as caught:
         ...     warnings.simplefilter("always")
-        ...     decorator = cache(ttl=60, stampede=Stampede(lock_for=5))
+        ...     decorator = cache(ttl=60, stampede=Stampede(lock_for=30))
         >>> [warning.category.__name__ for warning in caught]
         ['OneProcessWarning']
     """
