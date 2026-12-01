@@ -55,7 +55,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         *,
         port: int = _DEFAULT_PORT,
         timeout: Duration = 1,
-        breaker: Breaker = NoOpBreaker(),
+        breaker: Breaker | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         """Create a backend over the memcached at host and port; it connects at the first call.
@@ -77,11 +77,11 @@ class AsyncMemcachedBackend(AsyncBackend):
         validate_type("host", host, str)
         parse_int("port", port, low=1, high=_MAX_PORT, meaning="the port of memcached, 1 to 65535")
         seconds = parse_positive_seconds("timeout", timeout, "how long a call waits for memcached")
-        validate_type("breaker", breaker, Breaker)
+        validate_type("breaker", breaker, Breaker | None)
         validate_type("clock", clock, FUNCTION)
 
         self._connections = AsyncMemcachedConnections(host, port, seconds)
-        self._breaker = breaker
+        self._breaker = NoOpBreaker() if breaker is None else breaker
         self._clock = clock
 
     @override

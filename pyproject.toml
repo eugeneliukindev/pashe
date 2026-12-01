@@ -56,9 +56,17 @@ Issues = "https://github.com/eugeneliukindev/pashe/issues"
 Repository = "https://github.com/eugeneliukindev/pashe"
 
 [project.optional-dependencies]
-all = ["pashe[django,fastapi,msgspec,opentelemetry,orjson,prometheus,pydantic,redis,sentry,sqlalchemy,zstd]"]
+all = [
+    "pashe[cryptography,django,fastapi,lz4,msgspec,opentelemetry,orjson,prometheus,pydantic,redis,sentry,sqlalchemy,zstd]"
+]
+cryptography = ["cryptography>=44.0.0,<51"]  # November 2024: the oldest of the last two years
 django = ["django>=5.2.0,<7"]  # 5.2 LTS, April 2025: the oldest of the last two years
 fastapi = ["fastapi>=0.124.0,<1"]
+lz4 = [  # cramjam: the lz4 package has no wheels for Python 3.15 nor for one without the GIL
+    "cramjam>=2.9.1,<3; python_version < '3.14'",
+    "cramjam>=2.11.0,<3; python_version == '3.14'",
+    "cramjam>=2.12.0,<3; python_version >= '3.15'",
+]
 msgspec = [  # a floor for each Python: the first release with wheels for it
     "msgspec>=0.19.0,<1; python_version < '3.14'",
     "msgspec>=0.20.0,<1; python_version == '3.14'",
@@ -247,7 +255,7 @@ layers = [
     # the engine, apart from its checks, which the public types below take too
     "pashe._internal.async_ : pashe._internal.sync : pashe._internal.backoff : pashe._internal.breakers : pashe._internal.cache : pashe._internal.counters : pashe._internal.keys : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.memcached : pashe._internal.redis : pashe._internal.web",
     "pashe._internal.layout",
-    "pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.ratelimit",
+    "pashe.ciphers | pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.ratelimit",
     "pashe._internal.checks | pashe._internal.json_types",
     "pashe.errors",
 ]
@@ -290,8 +298,10 @@ name = "Each extra stands alone"
 type = "independence"
 modules = [
     "pashe.contrib.cdn",
+    "pashe.contrib.cryptography",
     "pashe.contrib.django",
     "pashe.contrib.fastapi",
+    "pashe.contrib.lz4",
     "pashe.contrib.msgspec",
     "pashe.contrib.opentelemetry",
     "pashe.contrib.orjson",
@@ -315,6 +325,7 @@ source_modules = [
     "pashe.asgi",
     "pashe.backends",
     "pashe.breakers",
+    "pashe.ciphers",
     "pashe.codecs",
     "pashe.compressors",
     "pashe.errors",
@@ -327,6 +338,8 @@ source_modules = [
 ]
 forbidden_modules = [
     "backports",
+    "cramjam",
+    "cryptography",
     "django",
     "fastapi",
     "msgspec",
@@ -459,11 +472,6 @@ typing-extensions = false
 [tool.ruff.lint.flake8-bugbear]
 # The groups of options are frozen: one made as a default is safe to share.
 extend-immutable-calls = [
-    "pashe._internal.breakers.NoOpBreaker",
-    "pashe._internal.async_.backends.near.bus.AsyncNoOpBus",
-    "pashe._internal.sync.backends.near.bus.NoOpBus",
-    "pashe.codecs.JsonCodec",
-    "pashe.compressors.NoOpCompressor",
     "pashe._internal.backoff.Backoff",
     "pashe.options.Load",
     "pashe.options.Negative",

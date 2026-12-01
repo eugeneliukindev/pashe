@@ -71,7 +71,7 @@ class AsyncNearCacheBackend(AsyncBackend):
         /,
         *,
         local_ttl: Duration = 5,
-        bus: AsyncInvalidationBus = AsyncNoOpBus(),
+        bus: AsyncInvalidationBus | None = None,
         hooks: list[Hook] | tuple[Hook, ...] = (),
     ) -> None:
         """Create a near cache.
@@ -92,7 +92,7 @@ class AsyncNearCacheBackend(AsyncBackend):
         validate_type("local", local, AsyncMemoryBackend)
         validate_type("shared", shared, AsyncBackend)
         local_ttl = parse_positive_seconds("local_ttl", local_ttl, "how long a copy is kept")
-        validate_type("bus", bus, AsyncInvalidationBus)
+        validate_type("bus", bus, AsyncInvalidationBus | None)
         if not shared.shared_by_processes:
             msg = (
                 f"a near cache keeps copies of shared in this process, but {type(shared).__name__} lives "
@@ -103,7 +103,7 @@ class AsyncNearCacheBackend(AsyncBackend):
         self._local = local
         self._shared = shared
         self._local_ttl = local_ttl
-        self._bus = bus
+        self._bus = AsyncNoOpBus() if bus is None else bus
         self._hooks = Hooks(hooks)
 
         self._copy_versions = _CopyVersions()

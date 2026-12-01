@@ -6,7 +6,7 @@ import enum
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Self, final, override
 
-from pashe.errors import CodecError
+from pashe.errors import EntryError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -59,11 +59,11 @@ class Entry:
     def from_bytes(cls, raw: bytes) -> tuple[Self, list[bytes]]:
         """The entry of these bytes, and the versions of its tags it was stored under.
 
-        CodecError when they are cut short or of another format.
+        EntryError when they are cut short or of another format.
         """
         if not raw.startswith(_FORMAT):
             msg = "not a cached result of this format"
-            raise CodecError(msg)
+            raise EntryError(msg)
         header, _, payload = raw.partition(b"\n")
         try:
             _, stale_at, load_seconds, kind, packing, type_fingerprint, versions = header.split(b" ")  # noqa: WPS236 - the fields of the header, in its order
@@ -77,7 +77,7 @@ class Entry:
             ), (versions.split(_VERSION_SEPARATOR) if versions else [])
         except ValueError as error:
             msg = "not a cached result: its header is broken"
-            raise CodecError(msg) from error
+            raise EntryError(msg) from error
 
     def to_bytes(self, tag_versions: Sequence[bytes]) -> bytes:
         """The bytes of the entry, stored under tag_versions: a line of text, then the payload of the codec."""

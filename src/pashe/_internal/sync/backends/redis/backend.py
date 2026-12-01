@@ -82,9 +82,7 @@ class RedisBackend(ScanningBackend):
         "_incr_with_ttl",
     )
 
-    def __init__(
-        self, client: redis.Redis | redis.cluster.RedisCluster, /, *, breaker: Breaker = NoOpBreaker()
-    ) -> None:
+    def __init__(self, client: redis.Redis | redis.cluster.RedisCluster, /, *, breaker: Breaker | None = None) -> None:
         """Create a backend over client; the backend closes it.
 
         Args:
@@ -100,10 +98,10 @@ class RedisBackend(ScanningBackend):
         """
         validate_type("client", client, redis.Redis | redis.cluster.RedisCluster)
         validate_client(client)
-        validate_type("breaker", breaker, Breaker)
+        validate_type("breaker", breaker, Breaker | None)
 
         self._client = client
-        self._breaker = breaker
+        self._breaker = NoOpBreaker() if breaker is None else breaker
 
         # a cluster refuses MGET across slots; mget_nonatomic sends one MGET per node instead
         self._get_many = client.mget_nonatomic if isinstance(client, redis.cluster.RedisCluster) else client.mget

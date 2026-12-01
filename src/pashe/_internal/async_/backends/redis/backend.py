@@ -78,7 +78,7 @@ class AsyncRedisBackend(AsyncScanningBackend):
     )
 
     def __init__(
-        self, client: redis.asyncio.Redis | redis.asyncio.cluster.RedisCluster, /, *, breaker: Breaker = NoOpBreaker()
+        self, client: redis.asyncio.Redis | redis.asyncio.cluster.RedisCluster, /, *, breaker: Breaker | None = None
     ) -> None:
         """Create a backend over client; the backend closes it.
 
@@ -95,10 +95,10 @@ class AsyncRedisBackend(AsyncScanningBackend):
         """
         validate_type("client", client, redis.asyncio.Redis | redis.asyncio.cluster.RedisCluster)
         validate_client(client)
-        validate_type("breaker", breaker, Breaker)
+        validate_type("breaker", breaker, Breaker | None)
 
         self._client = client
-        self._breaker = breaker
+        self._breaker = NoOpBreaker() if breaker is None else breaker
 
         # a cluster refuses MGET across slots; mget_nonatomic sends one MGET per node instead
         self._get_many = (

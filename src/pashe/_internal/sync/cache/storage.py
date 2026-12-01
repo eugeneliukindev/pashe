@@ -8,7 +8,7 @@ from pashe._internal.cache.context import clear_memo
 from pashe._internal.cache.entry import Entry, NewEntry, OnError, Place, StoredEntry
 from pashe._internal.sync.cache.fallback_storage import FallbackStorage
 from pashe._internal.sync.cache.tag_versions import TagVersions
-from pashe.errors import BackendError, CodecError, ValueTooLargeError
+from pashe.errors import BackendError, EntryError, ValueTooLargeError
 from pashe.hooks import Failure, Hook, Operation
 
 if TYPE_CHECKING:
@@ -197,7 +197,7 @@ class Storage:
         if raw is not None:
             try:
                 read, stored_under = Entry.from_bytes(raw)
-            except CodecError as error:
+            except EntryError as error:
                 self._hooks.on_error(Failure(Operation.DECODE, key, error))
             else:
                 entry = read if stored_under == tag_versions else None

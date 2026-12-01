@@ -25,7 +25,7 @@ from pashe.compressors import Compressor, GzipCompressor
 from pashe.contrib.msgspec import MsgspecJsonCodec
 from pashe.errors import (
     BackendError,
-    CodecError,
+    EntryError,
     InvalidOptionsError,
     LoadTimeoutError,
     NotFoundError,
@@ -448,7 +448,7 @@ async def test_what_is_no_version_under_the_key_of_a_tag_is_an_error(side: Side)
     get_user = cached_function(side.new_cache(backend), Source(), ttl=60, tags=["users"])
     await call(backend.set, "__tag:users", b"4 2")
 
-    with pytest.raises(CodecError, match="not letters and digits"):
+    with pytest.raises(EntryError, match="not letters and digits"):
         await call(get_user, 1)
 
 

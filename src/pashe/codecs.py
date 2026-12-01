@@ -1,6 +1,6 @@
 """Formats that turn values into bytes and back.
 
-JsonCodec, the default, and PickleCodec need nothing. The others live in pashe.contrib, a
+JsonCodec, the default, BytesCodec and PickleCodec need nothing. The others live in pashe.contrib, a
 module per extra; importing one without its extra raises MissingExtraError with the command
 that installs it::
 
@@ -14,15 +14,16 @@ import hmac
 import json
 import pickle
 from abc import ABC, abstractmethod
-from typing import Final, final, override
+from typing import Any, Final, final, override
 
 from pashe._internal.checks import parse_secret
 from pashe._internal.json_types import validate_json_type
-from pashe.errors import CodecError
+from pashe.errors import CodecError, InvalidOptionsError
 
-__all__ = ["Codec", "JsonCodec", "PickleCodec"]
+__all__ = ["BytesCodec", "Codec", "JsonCodec", "PickleCodec"]
 
 
+_BYTES_MARK: Final = b"bytes:"  # in front of a value: what another codec or a cipher wrote does not pass for one
 _JSON_ENCODER: Final = json.JSONEncoder(separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 _JSON_DECODER: Final = json.JSONDecoder()  # json.loads of bytes would guess their encoding: pashe writes UTF-8
 _SIGNATURE_SIZE: Final = hashlib.sha256().digest_size
@@ -118,6 +119,53 @@ class Codec(ABC):
             ...
             pashe.errors.InvalidOptionsError: JsonCodec reads User back as another type: ...
         """
+
+
+@final
+class BytesCodec(Codec):
+    """bytes and str as they are, such as an image or a rendered page; str as UTF-8.
+
+    A function whose return annotation is not exactly bytes or str is refused with
+    InvalidOptionsError when it is decorated.
+
+    Examples:
+        >>> from pashe.codecs import BytesCodec
+        >>> codec = BytesCodec()
+        >>> codec.decode(codec.encode("<h1>Kettle</h1>"), str)
+        '<h1>Kettle</h1>'
+    """
+
+    __slots__ = ()
+
+    @override
+    def encode(self, value: object, /) -> bytes:
+        if isinstance(value, bytes):
+            return _BYTES_MARK + value
+        try:
+            return _BYTES_MARK + str.encode(value)  # type: ignore[arg-type]  # a TypeError tells what is no str
+        except (TypeError, UnicodeEncodeError) as error:
+            msg = f"cannot encode {type(value).__name__} as bytes"
+            raise CodecError(msg) from error  # noqa: WPS204 - each codec tells its own error
+
+    @override
+    def validate(self, type_: object, /) -> None:
+        if type_ is not bytes and type_ is not str:
+            name = getattr(type_, "__name__", type_)
+            msg = f"BytesCodec stores bytes and str alone, not {name}: give the cache another codec"
+            raise InvalidOptionsError(msg)
+
+    @override
+    def decode[T](self, data: bytes, type_: type[T], /) -> T:
+        msg = "not what BytesCodec stored"
+        if not data.startswith(_BYTES_MARK):
+            raise CodecError(msg)
+        value: Any = data.removeprefix(_BYTES_MARK)
+        if type_ is bytes:
+            return value  # type: ignore[no-any-return]  # T is bytes
+        try:
+            return value.decode()  # type: ignore[no-any-return]  # T is str: validate takes no third type
+        except UnicodeDecodeError as error:
+            raise CodecError(msg) from error
 
 
 @final

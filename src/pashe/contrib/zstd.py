@@ -7,7 +7,7 @@ from typing import Final, final, override
 
 from pashe._internal.checks import parse_int
 from pashe.compressors import Compressor
-from pashe.errors import CodecError, MissingExtraError
+from pashe.errors import CompressorError, MissingExtraError
 
 if sys.version_info >= (3, 14):
     from compression import zstd
@@ -79,5 +79,5 @@ class ZstdCompressor(Compressor):
             restored: bytes = zstd.decompress(data)
         except zstd.ZstdError as error:
             msg = "not Zstandard data"
-            raise CodecError(msg) from error
+            raise CompressorError(msg) from error
         return restored

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.answer import Answer, CachedResult, NotFound
 from pashe._internal.cache.entry import Entry, EntryKind, NewEntry, Packing
-from pashe.errors import CodecError, InvalidOptionsError
+from pashe.errors import CipherError, CodecError, CompressorError, InvalidOptionsError
 from pashe.hooks import CacheStatus, Failure, Operation
 
 if TYPE_CHECKING:
@@ -33,7 +33,7 @@ class EntryFormat[R]:
         key_prefix: str,
         clock: Callable[[], float],
     ) -> None:
-        """``key_prefix``: of the cache, which the key of a NotFound starts with."""
+        """``key_prefix``: of the cache, which the keys of its entries start with in the backend."""
         self._policy = policy
         self._result_codec = result_codec
         self._hooks = hooks
@@ -51,8 +51,8 @@ class EntryFormat[R]:
             return CachedResult(answer=not_found, stale=None, stored=stored, last_write=last_write)
 
         try:
-            result = self._result_codec.decode(entry)
-        except CodecError as error:
+            result = self._result_codec.decode(entry, self._key_prefix + stored.key)
+        except (CodecError, CompressorError, CipherError) as error:
             self._hooks.on_error(Failure(Operation.DECODE, stored.key, error))
             return CachedResult(answer=None, stale=None, stored=stored, last_write=last_write)
 
@@ -132,8 +132,8 @@ class EntryFormat[R]:
             return None
 
         try:
-            payload, packing = self._result_codec.encode(result)
-        except CodecError as error:
+            payload, packing = self._result_codec.encode(result, self._key_prefix + key)
+        except (CodecError, CompressorError, CipherError) as error:
             self._hooks.on_error(Failure(Operation.ENCODE, key, error))
             return None
         if not self._policy.fits(payload):

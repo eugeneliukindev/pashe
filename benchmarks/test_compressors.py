@@ -6,6 +6,7 @@ import pytest
 
 from benchmarks.products import COUNTS, products
 from pashe.compressors import Compressor, GzipCompressor, NoOpCompressor
+from pashe.contrib.lz4 import LZ4Compressor
 from pashe.contrib.msgspec import MsgspecMsgpackCodec
 from pashe.contrib.zstd import ZstdCompressor
 
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
 _COMPRESSORS: dict[str, Compressor] = {
     "none": NoOpCompressor(),
     "ZstdCompressor(level=3)": ZstdCompressor(level=3),
+    "LZ4Compressor()": LZ4Compressor(),
     "GzipCompressor(level=6)": GzipCompressor(level=6),
     "GzipCompressor(level=1)": GzipCompressor(level=1),
 }

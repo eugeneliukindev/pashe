@@ -5,8 +5,11 @@ from typing import override
 
 __all__ = [
     "BackendError",
+    "CipherError",
     "CircuitOpenError",
     "CodecError",
+    "CompressorError",
+    "EntryError",
     "InvalidOptionsError",
     "LoadTimeoutError",
     "LockLoss",
@@ -185,6 +188,58 @@ class CodecError(PasheError):
         ... except CodecError as error:
         ...     print(error.__cause__)
         Object of type object is not JSON serializable
+    """
+
+
+class CompressorError(PasheError):
+    """Bytes could not be compressed, or what was stored is not what the compressor made.
+
+    Examples:
+        >>> from pashe.compressors import GzipCompressor
+        >>> from pashe.errors import CompressorError
+        >>> try:
+        ...     GzipCompressor().decompress(b"pashe")
+        ... except CompressorError as error:
+        ...     print(error)
+        not gzip data
+    """
+
+
+class CipherError(PasheError):
+    """Bytes could not be encrypted, or what was stored is not what the cipher made for this key with its secrets.
+
+    Examples:
+        >>> from pashe.contrib.cryptography import AESCipher
+        >>> from pashe.errors import CipherError
+        >>> cipher = AESCipher(secret="a secret of sixteen bytes or more")
+        >>> try:
+        ...     cipher.decrypt(b"pashe", b"user:1")
+        ... except CipherError as error:
+        ...     print(error)
+        encrypted with another secret, changed, or moved from another key
+    """
+
+
+class EntryError(PasheError):
+    """What the backend keeps under a key of the cache is not what the cache stores there.
+
+    An entry cut short or of another format is a miss, and goes to on_error. What is no version under
+    the key of a tag is raised: no call can tell which entries of the tag are live.
+
+    Examples:
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
+        >>> from pashe.errors import EntryError
+        >>> backend = MemoryBackend()
+        >>> @Cache(backend)(ttl=60, key="user:{user_id}", tags=["users"])
+        ... def get_user(user_id: int) -> dict[str, int]:
+        ...     return {"id": user_id}
+        >>> backend.set("__tag:users", b"4 2")  # written by someone else
+        >>> try:
+        ...     get_user(1)
+        ... except EntryError as error:
+        ...     print(error)
+        what is kept under the key of a tag is not letters and digits
     """
 
 

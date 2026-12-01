@@ -73,7 +73,7 @@ class NearCacheBackend(Backend):
         /,
         *,
         local_ttl: Duration = 5,
-        bus: InvalidationBus = NoOpBus(),
+        bus: InvalidationBus | None = None,
         hooks: list[Hook] | tuple[Hook, ...] = (),
     ) -> None:
         """Create a near cache.
@@ -94,7 +94,7 @@ class NearCacheBackend(Backend):
         validate_type("local", local, MemoryBackend)
         validate_type("shared", shared, Backend)
         local_ttl = parse_positive_seconds("local_ttl", local_ttl, "how long a copy is kept")
-        validate_type("bus", bus, InvalidationBus)
+        validate_type("bus", bus, InvalidationBus | None)
         if not shared.shared_by_processes:
             msg = (
                 f"a near cache keeps copies of shared in this process, but {type(shared).__name__} lives "
@@ -105,7 +105,7 @@ class NearCacheBackend(Backend):
         self._local = local
         self._shared = shared
         self._local_ttl = local_ttl
-        self._bus = bus
+        self._bus = NoOpBus() if bus is None else bus
         self._hooks = Hooks(hooks)
 
         self._copy_versions = _CopyVersions()

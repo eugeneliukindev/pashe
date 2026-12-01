@@ -23,6 +23,7 @@ from pashe._internal.async_.cache.values import AsyncValues
 from pashe._internal.async_.locks.leases import AsyncLeases
 from pashe._internal.async_.side import avalidate_load_timeout, validate_async
 from pashe._internal.cache.answer import CallReporter
+from pashe._internal.cache.encoding import DEFAULT_ENCODING
 from pashe._internal.cache.entry_format import EntryFormat
 from pashe._internal.cache.policy import Policy
 from pashe._internal.cache.result_codec import ResultCodec
@@ -31,8 +32,6 @@ from pashe._internal.checks import FUNCTION, validate_item_types, validate_type
 from pashe._internal.hooks import Hooks
 from pashe._internal.keys.function import KeyFormat, qualified_name
 from pashe._internal.layout import OWN, OwnTag
-from pashe.codecs import Codec, JsonCodec
-from pashe.compressors import Compressor, NoOpCompressor
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
 from pashe.hooks import Failure, Operation
 from pashe.options import Fallback, Load, Negative, Stale, Stampede, Store
@@ -45,6 +44,9 @@ if TYPE_CHECKING:
     from pashe._internal.async_.cache.cached import AsyncCachedFunctionDecorator
     from pashe._internal.async_.cache.cached_batch import AsyncCachedBatchFunctionDecorator
     from pashe._internal.async_.side import AsyncDecorator
+    from pashe.ciphers import Cipher
+    from pashe.codecs import Codec
+    from pashe.compressors import Compressor
     from pashe.hooks import Hook
     from pashe.options import TTL, Tags
 
@@ -75,8 +77,7 @@ class AsyncCache:
         "_background",
         "_changes",
         "_clock",
-        "_codec",
-        "_compressor",
+        "_encoding",
         "_fallback",
         "_hooks",
         "_key_format",
@@ -84,16 +85,17 @@ class AsyncCache:
         "_storage",
     )
 
-    def __init__(  # noqa: WPS213 - a cache checks and wires every option it takes
+    def __init__(  # noqa: PLR0913, WPS211, WPS213 - a cache checks and wires every option it takes
         self,
         backend: AsyncBackend,
         /,
         *,
         prefix: str = "",
-        codec: Codec = JsonCodec(),
+        codec: Codec | None = None,
+        compressor: Compressor | None = None,
+        cipher: Cipher | None = None,
         hooks: list[Hook] | tuple[Hook, ...] = (),
         fallback: Fallback[AsyncBackend] | None = None,
-        compressor: Compressor = NoOpCompressor(),
         key_secret: str | bytes | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
@@ -104,13 +106,15 @@ class AsyncCache:
             prefix: put in front of every key, the cache's own included, so services can share a
                 backend. The cache keeps its own keys under ``prefix + "__"``: keys of yours must
                 not start with ``"__"``.
-            codec: the format of stored values.
+            codec: the format of stored values; JsonCodec by default.
+            compressor: shrinks stored values from its min_bytes; NoOpCompressor, which stores them as
+                they are, by default.
+            cipher: encrypts stored values, each for its key, after they are compressed; NoOpCipher,
+                which stores them as they are, by default. Changing it makes every value a miss.
             hooks: what the cache tells about itself, for metrics and logs: each Hook gets how
                 every call was answered, and the errors the cache works around.
             fallback: where cached functions keep their results while the backend fails, and for
                 how long: a Fallback over a backend of the side of the cache; none by default.
-            compressor: shrinks stored values from its min_bytes; NoOpCompressor, which stores them as
-                they are, by default.
             key_secret: the secret of ``{name:hmac}`` in the templates of keys and tags: the same
                 for every cache over the backend, kept out of it, at least 16 bytes. Changing it makes
                 every such key a miss.
@@ -132,30 +136,27 @@ class AsyncCache:
             >>> cache = AsyncCache(
             ...     AsyncMemoryBackend(),
             ...     prefix="app:",
+            ...     compressor=GzipCompressor(),
             ...     hooks=[PrintErrors()],
             ...     fallback=Fallback(AsyncMemoryBackend()),
-            ...     compressor=GzipCompressor(),
             ... )
         """
         validate_type("backend", backend, AsyncBackend)
         validate_type("prefix", prefix, str)
-        validate_type("codec", codec, Codec)
         validate_type("fallback", fallback, Fallback | None)
         if fallback is not None:
             validate_type("Fallback.backend", fallback.backend, AsyncBackend)
             if fallback.backend is backend:
                 msg = "Fallback.backend is the backend of the cache: it fails with it, so give it one of its own"
                 raise InvalidOptionsError(msg)
-        validate_type("compressor", compressor, Compressor)
         validate_type("clock", clock, FUNCTION)
 
         self._backend = AsyncPrefixedBackend(backend, prefix)
-        self._codec = codec
+        self._encoding = DEFAULT_ENCODING.override(codec=codec, compressor=compressor, cipher=cipher)
         self._hooks = Hooks(hooks, key_prefix=prefix)
         self._fallback = (
             None if fallback is None else Fallback(AsyncPrefixedBackend(fallback.backend, prefix), ttl=fallback.ttl)
         )
-        self._compressor = compressor
         self._key_format = KeyFormat(key_secret, owner=type(self).__name__)
         self._clock = clock
 
@@ -164,7 +165,7 @@ class AsyncCache:
         self._changes = AsyncChanges(self._storage, clock=self._clock)
         self._leases = AsyncLeases(self._backend, hooks=self._hooks)
 
-    def __call__(
+    def __call__(  # noqa: PLR0913, WPS211 - every option of a cached function, each by its name
         self,
         *,
         ttl: TTL,
@@ -175,6 +176,9 @@ class AsyncCache:
         load: Load = Load(),
         store: Store = Store(),
         negative: Negative = Negative(),
+        codec: Codec | None = None,
+        compressor: Compressor | None = None,
+        cipher: Cipher | None = None,
     ) -> AsyncCachedFunctionDecorator:
         """Cache the results of a function, as ``@cache(ttl=60)``.
 
@@ -202,6 +206,9 @@ class AsyncCache:
             store: which loaded results are stored; by default every one.
             negative: errors of the function that mean "there is no such data", kept as the answer for a
                 while; by default Negative() keeps none.
+            codec: the format of its results, in place of the cache's; None takes the cache's, for each of the three.
+            compressor: shrinks its results, in place of the cache's; NoOpCompressor() leaves them as they are.
+            cipher: encrypts its results, in place of the cache's; NoOpCipher() leaves them readable.
 
         Returns:
             A decorator for a function of the side of the cache; it returns the cached function.
@@ -229,6 +236,7 @@ class AsyncCache:
             negative=negative,
         )
         avalidate_load_timeout(policy.load.timeout)
+        encoding = self._encoding.override(codec=codec, compressor=compressor, cipher=cipher)
         if stampede.lock_for and not self._backend.shared_by_processes:
             msg = (
                 "Stampede.lock_for locks a load across processes, but the backend lives in this process "
@@ -241,7 +249,7 @@ class AsyncCache:
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> AsyncCachedFunction[P, R]:
             validate_async(function, "cache", self)
-            parts = self._parts(qualified_name(function), policy, return_type(function))
+            parts = self._parts(qualified_name(function), policy, ResultCodec(return_type(function), encoding))
             return AsyncCachedFunction(
                 function,
                 self._key_format.entry_keys(function, key_template, tag_templates),
@@ -251,7 +259,7 @@ class AsyncCache:
 
         return decorator
 
-    def batch(
+    def batch(  # noqa: PLR0913, WPS211 - as of @cache(...)
         self,
         *,
         ttl: TTL,
@@ -261,6 +269,9 @@ class AsyncCache:
         stampede: Stampede = Stampede(),
         load: Load = Load(),
         store: Store = Store(),
+        codec: Codec | None = None,
+        compressor: Compressor | None = None,
+        cipher: Cipher | None = None,
     ) -> AsyncCachedBatchFunctionDecorator:
         """Cache the results of a batch function ``f(items: list[K]) -> dict[K, R]`` per item.
 
@@ -280,6 +291,9 @@ class AsyncCache:
                 lock_for and refresh_early are refused, share_loads unused.
             load: as in ``@cache(...)``; a batch is one load.
             store: as in ``@cache(...)``; slower_than is of the load of the whole batch.
+            codec: as in ``@cache(...)``.
+            compressor: as in ``@cache(...)``.
+            cipher: as in ``@cache(...)``.
 
         Returns:
             A decorator for a batch function of the side of the cache; it returns the cached batch
@@ -307,6 +321,7 @@ class AsyncCache:
             store=store,
         )
         avalidate_load_timeout(policy.load.timeout)
+        encoding = self._encoding.override(codec=codec, compressor=compressor, cipher=cipher)
 
         key_template = self._key_format.parse_key(key)
         tag_templates = self._key_format.parse_tags(tags)
@@ -314,7 +329,7 @@ class AsyncCache:
         def decorator[K: Hashable, R](function: AsyncBatchFunction[K, R], /) -> AsyncCachedBatchFunction[K, R]:
             validate_async(function, "cache", self)
             keys = self._key_format.item_keys(function, key_template, tag_templates)
-            parts = self._parts(qualified_name(function), policy, batch_value_type(function))
+            parts = self._parts(qualified_name(function), policy, ResultCodec(batch_value_type(function), encoding))
             calls = AsyncBatchCalls[K, R](
                 policy,
                 cached_results=parts.cached_results,
@@ -339,6 +354,9 @@ class AsyncCache:
         load: Load = Load(),
         store: Store = Store(),
         negative: Negative = Negative(),
+        codec: Codec | None = None,
+        compressor: Compressor | None = None,
+        cipher: Cipher | None = None,
     ) -> AsyncValues[R]:
         """Keep values found by keys of yours, as ``users = cache.values("users", User, ttl=60)``.
 
@@ -360,6 +378,9 @@ class AsyncCache:
             load: as in ``@cache(...)``.
             store: as in ``@cache(...)``.
             negative: as in ``@cache(...)``.
+            codec: as in ``@cache(...)``.
+            compressor: as in ``@cache(...)``.
+            cipher: as in ``@cache(...)``.
 
         Returns:
             The values.
@@ -391,7 +412,8 @@ class AsyncCache:
             negative=negative,
         )
         avalidate_load_timeout(policy.load.timeout)
-        parts = self._parts(name, policy, value_type)
+        encoding = self._encoding.override(codec=codec, compressor=compressor, cipher=cipher)
+        parts = self._parts(name, policy, ResultCodec(value_type, encoding))
         calls = self._function_calls(policy, parts)
         return AsyncValues(name, keys, manual_results=parts.manual_results, calls=calls, policy=policy)
 
@@ -642,11 +664,9 @@ class AsyncCache:
         self,
         name: str,
         policy: Policy,
-        value_type: object,
+        result_codec: ResultCodec[Any],
     ) -> _Parts:
-        """``value_type``: of a result, or of an item of a batch."""
-        self._codec.validate(value_type)
-        result_codec = ResultCodec[Any](value_type, codec=self._codec, compressor=self._compressor)
+        """``result_codec``: of a result, or of an item of a batch."""
         entry_format = EntryFormat(
             policy, result_codec, hooks=self._hooks, key_prefix=self._backend.prefix, clock=self._clock
         )

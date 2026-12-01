@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 from typing import Final, final, override
 
 from pashe._internal.checks import parse_int
-from pashe.errors import CodecError
+from pashe.errors import CompressorError
 
 __all__ = ["Compressor", "GzipCompressor", "NoOpCompressor"]
 
@@ -53,6 +53,9 @@ class Compressor(ABC):
         Returns:
             The shrunk bytes.
 
+        Raises:
+            CompressorError: data cannot be compressed, as too long; its value is not stored.
+
         Examples:
             >>> from pashe.compressors import GzipCompressor
             >>> len(GzipCompressor().compress(b"pashe" * 1000)) < 5000
@@ -71,7 +74,7 @@ class Compressor(ABC):
             The bytes of the codec.
 
         Raises:
-            CodecError: data was not made by compress.
+            CompressorError: data was not made by compress.
 
         Examples:
             >>> from pashe.compressors import GzipCompressor
@@ -134,7 +137,7 @@ class GzipCompressor(Compressor):
             return zlib.decompress(data, wbits=_GZIP)
         except zlib.error as error:
             msg = "not gzip data"
-            raise CodecError(msg) from error
+            raise CompressorError(msg) from error
 
 
 @final

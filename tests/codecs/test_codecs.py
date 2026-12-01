@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import enum
 import importlib
 import pickle
 import sys
@@ -9,14 +10,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
+import cramjam
 import pytest
 
-from pashe.codecs import JsonCodec, PickleCodec
+from pashe.codecs import BytesCodec, JsonCodec, PickleCodec
 from pashe.compressors import GzipCompressor
+from pashe.contrib.lz4 import LZ4Compressor
 from pashe.contrib.msgspec import MsgspecJsonCodec, MsgspecMsgpackCodec
 from pashe.contrib.pydantic import PydanticCodec
 from pashe.contrib.zstd import ZstdCompressor
-from pashe.errors import CodecError, InvalidOptionsError, MissingExtraError
+from pashe.errors import CodecError, CompressorError, InvalidOptionsError, MissingExtraError
 from tests.harness.helpers import json_codecs
 
 if TYPE_CHECKING:
@@ -30,6 +33,12 @@ _TYPED = [MsgspecJsonCodec(), MsgspecMsgpackCodec(), PydanticCodec(), PickleCode
 _DATA = [*json_codecs(), *_TYPED[:3]]
 _ALL = [*json_codecs(), *_TYPED]
 
+
+class _Color(enum.StrEnum):
+    RED = "red"
+
+
+type _Html = str
 type _Pair = tuple[int, int]
 type _Json = dict[str, _Json] | list[_Json] | str | int | float | bool | None
 
@@ -130,6 +139,38 @@ def test_json_takes_what_it_reads_back_as_it_is(codec: Codec, form: object) -> N
     codec.validate(form)
 
 
+@pytest.mark.parametrize("value", [b"", b"\xff\x00", b"bytes:", "", "\u20ac", "bytes:"], ids=repr)
+def test_bytes_read_back_as_they_are(value: bytes | str) -> None:
+    codec = BytesCodec()
+
+    assert codec.decode(codec.encode(value), type(value)) == value
+
+
+@pytest.mark.parametrize("form", [bytes, str], ids=repr)
+def test_bytes_take_bytes_and_str(form: object) -> None:
+    BytesCodec().validate(form)
+
+
+@pytest.mark.parametrize(
+    "form", [int, bytes | str, str | None, list[str], _Html, _Color, bytearray, Any, object], ids=repr
+)
+def test_bytes_refuse_every_other_type(form: object) -> None:
+    with pytest.raises(InvalidOptionsError, match="BytesCodec stores bytes and str alone, not"):
+        BytesCodec().validate(form)
+
+
+@pytest.mark.parametrize("value", [1, None, ["a"], "\ud800"], ids=repr)
+def test_bytes_cannot_encode_what_is_no_text(value: object) -> None:
+    with pytest.raises(CodecError, match=f"cannot encode {type(value).__name__} as bytes"):
+        BytesCodec().encode(value)
+
+
+@pytest.mark.parametrize("data", [b"", b'"json"', b"string:", b"bytes", b"bytes:\xff", b"\x93\x01"], ids=repr)
+def test_bytes_refuse_what_another_codec_stored(data: bytes) -> None:
+    with pytest.raises(CodecError, match="not what BytesCodec stored"):
+        BytesCodec().decode(data, str)
+
+
 def test_pickle_rejects_what_it_cannot_pickle() -> None:
     with pytest.raises(CodecError):
         PickleCodec(secret=_SECRET).encode(lambda: None)
@@ -150,14 +191,26 @@ def test_pickle_needs_a_long_secret() -> None:
         PickleCodec(secret="short")
 
 
-@pytest.mark.parametrize("compressor", [GzipCompressor(), ZstdCompressor()], ids=lambda it: type(it).__name__)
+@pytest.mark.parametrize(
+    "compressor", [GzipCompressor(), LZ4Compressor(), ZstdCompressor()], ids=lambda it: type(it).__name__
+)
 def test_compressors_restore_and_reject(compressor: Compressor) -> None:
     data = b"pashe " * 100
     packed = compressor.compress(data)
     assert len(packed) < len(data)
     assert compressor.decompress(packed) == data
-    with pytest.raises(CodecError):
+    with pytest.raises(CompressorError):
         compressor.decompress(b"not compressed")
+
+
+def test_lz4_tells_what_is_too_long_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    def too_long(data: bytes) -> bytes:
+        raise cramjam.CompressionError(len(data))
+
+    monkeypatch.setattr(cramjam.lz4, "compress_block", too_long)
+
+    with pytest.raises(CompressorError, match="cannot compress 5 bytes"):
+        LZ4Compressor().compress(b"pashe")
 
 
 @pytest.mark.parametrize(
@@ -166,6 +219,7 @@ def test_compressors_restore_and_reject(compressor: Compressor) -> None:
         (lambda: GzipCompressor(level=10), "GzipCompressor.level is 10"),
         (lambda: ZstdCompressor(level=23), "ZstdCompressor.level is 23"),
         (lambda: GzipCompressor(min_bytes=-1), "GzipCompressor.min_bytes is -1"),
+        (lambda: LZ4Compressor(min_bytes=-1), "LZ4Compressor.min_bytes is -1"),
         (lambda: ZstdCompressor(min_bytes=-1), "ZstdCompressor.min_bytes is -1"),
     ],
 )
@@ -190,6 +244,8 @@ def test_a_typed_codec_refuses_a_class_it_cannot_rebuild(codec: Codec) -> None:
         ("pashe.contrib.pydantic", "pydantic", "pydantic"),
         ("pashe.contrib.fastapi", "fastapi", "fastapi"),
         ("pashe.contrib.redis", "redis", "redis"),
+        ("pashe.contrib.lz4", "cramjam", "lz4"),
+        ("pashe.contrib.cryptography", "cryptography.exceptions", "cryptography"),
     ],
 )
 def test_missing_extra_says_how_to_install_it(

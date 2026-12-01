@@ -65,7 +65,7 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
         channel: str = _DEFAULT_CHANNEL,
         delivery: PubSubDelivery = PubSubDelivery.CLASSIC,
         reconnect: Backoff = Backoff(),
-        breaker: Breaker = NoOpBreaker(),
+        breaker: Breaker | None = None,
     ) -> None:
         """Create a bus over client, which it does not close.
 
@@ -94,12 +94,12 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
         validate_type("channel", channel, str)
         validate_type("delivery", delivery, PubSubDelivery)
         validate_type("reconnect", reconnect, Backoff)
-        validate_type("breaker", breaker, Breaker)
+        validate_type("breaker", breaker, Breaker | None)
 
         self._client = client
         self._channel = channel
         self._reconnect = reconnect
-        self._breaker = breaker
+        self._breaker = NoOpBreaker() if breaker is None else breaker
 
         # the one place a delivery is told apart: a new one fails the type checkers here, until it is handled
         self._send: Callable[[str, str], Awaitable[object]]

@@ -7,7 +7,7 @@ import secrets
 from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.layout import OWN, KeyPrefix
-from pashe.errors import CodecError
+from pashe.errors import EntryError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -51,7 +51,7 @@ class TagVersions:
             self._renew(random.choice(tags))  # noqa: S311
         if versions and not b"".join(versions).isalnum():
             msg = "what is kept under the key of a tag is not letters and digits"
-            raise CodecError(msg)
+            raise EntryError(msg)
         return versions
 
     def invalidate(self, tags: Sequence[str]) -> None:

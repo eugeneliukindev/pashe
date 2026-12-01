@@ -15,7 +15,7 @@ from pashe._internal.cache.entry import Entry, EntryKind, Packing
 from pashe._internal.keys.template import canonical
 from pashe._internal.web.headers import has_matching_etag, parse_if_none_match
 from pashe.backends import MemoryBackend
-from pashe.errors import CodecError, RateLimitedError
+from pashe.errors import EntryError, RateLimitedError
 from pashe.ratelimit import RateLimitState, SlidingWindow
 from tests.harness.helpers import Clock
 
@@ -64,7 +64,7 @@ def test_the_bytes_of_an_entry_are_the_format_in_backends() -> None:
 
 @given(strategies.binary())
 def test_bytes_from_the_backend_are_an_entry_or_a_codec_error(raw: bytes) -> None:
-    with contextlib.suppress(CodecError):
+    with contextlib.suppress(EntryError):
         Entry.from_bytes(raw)
 
 
@@ -179,7 +179,7 @@ def test_equal_values_give_one_canonical_form(values: dict[str, object]) -> None
 
 @pytest.mark.parametrize("raw", [b"", b"2 x", b"1 1764000300.0 0.25", b"1 soon 0.25 result plain 96 0b\n{}"])
 def test_a_cut_or_older_entry_is_a_codec_error(raw: bytes) -> None:
-    with pytest.raises(CodecError):
+    with pytest.raises(EntryError):
         Entry.from_bytes(raw)
 
 
