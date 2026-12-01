@@ -241,8 +241,8 @@ calls may be refused that a single check would let through. Calls over the limit
 
 ## Where it works
 
-In the backend. Over Redis that's every process on every machine, over SQLite every process on one machine, and over
-memory one process. See [Where each feature works](../../choosing.md#where-each-feature-works).
+In the backend. Over Redis or Postgres that's every process on every machine, over SQLite every process on one machine,
+and over memory one process. See [Where each feature works](../../choosing.md#where-each-feature-works).
 
 ## HTTP requests
 

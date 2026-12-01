@@ -257,7 +257,7 @@ Arrange, Act and Assert, with a blank line between the three.
 | `tests/examples` | every example of the docs runs |
 | `tests/contrib`, `test_asgi.py`, `test_wsgi.py` | the web integrations, end to end |
 | `tests/harness/helpers.py` | `Side`, the classes of each side, which the fixture `side` gives a test; fakes of a clock, a backend and a function, and calls of either side |
-| `tests/harness/stores.py` | the stores the tests run over, memory, SQLite, Redis and the cluster: a new store is one entry there |
+| `tests/harness/stores.py` | the stores the tests run over, memory, SQLite, Redis, the cluster, memcached and Postgres: a new store is one entry there |
 | `tests/harness/catalog.py` | the servers the tests run against, one row per container: a new server or version is one row |
 | `tests/harness/containers.py` | how a server starts in Docker, and how three make a cluster |
 | `tests/harness/servers.py` | the pytest plugin of the servers: the options that pick the servers of a run, and the fixtures that start them, when the first test of a process asks for one |
@@ -266,9 +266,8 @@ Arrange, Act and Assert, with a blank line between the three.
 The tests are the package `tests`, and they import their harness as `tests.harness`, which any
 IDE finds from the project root.
 
-A test that takes the `redis_url`, `redis_cluster` or `memcached_address` fixture, or one of Postgres or NATS,
-or runs over a
-store with a server, is marked `redis`, `cluster`, `memcached`, `postgres` or `nats`. `pytest --redis valkey-9 -m redis`
+A test that takes a fixture of a server, such as `redis_url`, or runs over a store with one, is marked `redis`, `cluster`,
+`memcached`, `postgres` or `nats`. `pytest --redis valkey-9 -m redis`
 runs the tests of Redis over another server of `catalog.py`; `--cluster`, `--memcached` and `--postgres` pick the
 others. Without Docker, run `pytest -m "not redis and not cluster and not memcached and not postgres and not nats"`.
 

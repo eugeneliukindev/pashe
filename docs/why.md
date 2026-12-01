@@ -153,7 +153,7 @@ decorator refuses a function of the other side.
 
 Learn more: [Core concepts](concepts.md#sync-and-async).
 
-## The same code over memory, SQLite, Redis and memcached
+## The same code over memory, SQLite, Redis, Postgres and memcached
 
 The line that makes the cache differs, and nothing else. Tests run in memory, production over Redis.
 

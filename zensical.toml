@@ -70,10 +70,13 @@ nav = [
             { "MemcachedBackend" = "concepts/backends/memcached-backend.md" },
             { "NearCacheBackend" = [
                 "concepts/backends/near-cache-backend/index.md",
-                { "RedisPubSubBus" = "concepts/backends/near-cache-backend/redis-pubsub-bus.md" },
-                { "PostgresBus" = "concepts/backends/near-cache-backend/postgres-bus.md" },
-                { "AsyncNATSBus" = "concepts/backends/near-cache-backend/nats-bus.md" },
-                { "InvalidationBus" = "concepts/backends/near-cache-backend/invalidation-bus.md" },
+                { "Invalidation" = [
+                    "concepts/backends/near-cache-backend/invalidation/index.md",
+                    { "RedisPubSubBus" = "concepts/backends/near-cache-backend/invalidation/redis-pubsub-bus.md" },
+                    { "PostgresBus" = "concepts/backends/near-cache-backend/invalidation/postgres-bus.md" },
+                    { "AsyncNATSBus" = "concepts/backends/near-cache-backend/invalidation/nats-bus.md" },
+                    { "InvalidationBus" = "concepts/backends/near-cache-backend/invalidation/invalidation-bus.md" },
+                ] },
             ] },
             { "CircuitBreaker" = [
                 "concepts/backends/circuit-breaker/index.md",

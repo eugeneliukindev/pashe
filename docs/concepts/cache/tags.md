@@ -15,7 +15,7 @@ one user, one team, or every user.
 !!! info "Where it works"
 
     A tag is a key in the backend, with a version: a random value that an invalidation
-    changes. Over Redis it covers every process on every machine. Over SQLite it covers every process
+    changes. Over Redis or Postgres it covers every process on every machine. Over SQLite it covers every process
     on one machine, and over memory one process. See
     [Where each feature works](../../choosing.md#where-each-feature-works).
 
@@ -214,9 +214,9 @@ keys it removed.
 
 #### Cost
 
-It's a scan of every key of the backend, a page at a time: on Redis, `SCAN` and `UNLINK`. A big
+It's a scan of every key of the backend, a page at a time: on Redis, `SCAN` and `UNLINK`, on Postgres one `DELETE`. A big
 database takes a while, though no call blocks Redis for long. Only a backend that can find its
-keys does it: memory, SQLite and Redis. Memcached can't, and neither can a near cache.
+keys does it: memory, SQLite, Redis and Postgres. Memcached can't, and neither can a near cache.
 
 ## Batches
 

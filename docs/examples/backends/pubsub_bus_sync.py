@@ -36,7 +36,7 @@ client = Redis.from_url("redis://localhost:6379")
 backend = NearCacheBackend(
     MemoryBackend(max_entries=1000),
     RedisBackend(client),
-    invalidation=Invalidation(RedisPubSubBus(client, channel="pashe:invalidation")),  # the default channel
+    invalidation=Invalidation(RedisPubSubBus(client)),
 )
 cache = Cache(backend)
 

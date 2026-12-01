@@ -20,7 +20,7 @@ locks and rate limits, under `prefix + "__"`.
 | several processes or machines, and a memcached already running | [`MemcachedBackend`](memcached-backend.md), with the same fallback; keep locks and rate limits on Redis if memcached runs full |
 | several processes or machines, Postgres and no Redis | [`PostgresBackend`](postgres-backend.md) |
 | hot keys read by every request | [`NearCacheBackend`](near-cache-backend/index.md) in front of Redis |
-| a near cache | [`RedisPubSubBus`](near-cache-backend/redis-pubsub-bus.md); a service that writes past pashe publishes what it wrote |
+| a near cache | [`RedisPubSubBus`](near-cache-backend/invalidation/redis-pubsub-bus.md); a service that writes past pashe publishes what it wrote |
 | sync code and Redis 6 or later | the client-side cache of redis-py, see [`RedisBackend`](redis-backend.md) |
 | a store none of these speaks to | [your own](backend.md) |
 

@@ -11,7 +11,7 @@ has a table that tells which option to take.
 | delete or invalidate? | [Writing and dropping a result](concepts/cache/cached.md#which-method-to-take) |
 | where do the entries live? | [Choosing a backend](concepts/backends/index.md#which-backend-to-take) |
 | memory, near cache, fallback or memo? | [Four kinds of memory](concepts/backends/index.md#four-kinds-of-memory) |
-| do I need a near cache, and which bus? | [NearCacheBackend](concepts/backends/near-cache-backend/index.md#whether-to-take-one) |
+| do I need a near cache, and which bus? | [NearCacheBackend](concepts/backends/near-cache-backend/index.md#whether-to-take-one), [Invalidation](concepts/backends/near-cache-backend/invalidation/index.md#which-bus-to-take) |
 | what if Redis goes down? | [Fallback and breaker](concepts/cache/fallback.md#which-one-to-take) |
 | which codec? | [Codecs](concepts/cache/codecs/index.md#which-codec-to-take) |
 | which compressor, if any? | [Compressors](concepts/cache/compressors/index.md#which-compressor-to-take) |
@@ -32,7 +32,7 @@ For a full setup that covers the common cases, see [Recommended setup](concepts/
 Each cell tells you which processes share a feature, as
 [Core concepts](concepts.md#who-shares-what) explains.
 
-| Feature | Lives in | Over Redis or Valkey | Over SQLite | Over memory |
+| Feature | Lives in | Over Redis, Valkey or Postgres | Over SQLite | Over memory |
 | --- | --- | --- | --- | --- |
 | cached results | the backend | all machines | one machine | one process |
 | tags and `invalidate_tags` | the backend | all machines | one machine | one process |

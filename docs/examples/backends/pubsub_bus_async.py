@@ -38,7 +38,7 @@ client = redis.asyncio.Redis.from_url("redis://localhost:6379")
 backend = AsyncNearCacheBackend(
     AsyncMemoryBackend(max_entries=1000),
     AsyncRedisBackend(client),
-    invalidation=Invalidation(AsyncRedisPubSubBus(client, channel="pashe:invalidation")),  # the default channel
+    invalidation=Invalidation(AsyncRedisPubSubBus(client)),
 )
 cache = AsyncCache(backend)
 

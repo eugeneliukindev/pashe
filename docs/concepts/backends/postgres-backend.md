@@ -1,29 +1,24 @@
 # PostgresBackend
 
-```python
-from pashe.contrib.asyncpg import AsyncPostgresBackend
-from pashe.contrib.psycopg import AsyncPostgresBackend, PostgresBackend
-```
-
 [`PostgresBackend`][pashe.contrib.psycopg.PostgresBackend] keeps entries in a table of Postgres 14 or later, for a
-service that has Postgres and no Redis.
+service that has Postgres and no Redis. Every process that uses the same table shares the entries.
 
-Needs: the `psycopg` extra, or the `asyncpg` extra for async code. Both bring the library of that name. psycopg also
-needs libpq: install `psycopg[binary]`, or the libpq of your system.
+Needs: the `psycopg` extra, or the `asyncpg` extra for async code. psycopg also needs libpq: install `psycopg[binary]`,
+or the libpq of your system.
 
 ## Basic usage
 
-Create the table once, with [`create_table`](#create_table):
+Make a pool, give it to the backend, and create the table once, with [`create_table`](#create_table):
 
 === "Sync"
 
-    ```python hl_lines="9 15"
+    ```python hl_lines="12 18"
     --8<-- "backends/postgres_sync.py"
     ```
 
 === "Async, psycopg"
 
-    ```python hl_lines="9 15"
+    ```python hl_lines="12 18"
     --8<-- "backends/postgres_async.py"
     ```
 
@@ -33,19 +28,32 @@ Create the table once, with [`create_table`](#create_table):
     --8<-- "backends/asyncpg_async.py"
     ```
 
-Every process that uses the same table shares the entries, tags, locks and rate limits, whichever of the two libraries
-it runs on.
+[`AsyncPostgresBackend`][pashe.contrib.psycopg.AsyncPostgresBackend] of psycopg takes an `AsyncConnectionPool`, and
+[`AsyncPostgresBackend`][pashe.contrib.asyncpg.AsyncPostgresBackend] of asyncpg a pool of asyncpg. They share a table:
+tags, locks and rate limits too.
 
 ## Parameters
 
 ### `pool`
 
-[`pool`][pashe.contrib.psycopg.PostgresBackend(pool)] is a pool of `psycopg_pool` or of asyncpg. It's yours: open it
-before the first call, and close it after the cache. With psycopg give it two timeouts: `timeout` of the pool, which
-is 30 seconds by default, so each call would wait that long for a Postgres that's down, and `statement_timeout` of its
-connections, as a query with none may hang a call. Through
-PgBouncer in transaction mode, before its version 1.21, turn prepared statements off: `prepare_threshold=None` with
-psycopg, `statement_cache_size=0` with asyncpg.
+[`pool`][pashe.contrib.psycopg.PostgresBackend(pool)] is yours: open it before the first call, and close it after the
+cache. The backend never does.
+
+#### Timeouts
+
+With psycopg set two. `timeout` of the pool is 30 seconds by default, and each call would wait that long for a Postgres
+that's down. `statement_timeout` of its connections is none by default, so a query may hang a call. With asyncpg the
+backend has a [`timeout`](#timeout) for both.
+
+#### Autocommit
+
+Each query of the backend is one statement, atomic on its own. `autocommit=True` spares psycopg the `BEGIN` and the
+`COMMIT` around it, two more round trips. asyncpg starts no transaction.
+
+#### PgBouncer
+
+In transaction mode, before PgBouncer 1.21, turn prepared statements off: `prepare_threshold=None` with psycopg,
+`statement_cache_size=0` with asyncpg.
 
 ### `table`
 
@@ -60,7 +68,7 @@ for a connection and its answer. Then it raises `BackendError`.
 
 ### `breaker`
 
-It skips a server that's down: see [CircuitBreaker](circuit-breaker/index.md).
+[`breaker`][pashe.contrib.psycopg.PostgresBackend(breaker)] skips a server that's down: see [CircuitBreaker](circuit-breaker/index.md).
 
 ## Methods
 
@@ -77,28 +85,30 @@ CREATE UNLOGGED TABLE IF NOT EXISTS pashe_cache (
 ) WITH (fillfactor = 80);
 ```
 
+!!! warning "A crash of Postgres empties the table"
+
+    An `UNLOGGED` table isn't written to the log of Postgres, so writes are cheap. After a crash it is empty: results are
+    misses, and locks and the counts of rate limits are gone. Replicas have none of it, so a failover starts empty too.
+    When entries must outlive a crash, create the table without `UNLOGGED`.
+
 ### `delete_expired`
 
 Postgres has no TTL, so an expired entry stays in the table, and no read returns it. One write in a thousand deletes up
 to 1000 of them. [`delete_expired`][pashe.contrib.psycopg.PostgresBackend.delete_expired] deletes them all: call it on
 a schedule when the table grows past what you want.
 
-## Crashes and replicas
-
-The table is `UNLOGGED`: Postgres doesn't write it to its log, so writes are cheap and don't reach replicas. After a
-crash of Postgres the table is empty. For results that's a miss, but locks and the counts of rate limits go too, as
-with a Redis that keeps nothing on disk. When they must outlive a crash, create the table without `UNLOGGED`.
-
-A failover to a replica starts with no entries, and reads of a replica fail: give the pool the address of the primary.
-
 ## Limits
 
 - A key longer than an index of Postgres takes, about 2700 bytes, raises `ValueTooLargeError`.
-- `delete_all` reads the whole table, as there is no index by the start of a key.
-- A statement waits for a row that another transaction holds. pashe runs each statement on its own, so only a
-  transaction of yours on that table may hold one for long.
-- Writes make dead rows, which autovacuum removes. A busy cache needs it on.
+- `delete_all` reads the whole table: there is no index by the start of a key.
+- A write makes dead rows, which autovacuum removes: a busy cache needs it on.
+- A query goes to the primary: a replica refuses writes, and has none of the table.
 
-## Near cache
+## Which library to take
 
-For copies in each process take [`PostgresBus`](near-cache-backend/postgres-bus.md).
+| You have | Take |
+| --- | --- |
+| sync code | `PostgresBackend` of `pashe.contrib.psycopg` |
+| async code on psycopg, such as SQLAlchemy with `postgresql+psycopg` | `AsyncPostgresBackend` of `pashe.contrib.psycopg` |
+| async code on asyncpg | `AsyncPostgresBackend` of `pashe.contrib.asyncpg` |
+| copies in each process | one of these behind a [near cache](near-cache-backend/index.md), with [`PostgresBus`](near-cache-backend/invalidation/postgres-bus.md) |

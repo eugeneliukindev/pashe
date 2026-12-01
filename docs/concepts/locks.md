@@ -303,8 +303,8 @@ time      process 1               process 2                      lock
 
 ## Where it works
 
-In the backend. Over Redis that's every process on every machine, over SQLite every process on one machine, and over
-memory one process. See [Where each feature works](../choosing.md#where-each-feature-works).
+In the backend. Over Redis or Postgres that's every process on every machine, over SQLite every process on one machine,
+and over memory one process. See [Where each feature works](../choosing.md#where-each-feature-works).
 
 ## Which lock to take
 

@@ -1,35 +1,37 @@
-# RedisPubSubBus
+# Invalidation
 
-[`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] works over any Redis or Valkey, on one node
-or on a Redis Cluster. The near cache that writes publishes the keys it changed, and every other
-one drops its copies of them.
+```python
+from pashe.options import Invalidation
+```
 
-Needs: a [`NearCacheBackend`](index.md), in several processes.
+[`Invalidation`][pashe.options.Invalidation] is how the near caches of every process tell each other which keys changed.
+
+Needs: a [`NearCacheBackend`](../index.md), in several processes.
 
 ## Basic usage
 
-Pass it to the near cache in its [`invalidation`][pashe.backends.NearCacheBackend(invalidation)]:
+Give it a bus, and pass it to the near cache as its [`invalidation`][pashe.backends.NearCacheBackend(invalidation)]:
 
 === "Sync"
 
-    ```python hl_lines="12"
-    --8<-- "backends/bus_sync.py"
+    ```python
+    invalidation=Invalidation(RedisPubSubBus(client))
     ```
 
 === "Async"
 
-    ```python hl_lines="12"
-    --8<-- "backends/bus_async.py"
+    ```python
+    invalidation=Invalidation(AsyncRedisPubSubBus(client))
     ```
 
 1. A process writes a key, and its near cache publishes the key on the bus.
-2. Redis passes the message to every subscribed process.
-3. Each drops its copy of that key, and its next read takes the value from Redis.
+2. The bus passes the message to every subscribed process.
+3. Each drops its copy of that key, and its next read takes the value from the shared backend.
 
 Process 2 changes a price that process 1 has a copy of. The message carries the key alone: it drops the copy and leaves
 Redis as it is. The next call takes the new price from there:
 
-=== "With RedisPubSubBus"
+=== "With Invalidation"
 
     Your copy goes at once.
 
@@ -71,7 +73,7 @@ Redis as it is. The next call takes the new price from there:
                  copy: 45                       45                            |
     ```
 
-=== "Without a bus"
+=== "Without"
 
     You see the old price until the copy ends.
 
@@ -115,91 +117,61 @@ Redis as it is. The next call takes the new price from there:
 
 !!! tip "`delete` or a tag, when processes write at once"
 
-    A [`set`](../../cache/cached.md#set) may lose to a load of another process that read the old row: see
-    [Races](../../cache/cached.md#races). After a `delete` Redis has nothing, so the next call asks the database.
+    A [`set`](../../../cache/cached.md#set) may lose to a load of another process that read the old row: see
+    [Races](../../../cache/cached.md#races). After a `delete` Redis has nothing, so the next call asks the database.
 
 ## Parameters
 
-### `client`
+### `bus`
 
-[`client`][pashe.contrib.redis.RedisPubSubBus(client)] is a client of redis-py.
+[`bus`][pashe.options.Invalidation(bus)] carries the keys that changed. Only key names travel, never values. A near
+cache subscribes to it with the first copy it keeps. Which one: see [Which bus to take](#which-bus-to-take).
 
-### `channel`
+### `resubscribe`
 
-If every write goes through pashe, the near cache that writes publishes the changed keys on a
-[`channel`][pashe.contrib.redis.RedisPubSubBus(channel)]. `AsyncRedisPubSubBus` is the async
-side: see [both with and without a bus](index.md#invalidation).
+A near cache that lost its bus drops every copy, reads the shared backend, and subscribes again after a wait:
+[`resubscribe`][pashe.options.Invalidation(resubscribe)], a [`Backoff`](#backoff).
 
-Give every process of one cache the same channel. Two caches that shouldn't hear each other get
-different channels. Writes that skip pashe, from another service or by hand, aren't published, so
-those copies live out their `local_ttl`.
+#### `Backoff`
 
-Near caches can share a bus and its client. The async Redis Cluster client has pub/sub from
-redis-py 8 on. With an older redis-py, `AsyncRedisPubSubBus` refuses it with
-`InvalidOptionsError`.
+[`Backoff`][pashe.options.Backoff] is a wait twice as long after each failure in a row:
 
-### `delivery`
+```python
+from redis import Redis
 
-On a Redis Cluster, a plain `PUBLISH` reaches every node, so each write costs every node of the
-cluster a message. Pass
-[`delivery=PubSubDelivery.SHARDED`][pashe.contrib.redis.RedisPubSubBus(delivery)] to send with
-`SPUBLISH` instead: only the nodes that serve the slot of the channel get it. It works on one
-node too, and needs Redis or Valkey 7 or later: an older server refuses `SPUBLISH`, and a write
-raises the `ResponseError` of redis-py. When the cluster moves the slot of the channel, the near
-caches subscribe again and drop every copy, as after a lost connection. Give every process of one
-cache the same `delivery`, as the same channel.
+from pashe.contrib.redis import RedisPubSubBus
+from pashe.options import Backoff, Invalidation
 
-### `breaker`
+client = Redis.from_url("redis://localhost:6379")
+invalidation = Invalidation(RedisPubSubBus(client), resubscribe=Backoff(first=0.5, longest=10))
+```
 
-Give the bus the [`breaker`][pashe.contrib.redis.RedisPubSubBus(breaker)] of the backend over the same Redis, so both
-skip it together: see [CircuitBreaker](../circuit-breaker/index.md).
+##### `first`
 
-=== "Sync"
+[`first`][pashe.options.Backoff(first)] is the wait after one failure, 1 second by default. A shorter one brings the
+copies back sooner.
 
-    ```python hl_lines="14"
-    --8<-- "backends/bus_breaker_sync.py"
-    ```
+##### `longest`
 
-=== "Async"
-
-    ```python hl_lines="14"
-    --8<-- "backends/bus_breaker_async.py"
-    ```
-
-## Methods
-
-### `publish`
-
-A write that skips every near cache isn't published: a worker that caches without one, a script,
-a `DEL` or `FLUSHDB` by hand. The copies of those keys live out their `local_ttl`. To drop them at
-once, publish on the bus yourself, from any process: name the keys as Redis keeps them, with the
-prefix of the cache, or publish `None` to drop every copy. `AsyncRedisPubSubBus` is the async side.
-
-=== "Sync"
-
-    ```python
-    --8<-- "backends/publish_by_hand_sync.py"
-    ```
-
-=== "Async"
-
-    ```python
-    --8<-- "backends/publish_by_hand_async.py"
-    ```
-
-Give that bus the channel and the `delivery` of the near caches.
+[`longest`][pashe.options.Backoff(longest)] is where the wait stops growing, 30 seconds by default. A longer one
+spares a server that is down from every process at once.
 
 ## Lost messages
 
 A message sent while a process is disconnected never reaches it. So whenever a bus can't be sure
 it heard everything, say after a connection error, the near cache drops all its copies and subscribes
-again on its own, as [`resubscribe`](index.md#resubscribe) says. Until then it keeps no
+again on its own, as [`resubscribe`](#resubscribe) says. Until then it keeps no
 copies and reads the shared backend.
 
 ## Failed publishes
 
 A publish that fails because Redis is down isn't raised, because the write itself succeeded. The
 other processes then drop their copies within `local_ttl` at the latest.
+
+## Forks
+
+A process forked from one that kept copies, such as a worker of `gunicorn --preload`, drops them and subscribes on its
+own.
 
 ## Which bus to take
 

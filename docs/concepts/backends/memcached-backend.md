@@ -71,5 +71,5 @@ goes in as a digest of itself, so any key works.
 ## Near cache
 
 memcached has no pub/sub, so it can't carry the bus of a [near cache](near-cache-backend/index.md): take one over
-another server, such as [`AsyncNATSBus`](near-cache-backend/nats-bus.md). Without a bus, after another process writes a key,
+another server, such as [`AsyncNATSBus`](near-cache-backend/invalidation/nats-bus.md). Without a bus, after another process writes a key,
 your copy of it is returned for up to [`local_ttl`][pashe.backends.NearCacheBackend(local_ttl)].

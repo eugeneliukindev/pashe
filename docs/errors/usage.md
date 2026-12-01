@@ -167,6 +167,17 @@ pass `socket_timeout=None`. Before version 8, a client has none.
 --8<-- "errors/redis_timeout.py"
 ```
 
+## relation "pashe_cache" does not exist
+
+The table of a [`PostgresBackend`](../concepts/backends/postgres-backend.md) was never created: psycopg raises
+`UndefinedTable`, asyncpg `UndefinedTableError`. Call
+[`create_table`](../concepts/backends/postgres-backend.md#create_table) when the application starts, or write the table
+in a migration.
+
+```python
+--8<-- "errors/postgres_table.py"
+```
+
 ## MemcachedBackend cannot find its keys: delete_all needs a subclass of ScanningBackend
 
 `delete_all` scans the keys of the backend, and memcached can't list them, nor can a near

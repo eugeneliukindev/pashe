@@ -1,13 +1,10 @@
 # AsyncNATSBus
 
-```python
-from pashe.contrib.nats import AsyncNATSBus
-```
-
 [`AsyncNATSBus`][pashe.contrib.nats.AsyncNATSBus] works over core NATS, for async code: nats-py has no sync client.
 The near cache that writes publishes the keys it changed, and every other one drops its copies of them.
 
-Needs: an [`AsyncNearCacheBackend`](index.md), in several processes, and the `nats` extra.
+Needs: an [`Invalidation`](index.md) of an [`AsyncNearCacheBackend`](../index.md), in several processes, and the
+`nats` extra.
 
 ## Basic usage
 
@@ -35,12 +32,12 @@ default. It names one subject: a wildcard or a space is refused.
 
 ### `breaker`
 
-It skips a server that's down: see [CircuitBreaker](../circuit-breaker/index.md). A client that isn't connected fails
-at once, with no breaker too.
+[`breaker`][pashe.contrib.nats.AsyncNATSBus(breaker)] skips a server that's down: see
+[CircuitBreaker](../../circuit-breaker/index.md). A client that isn't connected fails at once, with no breaker too.
 
 ## Methods
 
 ### `publish`
 
-Publish on the bus yourself what was written past every near cache, as with
-[`RedisPubSubBus`](redis-pubsub-bus.md#publish).
+Writes that skip every near cache aren't published: [`publish`][pashe.contrib.nats.AsyncNATSBus.publish] them
+yourself, as with [`RedisPubSubBus`](redis-pubsub-bus.md#publish).

@@ -1,14 +1,10 @@
 # PostgresBus
 
-```python
-from pashe.contrib.asyncpg import AsyncPostgresBus
-from pashe.contrib.psycopg import AsyncPostgresBus, PostgresBus
-```
-
 [`PostgresBus`][pashe.contrib.psycopg.PostgresBus] works over `LISTEN` and `NOTIFY` of Postgres. The near cache that
 writes publishes the keys it changed, and every other one drops its copies of them.
 
-Needs: a [`NearCacheBackend`](index.md), in several processes, and the `psycopg` or the `asyncpg` extra.
+Needs: an [`Invalidation`](index.md) of a [`NearCacheBackend`](../index.md), in several processes, and the
+`psycopg` or the `asyncpg` extra.
 
 ## Basic usage
 
@@ -16,13 +12,13 @@ Pass it to the near cache in its [`invalidation`][pashe.backends.NearCacheBacken
 
 === "Sync"
 
-    ```python hl_lines="14"
+    ```python hl_lines="17"
     --8<-- "backends/postgres_bus_sync.py"
     ```
 
 === "Async, psycopg"
 
-    ```python hl_lines="14"
+    ```python hl_lines="17"
     --8<-- "backends/postgres_bus_async.py"
     ```
 
@@ -32,7 +28,9 @@ Pass it to the near cache in its [`invalidation`][pashe.backends.NearCacheBacken
     --8<-- "backends/asyncpg_bus_async.py"
     ```
 
-The buses of both libraries hear each other. The near cache may be in front of any backend.
+[`AsyncPostgresBus`][pashe.contrib.psycopg.AsyncPostgresBus] of psycopg and
+[`AsyncPostgresBus`][pashe.contrib.asyncpg.AsyncPostgresBus] of asyncpg share the channel. The near cache may be in
+front of any backend.
 
 ## Parameters
 
@@ -59,16 +57,16 @@ is the most a publish waits, and a near cache until it is subscribed. With psyco
 ### `breaker`
 
 Give the bus the [`breaker`][pashe.contrib.psycopg.PostgresBus(breaker)] of the backend over the same Postgres, so both
-skip it together: see [CircuitBreaker](../circuit-breaker/index.md).
+skip it together: see [CircuitBreaker](../../circuit-breaker/index.md).
 
 ## Methods
 
 ### `publish`
 
-Publish on the bus yourself what was written past every near cache, as with
-[`RedisPubSubBus`](redis-pubsub-bus.md#publish).
+Writes that skip every near cache aren't published: [`publish`][pashe.contrib.psycopg.PostgresBus.publish] them
+yourself, as with [`RedisPubSubBus`](redis-pubsub-bus.md#publish).
 
 ## Many writes
 
-Postgres takes one lock for the whole server as a transaction with a `NOTIFY` commits. Under many writes a second
+Postgres takes one lock for the whole server as a transaction with a `NOTIFY` commits. Under many writes,
 transactions wait for each other there: take [`RedisPubSubBus`](redis-pubsub-bus.md) or [`AsyncNATSBus`](nats-bus.md).

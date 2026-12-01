@@ -214,8 +214,7 @@ So over `MemoryBackend` an invalidation in one process isn't seen in another, an
 and [What to choose](choosing.md#where-each-feature-works) lists every feature.
 
 A [near cache](concepts/backends/near-cache-backend/index.md) keeps copies of hot entries in each process, in front of
-Redis. A bus
-tells the others when a key changed.
+Redis. With an [`Invalidation`](concepts/backends/near-cache-backend/invalidation/index.md) it tells the others when a key changed.
 
 ## Types
 

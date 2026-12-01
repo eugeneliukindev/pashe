@@ -6,7 +6,10 @@ from pashe.contrib.psycopg import AsyncPostgresBackend, AsyncPostgresBus
 from pashe.options import Invalidation
 
 pool = AsyncConnectionPool(
-    "postgresql://localhost/shop", open=False, timeout=1, kwargs={"options": "-c statement_timeout=1000"}
+    "postgresql://localhost/shop",
+    open=False,
+    timeout=1,
+    kwargs={"autocommit": True, "options": "-c statement_timeout=1000"},
 )
 backend = AsyncNearCacheBackend(
     AsyncMemoryBackend(max_entries=1000),

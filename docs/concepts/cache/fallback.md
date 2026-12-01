@@ -92,11 +92,11 @@ A longer TTL spares the source more; a shorter one means calls get old results f
 
 ## What an outage is
 
-Only a failure the same call might get past later: a lost connection or a timeout, a Redis
-that loads its data, a cluster that moves slots or fails over, a full Redis, a SQLite file
-another process holds too long. Those raise `BackendError`, and the cache works around them.
-A refused login, a missing permission (`NOPERM`) or a command Redis rejects is not an
-outage: no wait fixes it, so it reaches your call as the error of redis-py, or of sqlite3.
+Only a failure the same call might get past later: a lost connection or a timeout, a Redis that loads its data, a
+cluster that moves slots or fails over, a full Redis, a Postgres that shuts down or has no connection left, a SQLite
+file another process holds too long. Those raise `BackendError`, and the cache works around them. A refused login, a
+missing permission (`NOPERM`) or a command Redis rejects is not an outage: no wait fixes it, so it reaches your call
+as the error of the library: redis-py, psycopg, asyncpg or sqlite3.
 
 ## Values
 

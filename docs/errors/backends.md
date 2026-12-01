@@ -83,6 +83,12 @@ take it for an outage: it reaches the call instead of the fallback. Fix the pass
 ACL of the user. A near cache that meets it while it is subscribed to its bus tells `on_error` with
 `Operation.SUBSCRIBE` and tries again ever less often.
 
+## InvalidPassword and InsufficientPrivilege of psycopg
+
+Postgres refused the login, or the user may not use the table. No wait fixes it, so it reaches the call, as with Redis
+above. asyncpg names them `InvalidPasswordError` and `InsufficientPrivilegeError`. The user of the pool needs `SELECT`,
+`INSERT`, `UPDATE` and `DELETE` on the table, and `CREATE` on its schema for `create_table`.
+
 ## MissingExtraError
 
 A module of `pashe.contrib` was imported without its extra. The message is the command that installs it: see

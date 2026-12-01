@@ -49,7 +49,7 @@ tags, so a read is one `MGET` with their versions, as a call of a cached functio
 | `touch` | `MGET` of the entry, then a `set` | 3 |
 | `set_many` | `MGET` of the tags' versions, then one pipeline of `SET`s | 2 |
 | `add` | `MGET` of the tags' versions, then `SET NX`; if a dead entry holds the key, `GET`, `DEL` if equal, and `SET NX` again, three tries at most | 2, up to 10 |
-| `delete`, `delete_many` | one `DEL`; a batch on memcached, one after another on SQLite | 1 |
+| `delete`, `delete_many` | one `DEL`; a batch on memcached, one after another on SQLite, one `DELETE` on Postgres | 1 |
 | `invalidate_all` | `SET` of the version of its name | 1 |
 
 ## Tags and batches
@@ -81,7 +81,7 @@ tags, so a read is one `MGET` with their versions, as a call of a cached functio
 | --- | --- |
 | a read that its copy answers | 0 |
 | a read that makes a copy | 1 to the shared backend |
-| a write | the write, plus one `PUBLISH` with `RedisPubSubBus`, or `SPUBLISH` when sharded |
+| a write | the write, plus one `PUBLISH` with `RedisPubSubBus`, or `SPUBLISH` when sharded; one `NOTIFY` with `PostgresBus`, one message with `AsyncNATSBus` |
 
 ## Entry size
 
