@@ -1,13 +1,12 @@
 # Stampede
 
+- API: [`Stampede`][pashe.options.Stampede] -
+  [`XFetch`][pashe.options.XFetch]
+  { .pashe-api }
+
 When a popular key expires, every caller misses at the same moment, and they all ask the source.
-That's a stampede. [`Stampede`][pashe.options.Stampede], from `pashe.options`, keeps your source
+That's a stampede. `Stampede`, from `pashe.options`, keeps your source
 from getting all those calls at once. How many loads run at once, and for how long, is [Load](../load/index.md).
-
-!!! abstract "API Reference"
-
-    [`Stampede`][pashe.options.Stampede] -
-    [`XFetch`][pashe.options.XFetch]
 
 Some options work in the memory of one process. Others hold a lock in the backend, so they cover
 every process that uses it: see [Where each feature works](../../operations/choosing.md#where-each-feature-works).

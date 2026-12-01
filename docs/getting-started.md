@@ -11,7 +11,6 @@ Save this as `users.py`. The cache keeps its results in memory for now:
     ```python hl_lines="30"
     --8<-- "getting_started/function_sync.py"
 
-
     --8<-- "getting_started/function_sync.use"
     ```
 
@@ -19,7 +18,6 @@ Save this as `users.py`. The cache keeps its results in memory for now:
 
     ```python hl_lines="33"
     --8<-- "getting_started/function_async.py"
-
 
     --8<-- "getting_started/function_async.use"
     ```
@@ -49,7 +47,6 @@ Your data changes, and the cache doesn't know. Tag the results, and invalidate t
     ```python hl_lines="34 41"
     --8<-- "getting_started/fresh_sync.py"
 
-
     --8<-- "getting_started/fresh_sync.use"
     ```
 
@@ -57,7 +54,6 @@ Your data changes, and the cache doesn't know. Tag the results, and invalidate t
 
     ```python hl_lines="37 44"
     --8<-- "getting_started/fresh_async.py"
-
 
     --8<-- "getting_started/fresh_async.use"
     ```
@@ -87,7 +83,6 @@ Then change the cache, and nothing else. Open two terminals, process 1 and proce
     ```python hl_lines="36 43"
     --8<-- "getting_started/cache_sync.py"
 
-
     --8<-- "getting_started/cache_sync.use"
     ```
 
@@ -95,7 +90,6 @@ Then change the cache, and nothing else. Open two terminals, process 1 and proce
 
     ```python hl_lines="40 47"
     --8<-- "getting_started/cache_async.py"
-
 
     --8<-- "getting_started/cache_async.use"
     ```

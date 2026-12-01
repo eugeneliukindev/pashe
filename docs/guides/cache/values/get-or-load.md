@@ -1,17 +1,15 @@
 # get_or_load
 
+- API: [`Values.get_or_load`][pashe.Values.get_or_load]
+  { .pashe-api }
+
 Does a miss have a source, but no function to decorate? Say, the key comes from a request, or the
-load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get_or_load].
-
-!!! abstract "API Reference"
-
-    [`Values.get_or_load`][pashe.Values.get_or_load]
+load is a few lines inside a handler. Then call `get_or_load`.
 
 === "Sync"
 
     ```python hl_lines="37"
     --8<-- "caching_functions/values_load_sync.py"
-
 
     --8<-- "caching_functions/values_load_sync.use"
     ```
@@ -20,7 +18,6 @@ load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get
 
     ```python hl_lines="40"
     --8<-- "caching_functions/values_load_async.py"
-
 
     --8<-- "caching_functions/values_load_async.use"
     ```

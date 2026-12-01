@@ -10,7 +10,6 @@ Every key starts with the cache's `prefix`; the examples use `prefix="shop:"`.
     ```python hl_lines="30 33"
     --8<-- "storage/cached_result_sync.py"
 
-
     --8<-- "storage/cached_result_sync.use"
     ```
 
@@ -18,7 +17,6 @@ Every key starts with the cache's `prefix`; the examples use `prefix="shop:"`.
 
     ```python hl_lines="37"
     --8<-- "storage/cached_result_async.py"
-
 
     --8<-- "storage/cached_result_async.use"
     ```

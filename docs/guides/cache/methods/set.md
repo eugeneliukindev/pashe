@@ -1,17 +1,15 @@
 # set
 
-You know the new result, so nobody has to ask for it: [`get_name.set(result, ...)`][pashe.CachedFunction.set] stores it
+- API: [`CachedFunction.set`][pashe.CachedFunction.set]
+  { .pashe-api }
+
+You know the new result, so nobody has to ask for it: `get_name.set(result, ...)` stores it
 under the call those arguments make, fresh for the `ttl` of the function.
-
-!!! abstract "API Reference"
-
-    [`CachedFunction.set`][pashe.CachedFunction.set]
 
 === "Sync"
 
     ```python
     --8<-- "methods/set_sync.py"
-
 
     --8<-- "methods/set_sync.use"
     ```
@@ -20,7 +18,6 @@ under the call those arguments make, fresh for the `ttl` of the function.
 
     ```python
     --8<-- "methods/set_async.py"
-
 
     --8<-- "methods/set_async.use"
     ```

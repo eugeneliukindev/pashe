@@ -1,19 +1,17 @@
 # delete_all
 
-[`cache.delete_all()`][pashe.Cache.delete_all] removes the entries from the backend: every one
+- API: [`Cache.delete_all`][pashe.Cache.delete_all]
+  { .pashe-api }
+
+`cache.delete_all()` removes the entries from the backend: every one
 under the cache's `prefix`, or with `starting_with="report:"`, those whose key starts with
 `report:`. The cache's own keys, such as its locks and rate limits, stay. It returns how many
 keys it removed.
-
-!!! abstract "API Reference"
-
-    [`Cache.delete_all`][pashe.Cache.delete_all]
 
 === "Sync"
 
     ```python
     --8<-- "methods/delete_all_sync.py"
-
 
     --8<-- "methods/delete_all_sync.use"
     ```
@@ -22,7 +20,6 @@ keys it removed.
 
     ```python
     --8<-- "methods/delete_all_async.py"
-
 
     --8<-- "methods/delete_all_async.use"
     ```

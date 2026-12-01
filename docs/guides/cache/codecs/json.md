@@ -1,17 +1,15 @@
 # JsonCodec
 
-A cache has to work with nothing extra installed. [`JsonCodec`][pashe.codecs.JsonCodec] stores
+- API: [`JsonCodec`][pashe.codecs.JsonCodec]
+  { .pashe-api }
+
+A cache has to work with nothing extra installed. `JsonCodec` stores
 what JSON can hold, and a cache uses it when you don't pass `codec=`.
-
-!!! abstract "API Reference"
-
-    [`JsonCodec`][pashe.codecs.JsonCodec]
 
 === "Sync"
 
     ```python hl_lines="30"
     --8<-- "codecs/json_sync.py"
-
 
     --8<-- "codecs/json_sync.use"
     ```
@@ -20,7 +18,6 @@ what JSON can hold, and a cache uses it when you don't pass `codec=`.
 
     ```python hl_lines="33"
     --8<-- "codecs/json_async.py"
-
 
     --8<-- "codecs/json_async.use"
     ```

@@ -1,12 +1,11 @@
 # lock
 
+- API: [`Locks.lock`][pashe.Locks.lock]
+  { .pashe-api }
+
 Say only one process at a time should build a report. Wrap that block in
-[`locks.lock`][pashe.Locks.lock]: it gives you a [`Lock`][pashe.locks.Lock], held for
+`locks.lock`: it gives you a [`Lock`][pashe.locks.Lock], held for
 [`ttl`][pashe.Locks.lock(ttl)].
-
-!!! abstract "API Reference"
-
-    [`Locks.lock`][pashe.Locks.lock]
 
 1. The first process takes the lock for 30 seconds, and runs the block.
 2. Another process waits at its `with`.
@@ -18,7 +17,6 @@ Say only one process at a time should build a report. Wrap that block in
     ```python hl_lines="32"
     --8<-- "locks_and_rate_limits/lock_sync.py"
 
-
     --8<-- "locks_and_rate_limits/lock_sync.use"
     ```
 
@@ -26,7 +24,6 @@ Say only one process at a time should build a report. Wrap that block in
 
     ```python hl_lines="35"
     --8<-- "locks_and_rate_limits/lock_async.py"
-
 
     --8<-- "locks_and_rate_limits/lock_async.use"
     ```
@@ -56,7 +53,6 @@ By default, entering a lock waits as long as someone else holds it, with no limi
     ```python hl_lines="34"
     --8<-- "locks_and_rate_limits/timeout_sync.py"
 
-
     --8<-- "locks_and_rate_limits/timeout_sync.use"
     ```
 
@@ -64,7 +60,6 @@ By default, entering a lock waits as long as someone else holds it, with no limi
 
     ```python hl_lines="37"
     --8<-- "locks_and_rate_limits/timeout_async.py"
-
 
     --8<-- "locks_and_rate_limits/timeout_async.use"
     ```

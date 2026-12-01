@@ -1,18 +1,16 @@
 # share_loads
 
+- API: [`share_loads`][pashe.options.Stampede(share_loads)]
+  { .pashe-api }
+
 When several calls in one process miss the same key at the same time, they share one load. The
 first call loads, and the others wait for it and get its result. This is on by default. Set
-[`share_loads`][pashe.options.Stampede(share_loads)] to `False` to turn it off.
-
-!!! abstract "API Reference"
-
-    [`share_loads`][pashe.options.Stampede(share_loads)]
+`share_loads` to `False` to turn it off.
 
 === "Sync"
 
     ```python hl_lines="32 39"
     --8<-- "stampedes/share_loads_sync.py"
-
 
     --8<-- "stampedes/share_loads_sync.use"
     ```
@@ -21,7 +19,6 @@ first call loads, and the others wait for it and get its result. This is on by d
 
     ```python hl_lines="35 42"
     --8<-- "stampedes/share_loads_async.py"
-
 
     --8<-- "stampedes/share_loads_async.use"
     ```

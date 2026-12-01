@@ -1,12 +1,11 @@
 # LoggingHook
 
+- API: [`LoggingHook`][pashe.hooks.LoggingHook]
+  { .pashe-api }
+
 When its backend fails, a cache calls the function and raises nothing. That's good for your
 users, but it means nobody notices a backend that's down. Give the cache a
-[`LoggingHook`][pashe.hooks.LoggingHook], or your own `on_error`.
-
-!!! abstract "API Reference"
-
-    [`LoggingHook`][pashe.hooks.LoggingHook]
+`LoggingHook`, or your own `on_error`.
 
 === "Sync"
 

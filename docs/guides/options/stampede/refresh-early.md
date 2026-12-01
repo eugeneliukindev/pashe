@@ -1,19 +1,17 @@
 # refresh_early
 
+- API: [`refresh_early`][pashe.options.Stampede(refresh_early)]
+  { .pashe-api }
+
 Even a key you read all the time expires, and the calls right after that miss or get a stale
-result. With [`refresh_early`][pashe.options.Stampede(refresh_early)], pashe refreshes the
+result. With `refresh_early`, pashe refreshes the
 result while it's still fresh. Here, calls in its last 10 seconds get it right away, as a HIT, and
 one caller refreshes it in the background.
-
-!!! abstract "API Reference"
-
-    [`refresh_early`][pashe.options.Stampede(refresh_early)]
 
 === "Sync"
 
     ```python hl_lines="31"
     --8<-- "stampedes/refresh_early_sync.py"
-
 
     --8<-- "stampedes/refresh_early_sync.use"
     ```
@@ -22,7 +20,6 @@ one caller refreshes it in the background.
 
     ```python hl_lines="34"
     --8<-- "stampedes/refresh_early_async.py"
-
 
     --8<-- "stampedes/refresh_early_async.use"
     ```

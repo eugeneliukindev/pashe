@@ -1,11 +1,10 @@
 # WSGI
 
+- API: [`CacheHeadersMiddleware`][pashe.wsgi.CacheHeadersMiddleware]
+  { .pashe-api }
+
 The middleware of [`pashe.wsgi`][pashe.wsgi] works in every WSGI framework, and needs no extra. Your functions use
 `Cache`.
-
-!!! abstract "API Reference"
-
-    [`CacheHeadersMiddleware`][pashe.wsgi.CacheHeadersMiddleware]
 
 ## What to take
 

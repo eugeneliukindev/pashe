@@ -1,10 +1,9 @@
 # Custom breaker
 
-For another policy, subclass [`Breaker`][pashe.breakers.Breaker] and write four methods.
+- API: [`Breaker`][pashe.breakers.Breaker]
+  { .pashe-api }
 
-!!! abstract "API Reference"
-
-    [`Breaker`][pashe.breakers.Breaker]
+For another policy, subclass `Breaker` and write four methods.
 
 1. [`before_call`][pashe.breakers.Breaker.before_call] runs before each call to the server, and raises
    `CircuitOpenError` to skip it.
@@ -19,7 +18,6 @@ This one skips Redis while your own flag says so, as during its upgrade:
     ```python hl_lines="51"
     --8<-- "breakers/custom_sync.py"
 
-
     --8<-- "breakers/custom_sync.use"
     ```
 
@@ -27,7 +25,6 @@ This one skips Redis while your own flag says so, as during its upgrade:
 
     ```python hl_lines="54"
     --8<-- "breakers/custom_async.py"
-
 
     --8<-- "breakers/custom_async.use"
     ```

@@ -1,18 +1,16 @@
 # locked
 
-[`@locks.locked`][pashe.Locks.locked] runs every call of a function under a lock, as if you put
+- API: [`Locks.locked`][pashe.Locks.locked]
+  { .pashe-api }
+
+`@locks.locked` runs every call of a function under a lock, as if you put
 `with locks.lock(...)` around it. Its [`key`][pashe.Locks.locked(key)] is a template over the
 arguments, the same as for `@cache`. Without a key, all calls of the function share one lock.
-
-!!! abstract "API Reference"
-
-    [`Locks.locked`][pashe.Locks.locked]
 
 === "Sync"
 
     ```python hl_lines="31"
     --8<-- "locks_and_rate_limits/locked_sync.py"
-
 
     --8<-- "locks_and_rate_limits/locked_sync.use"
     ```
@@ -21,7 +19,6 @@ arguments, the same as for `@cache`. Without a key, all calls of the function sh
 
     ```python hl_lines="34"
     --8<-- "locks_and_rate_limits/locked_async.py"
-
 
     --8<-- "locks_and_rate_limits/locked_async.use"
     ```

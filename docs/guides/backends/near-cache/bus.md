@@ -1,13 +1,12 @@
 # bus
 
-A [`bus`][pashe.backends.NearCacheBackend(bus)] carries "these keys changed" between the near
+- API: [`bus`][pashe.backends.NearCacheBackend(bus)]
+  { .pashe-api }
+
+A `bus` carries "these keys changed" between the near
 caches in every process. Only key names travel, never values. A near cache starts listening to its
 bus on its first read. When a process hears about a key, it drops its copy, so its next read goes
 to the shared backend.
-
-!!! abstract "API Reference"
-
-    [`bus`][pashe.backends.NearCacheBackend(bus)]
 
 1. A process writes a key, and its near cache publishes the key on the bus.
 2. Redis passes the message to every process that listens.
@@ -24,7 +23,6 @@ Another process changes a price that you have a copy of:
         ```python hl_lines="38 43 51"
         --8<-- "backends/pubsub_bus_sync.py"
 
-
         --8<-- "backends/pubsub_bus_sync.use"
         ```
 
@@ -32,7 +30,6 @@ Another process changes a price that you have a copy of:
 
         ```python hl_lines="40 45 53"
         --8<-- "backends/pubsub_bus_async.py"
-
 
         --8<-- "backends/pubsub_bus_async.use"
         ```
@@ -53,7 +50,6 @@ Another process changes a price that you have a copy of:
         ```python hl_lines="37 42 50"
         --8<-- "backends/near_cache_local_ttl_sync.py"
 
-
         --8<-- "backends/near_cache_local_ttl_sync.use"
         ```
 
@@ -61,7 +57,6 @@ Another process changes a price that you have a copy of:
 
         ```python hl_lines="39 44 52"
         --8<-- "backends/near_cache_local_ttl_async.py"
-
 
         --8<-- "backends/near_cache_local_ttl_async.use"
         ```

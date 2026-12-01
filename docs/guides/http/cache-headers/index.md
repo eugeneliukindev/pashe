@@ -1,14 +1,13 @@
 # CacheHeadersMiddleware
 
-[`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] adds caching headers to every
+- API: [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] -
+  [`CacheHeadersHook`][pashe.asgi.CacheHeadersHook] -
+  [`Sharing`][pashe.asgi.Sharing]
+  { .pashe-api }
+
+`CacheHeadersMiddleware` adds caching headers to every
 successful `GET` response. Use the one from `pashe.wsgi` for a sync app and the one from
 `pashe.asgi` for an async one.
-
-!!! abstract "API Reference"
-
-    [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] -
-    [`CacheHeadersHook`][pashe.asgi.CacheHeadersHook] -
-    [`Sharing`][pashe.asgi.Sharing]
 
 It adds:
 

@@ -1,10 +1,9 @@
 # Flask
 
+- API: [`CacheHeadersMiddleware`][pashe.wsgi.CacheHeadersMiddleware]
+  { .pashe-api }
+
 Flask keeps its WSGI application in `app.wsgi_app`, so the middleware of [`pashe.wsgi`][pashe.wsgi] goes there.
-
-!!! abstract "API Reference"
-
-    [`CacheHeadersMiddleware`][pashe.wsgi.CacheHeadersMiddleware]
 
 ## Headers
 

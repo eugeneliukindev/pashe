@@ -1,18 +1,16 @@
 # PickleCodec
 
-Some objects no other codec can store. [`PickleCodec`][pashe.codecs.PickleCodec] can. It signs
+- API: [`PickleCodec`][pashe.codecs.PickleCodec]
+  { .pashe-api }
+
+Some objects no other codec can store. `PickleCodec` can. It signs
 every value with HMAC under its [`secret`][pashe.codecs.PickleCodec(secret)], so it never unpickles
 bytes someone tampered with.
-
-!!! abstract "API Reference"
-
-    [`PickleCodec`][pashe.codecs.PickleCodec]
 
 === "Sync"
 
     ```python hl_lines="29 38"
     --8<-- "codecs/pickle_sync.py"
-
 
     --8<-- "codecs/pickle_sync.use"
     ```
@@ -21,7 +19,6 @@ bytes someone tampered with.
 
     ```python hl_lines="43"
     --8<-- "codecs/pickle_async.py"
-
 
     --8<-- "codecs/pickle_async.use"
     ```

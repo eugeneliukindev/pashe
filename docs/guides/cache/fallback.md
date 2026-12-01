@@ -1,11 +1,10 @@
 # Fallback
 
+- API: [`Fallback`][pashe.options.Fallback]
+  { .pashe-api }
+
 Redis goes down. What happens to your cached functions? They keep working: each call loads from
 the source, and the error goes to `on_error`. But now every call hits the source.
-
-!!! abstract "API Reference"
-
-    [`Fallback`][pashe.options.Fallback]
 
 ## Which one to take
 
@@ -26,7 +25,6 @@ per key and process instead of one per call:
     ```python hl_lines="39"
     --8<-- "staleness/fallback_sync.py"
 
-
     --8<-- "staleness/fallback_sync.use"
     ```
 
@@ -34,7 +32,6 @@ per key and process instead of one per call:
 
     ```python hl_lines="41"
     --8<-- "staleness/fallback_async.py"
-
 
     --8<-- "staleness/fallback_async.use"
     ```

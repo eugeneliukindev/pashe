@@ -1,14 +1,13 @@
 # Options
 
+- API: [`Stale`][pashe.options.Stale] -
+  [`Stampede`][pashe.options.Stampede] -
+  [`Load`][pashe.options.Load] -
+  [`Store`][pashe.options.Store] -
+  [`Negative`][pashe.options.Negative]
+  { .pashe-api }
+
 `@cache(...)` takes its options in five groups, from `pashe.options`.
-
-!!! abstract "API Reference"
-
-    [`Stale`][pashe.options.Stale] -
-    [`Stampede`][pashe.options.Stampede] -
-    [`Load`][pashe.options.Load] -
-    [`Store`][pashe.options.Store] -
-    [`Negative`][pashe.options.Negative]
 
 ## Five groups
 
@@ -19,7 +18,6 @@ The decorator takes them in this order:
     ```python hl_lines="38 39 40 41 42"
     --8<-- "options/groups_sync.py"
 
-
     --8<-- "options/groups_sync.use"
     ```
 
@@ -27,7 +25,6 @@ The decorator takes them in this order:
 
     ```python hl_lines="41 42 43 44 45"
     --8<-- "options/groups_async.py"
-
 
     --8<-- "options/groups_async.use"
     ```

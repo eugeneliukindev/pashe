@@ -1,10 +1,9 @@
 # Cluster
 
+- API: [`RedisBackend`][pashe.contrib.redis.RedisBackend]
+  { .pashe-api }
+
 Pass the same backend a cluster client. You give the client one node, and it finds the others.
-
-!!! abstract "API Reference"
-
-    [`RedisBackend`][pashe.contrib.redis.RedisBackend]
 
 === "Sync"
 

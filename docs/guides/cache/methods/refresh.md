@@ -1,16 +1,14 @@
 # refresh
 
-[`get_name.refresh(1)`][pashe.CachedFunction.refresh] runs the function now, whatever is stored, and stores what it returns.
+- API: [`CachedFunction.refresh`][pashe.CachedFunction.refresh]
+  { .pashe-api }
 
-!!! abstract "API Reference"
-
-    [`CachedFunction.refresh`][pashe.CachedFunction.refresh]
+`get_name.refresh(1)` runs the function now, whatever is stored, and stores what it returns.
 
 === "Sync"
 
     ```python
     --8<-- "methods/refresh_sync.py"
-
 
     --8<-- "methods/refresh_sync.use"
     ```
@@ -19,7 +17,6 @@
 
     ```python
     --8<-- "methods/refresh_async.py"
-
 
     --8<-- "methods/refresh_async.use"
     ```

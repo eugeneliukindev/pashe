@@ -1,16 +1,11 @@
 # Backends
 
+- API: [`Backend`][pashe.backends.Backend] -
+  [`pashe.backends`][pashe.backends]
+  { .pashe-api }
+
 A backend stores bytes. The cache encodes values with its codec. It keeps its own keys, for tags,
 locks and rate limits, under `prefix + "__"`.
-
-!!! abstract "API Reference"
-
-    [`Backend`][pashe.backends.Backend] -
-    [`MemoryBackend`][pashe.backends.MemoryBackend] -
-    [`SQLiteBackend`][pashe.backends.SQLiteBackend] -
-    [`RedisBackend`][pashe.contrib.redis.RedisBackend] -
-    [`MemcachedBackend`][pashe.backends.MemcachedBackend] -
-    [`NearCacheBackend`][pashe.backends.NearCacheBackend]
 
 ## Which backend to take
 
@@ -42,7 +37,6 @@ what the cache answered, `HIT` or `MISS`, and the query, if one reached the data
         ```python hl_lines="30"
         --8<-- "backends/shared_memory_sync.py"
 
-
         --8<-- "backends/shared_memory_sync.use"
         ```
 
@@ -50,7 +44,6 @@ what the cache answered, `HIT` or `MISS`, and the query, if one reached the data
 
         ```python hl_lines="33"
         --8<-- "backends/shared_memory_async.py"
-
 
         --8<-- "backends/shared_memory_async.use"
         ```
@@ -62,7 +55,6 @@ what the cache answered, `HIT` or `MISS`, and the query, if one reached the data
         ```python hl_lines="30"
         --8<-- "backends/shared_sqlite_sync.py"
 
-
         --8<-- "backends/shared_sqlite_sync.use"
         ```
 
@@ -70,7 +62,6 @@ what the cache answered, `HIT` or `MISS`, and the query, if one reached the data
 
         ```python hl_lines="33"
         --8<-- "backends/shared_sqlite_async.py"
-
 
         --8<-- "backends/shared_sqlite_async.use"
         ```
@@ -82,7 +73,6 @@ what the cache answered, `HIT` or `MISS`, and the query, if one reached the data
         ```python hl_lines="32"
         --8<-- "backends/shared_redis_sync.py"
 
-
         --8<-- "backends/shared_redis_sync.use"
         ```
 
@@ -90,7 +80,6 @@ what the cache answered, `HIT` or `MISS`, and the query, if one reached the data
 
         ```python hl_lines="36"
         --8<-- "backends/shared_redis_async.py"
-
 
         --8<-- "backends/shared_redis_async.use"
         ```

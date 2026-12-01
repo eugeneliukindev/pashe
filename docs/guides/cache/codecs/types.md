@@ -1,14 +1,13 @@
 # Types
 
+- API: [`Codec`][pashe.codecs.Codec] -
+  [`InvalidOptionsError`][pashe.errors.InvalidOptionsError]
+  { .pashe-api }
+
 A cached function has the same type as the function it caches. Your type checker sees the same
 parameters and the same result. A stored result comes back as its type when the codec can rebuild
 it. The default codec, [`JsonCodec`][pashe.codecs.JsonCodec], gives back what JSON holds, so a
 `TypedDict` works as it is.
-
-!!! abstract "API Reference"
-
-    [`Codec`][pashe.codecs.Codec] -
-    [`InvalidOptionsError`][pashe.errors.InvalidOptionsError]
 
 ## Return annotation
 
@@ -17,7 +16,6 @@ it. The default codec, [`JsonCodec`][pashe.codecs.JsonCodec], gives back what JS
     ```python hl_lines="36"
     --8<-- "caching_functions/types_sync.py"
 
-
     --8<-- "caching_functions/types_sync.use"
     ```
 
@@ -25,7 +23,6 @@ it. The default codec, [`JsonCodec`][pashe.codecs.JsonCodec], gives back what JS
 
     ```python hl_lines="39"
     --8<-- "caching_functions/types_async.py"
-
 
     --8<-- "caching_functions/types_async.use"
     ```

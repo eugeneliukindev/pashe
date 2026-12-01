@@ -1,14 +1,13 @@
 # CDN
 
+- API: [`Sharing`][pashe.asgi.Sharing] -
+  [`TagHeader`][pashe.asgi.TagHeader] -
+  [`PurgeError`][pashe.contrib.cdn.PurgeError]
+  { .pashe-api }
+
 A CDN keeps a response close to your users, so most requests never reach your service. But it
 keeps the response for its TTL, even after the data changed. Let's make the CDN keep it, and
 purge it by the same tags the cache invalidates.
-
-!!! abstract "API Reference"
-
-    [`Sharing`][pashe.asgi.Sharing] -
-    [`TagHeader`][pashe.asgi.TagHeader] -
-    [`PurgeError`][pashe.contrib.cdn.PurgeError]
 
 ```python hl_lines="4 11 14"
 --8<-- "web/cdn_fastapi.py"

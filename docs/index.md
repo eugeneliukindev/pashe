@@ -43,7 +43,6 @@ is down.
     ```python hl_lines="37"
     --8<-- "index/quick_start_async.py"
 
-
     --8<-- "index/quick_start_async.use"
     ```
 
@@ -51,7 +50,6 @@ is down.
 
     ```python hl_lines="33"
     --8<-- "index/quick_start_sync.py"
-
 
     --8<-- "index/quick_start_sync.use"
     ```

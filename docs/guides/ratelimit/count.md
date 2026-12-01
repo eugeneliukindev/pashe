@@ -1,17 +1,15 @@
 # count
 
-[`limiter.count`][pashe.RateLimiter.count] counts one call for a key you choose, such as a client's address.
+- API: [`RateLimiter.count`][pashe.RateLimiter.count] -
+  [`RateLimitState`][pashe.ratelimit.RateLimitState]
+  { .pashe-api }
 
-!!! abstract "API Reference"
-
-    [`RateLimiter.count`][pashe.RateLimiter.count] -
-    [`RateLimitState`][pashe.ratelimit.RateLimitState]
+`limiter.count` counts one call for a key you choose, such as a client's address.
 
 === "Sync"
 
     ```python hl_lines="35 42"
     --8<-- "locks_and_rate_limits/rate_limit_sync.py"
-
 
     --8<-- "locks_and_rate_limits/rate_limit_sync.use"
     ```
@@ -20,7 +18,6 @@
 
     ```python hl_lines="39 46"
     --8<-- "locks_and_rate_limits/rate_limit_async.py"
-
 
     --8<-- "locks_and_rate_limits/rate_limit_async.use"
     ```

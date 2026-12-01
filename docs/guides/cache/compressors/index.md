@@ -1,12 +1,11 @@
 # Compressors
 
+- API: [`Compressor`][pashe.compressors.Compressor] -
+  [`NoOpCompressor`][pashe.compressors.NoOpCompressor]
+  { .pashe-api }
+
 A compressor shrinks the codec's bytes before they're stored. You save memory in Redis and bytes
 on the network, and you pay with CPU time on every read and write.
-
-!!! abstract "API Reference"
-
-    [`Compressor`][pashe.compressors.Compressor] -
-    [`NoOpCompressor`][pashe.compressors.NoOpCompressor]
 
 You give a compressor to a cache as its [`compressor`][pashe.Cache(compressor)].
 
@@ -30,7 +29,6 @@ A list of 300 products under each. Look at how many bytes are saved:
         ```python
         --8<-- "codecs/none_sync.py"
 
-
         --8<-- "codecs/none_sync.use"
         ```
 
@@ -38,7 +36,6 @@ A list of 300 products under each. Look at how many bytes are saved:
 
         ```python
         --8<-- "codecs/none_async.py"
-
 
         --8<-- "codecs/none_async.use"
         ```
@@ -50,7 +47,6 @@ A list of 300 products under each. Look at how many bytes are saved:
         ```python hl_lines="6"
         --8<-- "codecs/gzip_sync.py"
 
-
         --8<-- "codecs/gzip_sync.use"
         ```
 
@@ -58,7 +54,6 @@ A list of 300 products under each. Look at how many bytes are saved:
 
         ```python hl_lines="6"
         --8<-- "codecs/gzip_async.py"
-
 
         --8<-- "codecs/gzip_async.use"
         ```
@@ -70,7 +65,6 @@ A list of 300 products under each. Look at how many bytes are saved:
         ```python hl_lines="6"
         --8<-- "codecs/zstd_sync.py"
 
-
         --8<-- "codecs/zstd_sync.use"
         ```
 
@@ -78,7 +72,6 @@ A list of 300 products under each. Look at how many bytes are saved:
 
         ```python hl_lines="6"
         --8<-- "codecs/zstd_async.py"
-
 
         --8<-- "codecs/zstd_async.use"
         ```

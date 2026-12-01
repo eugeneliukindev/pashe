@@ -1,12 +1,11 @@
 # Methods
 
+- API: [`CachedFunction`][pashe.CachedFunction] -
+  [`CachedBatchFunction`][pashe.CachedBatchFunction]
+  { .pashe-api }
+
 Your data changed, and the cache still holds the old result. You can write the new one, load it
 now, remove it, or declare it old. These are different things, so here they are side by side.
-
-!!! abstract "API Reference"
-
-    [`CachedFunction`][pashe.CachedFunction] -
-    [`CachedBatchFunction`][pashe.CachedBatchFunction]
 
 ## Which call to take
 
@@ -45,7 +44,6 @@ A [batch](../batch.md) has `set`, `refresh` and `delete` too, and they take what
     ```python hl_lines="34"
     --8<-- "caching_functions/writing_sync.py"
 
-
     --8<-- "caching_functions/writing_sync.use"
     ```
 
@@ -53,7 +51,6 @@ A [batch](../batch.md) has `set`, `refresh` and `delete` too, and they take what
 
     ```python hl_lines="37"
     --8<-- "caching_functions/writing_async.py"
-
 
     --8<-- "caching_functions/writing_async.use"
     ```

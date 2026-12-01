@@ -1,10 +1,9 @@
 # Cache-Control
 
+- API: [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware]
+  { .pashe-api }
+
 When the endpoint sets no `Cache-Control`, the middleware picks one like this.
-
-!!! abstract "API Reference"
-
-    [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware]
 
 | The cached calls of the request | What it adds |
 | --- | --- |

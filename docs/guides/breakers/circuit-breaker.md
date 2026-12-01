@@ -1,19 +1,17 @@
 # CircuitBreaker
 
+- API: [`CircuitBreaker`][pashe.breakers.CircuitBreaker]
+  { .pashe-api }
+
 Until Redis is back, every call waits for its connection's timeout before it loads. Two settings
 cut that wait short: short client timeouts, and a
-[`CircuitBreaker`][pashe.breakers.CircuitBreaker] from `pashe.breakers`. The breaker skips Redis
+`CircuitBreaker` from `pashe.breakers`. The breaker skips Redis
 for a while once it has failed several times in a row.
-
-!!! abstract "API Reference"
-
-    [`CircuitBreaker`][pashe.breakers.CircuitBreaker]
 
 === "Sync"
 
     ```python hl_lines="39 45"
     --8<-- "breakers/circuit_breaker_sync.py"
-
 
     --8<-- "breakers/circuit_breaker_sync.use"
     ```
@@ -22,7 +20,6 @@ for a while once it has failed several times in a row.
 
     ```python hl_lines="41 47"
     --8<-- "breakers/circuit_breaker_async.py"
-
 
     --8<-- "breakers/circuit_breaker_async.use"
     ```

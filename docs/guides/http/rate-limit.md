@@ -1,10 +1,9 @@
 # RateLimitMiddleware
 
-[`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware] applies a [rate limit](../ratelimit/index.md) to an ASGI application.
+- API: [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
+  { .pashe-api }
 
-!!! abstract "API Reference"
-
-    [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
+`RateLimitMiddleware` applies a [rate limit](../ratelimit/index.md) to an ASGI application.
 
 ## Which to take
 

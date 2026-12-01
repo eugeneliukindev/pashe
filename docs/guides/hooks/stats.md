@@ -1,19 +1,17 @@
 # StatsHook
 
+- API: [`StatsHook`][pashe.hooks.StatsHook] -
+  [`CallStats`][pashe.hooks.CallStats]
+  { .pashe-api }
+
 You want to know whether the cache works: how many calls hit it? In production, metrics answer
 that: see [OpenTelemetry](opentelemetry/index.md) and [Prometheus](prometheus.md). In development or in
-a test, a [`StatsHook`][pashe.hooks.StatsHook] is enough.
-
-!!! abstract "API Reference"
-
-    [`StatsHook`][pashe.hooks.StatsHook] -
-    [`CallStats`][pashe.hooks.CallStats]
+a test, a `StatsHook` is enough.
 
 === "Sync"
 
     ```python hl_lines="29 32"
     --8<-- "observability/stats_sync.py"
-
 
     --8<-- "observability/stats_sync.use"
     ```
@@ -22,7 +20,6 @@ a test, a [`StatsHook`][pashe.hooks.StatsHook] is enough.
 
     ```python hl_lines="35"
     --8<-- "observability/stats_async.py"
-
 
     --8<-- "observability/stats_async.use"
     ```

@@ -1,14 +1,13 @@
 # XFetch
 
+- API: [`XFetch`][pashe.options.XFetch]
+  { .pashe-api }
+
 Which window fits `refresh_early`? It depends on how long the load takes, and you pick it for
-each function. Give it [`XFetch`][pashe.options.XFetch] instead of a number, and it picks the
+each function. Give it `XFetch` instead of a number, and it picks the
 moment for you, as the paper says (Vattani et al., VLDB 2015). Each entry keeps how long its load
 took. A call refreshes it in the background with a chance that grows as the TTL comes close, sooner
 for a slow load.
-
-!!! abstract "API Reference"
-
-    [`XFetch`][pashe.options.XFetch]
 
 ```text
 refresh when  now - load_seconds * beta * ln(random())  >=  the end of the TTL
@@ -24,7 +23,6 @@ load, so it refreshes at the TTL.
     ```python hl_lines="31"
     --8<-- "stampedes/xfetch_sync.py"
 
-
     --8<-- "stampedes/xfetch_sync.use"
     ```
 
@@ -32,7 +30,6 @@ load, so it refreshes at the TTL.
 
     ```python hl_lines="34"
     --8<-- "stampedes/xfetch_async.py"
-
 
     --8<-- "stampedes/xfetch_async.use"
     ```

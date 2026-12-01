@@ -1,13 +1,12 @@
 # Stale
 
-[`Stale`][pashe.options.Stale], from `pashe.options`, lets calls get a result past its TTL for a
+- API: [`Stale`][pashe.options.Stale] -
+  [`IfError`][pashe.options.IfError] -
+  [`IfSlow`][pashe.options.IfSlow]
+  { .pashe-api }
+
+`Stale`, from `pashe.options`, lets calls get a result past its TTL for a
 while longer. Every window is off until you set it.
-
-!!! abstract "API Reference"
-
-    [`Stale`][pashe.options.Stale] -
-    [`IfError`][pashe.options.IfError] -
-    [`IfSlow`][pashe.options.IfSlow]
 
 ## Which window to take
 

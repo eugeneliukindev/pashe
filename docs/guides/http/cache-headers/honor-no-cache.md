@@ -1,11 +1,10 @@
 # honor_no_cache
 
+- API: [`honor_no_cache`][pashe.asgi.CacheHeadersMiddleware(honor_no_cache)]
+  { .pashe-api }
+
 A browser on a hard refresh, or `curl -H 'Cache-Control: no-cache'`, asks to skip every stored
 response. So does HTTP/1.0's `Pragma: no-cache`.
-
-!!! abstract "API Reference"
-
-    [`honor_no_cache`][pashe.asgi.CacheHeadersMiddleware(honor_no_cache)]
 
 ## Allowing
 

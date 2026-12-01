@@ -1,11 +1,10 @@
 # SQLiteBackend
 
-[`SQLiteBackend`][pashe.backends.SQLiteBackend] keeps entries in an SQLite file. It uses `sqlite3`
+- API: [`SQLiteBackend`][pashe.backends.SQLiteBackend]
+  { .pashe-api }
+
+`SQLiteBackend` keeps entries in an SQLite file. It uses `sqlite3`
 from the standard library, so you need no server and no extra.
-
-!!! abstract "API Reference"
-
-    [`SQLiteBackend`][pashe.backends.SQLiteBackend]
 
 === "Sync"
 

@@ -1,14 +1,13 @@
 # OpenTelemetry
 
+- API: [`OtelMetricsHook`][pashe.contrib.opentelemetry.OtelMetricsHook] -
+  [`OtelSpanEventsHook`][pashe.contrib.opentelemetry.OtelSpanEventsHook]
+  { .pashe-api }
+
 [`pashe.contrib.opentelemetry`][pashe.contrib.opentelemetry], from the `opentelemetry` extra, has
-two hooks. [`OtelMetricsHook`][pashe.contrib.opentelemetry.OtelMetricsHook] records metrics.
-[`OtelSpanEventsHook`][pashe.contrib.opentelemetry.OtelSpanEventsHook] adds every cached call to
+two hooks. `OtelMetricsHook` records metrics.
+`OtelSpanEventsHook` adds every cached call to
 the current span.
-
-!!! abstract "API Reference"
-
-    [`OtelMetricsHook`][pashe.contrib.opentelemetry.OtelMetricsHook] -
-    [`OtelSpanEventsHook`][pashe.contrib.opentelemetry.OtelSpanEventsHook]
 
 === "Sync"
 

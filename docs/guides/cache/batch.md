@@ -1,13 +1,12 @@
 # batch
 
+- API: [`Cache.batch`][pashe.Cache.batch] -
+  [`CachedBatchFunction`][pashe.CachedBatchFunction]
+  { .pashe-api }
+
 Some functions take many items and return a result for each: `f(items) -> {item: value}`.
-[`@cache.batch(...)`][pashe.Cache.batch] caches every item on its own. A call reads all the items
+`@cache.batch(...)` caches every item on its own. A call reads all the items
 in one backend call, then calls your function once with only the missing ones.
-
-!!! abstract "API Reference"
-
-    [`Cache.batch`][pashe.Cache.batch] -
-    [`CachedBatchFunction`][pashe.CachedBatchFunction]
 
 ## `key`
 
@@ -20,7 +19,6 @@ second list that has user 2 reads it from the cache.
     ```python hl_lines="25"
     --8<-- "caching_functions/batches_sync.py"
 
-
     --8<-- "caching_functions/batches_sync.use"
     ```
 
@@ -28,7 +26,6 @@ second list that has user 2 reads it from the cache.
 
     ```python hl_lines="28"
     --8<-- "caching_functions/batches_async.py"
-
 
     --8<-- "caching_functions/batches_async.use"
     ```

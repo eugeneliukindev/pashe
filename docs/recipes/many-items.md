@@ -11,7 +11,6 @@ A batch reads every item in one call to the backend, and queries only the missin
     ```python hl_lines="27"
     --8<-- "shop/feed_sync.py"
 
-
     --8<-- "shop/feed_sync.use"
     ```
 
@@ -19,7 +18,6 @@ A batch reads every item in one call to the backend, and queries only the missin
 
     ```python hl_lines="31"
     --8<-- "shop/feed_async.py"
-
 
     --8<-- "shop/feed_async.use"
     ```

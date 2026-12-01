@@ -1,10 +1,9 @@
 # MemoryBackend
 
-[`MemoryBackend`][pashe.backends.MemoryBackend] keeps entries in the process's own memory.
+- API: [`MemoryBackend`][pashe.backends.MemoryBackend]
+  { .pashe-api }
 
-!!! abstract "API Reference"
-
-    [`MemoryBackend`][pashe.backends.MemoryBackend]
+`MemoryBackend` keeps entries in the process's own memory.
 
 === "Sync"
 

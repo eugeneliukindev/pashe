@@ -11,7 +11,6 @@ Call `warm_up` when your application starts. A price another process has stored 
     ```python hl_lines="32 41"
     --8<-- "recipes/warm_up_sync.py"
 
-
     --8<-- "recipes/warm_up_sync.use"
     ```
 
@@ -19,7 +18,6 @@ Call `warm_up` when your application starts. A price another process has stored 
 
     ```python hl_lines="35 44"
     --8<-- "recipes/warm_up_async.py"
-
 
     --8<-- "recipes/warm_up_async.use"
     ```

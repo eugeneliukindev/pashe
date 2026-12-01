@@ -1,16 +1,14 @@
 # delete
 
-One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes it, and the next call loads.
+- API: [`CachedFunction.delete`][pashe.CachedFunction.delete]
+  { .pashe-api }
 
-!!! abstract "API Reference"
-
-    [`CachedFunction.delete`][pashe.CachedFunction.delete]
+One result is wrong: `get_name.delete(1)` removes it, and the next call loads.
 
 === "Sync"
 
     ```python
     --8<-- "methods/delete_sync.py"
-
 
     --8<-- "methods/delete_sync.use"
     ```
@@ -19,7 +17,6 @@ One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes
 
     ```python
     --8<-- "methods/delete_async.py"
-
 
     --8<-- "methods/delete_async.use"
     ```

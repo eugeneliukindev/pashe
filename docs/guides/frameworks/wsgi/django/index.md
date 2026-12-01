@@ -1,11 +1,10 @@
 # Django
 
+- API: [`PasheCache`][pashe.contrib.django.PasheCache]
+  { .pashe-api }
+
 pashe works under the cache of Django, which sessions, `cache_page` and template fragments use, and
 drops the results of your cached functions when a row changes.
-
-!!! abstract "API Reference"
-
-    [`PasheCache`][pashe.contrib.django.PasheCache]
 
 ## `PasheCache`
 

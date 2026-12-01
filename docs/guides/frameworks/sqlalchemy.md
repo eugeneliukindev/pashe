@@ -1,11 +1,10 @@
 # SQLAlchemy
 
+- API: [`after_commit`][pashe.contrib.sqlalchemy.after_commit]
+  { .pashe-api }
+
 Your cached functions read rows through SQLAlchemy, and you want their results dropped when a row
 changes, right after the commit.
-
-!!! abstract "API Reference"
-
-    [`after_commit`][pashe.contrib.sqlalchemy.after_commit]
 
 When the function that writes commits too, you need nothing from this page: put
 [`@cache.invalidates`](../cache/invalidation/invalidates.md) on it, and the tags go once it returns, after

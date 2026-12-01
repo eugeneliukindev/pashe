@@ -1,12 +1,11 @@
 # msgspec
 
+- API: [`MsgspecMsgpackCodec`][pashe.contrib.msgspec.MsgspecMsgpackCodec] -
+  [`MsgspecJsonCodec`][pashe.contrib.msgspec.MsgspecJsonCodec]
+  { .pashe-api }
+
 The codecs in [`pashe.contrib.msgspec`][pashe.contrib.msgspec], from the `msgspec` extra, rebuild your dataclasses, and
 they're fast.
-
-!!! abstract "API Reference"
-
-    [`MsgspecMsgpackCodec`][pashe.contrib.msgspec.MsgspecMsgpackCodec] -
-    [`MsgspecJsonCodec`][pashe.contrib.msgspec.MsgspecJsonCodec]
 
 Does your function return dataclasses? `JsonCodec` refuses them: JSON gives `dict`s back.
 
@@ -20,7 +19,6 @@ It's the smallest and the fastest, and only Python reads it easily.
     ```python hl_lines="29 38"
     --8<-- "codecs/msgspec_sync.py"
 
-
     --8<-- "codecs/msgspec_sync.use"
     ```
 
@@ -28,7 +26,6 @@ It's the smallest and the fastest, and only Python reads it easily.
 
     ```python hl_lines="41"
     --8<-- "codecs/msgspec_async.py"
-
 
     --8<-- "codecs/msgspec_async.use"
     ```
@@ -43,7 +40,6 @@ services read the values too, or you do with `redis-cli`.
     ```python
     --8<-- "codecs/msgspec_json_sync.py"
 
-
     --8<-- "codecs/msgspec_json_sync.use"
     ```
 
@@ -51,7 +47,6 @@ services read the values too, or you do with `redis-cli`.
 
     ```python
     --8<-- "codecs/msgspec_json_async.py"
-
 
     --8<-- "codecs/msgspec_json_async.use"
     ```

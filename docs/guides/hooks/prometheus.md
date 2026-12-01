@@ -1,12 +1,11 @@
 # PrometheusMetricsHook
 
-[`PrometheusMetricsHook`][pashe.contrib.prometheus.PrometheusMetricsHook], from the `prometheus`
+- API: [`PrometheusMetricsHook`][pashe.contrib.prometheus.PrometheusMetricsHook]
+  { .pashe-api }
+
+`PrometheusMetricsHook`, from the `prometheus`
 extra, records the same metrics as [OpenTelemetry](opentelemetry/metrics.md) through
 `prometheus_client`, with the names from the Prometheus column.
-
-!!! abstract "API Reference"
-
-    [`PrometheusMetricsHook`][pashe.contrib.prometheus.PrometheusMetricsHook]
 
 === "Sync"
 

@@ -1,13 +1,12 @@
 # Locks
 
-Some work must run in one process at a time, even when you run many. [`Locks`][pashe.Locks],
+- API: [`Locks`][pashe.Locks] -
+  [`Lock`][pashe.locks.Lock]
+  { .pashe-api }
+
+Some work must run in one process at a time, even when you run many. `Locks`,
 from `pashe`, takes locks that live in a backend, so every process that uses it shares them: one
 holder at a time, in any process. [`AsyncLocks`][pashe.AsyncLocks] is the async side.
-
-!!! abstract "API Reference"
-
-    [`Locks`][pashe.Locks] -
-    [`Lock`][pashe.locks.Lock]
 
 Locks don't mix with a cache's entries, even over the same backend and `prefix`. They don't close
 anything either: the backend belongs to whoever created it.

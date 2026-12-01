@@ -139,7 +139,6 @@ keys, so you name what they're about. That's a tag:
     ```python hl_lines="34 40 47"
     --8<-- "concepts/tags_sync.py"
 
-
     --8<-- "concepts/tags_sync.use"
     ```
 
@@ -147,7 +146,6 @@ keys, so you name what they're about. That's a tag:
 
     ```python hl_lines="37 43 50"
     --8<-- "concepts/tags_async.py"
-
 
     --8<-- "concepts/tags_async.use"
     ```

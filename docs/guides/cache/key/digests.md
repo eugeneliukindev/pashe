@@ -1,12 +1,11 @@
 # Digests
 
+- API: [`key`][pashe.Cache.__call__(key)] -
+  [`key_secret`][pashe.Cache(key_secret)]
+  { .pashe-api }
+
 Some arguments shouldn't go in a key as they are: they're too long, they have no plain form, or
 they must not be readable in the backend. Put a digest of them in the key instead.
-
-!!! abstract "API Reference"
-
-    [`key`][pashe.Cache.__call__(key)] -
-    [`key_secret`][pashe.Cache(key_secret)]
 
 | Template | Puts in the key | For |
 | --- | --- | --- |
@@ -19,7 +18,6 @@ they must not be readable in the backend. Put a digest of them in the key instea
     ```python title="app/users.py" hl_lines="23 32"
     --8<-- "caching_functions/digest_keys_sync.py"
 
-
     --8<-- "caching_functions/digest_keys_sync.use"
     ```
 
@@ -27,7 +25,6 @@ they must not be readable in the backend. Put a digest of them in the key instea
 
     ```python title="app/users.py" hl_lines="35"
     --8<-- "caching_functions/digest_keys_async.py"
-
 
     --8<-- "caching_functions/digest_keys_async.use"
     ```

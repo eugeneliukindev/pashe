@@ -1,13 +1,12 @@
 # ttl
 
+- API: [`Cache.__call__`][pashe.Cache.__call__] -
+  [`TTL`][pashe.options.TTL] -
+  [`Duration`][pashe.options.Duration]
+  { .pashe-api }
+
 [`ttl`][pashe.Cache.__call__(ttl)] sets how long a result stays fresh. Give it seconds, a
 `timedelta`, or a function of the result.
-
-!!! abstract "API Reference"
-
-    [`Cache.__call__`][pashe.Cache.__call__] -
-    [`TTL`][pashe.options.TTL] -
-    [`Duration`][pashe.options.Duration]
 
 ## Which to take
 
@@ -20,7 +19,6 @@
         ```python hl_lines="30"
         --8<-- "caching_functions/ttl_sync.py"
 
-
         --8<-- "caching_functions/ttl_sync.use"
         ```
 
@@ -28,7 +26,6 @@
 
         ```python hl_lines="33"
         --8<-- "caching_functions/ttl_async.py"
-
 
         --8<-- "caching_functions/ttl_async.use"
         ```
@@ -42,7 +39,6 @@
         ```python hl_lines="22"
         --8<-- "caching_functions/ttl_from_result_sync.py"
 
-
         --8<-- "caching_functions/ttl_from_result_sync.use"
         ```
 
@@ -50,7 +46,6 @@
 
         ```python hl_lines="22"
         --8<-- "caching_functions/ttl_from_result_async.py"
-
 
         --8<-- "caching_functions/ttl_from_result_async.use"
         ```

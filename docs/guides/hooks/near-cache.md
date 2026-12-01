@@ -1,12 +1,11 @@
 # Near cache
 
+- API: [`hooks`][pashe.backends.NearCacheBackend(hooks)] -
+  [`NearRead`][pashe.hooks.NearRead]
+  { .pashe-api }
+
 A near cache answers some reads from memory and sends the rest to the shared backend. Its hooks
 tell you how many went each way.
-
-!!! abstract "API Reference"
-
-    [`hooks`][pashe.backends.NearCacheBackend(hooks)] -
-    [`NearRead`][pashe.hooks.NearRead]
 
 === "Sync"
 

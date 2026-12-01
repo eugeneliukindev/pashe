@@ -1,11 +1,10 @@
 # invalidates
 
+- API: [`Cache.invalidates`][pashe.Cache.invalidates]
+  { .pashe-api }
+
 A write changes the data, so the results about it must go. You can call
 `cache.invalidate_tags(...)` after each write by hand, or let the write do it.
-
-!!! abstract "API Reference"
-
-    [`Cache.invalidates`][pashe.Cache.invalidates]
 
 ## `tags`
 
@@ -18,7 +17,6 @@ way as [`tags=`][pashe.Cache.invalidates(tags)]. So writing user 1 drops only th
     ```python hl_lines="36 41"
     --8<-- "caching_functions/invalidates_sync.py"
 
-
     --8<-- "caching_functions/invalidates_sync.use"
     ```
 
@@ -26,7 +24,6 @@ way as [`tags=`][pashe.Cache.invalidates(tags)]. So writing user 1 drops only th
 
     ```python hl_lines="40 45"
     --8<-- "caching_functions/invalidates_async.py"
-
 
     --8<-- "caching_functions/invalidates_async.use"
     ```
@@ -59,7 +56,6 @@ get the old data until its TTL ends.
     ```python hl_lines="32 38 46 47"
     --8<-- "shop/data_changes_sync.py"
 
-
     --8<-- "shop/data_changes_sync.use"
     ```
 
@@ -67,7 +63,6 @@ get the old data until its TTL ends.
 
     ```python hl_lines="36 42 50 51"
     --8<-- "shop/data_changes_async.py"
-
 
     --8<-- "shop/data_changes_async.use"
     ```

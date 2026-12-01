@@ -1,16 +1,14 @@
 # ZstdCompressor
 
-[`ZstdCompressor`][pashe.contrib.zstd.ZstdCompressor] is faster than gzip for the same size.
+- API: [`ZstdCompressor`][pashe.contrib.zstd.ZstdCompressor]
+  { .pashe-api }
 
-!!! abstract "API Reference"
-
-    [`ZstdCompressor`][pashe.contrib.zstd.ZstdCompressor]
+`ZstdCompressor` is faster than gzip for the same size.
 
 === "Sync"
 
     ```python hl_lines="6"
     --8<-- "codecs/zstd_sync.py"
-
 
     --8<-- "codecs/zstd_sync.use"
     ```
@@ -19,7 +17,6 @@
 
     ```python hl_lines="6"
     --8<-- "codecs/zstd_async.py"
-
 
     --8<-- "codecs/zstd_async.use"
     ```

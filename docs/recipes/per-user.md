@@ -11,7 +11,6 @@ The key holds a hash of the email under your secret. The tag does too, so the wr
     ```python hl_lines="33 40"
     --8<-- "recipes/per_user_sync.py"
 
-
     --8<-- "recipes/per_user_sync.use"
     ```
 
@@ -19,7 +18,6 @@ The key holds a hash of the email under your secret. The tag does too, so the wr
 
     ```python hl_lines="36 43"
     --8<-- "recipes/per_user_async.py"
-
 
     --8<-- "recipes/per_user_async.use"
     ```

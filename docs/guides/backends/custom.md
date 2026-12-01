@@ -1,11 +1,10 @@
 # Custom backend
 
+- API: [`Backend`][pashe.backends.Backend] -
+  [`ScanningBackend`][pashe.backends.ScanningBackend]
+  { .pashe-api }
+
 A backend of your own keeps entries in any store that holds bytes.
-
-!!! abstract "API Reference"
-
-    [`Backend`][pashe.backends.Backend] -
-    [`ScanningBackend`][pashe.backends.ScanningBackend]
 
 ## Methods
 

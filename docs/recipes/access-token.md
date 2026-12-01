@@ -11,7 +11,6 @@ The token is kept as long as it's valid, minus a minute, so no call uses one tha
     ```python hl_lines="24"
     --8<-- "shop/token_sync.py"
 
-
     --8<-- "shop/token_sync.use"
     ```
 
@@ -19,7 +18,6 @@ The token is kept as long as it's valid, minus a minute, so no call uses one tha
 
     ```python hl_lines="26"
     --8<-- "shop/token_async.py"
-
 
     --8<-- "shop/token_async.use"
     ```

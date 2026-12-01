@@ -1,17 +1,15 @@
 # OrjsonCodec
 
-If your values are plain JSON data, [`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec] encodes
+- API: [`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec]
+  { .pashe-api }
+
+If your values are plain JSON data, `OrjsonCodec` encodes
 and decodes them faster.
-
-!!! abstract "API Reference"
-
-    [`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec]
 
 === "Sync"
 
     ```python hl_lines="28 31"
     --8<-- "codecs/orjson_sync.py"
-
 
     --8<-- "codecs/orjson_sync.use"
     ```
@@ -20,7 +18,6 @@ and decodes them faster.
 
     ```python hl_lines="34"
     --8<-- "codecs/orjson_async.py"
-
 
     --8<-- "codecs/orjson_async.use"
     ```

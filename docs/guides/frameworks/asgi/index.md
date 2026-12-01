@@ -1,12 +1,11 @@
 # ASGI
 
+- API: [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] -
+  [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
+  { .pashe-api }
+
 The middlewares of [`pashe.asgi`][pashe.asgi] work in every ASGI framework, and need no extra. Your functions use
 `AsyncCache`.
-
-!!! abstract "API Reference"
-
-    [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] -
-    [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
 
 ## What to take
 

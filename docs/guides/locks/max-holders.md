@@ -1,12 +1,11 @@
 # max_holders
 
-Sometimes a few at once is fine, but not more. [`max_holders`][pashe.Locks.lock(max_holders)] lets that
+- API: [`max_holders`][pashe.Locks.lock(max_holders)]
+  { .pashe-api }
+
+Sometimes a few at once is fine, but not more. `max_holders` lets that
 many hold a lock at the same time, like a semaphore across processes. With `max_holders=3`, a fourth
 waits while three hold it.
-
-!!! abstract "API Reference"
-
-    [`max_holders`][pashe.Locks.lock(max_holders)]
 
 Each holder is extended and released on its own.
 
@@ -21,7 +20,6 @@ Each holder is extended and released on its own.
     ```python hl_lines="31 39"
     --8<-- "locks_and_rate_limits/holders_sync.py"
 
-
     --8<-- "locks_and_rate_limits/holders_sync.use"
     ```
 
@@ -29,7 +27,6 @@ Each holder is extended and released on its own.
 
     ```python hl_lines="34 42"
     --8<-- "locks_and_rate_limits/holders_async.py"
-
 
     --8<-- "locks_and_rate_limits/holders_async.use"
     ```

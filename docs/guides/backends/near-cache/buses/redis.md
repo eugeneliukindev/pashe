@@ -1,14 +1,13 @@
 # RedisPubSubBus
 
-[`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] works over any Redis or Valkey, on one node
+- API: [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] -
+  [`PubSubDelivery`][pashe.contrib.redis.PubSubDelivery] -
+  [`Backoff`][pashe.buses.Backoff]
+  { .pashe-api }
+
+`RedisPubSubBus` works over any Redis or Valkey, on one node
 or on a Redis Cluster. The near cache that writes publishes the keys it changed, and every other
 one drops its copies of them.
-
-!!! abstract "API Reference"
-
-    [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] -
-    [`PubSubDelivery`][pashe.contrib.redis.PubSubDelivery] -
-    [`Backoff`][pashe.buses.Backoff]
 
 Pass it to the near cache as its [`bus`][pashe.backends.NearCacheBackend(bus)]:
 

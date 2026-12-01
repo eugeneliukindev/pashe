@@ -12,7 +12,6 @@ there is no such thing is kept too, so it isn't asked for again:
     ```python hl_lines="27 30 31"
     --8<-- "shop/partner_sync.py"
 
-
     --8<-- "shop/partner_sync.use"
     ```
 
@@ -20,7 +19,6 @@ there is no such thing is kept too, so it isn't asked for again:
 
     ```python hl_lines="27 30 31"
     --8<-- "shop/partner_async.py"
-
 
     --8<-- "shop/partner_async.use"
     ```

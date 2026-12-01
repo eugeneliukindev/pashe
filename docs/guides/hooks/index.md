@@ -1,10 +1,9 @@
 # Hooks
 
+- API: [`Hook`][pashe.hooks.Hook]
+  { .pashe-api }
+
 A cache tells its hooks how it answered each call, and about each error it worked around.
-
-!!! abstract "API Reference"
-
-    [`Hook`][pashe.hooks.Hook]
 
 ## Which hook to take
 
@@ -27,7 +26,6 @@ its hooks in list order, in the same task or thread as the call.
     ```python hl_lines="40 43"
     --8<-- "observability/hooks_sync.py"
 
-
     --8<-- "observability/hooks_sync.use"
     ```
 
@@ -35,7 +33,6 @@ its hooks in list order, in the same task or thread as the call.
 
     ```python hl_lines="46"
     --8<-- "observability/hooks_async.py"
-
 
     --8<-- "observability/hooks_async.use"
     ```

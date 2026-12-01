@@ -1,14 +1,13 @@
 # Cached function
 
-[`@cache(...)`][pashe.Cache.__call__] caches what your function returns. Use `def` functions with a
+- API: [`Cache.__call__`][pashe.Cache.__call__] -
+  [`CachedFunction`][pashe.CachedFunction]
+  { .pashe-api }
+
+`@cache(...)` caches what your function returns. Use `def` functions with a
 `Cache` and `async def` ones with an `AsyncCache`. The first call with some arguments runs the
 function and stores its result. Later calls with the same arguments get it from the backend, until
 its TTL ends.
-
-!!! abstract "API Reference"
-
-    [`Cache.__call__`][pashe.Cache.__call__] -
-    [`CachedFunction`][pashe.CachedFunction]
 
 ## `@cache`
 
@@ -17,7 +16,6 @@ its TTL ends.
     ```python hl_lines="30"
     --8<-- "caching_functions/decorator_sync.py"
 
-
     --8<-- "caching_functions/decorator_sync.use"
     ```
 
@@ -25,7 +23,6 @@ its TTL ends.
 
     ```python hl_lines="33"
     --8<-- "caching_functions/decorator_async.py"
-
 
     --8<-- "caching_functions/decorator_async.use"
     ```

@@ -1,13 +1,12 @@
 # values
 
+- API: [`Cache.values`][pashe.Cache.values] -
+  [`Values`][pashe.Values]
+  { .pashe-api }
+
 Some data has no function to compute it. Your code writes it in one place and reads it later in
 another: a session, a one-time code, the result of a background job. That's what
-[`cache.values(...)`][pashe.Cache.values] is for.
-
-!!! abstract "API Reference"
-
-    [`Cache.values`][pashe.Cache.values] -
-    [`Values`][pashe.Values]
+`cache.values(...)` is for.
 
 ## `Values`
 
@@ -18,7 +17,6 @@ Make it once, and work with keys of your own:
     ```python hl_lines="8 19"
     --8<-- "caching_functions/values_sync.py"
 
-
     --8<-- "caching_functions/values_sync.use"
     ```
 
@@ -26,7 +24,6 @@ Make it once, and work with keys of your own:
 
     ```python hl_lines="8 19"
     --8<-- "caching_functions/values_async.py"
-
 
     --8<-- "caching_functions/values_async.use"
     ```

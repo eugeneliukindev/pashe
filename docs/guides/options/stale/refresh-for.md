@@ -1,11 +1,10 @@
 # refresh_for
 
-[`refresh_for`][pashe.options.Stale(refresh_for)] is how long a refresh in the background may take,
+- API: [`refresh_for`][pashe.options.Stale(refresh_for)]
+  { .pashe-api }
+
+`refresh_for` is how long a refresh in the background may take,
 60 seconds by default.
-
-!!! abstract "API Reference"
-
-    [`refresh_for`][pashe.options.Stale(refresh_for)]
 
 Past it:
 
@@ -20,7 +19,6 @@ Give a slow function a longer `refresh_for`.
     ```python hl_lines="31"
     --8<-- "options/refresh_for_sync.py"
 
-
     --8<-- "options/refresh_for_sync.use"
     ```
 
@@ -28,7 +26,6 @@ Give a slow function a longer `refresh_for`.
 
     ```python hl_lines="34"
     --8<-- "options/refresh_for_async.py"
-
 
     --8<-- "options/refresh_for_async.use"
     ```

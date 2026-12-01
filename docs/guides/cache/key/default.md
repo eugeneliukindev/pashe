@@ -1,12 +1,11 @@
 # Default key
 
+- API: [`key`][pashe.Cache.__call__(key)]
+  { .pashe-api }
+
 Without `key=`, the key is the module and the function's qualified name, then each argument as
 its name and its `repr`, `name=repr`, joined by `:`. The names tell which part is which when you
 look at the keys in Redis. Each call below shows its key.
-
-!!! abstract "API Reference"
-
-    [`key`][pashe.Cache.__call__(key)]
 
 They come from a cache with `prefix="shop:"` and functions in the file `app/users.py`, the module `app.users`.
 
@@ -15,7 +14,6 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
     ```python title="app/users.py" hl_lines="29 32 38 45"
     --8<-- "caching_functions/default_key_sync.py"
 
-
     --8<-- "caching_functions/default_key_sync.use"
     ```
 
@@ -23,7 +21,6 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
 
     ```python title="app/users.py" hl_lines="35 41 48"
     --8<-- "caching_functions/default_key_async.py"
-
 
     --8<-- "caching_functions/default_key_async.use"
     ```

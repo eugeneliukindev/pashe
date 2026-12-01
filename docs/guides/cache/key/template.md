@@ -1,18 +1,16 @@
 # Template
 
+- API: [`key`][pashe.Cache.__call__(key)]
+  { .pashe-api }
+
 When a key has to survive a rename, or another service reads it, use a template. `key=` is a
 `str.format` template over the arguments by name. A field can reach into an argument and take a
 format spec.
-
-!!! abstract "API Reference"
-
-    [`key`][pashe.Cache.__call__(key)]
 
 === "Sync"
 
     ```python title="app/users.py" hl_lines="29 32 38 47 53"
     --8<-- "caching_functions/template_key_sync.py"
-
 
     --8<-- "caching_functions/template_key_sync.use"
     ```
@@ -21,7 +19,6 @@ format spec.
 
     ```python title="app/users.py" hl_lines="35 41 50 56"
     --8<-- "caching_functions/template_key_async.py"
-
 
     --8<-- "caching_functions/template_key_async.use"
     ```

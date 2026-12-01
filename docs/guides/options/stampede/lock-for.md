@@ -1,18 +1,16 @@
 # lock_for
 
+- API: [`lock_for`][pashe.options.Stampede(lock_for)]
+  { .pashe-api }
+
 `share_loads` still leaves one load per process. With ten processes, that's ten loads. Take a
-lock in the backend with [`lock_for`][pashe.options.Stampede(lock_for)], and you're down to one
+lock in the backend with `lock_for`, and you're down to one
 load for all of them.
-
-!!! abstract "API Reference"
-
-    [`lock_for`][pashe.options.Stampede(lock_for)]
 
 === "Sync"
 
     ```python hl_lines="34"
     --8<-- "stampedes/lock_for_sync.py"
-
 
     --8<-- "stampedes/lock_for_sync.use"
     ```
@@ -21,7 +19,6 @@ load for all of them.
 
     ```python hl_lines="38"
     --8<-- "stampedes/lock_for_async.py"
-
 
     --8<-- "stampedes/lock_for_async.use"
     ```

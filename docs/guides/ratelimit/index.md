@@ -1,17 +1,16 @@
 # RateLimiter
 
+- API: [`RateLimiter`][pashe.RateLimiter] -
+  [`SlidingWindow`][pashe.ratelimit.SlidingWindow] -
+  [`FixedWindow`][pashe.ratelimit.FixedWindow] -
+  [`RateLimitState`][pashe.ratelimit.RateLimitState]
+  { .pashe-api }
+
 You want each client to make at most so many calls, however many processes serve them.
-[`RateLimiter`][pashe.RateLimiter], from `pashe`, counts calls for a key in a backend, so every
+`RateLimiter`, from `pashe`, counts calls for a key in a backend, so every
 process that uses it shares the count. Calls over the limit get
 [`RateLimitedError`][pashe.errors.RateLimitedError]. [`AsyncRateLimiter`][pashe.AsyncRateLimiter]
 is the async side.
-
-!!! abstract "API Reference"
-
-    [`RateLimiter`][pashe.RateLimiter] -
-    [`SlidingWindow`][pashe.ratelimit.SlidingWindow] -
-    [`FixedWindow`][pashe.ratelimit.FixedWindow] -
-    [`RateLimitState`][pashe.ratelimit.RateLimitState]
 
 The counters don't mix with a cache's entries, even over the same backend and `prefix`. The
 limiter doesn't close anything: the backend belongs to whoever created it.

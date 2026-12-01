@@ -1,11 +1,10 @@
 # Invalidation
 
+- API: [`Cache.invalidate_tags`][pashe.Cache.invalidate_tags]
+  { .pashe-api }
+
 Your cached functions carry tags, as in [tags](../../../cache/invalidation/tags.md). Say the shop has a model,
 a cached function that reads it, and a function that writes it.
-
-!!! abstract "API Reference"
-
-    [`Cache.invalidate_tags`][pashe.Cache.invalidate_tags]
 
 ```python
 # shop/models.py

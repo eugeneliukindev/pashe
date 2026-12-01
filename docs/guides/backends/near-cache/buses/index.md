@@ -1,11 +1,10 @@
 # Buses
 
+- API: [`InvalidationBus`][pashe.buses.InvalidationBus] -
+  [`NoOpBus`][pashe.buses.NoOpBus]
+  { .pashe-api }
+
 A bus tells the [near cache](../bus.md) of every process which keys changed.
-
-!!! abstract "API Reference"
-
-    [`InvalidationBus`][pashe.buses.InvalidationBus] -
-    [`NoOpBus`][pashe.buses.NoOpBus]
 
 ## Which bus to take
 

@@ -11,7 +11,6 @@ One process builds it, the others wait and take its result. Once there is an old
     ```python hl_lines="34 37 38 39"
     --8<-- "shop/report_sync.py"
 
-
     --8<-- "shop/report_sync.use"
     ```
 
@@ -19,7 +18,6 @@ One process builds it, the others wait and take its result. Once there is an old
 
     ```python hl_lines="38 41 42 43"
     --8<-- "shop/report_async.py"
-
 
     --8<-- "shop/report_async.use"
     ```

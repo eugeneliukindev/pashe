@@ -1,11 +1,10 @@
 # MemcachedBackend
 
-[`MemcachedBackend`][pashe.backends.MemcachedBackend] keeps entries in memcached 1.6.13 or later.
+- API: [`MemcachedBackend`][pashe.backends.MemcachedBackend]
+  { .pashe-api }
+
+`MemcachedBackend` keeps entries in memcached 1.6.13 or later.
 pashe speaks memcached's protocol itself, so you need no extra and no client library.
-
-!!! abstract "API Reference"
-
-    [`MemcachedBackend`][pashe.backends.MemcachedBackend]
 
 === "Sync"
 

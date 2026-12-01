@@ -1,12 +1,11 @@
 # Breakers
 
+- API: [`Breaker`][pashe.breakers.Breaker] -
+  [`CircuitBreaker`][pashe.breakers.CircuitBreaker] -
+  [`NoOpBreaker`][pashe.breakers.NoOpBreaker]
+  { .pashe-api }
+
 A breaker decides whether a call may reach a server, from how the server answered the calls before it.
-
-!!! abstract "API Reference"
-
-    [`Breaker`][pashe.breakers.Breaker] -
-    [`CircuitBreaker`][pashe.breakers.CircuitBreaker] -
-    [`NoOpBreaker`][pashe.breakers.NoOpBreaker]
 
 ## Which breaker to take
 

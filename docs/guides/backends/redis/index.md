@@ -1,11 +1,10 @@
 # RedisBackend
 
-[`RedisBackend`][pashe.contrib.redis.RedisBackend], from the `redis` extra, keeps entries in Redis
+- API: [`RedisBackend`][pashe.contrib.redis.RedisBackend]
+  { .pashe-api }
+
+`RedisBackend`, from the `redis` extra, keeps entries in Redis
 or Valkey, on one node or in a cluster. Every process that uses the same server shares the entries.
-
-!!! abstract "API Reference"
-
-    [`RedisBackend`][pashe.contrib.redis.RedisBackend]
 
 === "Sync"
 
@@ -39,7 +38,6 @@ several times in a row, so calls don't wait for its timeout:
     ```python hl_lines="39 45"
     --8<-- "breakers/circuit_breaker_sync.py"
 
-
     --8<-- "breakers/circuit_breaker_sync.use"
     ```
 
@@ -47,7 +45,6 @@ several times in a row, so calls don't wait for its timeout:
 
     ```python hl_lines="41 47"
     --8<-- "breakers/circuit_breaker_async.py"
-
 
     --8<-- "breakers/circuit_breaker_async.use"
     ```

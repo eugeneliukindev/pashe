@@ -1,12 +1,11 @@
 # while_revalidate
 
+- API: [`while_revalidate`][pashe.options.Stale(while_revalidate)]
+  { .pashe-api }
+
 Right after the TTL, a call would have to wait for the refresh. Within
-[`while_revalidate`][pashe.options.Stale(while_revalidate)], the call gets the stale result right
+`while_revalidate`, the call gets the stale result right
 away, and one caller refreshes it in the background.
-
-!!! abstract "API Reference"
-
-    [`while_revalidate`][pashe.options.Stale(while_revalidate)]
 
 While the window lasts, no caller waits for the source. Want to refresh before the result goes
 stale? See [`refresh_early`](../stampede/refresh-early.md).
@@ -16,7 +15,6 @@ stale? See [`refresh_early`](../stampede/refresh-early.md).
     ```python hl_lines="35"
     --8<-- "staleness/while_revalidate_sync.py"
 
-
     --8<-- "staleness/while_revalidate_sync.use"
     ```
 
@@ -24,7 +22,6 @@ stale? See [`refresh_early`](../stampede/refresh-early.md).
 
     ```python hl_lines="38"
     --8<-- "staleness/while_revalidate_async.py"
-
 
     --8<-- "staleness/while_revalidate_async.use"
     ```

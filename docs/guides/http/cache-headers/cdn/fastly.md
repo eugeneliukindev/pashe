@@ -1,11 +1,10 @@
 # FastlyService
 
-[`FastlyService`][pashe.contrib.cdn.fastly.FastlyService] purges a service of Fastly. The methods are those of
+- API: [`FastlyService`][pashe.contrib.cdn.fastly.FastlyService]
+  { .pashe-api }
+
+`FastlyService` purges a service of Fastly. The methods are those of
 [`CloudflareZone`](cloudflare.md), and a `service_id` takes the place of the `zone_id`.
-
-!!! abstract "API Reference"
-
-    [`FastlyService`][pashe.contrib.cdn.fastly.FastlyService]
 
 === "Sync"
 

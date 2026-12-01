@@ -1,10 +1,9 @@
 # ttl
 
+- API: [`ttl`][pashe.Cache.values(ttl)]
+  { .pashe-api }
+
 What knows how long a value is fresh decides where you give the time.
-
-!!! abstract "API Reference"
-
-    [`ttl`][pashe.Cache.values(ttl)]
 
 | What knows the time | Give it |
 | --- | --- |
@@ -21,7 +20,6 @@ window of `Stale`.
     ```python hl_lines="9"
     --8<-- "values/ttl_sync.py"
 
-
     --8<-- "values/ttl_sync.use"
     ```
 
@@ -29,7 +27,6 @@ window of `Stale`.
 
     ```python hl_lines="9"
     --8<-- "values/ttl_async.py"
-
 
     --8<-- "values/ttl_async.use"
     ```

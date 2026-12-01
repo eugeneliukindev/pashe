@@ -1,12 +1,11 @@
 # client
 
-The [`client`][pashe.contrib.redis.RedisBackend(client)] is made by redis-py, with two requirements.
+- API: [`client`][pashe.contrib.redis.RedisBackend(client)]
+  { .pashe-api }
+
+The `client` is made by redis-py, with two requirements.
 The backend refuses another client when
 it's created.
-
-!!! abstract "API Reference"
-
-    [`client`][pashe.contrib.redis.RedisBackend(client)]
 
 1. `decode_responses` is off, because a backend stores bytes.
 2. `socket_timeout` is set, so a Redis that hangs fails the call instead of holding it.

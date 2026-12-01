@@ -1,12 +1,11 @@
 # memo
 
+- API: [`memo`][pashe.memo]
+  { .pashe-api }
+
 A request often needs the same data in several places: the view, a permission check, a
 template. Each call reads the backend, and over Redis that's a round trip each time. Let's make
 one request read each key once.
-
-!!! abstract "API Reference"
-
-    [`memo`][pashe.memo]
 
 ## `memo`
 
@@ -17,7 +16,6 @@ Wrap the request in [`pashe.memo()`][pashe.memo]:
     ```python hl_lines="33 43"
     --8<-- "caching_functions/memo_sync.py"
 
-
     --8<-- "caching_functions/memo_sync.use"
     ```
 
@@ -25,7 +23,6 @@ Wrap the request in [`pashe.memo()`][pashe.memo]:
 
     ```python hl_lines="37 47"
     --8<-- "caching_functions/memo_async.py"
-
 
     --8<-- "caching_functions/memo_async.use"
     ```

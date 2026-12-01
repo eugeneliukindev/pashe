@@ -1,12 +1,11 @@
 # timeout
 
+- API: [`timeout`][pashe.options.Load(timeout)]
+  { .pashe-api }
+
 `Stale(if_slow=...)` answers a slow call, but the load still runs to its end. A source that hangs
 holds a task, and a place of `max_at_once`, for as long as it hangs. Give the call a hard limit
-with [`timeout`][pashe.options.Load(timeout)].
-
-!!! abstract "API Reference"
-
-    [`timeout`][pashe.options.Load(timeout)]
+with `timeout`.
 
 ```python hl_lines="16"
 --8<-- "stampedes/timeout_async.py"

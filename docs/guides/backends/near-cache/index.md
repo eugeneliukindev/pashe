@@ -1,13 +1,12 @@
 # NearCacheBackend
 
+- API: [`NearCacheBackend`][pashe.backends.NearCacheBackend]
+  { .pashe-api }
+
 A few hot keys can send most of your reads to one Redis node. A near cache,
-[`NearCacheBackend`][pashe.backends.NearCacheBackend], keeps copies of hot keys in each process's
+`NearCacheBackend`, keeps copies of hot keys in each process's
 memory, in front of a shared backend such as Redis. Reading a copy never leaves the process. Hot
 keys stop loading one Redis node, and reads keep working for a while when Redis is slow.
-
-!!! abstract "API Reference"
-
-    [`NearCacheBackend`][pashe.backends.NearCacheBackend]
 
 Each process has its own copies. The bus tells every process that uses the shared backend when to
 drop them: see [Where each feature works](../../operations/choosing.md#where-each-feature-works).
@@ -36,7 +35,6 @@ is a `MemoryBackend`, [`shared`][pashe.backends.NearCacheBackend(shared)] any ot
     ```python hl_lines="33 38"
     --8<-- "backends/near_cache_sync.py"
 
-
     --8<-- "backends/near_cache_sync.use"
     ```
 
@@ -44,7 +42,6 @@ is a `MemoryBackend`, [`shared`][pashe.backends.NearCacheBackend(shared)] any ot
 
     ```python hl_lines="35 40"
     --8<-- "backends/near_cache_async.py"
-
 
     --8<-- "backends/near_cache_async.use"
     ```

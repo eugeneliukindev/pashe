@@ -11,7 +11,6 @@ The fourth attempt in 15 minutes bans the address for an hour, the right passwor
     ```python hl_lines="28 33"
     --8<-- "recipes/login_limit_sync.py"
 
-
     --8<-- "recipes/login_limit_sync.use"
     ```
 
@@ -19,7 +18,6 @@ The fourth attempt in 15 minutes bans the address for an hour, the right passwor
 
     ```python hl_lines="32 37"
     --8<-- "recipes/login_limit_async.py"
-
 
     --8<-- "recipes/login_limit_async.use"
     ```

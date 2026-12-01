@@ -1,18 +1,16 @@
 # max_at_once
 
+- API: [`max_at_once`][pashe.options.Load(max_at_once)]
+  { .pashe-api }
+
 Some sources can only handle so many requests at once, such as a database with a pool of ten
-connections. [`max_at_once`][pashe.options.Load(max_at_once)] limits how many loads one function
+connections. `max_at_once` limits how many loads one function
 runs at the same time in one process, whatever their keys.
-
-!!! abstract "API Reference"
-
-    [`max_at_once`][pashe.options.Load(max_at_once)]
 
 === "Sync"
 
     ```python hl_lines="32"
     --8<-- "stampedes/max_at_once_sync.py"
-
 
     --8<-- "stampedes/max_at_once_sync.use"
     ```
@@ -21,7 +19,6 @@ runs at the same time in one process, whatever their keys.
 
     ```python hl_lines="35"
     --8<-- "stampedes/max_at_once_async.py"
-
 
     --8<-- "stampedes/max_at_once_async.use"
     ```

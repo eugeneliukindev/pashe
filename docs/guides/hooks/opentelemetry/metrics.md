@@ -1,13 +1,12 @@
 # OtelMetricsHook
 
-[`OtelMetricsHook`][pashe.contrib.opentelemetry.OtelMetricsHook] creates its instruments in the
+- API: [`OtelMetricsHook`][pashe.contrib.opentelemetry.OtelMetricsHook]
+  { .pashe-api }
+
+`OtelMetricsHook` creates its instruments in the
 [`meter`][pashe.contrib.opentelemetry.OtelMetricsHook(meter)] you give, the
 meter `pashe`
 of the global provider by default.
-
-!!! abstract "API Reference"
-
-    [`OtelMetricsHook`][pashe.contrib.opentelemetry.OtelMetricsHook]
 
 OpenTelemetry has no semantic convention for caches yet, so the names follow its general rules
 under the `pashe` namespace. OpenTelemetry's Prometheus exporter turns them into the names in the

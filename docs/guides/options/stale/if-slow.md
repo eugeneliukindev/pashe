@@ -1,19 +1,17 @@
 # if_slow
 
+- API: [`IfSlow`][pashe.options.IfSlow]
+  { .pashe-api }
+
 A slow source holds up every call that waits for it. Within
-[`IfSlow`][pashe.options.IfSlow], given as [`if_slow`][pashe.options.Stale(if_slow)], once a call has waited
+`IfSlow`, given as [`if_slow`][pashe.options.Stale(if_slow)], once a call has waited
 [`after`][pashe.options.IfSlow(after)], it gets the stale result. The load goes on in the
 background for the calls after it.
-
-!!! abstract "API Reference"
-
-    [`IfSlow`][pashe.options.IfSlow]
 
 === "Sync"
 
     ```python hl_lines="32"
     --8<-- "staleness/if_slow_sync.py"
-
 
     --8<-- "staleness/if_slow_sync.use"
     ```
@@ -22,7 +20,6 @@ background for the calls after it.
 
     ```python hl_lines="35"
     --8<-- "staleness/if_slow_async.py"
-
 
     --8<-- "staleness/if_slow_async.use"
     ```

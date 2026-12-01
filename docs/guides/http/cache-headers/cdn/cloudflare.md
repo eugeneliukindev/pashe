@@ -1,11 +1,10 @@
 # CloudflareZone
 
-[`CloudflareZone`][pashe.contrib.cdn.cloudflare.CloudflareZone] purges a zone. The `token` needs the permission
+- API: [`CloudflareZone`][pashe.contrib.cdn.cloudflare.CloudflareZone]
+  { .pashe-api }
+
+`CloudflareZone` purges a zone. The `token` needs the permission
 Cache Purge, and `key_secret` is the one of the cache when the tags have `{name:hmac}`.
-
-!!! abstract "API Reference"
-
-    [`CloudflareZone`][pashe.contrib.cdn.cloudflare.CloudflareZone]
 
 [`AsyncCloudflareZone`][pashe.contrib.cdn.cloudflare.AsyncCloudflareZone] takes an `async def` of `send`.
 

@@ -1,19 +1,17 @@
 # if_error
 
+- API: [`IfError`][pashe.options.IfError]
+  { .pashe-api }
+
 Your source goes down. Without a stale result, the call raises. Within
-[`IfError`][pashe.options.IfError], given as [`if_error`][pashe.options.Stale(if_error)], a call that hits one of the
+`IfError`, given as [`if_error`][pashe.options.Stale(if_error)], a call that hits one of the
 errors [`on`][pashe.options.IfError(on)] names gets the stale result instead, and the
 error goes to `on_error`.
-
-!!! abstract "API Reference"
-
-    [`IfError`][pashe.options.IfError]
 
 === "Sync"
 
     ```python hl_lines="23"
     --8<-- "staleness/if_error_sync.py"
-
 
     --8<-- "staleness/if_error_sync.use"
     ```
@@ -22,7 +20,6 @@ error goes to `on_error`.
 
     ```python hl_lines="23"
     --8<-- "staleness/if_error_async.py"
-
 
     --8<-- "staleness/if_error_async.use"
     ```
@@ -59,7 +56,6 @@ When a [batch](../../cache/batch.md) function raises, the items are one call:
     ```python hl_lines="23"
     --8<-- "caching_functions/batches_if_error_sync.py"
 
-
     --8<-- "caching_functions/batches_if_error_sync.use"
     ```
 
@@ -67,7 +63,6 @@ When a [batch](../../cache/batch.md) function raises, the items are one call:
 
     ```python hl_lines="23"
     --8<-- "caching_functions/batches_if_error_async.py"
-
 
     --8<-- "caching_functions/batches_if_error_async.use"
     ```

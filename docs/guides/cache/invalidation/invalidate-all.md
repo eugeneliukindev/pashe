@@ -1,19 +1,17 @@
 # invalidate_all
 
+- API: [`Cache.invalidate_all`][pashe.Cache.invalidate_all] -
+  [`CachedFunction.invalidate_all`][pashe.CachedFunction.invalidate_all]
+  { .pashe-api }
+
 Sometimes a tag is too narrow. You fixed a bug in how reports are built, and every stored report
 is wrong, whatever its day. Drop them all.
 Need the space back? See [`delete_all`](delete-all.md).
-
-!!! abstract "API Reference"
-
-    [`Cache.invalidate_all`][pashe.Cache.invalidate_all] -
-    [`CachedFunction.invalidate_all`][pashe.CachedFunction.invalidate_all]
 
 === "Sync"
 
     ```python hl_lines="29 32"
     --8<-- "invalidation/all_sync.py"
-
 
     --8<-- "invalidation/all_sync.use"
     ```
@@ -22,7 +20,6 @@ Need the space back? See [`delete_all`](delete-all.md).
 
     ```python hl_lines="36"
     --8<-- "invalidation/all_async.py"
-
 
     --8<-- "invalidation/all_async.use"
     ```

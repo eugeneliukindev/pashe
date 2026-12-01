@@ -1,11 +1,10 @@
 # SentryHook
 
-[`SentryHook`][pashe.contrib.sentry.SentryHook], from the `sentry` extra, leaves every error a
+- API: [`SentryHook`][pashe.contrib.sentry.SentryHook]
+  { .pashe-api }
+
+`SentryHook`, from the `sentry` extra, leaves every error a
 cache works around as a breadcrumb in Sentry.
-
-!!! abstract "API Reference"
-
-    [`SentryHook`][pashe.contrib.sentry.SentryHook]
 
 === "Sync"
 

@@ -249,15 +249,35 @@ body {
 [data-md-color-scheme="slate"] .md-typeset .twemoji.brand-pypi { color: #7fb0dc; }
 [data-md-color-scheme="slate"] .md-typeset .twemoji.brand-fastapi { color: #2ec4b6; }
 
-/* The links to the reference: larger than the text of a box, so they are easy to press */
-.md-typeset .admonition.abstract a code {
-  font-size: 0.8rem;
-  padding: 0.3rem 0.5rem;
+/* The line under the title that links the reference: as large as the text, and quiet */
+.md-typeset ul:has(> .pashe-api) {
+  margin: -0.6rem 0 1.2em;
+  list-style: none;
 }
 
-.md-typeset .admonition.abstract p:not(.admonition-title) {
-  line-height: 2.2;
+.md-typeset ul:has(> .pashe-api) > li {
+  margin-left: 0;
+  color: var(--md-default-fg-color--light);
 }
+
+.md-typeset .pashe-api a {
+  padding: 0.2rem 0;
+}
+
+/* One size for what is read: the text, tables and boxes; code in a line is as tall as its words */
+.md-typeset table:not([class]),
+.md-typeset .admonition,
+.md-typeset details {
+  font-size: 1em;
+}
+
+.md-typeset :not(pre, h1, h2, h3, h4) > code {
+  font-size: 0.95em;
+}
+
+.md-typeset h1 { font-size: 1.6em; margin-bottom: 0.8em; }
+.md-typeset h2 { font-size: 1.3em; }
+.md-typeset h3 { font-size: 1.1em; }
 
 /* A recommendation in the yellow of a cache hit */
 .md-typeset .twemoji.recommended { color: var(--md-accent-fg-color); }
@@ -371,6 +391,8 @@ body {
 .md-typeset h4:not(.doc-heading) code,
 .md-nav code {
   padding: 0;
+  font: inherit;  /* as the words beside it: "max_entries and max_bytes" is one line of one size */
+  letter-spacing: inherit;
   color: inherit;
   background-color: transparent;
 }

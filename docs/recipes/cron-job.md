@@ -11,7 +11,6 @@ Every process starts the nightly job, and only one should run it.
     ```python hl_lines="27"
     --8<-- "recipes/cron_job_sync.py"
 
-
     --8<-- "recipes/cron_job_sync.use"
     ```
 
@@ -19,7 +18,6 @@ Every process starts the nightly job, and only one should run it.
 
     ```python hl_lines="30"
     --8<-- "recipes/cron_job_async.py"
-
 
     --8<-- "recipes/cron_job_async.use"
     ```

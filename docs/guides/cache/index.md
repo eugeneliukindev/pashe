@@ -1,11 +1,10 @@
 # Cache
 
+- API: [`Cache`][pashe.Cache]
+  { .pashe-api }
+
 A cache joins a backend with the options its functions share. Every option has a default, so you
 only pass the ones you need.
-
-!!! abstract "API Reference"
-
-    [`Cache`][pashe.Cache]
 
 === "Sync"
 

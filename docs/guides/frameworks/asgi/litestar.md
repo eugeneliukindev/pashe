@@ -1,12 +1,11 @@
 # Litestar
 
+- API: [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] -
+  [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
+  { .pashe-api }
+
 Litestar takes the middlewares of [`pashe.asgi`][pashe.asgi] in a `DefineMiddleware`, for the application, and for a
 route.
-
-!!! abstract "API Reference"
-
-    [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] -
-    [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
 
 ## Headers
 

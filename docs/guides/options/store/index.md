@@ -1,12 +1,11 @@
 # Store
 
-By default, pashe stores every result. [`Store`][pashe.options.Store], from `pashe.options`, keeps
+- API: [`Store`][pashe.options.Store]
+  { .pashe-api }
+
+By default, pashe stores every result. `Store`, from `pashe.options`, keeps
 out the results that aren't worth keeping: one that [will change soon](when.md),
 or one the source [returns fast anyway](slower-than.md).
-
-!!! abstract "API Reference"
-
-    [`Store`][pashe.options.Store]
 
 ## Which rule to take
 

@@ -1,17 +1,15 @@
 # when
 
+- API: [`when`][pashe.options.Store(when)]
+  { .pashe-api }
+
 An order is final once it's done. Until then its status changes, so a cached order would show an
-old status. [`when`][pashe.options.Store(when)] stores only the results it returns true for.
-
-!!! abstract "API Reference"
-
-    [`when`][pashe.options.Store(when)]
+old status. `when` stores only the results it returns true for.
 
 === "Sync"
 
     ```python hl_lines="31"
     --8<-- "caching_functions/store_when_sync.py"
-
 
     --8<-- "caching_functions/store_when_sync.use"
     ```
@@ -20,7 +18,6 @@ old status. [`when`][pashe.options.Store(when)] stores only the results it retur
 
     ```python hl_lines="34"
     --8<-- "caching_functions/store_when_async.py"
-
 
     --8<-- "caching_functions/store_when_async.use"
     ```

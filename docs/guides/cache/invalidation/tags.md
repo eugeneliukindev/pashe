@@ -1,13 +1,12 @@
 # tags
 
+- API: [`Cache.invalidate_tags`][pashe.Cache.invalidate_tags] -
+  [`Tags`][pashe.options.Tags]
+  { .pashe-api }
+
 When a user changes their profile, you want to drop every cached result about that user, not
 hunt down each key. A tag names a group of results, so one call drops them all: everything about
 one user, one team, or every user.
-
-!!! abstract "API Reference"
-
-    [`Cache.invalidate_tags`][pashe.Cache.invalidate_tags] -
-    [`Tags`][pashe.options.Tags]
 
 !!! info "Where it works"
 
@@ -27,7 +26,6 @@ filled in.
     ```python hl_lines="32 38 45"
     --8<-- "invalidation/tags_sync.py"
 
-
     --8<-- "invalidation/tags_sync.use"
     ```
 
@@ -35,7 +33,6 @@ filled in.
 
     ```python hl_lines="36 42 49"
     --8<-- "invalidation/tags_async.py"
-
 
     --8<-- "invalidation/tags_async.use"
     ```
@@ -62,7 +59,6 @@ A batch takes [`tags`][pashe.Cache.batch(tags)] too: templates over its item, su
     ```python hl_lines="32 38"
     --8<-- "invalidation/batch_tags_sync.py"
 
-
     --8<-- "invalidation/batch_tags_sync.use"
     ```
 
@@ -70,7 +66,6 @@ A batch takes [`tags`][pashe.Cache.batch(tags)] too: templates over its item, su
 
     ```python hl_lines="36 42"
     --8<-- "invalidation/batch_tags_async.py"
-
 
     --8<-- "invalidation/batch_tags_async.use"
     ```
@@ -89,7 +84,6 @@ the cache's `key_secret`.
     ```python hl_lines="33 40"
     --8<-- "invalidation/digest_tags_sync.py"
 
-
     --8<-- "invalidation/digest_tags_sync.use"
     ```
 
@@ -97,7 +91,6 @@ the cache's `key_secret`.
 
     ```python hl_lines="36 43"
     --8<-- "invalidation/digest_tags_async.py"
-
 
     --8<-- "invalidation/digest_tags_async.use"
     ```
