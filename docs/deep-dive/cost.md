@@ -38,7 +38,7 @@ call per node, all at once, and a batch's `set_many` as one pipeline per node.
 
 ## Values
 
-Each value of [`cache.values(...)`](../guides/cache/values.md) carries its tags and its own
+Each value of [`cache.values(...)`](../concepts/values.md) carries its tags and its own
 tags, so a read is one `MGET` with their versions, as a call of a cached function is.
 
 | Call | Calls to the backend | Round trips |

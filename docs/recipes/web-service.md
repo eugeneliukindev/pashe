@@ -38,4 +38,4 @@ cache-control: private, max-age=299
 cache-status: pashe; hit; ttl=299
 ```
 
-See [CacheHeadersMiddleware](../guides/http/cache-headers.md).
+See [CacheHeadersMiddleware](../integrations/cache-headers.md).

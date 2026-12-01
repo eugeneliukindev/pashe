@@ -26,4 +26,4 @@ Each worker keeps hot entries in its own memory for five seconds. A write drops 
     --8<-- "shop/production_async.use"
     ```
 
-See [NearCacheBackend](../guides/backends/near-cache/index.md) and [Fallback](../guides/cache/fallback.md).
+See [NearCacheBackend](../concepts/near-cache.md) and [Fallback](../concepts/fallback.md).

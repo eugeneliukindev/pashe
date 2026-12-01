@@ -30,4 +30,4 @@ Every process starts the nightly job, and only one should run it.
 
 A process that starts after the job has ended runs it again: the lock keeps apart, it doesn't remember.
 
-See [Locks](../guides/locks.md).
+See [Locks](../concepts/locks.md).

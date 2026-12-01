@@ -123,11 +123,11 @@ use a `with` block. In an application, close the cache in its lifespan, as here 
 Read [Core concepts](concepts.md) for the whole picture in a few minutes, then build something in
 the [tutorial](tutorial.md). After that the guides go in the order you'll work:
 
-1. [Using a cache](guides/cache/function.md): functions, keys, TTLs, writes and tags, batches
+1. [Using a cache](concepts/functions.md): functions, keys, TTLs, writes and tags, batches
    and values.
-2. [When the source is slow or fails](guides/options/index.md): stale results, stampedes, limits of
+2. [When the source is slow or fails](concepts/options.md): stale results, stampedes, limits of
    loads.
-3. [Where entries live](guides/cache/index.md): backends, codecs, a near cache, a fallback.
-4. [Locks and rate limits](guides/locks.md), [the web](guides/http/cache-headers.md) and
-   [frameworks](guides/frameworks/wsgi/django.md).
-5. [In production](guides/operations/choosing.md): what to choose, what to watch, how to test.
+3. [Where entries live](concepts/cache.md): backends, codecs, a near cache, a fallback.
+4. [Locks and rate limits](concepts/locks.md), [the web](integrations/cache-headers.md) and
+   [frameworks](integrations/django.md).
+5. [In production](choosing.md): what to choose, what to watch, how to test.

@@ -1,0 +1,176 @@
+# Why pashe
+
+A decorator over a dictionary caches a function in ten lines. A service needs more: many processes, data that changes,
+sources that fail, and results that keep their types. Here's what pashe does about each.
+
+## Your types come back
+
+A stored result is decoded as the return annotation of your function, so a hit gives the same type as a miss. A type
+the codec can't give back is refused when you decorate, not at the first hit in production.
+
+=== "Sync"
+
+    ```python hl_lines="36"
+    --8<-- "caching_functions/types_sync.py"
+
+    --8<-- "caching_functions/types_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="39"
+    --8<-- "caching_functions/types_async.py"
+
+    --8<-- "caching_functions/types_async.use"
+    ```
+
+Learn more: [Types](concepts/types.md).
+
+## An old answer instead of a wait
+
+When a result is past its TTL, calls may get it at once while one caller refreshes it.
+
+=== "Sync"
+
+    ```python hl_lines="35"
+    --8<-- "staleness/while_revalidate_sync.py"
+
+    --8<-- "staleness/while_revalidate_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="38"
+    --8<-- "staleness/while_revalidate_async.py"
+
+    --8<-- "staleness/while_revalidate_async.use"
+    ```
+
+Learn more: [Stale](concepts/stale.md).
+
+## An old answer instead of an error
+
+The source goes down, and your service goes on.
+
+=== "Sync"
+
+    ```python hl_lines="23"
+    --8<-- "staleness/if_error_sync.py"
+
+    --8<-- "staleness/if_error_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="23"
+    --8<-- "staleness/if_error_async.py"
+
+    --8<-- "staleness/if_error_async.use"
+    ```
+
+Learn more: [When the source fails](concepts/stale.md#when-the-source-fails).
+
+## One load instead of a thousand
+
+Callers of a key that just ended share one load in their process, with nothing to set. `lock_for` shares it between
+processes.
+
+```text title="Timeline"
+share_loads=False
+request 1  [ SELECT ========]       MISS 40
+request 2    [ SELECT ========]     MISS 40
+request 3      [ SELECT ========]   MISS 40: 3 queries
+
+share_loads=True, the default
+request 1  [ SELECT ========]       MISS 40
+request 2    [ waits .......]       40 of request 1
+request 3      [ waits .....]       40 of request 1: 1 query
+-----------+----------------+---------------> s
+           0                0.2
+```
+
+Learn more: [Stampede](concepts/stampede.md).
+
+## Tags that cost the same for one entry and for a million
+
+An invalidation changes the version of a tag. It scans nothing, keeps no sets of keys, and reaches every process at
+once.
+
+=== "Sync"
+
+    ```python hl_lines="32 38 45"
+    --8<-- "invalidation/tags_sync.py"
+
+    --8<-- "invalidation/tags_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="36 42 49"
+    --8<-- "invalidation/tags_async.py"
+
+    --8<-- "invalidation/tags_async.use"
+    ```
+
+Learn more: [Invalidation](concepts/invalidation.md).
+
+## A cache that is down doesn't take you down
+
+Your functions run, a fallback in memory keeps the source from drowning, and a breaker stops waiting for the server.
+
+=== "Sync"
+
+    ```python hl_lines="39"
+    --8<-- "staleness/fallback_sync.py"
+
+    --8<-- "staleness/fallback_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="41"
+    --8<-- "staleness/fallback_async.py"
+
+    --8<-- "staleness/fallback_async.use"
+    ```
+
+Learn more: [Fallback](concepts/fallback.md) and [Breakers](concepts/breakers.md).
+
+## Sync and async are one API
+
+`Cache` is for `def`, `AsyncCache` for `async def`. The names are the same, and you await them on the async side. A
+decorator refuses a function of the other side.
+
+Learn more: [Core concepts](concepts.md#sync-and-async).
+
+## The same code over memory, SQLite, Redis and memcached
+
+The line that makes the cache differs, and nothing else. Tests run in memory, production over Redis.
+
+Learn more: [Backends](concepts/backends.md#which-processes-share-it).
+
+## More than results
+
+The same backend gives you [locks](concepts/locks.md) and [rate limits](concepts/rate-limits.md) across processes, a
+[near cache](concepts/near-cache.md) of hot keys, and [HTTP caching headers](integrations/cache-headers.md) with the
+purge of a CDN.
+
+Learn more: [What to choose](choosing.md).
+
+## You see what it does
+
+Every call tells the hooks how it was answered, and every error that was worked around.
+
+Learn more: [Hooks](concepts/hooks.md), [Prometheus](integrations/prometheus.md), [OpenTelemetry](integrations/opentelemetry.md).
+
+## Mistakes fail at import
+
+A key that names no parameter, options that can't work together, a type that won't come back: each is an error with a
+sentence that tells what to do.
+
+Learn more: [Usage errors](errors/usage.md).
+
+## When not to take it
+
+One process and nothing else? `cachetools` keeps objects as they are and needs no backend. See
+[pashe and other libraries](deep-dive/comparison.md) and [What pashe does not do](deep-dive/non-goals.md).

@@ -87,7 +87,7 @@ For `def` code, use `Cache`: it has the same methods, without `await`.
 ## Documentation
 
 At [eugeneliukindev.github.io/pashe](https://eugeneliukindev.github.io/pashe/) you'll find
-getting started, [what to choose](https://eugeneliukindev.github.io/pashe/guides/operations/choosing/),
+getting started, [what to choose](https://eugeneliukindev.github.io/pashe/choosing/),
 guides for every feature, [how pashe compares](https://eugeneliukindev.github.io/pashe/deep-dive/comparison/)
 with other caching libraries, and the API reference.
 

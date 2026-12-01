@@ -279,19 +279,18 @@ The sessions of `noxfile.py`, in their order:
 just docs-serve
 ```
 
-A guide is a page in `docs/guides/`, in the navigation order of `zensical.toml`. It builds on
-the pages before it, and it links the API reference where it first names an object.
+A page of a concept is in `docs/concepts/`, of another library in `docs/integrations/`, in the navigation order of
+`zensical.toml`. It builds on the pages before it, and it links the API reference where it first names an object.
 
 ### Pages
 
-The site has five tabs: **Learn** takes a reader by the hand, **Guides** explain one thing each,
-**Recipes** solve one problem with a program to copy, **Reference** looks up, **About** tells the rest.
+The site has seven tabs: **Get started** takes a reader by the hand, **Concepts** explain one thing each, **Integrations**
+join pashe to a library, **Recipes** solve one problem with a program to copy, **Errors** tell what went wrong, **API**
+looks up, **About** tells the rest. The menu has two levels: a group, which is always open, and its pages.
 
 - The first line says what the thing is. A pitfall stands in a box next to what it spoils.
-- The guides mirror the code: a page is a class, a method or a group of options, what is given to one object
-  alone is under it, such as a bus under the near cache, what several take is apart, and a heading is a
-  parameter by its name, in the order of the signature. So what you change in the
-  code has one place here, under the same word. What has no name there is a noun phrase, such as `Eviction`.
+- A page is a topic, named by a noun, such as Freshness: the class stands in its first line. A class to choose is a
+  section of the page of its topic.
 - A guide begins with the name it is about, a link to the reference: the first mention of a name is a link, the next
   ones are not. The reference says what a parameter is, its type and its default; a guide says when to take it and
   what comes of it, and lists none.
@@ -301,7 +300,6 @@ The site has five tabs: **Learn** takes a reader by the hand, **Guides** explain
   is explained in its topic.
 - Under the name of a parameter stands a link to it in the reference: the build fails once it's renamed or gone.
 - Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
-- A page is of what is made or called on its own, such as a class. What is given to it is a heading of that page.
 - Two levels: `##` is a topic, `###` a part of it.
 - What happens step by step is a numbered list.
 - A diagram is a `text` block with the title "Timeline", in words: who asked, what each place had, the nearest first,
@@ -310,7 +308,7 @@ The site has five tabs: **Learn** takes a reader by the hand, **Guides** explain
   example whose option changes who is asked; an example that takes the usual way, as of a codec, has none.
 - A guide has no recap and no link to the next page: the footer has it. A recipe ends
   with the guides that explain it.
-- Troubleshooting has the text of an error as a heading, so a search finds it.
+- An error is a heading by its text, so a search finds it, with code that raises it and what works.
 
 ### Examples
 

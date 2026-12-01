@@ -17,7 +17,7 @@ code.
 
 A feature that lives in the backend works for every process that uses that backend. A feature
 that lives in the cache works only in its own process. See
-[Where each feature works](guides/operations/choosing.md#where-each-feature-works).
+[Where each feature works](choosing.md#where-each-feature-works).
 
 ## Calls and what they keep
 

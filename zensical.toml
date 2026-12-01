@@ -10,116 +10,88 @@ extra_javascript = ["javascripts/fold.js"]
 nav = [
     # Each section is a tab: learn it, do it, copy it, look it up. The guides run in the order a user works.
     { "Home" = "index.md" },
-    { "Learn" = [
+    { "Get started" = [
+        { "Why pashe" = "why.md" },
         { "Installation" = "installation.md" },
-        { "Getting started" = "getting-started.md" },
+        { "First cache" = "getting-started.md" },
         { "Tutorial: a shop" = "tutorial.md" },
         { "Core concepts" = "concepts.md" },
+        { "What to choose" = "choosing.md" },
+        { "Migration" = "migration.md" },
     ] },
-    { "Guides" = [
-        { "Cache" = [
-            "guides/cache/index.md",
-            { "Cached function" = "guides/cache/function.md" },
-            { "key" = "guides/cache/key.md" },
-            { "ttl" = "guides/cache/ttl.md" },
-            { "Methods" = "guides/cache/methods.md" },
-            { "Invalidation" = [
-                { "tags" = "guides/cache/invalidation/tags.md" },
-                { "invalidates" = "guides/cache/invalidation/invalidates.md" },
-                { "invalidate_all" = "guides/cache/invalidation/invalidate-all.md" },
-                { "delete_all" = "guides/cache/invalidation/delete-all.md" },
-            ] },
-            { "batch" = "guides/cache/batch.md" },
-            { "values" = "guides/cache/values.md" },
-            { "memo" = "guides/cache/memo.md" },
-            { "no_cache" = "guides/cache/no-cache.md" },
-            { "Codecs" = [
-                "guides/cache/codecs/index.md",
-                { "JsonCodec" = "guides/cache/codecs/json.md" },
-                { "msgspec" = "guides/cache/codecs/msgspec.md" },
-                { "PydanticCodec" = "guides/cache/codecs/pydantic.md" },
-                { "OrjsonCodec" = "guides/cache/codecs/orjson.md" },
-                { "PickleCodec" = "guides/cache/codecs/pickle.md" },
-                { "Custom codec" = "guides/cache/codecs/custom.md" },
-                { "Types" = "guides/cache/codecs/types.md" },
-            ] },
-            { "Compressors" = [
-                "guides/cache/compressors/index.md",
-                { "GzipCompressor" = "guides/cache/compressors/gzip.md" },
-                { "ZstdCompressor" = "guides/cache/compressors/zstd.md" },
-                { "Custom compressor" = "guides/cache/compressors/custom.md" },
-            ] },
-            { "Fallback" = "guides/cache/fallback.md" },
+    { "Concepts" = [
+        { "Caching" = [
+            { "Cache" = "concepts/cache.md" },
+            { "Functions" = "concepts/functions.md" },
+            { "Keys" = "concepts/keys.md" },
+            { "Freshness" = "concepts/freshness.md" },
+            { "Batches" = "concepts/batches.md" },
+            { "Values" = "concepts/values.md" },
+            { "Reading and writing" = "concepts/reading-and-writing.md" },
+            { "Invalidation" = "concepts/invalidation.md" },
+            { "Memo" = "concepts/memo.md" },
         ] },
-        { "Options" = [
-            "guides/options/index.md",
-            { "Stale" = "guides/options/stale.md" },
-            { "Stampede" = "guides/options/stampede.md" },
-            { "Load" = "guides/options/load.md" },
-            { "Store" = "guides/options/store.md" },
-            { "Negative" = "guides/options/negative.md" },
+        { "Policies" = [
+            { "Options" = "concepts/options.md" },
+            { "Stale" = "concepts/stale.md" },
+            { "Stampede" = "concepts/stampede.md" },
+            { "Load" = "concepts/load.md" },
+            { "Store" = "concepts/store.md" },
+            { "Negative" = "concepts/negative.md" },
+            { "Fallback" = "concepts/fallback.md" },
         ] },
-        { "Backends" = [
-            "guides/backends/index.md",
-            { "MemoryBackend" = "guides/backends/memory.md" },
-            { "SQLiteBackend" = "guides/backends/sqlite.md" },
-            { "RedisBackend" = "guides/backends/redis.md" },
-            { "MemcachedBackend" = "guides/backends/memcached.md" },
-            { "NearCacheBackend" = [
-                "guides/backends/near-cache/index.md",
-                { "Buses" = "guides/backends/near-cache/buses/index.md" },
-                { "RedisPubSubBus" = "guides/backends/near-cache/buses/redis.md" },
-                { "Custom bus" = "guides/backends/near-cache/buses/custom.md" },
-            ] },
-            { "Custom backend" = "guides/backends/custom.md" },
+        { "Storage" = [
+            { "Backends" = "concepts/backends.md" },
+            { "Memory" = "concepts/memory.md" },
+            { "SQLite" = "concepts/sqlite.md" },
+            { "Redis" = "concepts/redis.md" },
+            { "Memcached" = "concepts/memcached.md" },
+            { "Near cache" = "concepts/near-cache.md" },
+            { "Custom backend" = "concepts/custom-backend.md" },
+            { "Codecs" = "concepts/codecs.md" },
+            { "Compressors" = "concepts/compressors.md" },
+            { "Types" = "concepts/types.md" },
         ] },
-        { "Breakers" = [
-            "guides/breakers/index.md",
-            { "CircuitBreaker" = "guides/breakers/circuit-breaker.md" },
-            { "Custom breaker" = "guides/breakers/custom.md" },
-        ] },
-        { "Locks" = "guides/locks.md" },
-        { "RateLimiter" = [
-            "guides/ratelimit/index.md",
-            { "SlidingWindow" = "guides/ratelimit/sliding-window.md" },
-            { "FixedWindow" = "guides/ratelimit/fixed-window.md" },
-        ] },
-        { "Hooks" = [
-            "guides/hooks/index.md",
-            { "Events" = "guides/hooks/events.md" },
-            { "LoggingHook" = "guides/hooks/logging.md" },
-            { "StatsHook" = "guides/hooks/stats.md" },
-            { "PrometheusMetricsHook" = "guides/hooks/prometheus.md" },
-            { "OpenTelemetry" = "guides/hooks/opentelemetry.md" },
-            { "SentryHook" = "guides/hooks/sentry.md" },
-            { "Near cache" = "guides/hooks/near-cache.md" },
-        ] },
-        { "HTTP" = [
-            { "CacheHeadersMiddleware" = "guides/http/cache-headers.md" },
-            { "CDN" = "guides/http/cdn.md" },
-            { "RateLimitMiddleware" = "guides/http/rate-limit.md" },
-            { "Cached endpoints" = "guides/http/endpoint.md" },
-        ] },
-        { "Frameworks" = [
-            { "ASGI" = [
-                "guides/frameworks/asgi/index.md",
-                { "Starlette" = "guides/frameworks/asgi/starlette.md" },
-                { "Litestar" = "guides/frameworks/asgi/litestar.md" },
-                { "FastAPI" = "guides/frameworks/asgi/fastapi.md" },
-            ] },
-            { "WSGI" = [
-                "guides/frameworks/wsgi/index.md",
-                { "Flask" = "guides/frameworks/wsgi/flask.md" },
-                { "Django" = "guides/frameworks/wsgi/django.md" },
-            ] },
-            { "SQLAlchemy" = "guides/frameworks/sqlalchemy.md" },
+        { "Coordination" = [
+            { "Locks" = "concepts/locks.md" },
+            { "Rate limits" = "concepts/rate-limits.md" },
+            { "Breakers" = "concepts/breakers.md" },
         ] },
         { "Operations" = [
-            { "What to choose" = "guides/operations/choosing.md" },
-            { "Recommended setup" = "guides/operations/recommended.md" },
-            { "Testing" = "guides/operations/testing.md" },
-            { "Troubleshooting" = "guides/operations/troubleshooting.md" },
-            { "Migrating from cashews and aiocache" = "guides/operations/migrating.md" },
+            { "Hooks" = "concepts/hooks.md" },
+            { "Performance" = "concepts/performance.md" },
+            { "Recommended setup" = "concepts/recommended.md" },
+            { "Testing" = "concepts/testing.md" },
+        ] },
+    ] },
+    { "Integrations" = [
+        { "Web" = [
+            { "FastAPI" = "integrations/fastapi.md" },
+            { "Starlette" = "integrations/starlette.md" },
+            { "Litestar" = "integrations/litestar.md" },
+            { "Django" = "integrations/django.md" },
+            { "Flask" = "integrations/flask.md" },
+            { "ASGI and WSGI" = "integrations/asgi-and-wsgi.md" },
+        ] },
+        { "HTTP" = [
+            { "Cache headers" = "integrations/cache-headers.md" },
+            { "CDN" = "integrations/cdn.md" },
+            { "Rate limit of requests" = "integrations/rate-limit.md" },
+            { "Cached endpoints" = "integrations/endpoints.md" },
+        ] },
+        { "Databases" = [
+            { "SQLAlchemy" = "integrations/sqlalchemy.md" },
+        ] },
+        { "Types" = [
+            { "Pydantic" = "integrations/pydantic.md" },
+            { "msgspec" = "integrations/msgspec.md" },
+            { "orjson" = "integrations/orjson.md" },
+        ] },
+        { "Observability" = [
+            { "Logging" = "integrations/logging.md" },
+            { "Prometheus" = "integrations/prometheus.md" },
+            { "OpenTelemetry" = "integrations/opentelemetry.md" },
+            { "Sentry" = "integrations/sentry.md" },
         ] },
     ] },
     { "Recipes" = [
@@ -138,7 +110,13 @@ nav = [
         { "Serve cached pages" = "recipes/web-service.md" },
         { "Keep hot keys in memory" = "recipes/near-cache.md" },
     ] },
-    { "Reference" = [
+    { "Errors" = [
+        { "Error handling" = "errors/handling.md" },
+        { "Usage errors" = "errors/usage.md" },
+        { "Errors of calls" = "errors/calls.md" },
+        { "Errors of backends" = "errors/backends.md" },
+    ] },
+    { "API" = [
         { "Glossary" = "glossary.md" },
         { "pashe" = [
             { "Cache" = "reference/pashe/cache.md" },
@@ -207,6 +185,7 @@ features = [
     "navigation.instant",
     "navigation.instant.prefetch",
     "navigation.path",
+    "navigation.sections",
     "navigation.tabs",
     "navigation.tabs.sticky",
     "navigation.top",
@@ -321,7 +300,18 @@ full_output = "llms-full.txt"
 markdown_description = "pashe caches the results of Python functions in Redis, Valkey and other servers of its protocol, Memcached, SQLite or memory, for services that run as many processes: stale results, stampede protection, tags, near caches, locks and rate limits, for sync and async code."
 
 [project.plugins.llmstxt.sections]
-"Start here" = ["index.md", "installation.md", "getting-started.md", "tutorial.md", "concepts.md"]
-"Guides" = ["guides/*.md", "guides/*/*.md", "guides/*/*/*.md", "guides/*/*/*/*.md"]
+"Start here" = [
+    "index.md",
+    "why.md",
+    "installation.md",
+    "getting-started.md",
+    "tutorial.md",
+    "concepts.md",
+    "choosing.md",
+    "migration.md"
+]
+"Concepts" = ["concepts/*.md"]
+"Integrations" = ["integrations/*.md"]
+"Errors" = ["errors/*.md"]
 "Recipes" = ["recipes/*.md"]
 "API reference" = ["reference/*.md", "reference/*/*.md"]

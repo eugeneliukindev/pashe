@@ -1,0 +1,1 @@
+assert await list_names([1, 2]) == ["Ada", "Bob"]  # 2 reads, 2 queries
