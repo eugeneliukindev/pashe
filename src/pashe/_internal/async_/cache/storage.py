@@ -50,6 +50,9 @@ class AsyncStorage:
         except BackendError as error:
             self._raise_or_report(Failure(Operation.GET, key, error), on_error)
             return await self._get_from_fallback(key)
+        except ValueTooLargeError as error:
+            self._hooks.on_error(Failure(Operation.GET, key, error))
+            return self._parse(key, None, [], place=Place.NOWHERE)
         return self._parse(key, raw, tag_versions)
 
     async def get_many(self, entry_keys: Sequence[EntryKey], *, on_error: OnError) -> list[StoredEntry]:
@@ -63,6 +66,9 @@ class AsyncStorage:
         except BackendError as error:
             self._raise_or_report(Failure(Operation.GET_MANY, "", error), on_error)
             return [await self._get_from_fallback(entry_key.key) for entry_key in entry_keys]  # noqa: WPS476 - a local backend, nothing to win at once
+        except ValueTooLargeError as error:
+            self._hooks.on_error(Failure(Operation.GET_MANY, "", error))
+            return [self._parse(entry_key.key, None, [], place=Place.NOWHERE) for entry_key in entry_keys]
         by_tag = dict(zip(every_tag, tag_versions, strict=True))
         return [
             self._parse(entry_key.key, raw, [by_tag[tag] for tag in entry_key.tags])
@@ -81,6 +87,8 @@ class AsyncStorage:
     async def set_loaded(self, stored: StoredEntry, new: NewEntry) -> bool:
         """Store what a load after stored was read returned, under the versions of that read; whether it is stored."""
         key = stored.key
+        if stored.place is Place.NOWHERE:
+            return False
         if stored.place is Place.FALLBACK:
             return self._fallback is not None and await self._fallback.set(key, new)
         try:
@@ -110,6 +118,8 @@ class AsyncStorage:
         """As set_loaded for each, in one write of the backend: what was stored is of one read, so of one place."""
         if not loaded:
             return []
+        if loaded[0][0].place is Place.NOWHERE:
+            return [False for _ in loaded]
         by_key = [(stored.key, new) for stored, new in loaded]
         if loaded[0][0].place is Place.FALLBACK:
             return await self._set_in_fallback(by_key)

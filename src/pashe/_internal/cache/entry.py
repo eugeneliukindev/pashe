@@ -31,9 +31,11 @@ class Packing(enum.Enum):
 
 @final
 class Place(enum.Enum):
-    # where an entry was read, and where what a load after it returned goes; FALLBACK: the backend failed
+    # where an entry was read, and where what a load after it returned goes; FALLBACK: the backend failed;
+    # NOWHERE: the backend is up, and can't hold the version of a tag, so it holds no entry under it
     BACKEND = enum.auto()
     FALLBACK = enum.auto()
+    NOWHERE = enum.auto()
 
 
 @final

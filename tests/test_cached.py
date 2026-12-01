@@ -186,6 +186,35 @@ async def test_a_result_too_large_for_the_backend_answers_and_is_reported(side: 
     assert [(failure.operation, type(failure.error)) for failure in failures] == [(Operation.SET, ValueTooLargeError)]
 
 
+async def test_a_call_answers_when_the_version_of_its_tag_is_too_large_for_the_backend(side: Side) -> None:
+    failures: list[Failure] = []
+    cache = side.new_cache(side.memory(max_bytes=500), hooks=[RecordingHook(failures=failures)])
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["a" * 500])
+
+    assert await call(get_user, 1) == {"id": 1, "version": 1}
+    assert await call(get_user.refresh, 1) == {"id": 1, "version": 1}
+
+    assert source.calls == 2
+    assert {(failure.operation, type(failure.error)) for failure in failures} == {(Operation.GET, ValueTooLargeError)}
+
+
+async def test_a_batch_answers_when_the_version_of_its_tag_is_too_large_for_the_backend(side: Side) -> None:
+    failures: list[Failure] = []
+    cache = side.new_cache(side.memory(max_bytes=500), hooks=[RecordingHook(failures=failures)])
+    asked: list[list[int]] = []
+    get_items = batch_function(cache, asked, tags=("a" * 500,))
+
+    first = await call(get_items, [1, 2])
+    again = await call(get_items, [1, 2])
+
+    assert first == again
+    assert asked == [[1, 2], [1, 2]]
+    assert {(failure.operation, type(failure.error)) for failure in failures} == {
+        (Operation.GET_MANY, ValueTooLargeError)
+    }
+
+
 # set, refresh and delete
 
 
