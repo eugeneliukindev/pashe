@@ -18,6 +18,7 @@ from pashe.breakers import CircuitBreaker
 from pashe.contrib.opentelemetry import OtelMetricsHook, OtelSpanEventsHook
 from pashe.contrib.prometheus import PrometheusMetricsHook
 from pashe.errors import RateLimitedError
+from pashe.options import Invalidation
 from pashe.ratelimit import FixedWindow
 from tests.harness.helpers import Clock, FailingMemoryBackend, MemoryBus
 
@@ -121,7 +122,7 @@ def _scenario(hook: Hook) -> None:
     get_rate()
 
     wire = MemoryBus()
-    near = NearCacheBackend(MemoryBackend(), MemoryBackend(), bus=wire, hooks=[hook])
+    near = NearCacheBackend(MemoryBackend(), MemoryBackend(), invalidation=Invalidation(wire), hooks=[hook])
     near.set("k", b"v")
     near.get_many(["k", "missing"])
     near.get("k")

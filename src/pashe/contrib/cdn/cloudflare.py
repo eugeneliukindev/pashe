@@ -10,7 +10,7 @@ from urllib.parse import quote
 
 from pashe._internal.checks import validate_type
 from pashe.contrib.cdn import HttpRequest, PurgeError
-from pashe.contrib.cdn._purger import AsyncPurger, Purger
+from pashe.contrib.cdn._purger import BaseAsyncPurger, BasePurger
 from pashe.contrib.cdn._tags import parse_purge_tags
 
 if TYPE_CHECKING:
@@ -25,7 +25,7 @@ _TAG_BYTES: Final = 1024
 
 
 @final
-class CloudflareZone(Purger):
+class CloudflareZone(BasePurger):
     """A zone of Cloudflare, whose copies of responses are purged by their tags.
 
     The tags are those of ``Cache-Tag``, which CacheHeadersMiddleware writes with
@@ -69,7 +69,7 @@ class CloudflareZone(Purger):
 
 
 @final
-class AsyncCloudflareZone(AsyncPurger):
+class AsyncCloudflareZone(BaseAsyncPurger):
     """A zone of Cloudflare, whose copies of responses are purged by their tags, from async code.
 
     The tags are those of ``Cache-Tag``, which CacheHeadersMiddleware writes with

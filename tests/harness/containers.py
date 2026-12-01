@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import enum
 import socket
 import time
@@ -63,6 +64,7 @@ class Server:
     command: str = ""
     ready: str = "redis-cli -p {port} ping | grep -q PONG"
     lacks: frozenset[Feature] = frozenset()
+    environment: Mapping[str, str] = dataclasses.field(default_factory=dict[str, str])
 
     @contextlib.contextmanager
     def running(self) -> Generator[Endpoint]:
@@ -74,6 +76,8 @@ class Server:
             .with_tmpfs_mount("/data")
             .waiting_for(ExecWaitStrategy(["sh", "-c", self.ready.format(port=self.port)]))
         )
+        for name, value in self.environment.items():
+            container.with_env(name, value)
         with container:
             inside = Address(container.get_docker_client().bridge_ip(container.get_container_id()), self.port)
             # an IP: redis-py looks localhost up for each node of a cluster, which blocks the event loop

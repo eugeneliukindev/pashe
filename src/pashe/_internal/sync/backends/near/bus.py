@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, final, override
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
@@ -18,6 +18,7 @@ class InvalidationBus(ABC):
         OneProcessWarning.
 
         >>> from pashe.backends import MemoryBackend, NearCacheBackend
+        >>> from pashe.options import Invalidation
         >>> from pashe.buses import InvalidationBus
         >>> class RecordingBus(InvalidationBus):
         ...     def __init__(self):
@@ -29,7 +30,7 @@ class InvalidationBus(ABC):
         ...     def subscribe(self):
         ...         yield None  # the messages of before are not heard: every copy goes
         >>> bus = RecordingBus()
-        >>> near = NearCacheBackend(MemoryBackend(), MemoryBackend(), bus=bus)
+        >>> near = NearCacheBackend(MemoryBackend(), MemoryBackend(), invalidation=Invalidation(bus))
         >>> near.set("user:1", b"Ada")
         >>> bus.published
         [('user:1',)]
@@ -58,42 +59,13 @@ class InvalidationBus(ABC):
     def subscribe(self) -> Generator[list[str] | None, None]:
         """The keys others changed, as they come, until the near cache closes the generator.
 
-        It yields None whenever messages may have been lost, such as when it starts and after a
-        reconnect, so every copy goes. It reconnects on its own; a generator that ends hears
-        nothing more. On the sync side it yields at least once a second, an empty list when
-        nothing changed, so the thread that reads it can stop.
+        It yields None once it listens, and whenever messages may have been lost since, so every copy
+        goes. It need not reconnect: after a BackendError the near cache keeps no copy and subscribes
+        again after a wait, as its Invalidation says. A generator that ends hears nothing
+        more. On the sync side it yields at least once a second, an empty list when nothing changed, so
+        the thread that reads it can stop.
+
+        Raises:
+            BackendError: the connection is lost.
         """
         raise NotImplementedError
-
-
-@final
-class NoOpBus(InvalidationBus):
-    """Tells no one: what a near cache has unless it is given a bus.
-
-    The copies of the other near caches then live out their local_ttl after a write.
-
-    Examples:
-        >>> from pashe.buses import NoOpBus
-        >>> NoOpBus().publish(["user:1"])
-    """
-
-    __slots__ = ()
-
-    @override
-    def publish(self, keys: Sequence[str] | None, /) -> None:
-        """Send nothing.
-
-        Args:
-            keys: the keys that changed; no one hears of them.
-        """
-
-    @override
-    def subscribe(self) -> Generator[list[str] | None, None]:
-        """Hear nothing: the generator ends at once.
-
-        Yields:
-            Nothing: no message ever comes.
-        """
-        nothing: tuple[list[str] | None, ...] = ()
-        for keys in nothing:
-            yield keys

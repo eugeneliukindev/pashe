@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 __all__ = ["MsgspecJsonCodec", "MsgspecMsgpackCodec"]
 
 
-class _MsgspecCodec(Codec):
+class _BaseMsgspecCodec(Codec):
     """What both formats of msgspec share: which msgspec errors are CodecErrors.
 
     msgspec rebuilds dataclasses, TypedDict, msgspec.Struct, datetimes, UUIDs, enums and more.
@@ -66,7 +66,7 @@ class _MsgspecCodec(Codec):
 
 
 @final
-class MsgspecJsonCodec(_MsgspecCodec):
+class MsgspecJsonCodec(_BaseMsgspecCodec):
     """msgspec as JSON: rebuilds dataclasses, TypedDict, msgspec.Struct, datetimes, UUIDs, enums and more.
 
     It writes NaN and infinity as null, as JSON has neither: MsgspecMsgpackCodec keeps them.
@@ -90,7 +90,7 @@ class MsgspecJsonCodec(_MsgspecCodec):
 
 
 @final
-class MsgspecMsgpackCodec(_MsgspecCodec):
+class MsgspecMsgpackCodec(_BaseMsgspecCodec):
     """msgspec as MessagePack, smaller and faster than JSON: rebuilds dataclasses, TypedDict, msgspec.Struct, datetimes, UUIDs, enums and more.
 
     Examples:

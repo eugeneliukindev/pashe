@@ -4,32 +4,35 @@ import contextlib
 import threading
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.backoff import Backoff, Retries
+from pashe._internal.retries import Retries
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
+    from pashe._internal.sync.backends.near.bus import InvalidationBus
+    from pashe.options import Invalidation
+
 
 @final
-class Follower[T]:
-    """Hands every item of a stream to on_item in a thread of its own, until stopped.
+class Follower:
+    """Hands the keys a bus hears to on_keys in a thread of its own, until stopped.
 
-    A failure of on_item, or of the stream, goes to on_failure; after one of the stream, it opens
-    the stream again, ever less often while it keeps failing. A stream that ends has nothing more to
+    A failure of the bus, or of on_keys, goes to on_failure; after it, the follower
+    subscribes again, ever less often while it keeps failing. A stream that ends has nothing more to
     tell, and the thread ends with it. The thread checks whether it is stopped between items, so
     stop waits as long as the stream takes to yield one: an InvalidationBus yields at least once a second.
     """
 
-    __slots__ = ("_failure", "_on_failure", "_on_item", "_open_stream", "_stopped", "_thread")
+    __slots__ = ("_failure", "_invalidation", "_on_failure", "_on_keys", "_stopped", "_thread")
 
     def __init__(
         self,
-        open_stream: Callable[[], Generator[T]],
-        on_item: Callable[[T], None],
+        invalidation: Invalidation[InvalidationBus],
+        on_keys: Callable[[list[str] | None], None],
         on_failure: Callable[[Exception], None],
     ) -> None:
-        self._open_stream = open_stream
-        self._on_item = on_item
+        self._invalidation = invalidation
+        self._on_keys = on_keys
         self._on_failure = on_failure
         self._stopped = threading.Event()
         self._thread: threading.Thread | None = None
@@ -41,7 +44,7 @@ class Follower[T]:
         Opening is cheap, as for a generator, and it comes before start returns, so what the
         stream registers on opening, such as a subscription of a bus in memory, is there at once.
         """
-        stream = self._open_stream()
+        stream = self._invalidation.bus.subscribe()
         self._thread = threading.Thread(
             target=self._follow_reporting, args=(stream,), name="pashe-follower", daemon=True
         )
@@ -59,29 +62,26 @@ class Follower[T]:
         if self._failure is not None:
             raise self._failure
 
-    def _follow_reporting(self, stream: Generator[T] | None) -> None:
+    def _follow_reporting(self, stream: Generator[list[str] | None] | None) -> None:
         try:
             self._follow(stream)
         except Exception as error:  # noqa: BLE001 - not dropped: stop raises it, as the async follower does
             self._failure = error
 
-    def _follow(self, stream: Generator[T] | None) -> None:
+    def _follow(self, stream: Generator[list[str] | None] | None) -> None:
         """None: open the stream again first."""
-        restarts = Retries(Backoff())
+        retries = Retries(self._invalidation.resubscribe)
         while not self._stopped.is_set():
             try:  # noqa: WPS229 - opening a stream fails as reading it does: both open it again
                 if stream is None:
-                    stream = self._open_stream()
+                    stream = self._invalidation.bus.subscribe()
                 with contextlib.closing(stream) as opened:
-                    for item in opened:
+                    for keys in opened:
                         if self._stopped.is_set():
                             return
-                        try:  # noqa: WPS505 - a failure of on_item goes to on_failure, and the stream goes on
-                            self._on_item(item)
-                        except Exception as error:  # noqa: BLE001 - a thread has no caller: on_failure tells it
-                            self._on_failure(error)
+                        self._on_keys(keys)
                 return  # noqa: TRY300 - after the stream, not a part of what may fail
-            except Exception as error:  # noqa: BLE001 - as above; the stream opens again
+            except Exception as error:  # noqa: BLE001 - a thread has no caller: on_failure tells it
                 stream = None
                 self._on_failure(error)
-                self._stopped.wait(restarts.next_delay())
+                self._stopped.wait(retries.next_delay())

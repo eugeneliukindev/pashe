@@ -21,7 +21,6 @@ else:
 __all__ = ["ZstdCompressor"]
 
 _FASTEST: Final = 1
-_MIN_BYTES: Final = 1024  # a shorter value shrinks little for the time it costs
 _SMALLEST: Final = 22
 
 
@@ -38,7 +37,7 @@ class ZstdCompressor(Compressor):
 
     __slots__ = ("_level", "_min_bytes")
 
-    def __init__(self, *, level: int = 3, min_bytes: int = _MIN_BYTES) -> None:
+    def __init__(self, *, level: int = 3, min_bytes: int = 1024) -> None:
         """Create the compressor.
 
         Args:

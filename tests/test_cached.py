@@ -20,7 +20,6 @@ import pytest
 import pashe
 from pashe import AsyncCache, AsyncRateLimiter, Cache, Locks, RateLimiter
 from pashe.backends import AsyncMemoryBackend, MemoryBackend, SQLiteBackend
-from pashe.buses import Backoff
 from pashe.compressors import Compressor, GzipCompressor
 from pashe.contrib.msgspec import MsgspecJsonCodec
 from pashe.errors import (
@@ -33,7 +32,7 @@ from pashe.errors import (
     ValueTooLargeError,
 )
 from pashe.hooks import CacheStatus, LoggingHook, Operation
-from pashe.options import Fallback, IfError, IfSlow, Load, Negative, Stale, Stampede, Store, XFetch
+from pashe.options import Backoff, Fallback, IfError, IfSlow, Load, Negative, Stale, Stampede, Store, XFetch
 from pashe.ratelimit import SlidingWindow
 from tests.harness.helpers import (
     LOOP_BLOCK_SECONDS,

@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from pashe._internal.checks import validate_type
 from pashe.contrib.cdn import HttpRequest, PurgeError
-from pashe.contrib.cdn._purger import AsyncPurger, Purger
+from pashe.contrib.cdn._purger import BaseAsyncPurger, BasePurger
 from pashe.contrib.cdn._tags import parse_purge_tags
 
 if TYPE_CHECKING:
@@ -24,7 +24,7 @@ _HEADER_BYTES: Final = 16_000  # Fastly drops the keys of a Surrogate-Key past 1
 
 
 @final
-class FastlyService(Purger):
+class FastlyService(BasePurger):
     """A service of Fastly, whose copies of responses are purged by their surrogate keys.
 
     The keys are the tags of ``Surrogate-Key``, which CacheHeadersMiddleware writes with
@@ -67,7 +67,7 @@ class FastlyService(Purger):
 
 
 @final
-class AsyncFastlyService(AsyncPurger):
+class AsyncFastlyService(BaseAsyncPurger):
     """A service of Fastly, whose copies of responses are purged by their surrogate keys, from async code.
 
     The keys are the tags of ``Surrogate-Key``, which CacheHeadersMiddleware writes with

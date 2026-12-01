@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.harness.helpers import SIDES, Clock, close
+from tests.harness.helpers import SIDES, Clock, call, close
 from tests.harness.stores import SERVED, STORE_PARAMS, STORES
 
 if TYPE_CHECKING:
@@ -61,6 +61,9 @@ async def new_process_cache(
 ) -> AsyncIterator[NewCache]:
     """Make caches of the side over one store of every kind, each as a process of its own."""
     connect = STORES[request.param](request, side)
+    first = connect()
+    # a pool that opens in a test would leak from it
+    await call(first.ping)
     caches: list[EitherCache] = []
 
     def make(**options: object) -> EitherCache:
@@ -75,6 +78,7 @@ async def new_process_cache(
 
     for cache in caches:
         await close(cache)
+    await close(first)
 
 
 @pytest.fixture(params=STORE_PARAMS)
@@ -85,6 +89,9 @@ async def new_process_locks(
 ) -> AsyncIterator[NewLocks]:
     """Make the locks of the side over one store of every kind, each as a process of its own."""
     connect = STORES[request.param](request, side)
+    first = connect()
+    # a pool that opens in a test would leak from it
+    await call(first.ping)
     backends: list[EitherBackend] = []
 
     def make(**options: object) -> EitherLocks:
@@ -98,6 +105,7 @@ async def new_process_locks(
 
     for backend in backends:
         await close(backend)
+    await close(first)
 
 
 @pytest.fixture(params=STORE_PARAMS)
@@ -108,6 +116,9 @@ async def new_process_limiter(
 ) -> AsyncIterator[NewLimiter]:
     """Make rate limiters of the side over one store of every kind, each as a process of its own."""
     connect = STORES[request.param](request, side)
+    first = connect()
+    # a pool that opens in a test would leak from it
+    await call(first.ping)
     backends: list[EitherBackend] = []
 
     def make(**options: object) -> EitherLimiter:
@@ -121,3 +132,4 @@ async def new_process_limiter(
 
     for backend in backends:
         await close(backend)
+    await close(first)

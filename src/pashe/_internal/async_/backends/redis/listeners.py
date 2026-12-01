@@ -5,81 +5,59 @@
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
-import functools
 from typing import TYPE_CHECKING, cast
 
 import redis.asyncio.cluster  # noqa: WPS301 - it names redis, its asyncio package and its cluster too
 
-from pashe._internal.backoff import Retries
-from pashe._internal.redis.clients import is_outage
-from pashe._internal.redis.messages import decode_message
-from pashe._internal.redis.pubsub import POLL_SECONDS, SHARD_UNSUBSCRIBED
+from pashe._internal.bus_messages import IDLE_SECONDS, decode_message
+from pashe._internal.redis.clients import translated_errors
+from pashe._internal.redis.pubsub import SHARD_UNSUBSCRIBED
+from pashe.errors import BackendError
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable
+    from collections.abc import AsyncGenerator
 
-    from pashe._internal.backoff import Backoff
     from pashe._internal.redis.clients import AsyncClient
     from pashe._internal.redis.messages import PubSubMessage
 
 
-def aclassic_changes(client: AsyncClient, channel: str, reconnect: Backoff) -> AsyncGenerator[list[str] | None]:
-    """The keys published on channel; None once subscribed and after every lost connection."""
-    return _reconnecting(functools.partial(_classic_session, client, channel), reconnect)
+async def aclassic_changes(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
+    """The keys published on channel; None once subscribed and once redis-py reconnected.
+
+    BackendError: the connection is lost.
+    """
+    with translated_errors():
+        if isinstance(client, redis.asyncio.RedisCluster):
+            # the same client back: a cluster not used yet knows no slots, so subscribe would fail
+            client = await client.initialize()
+        async with client.pubsub() as pubsub:
+            # Redis counts the subscriber once it replies: the reply is the first None, and one of every reconnect
+            await pubsub.subscribe(channel)
+            while True:  # noqa: WPS457 - not listen: before redis-py 8.1 its reads fail after socket_timeout of quiet
+                received = cast("PubSubMessage | None", await pubsub.get_message(timeout=IDLE_SECONDS))
+                if received is not None:
+                    yield decode_message(received["data"])
 
 
-def asharded_changes(client: AsyncClient, channel: str, reconnect: Backoff) -> AsyncGenerator[list[str] | None]:
-    """The keys published on the shard channel; None once subscribed, after a lost connection and a moved slot."""
-    return _reconnecting(functools.partial(_sharded_session, client, channel), reconnect)
+async def asharded_changes(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
+    """The keys published on the shard channel; None once subscribed and once redis-py reconnected.
 
-
-async def _reconnecting(
-    session: Callable[[], AsyncGenerator[list[str] | None]],
-    reconnect: Backoff,
-) -> AsyncGenerator[list[str] | None]:
-    """The changes of one session after another: one that ends opens the next, a lost connection after a pause."""
-    retries = Retries(reconnect)
-    while True:
-        try:
-            async with contextlib.aclosing(session()) as changes:
-                async for keys in changes:
-                    yield keys
-        except redis.asyncio.RedisError as error:
-            if not is_outage(error):
-                raise
-            # messages may have been lost meanwhile
-            yield None
-            await asyncio.sleep(retries.next_delay())
-
-
-async def _classic_session(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
-    if isinstance(client, redis.asyncio.RedisCluster):
-        # the same client back: a cluster not used yet knows no slots, so subscribe would fail
-        client = await client.initialize()
-    async with client.pubsub() as pubsub:
-        # Redis counts the subscriber once it replies: the reply is the first None, and one of every reconnect
-        await pubsub.subscribe(channel)
-        while True:  # noqa: WPS457 - not listen: before redis-py 8.1 its reads fail after socket_timeout of quiet
-            received = cast("PubSubMessage | None", await pubsub.get_message(timeout=POLL_SECONDS))
-            if received is not None:
+    BackendError: the connection is lost, or the slot of the channel moved.
+    """
+    with translated_errors():
+        if isinstance(client, redis.asyncio.RedisCluster):
+            client = await client.initialize()
+        # with the messages of subscribing: the sunsubscribe of a moved slot is one of them
+        async with client.pubsub() as pubsub:
+            await pubsub.ssubscribe(channel)
+            cluster = isinstance(pubsub, redis.asyncio.cluster.ClusterPubSub)
+            read = pubsub.get_sharded_message if cluster else pubsub.get_message
+            while True:  # noqa: WPS457 - as in classic_changes
+                received = cast("PubSubMessage | None", await read(timeout=IDLE_SECONDS))
+                if received is None:
+                    continue
+                if received["type"] == SHARD_UNSUBSCRIBED:
+                    # messages of the move are lost
+                    msg = f"redis: the slot of {channel} moved"
+                    raise BackendError(msg)
                 yield decode_message(received["data"])
-
-
-async def _sharded_session(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
-    if isinstance(client, redis.asyncio.RedisCluster):
-        client = await client.initialize()
-    # with the messages of subscribing: the sunsubscribe of a moved slot is one of them
-    async with client.pubsub() as pubsub:
-        await pubsub.ssubscribe(channel)
-        cluster = isinstance(pubsub, redis.asyncio.cluster.ClusterPubSub)
-        read = pubsub.get_sharded_message if cluster else pubsub.get_message
-        while True:  # noqa: WPS457 - as in _classic_session; a moved slot ends the session
-            received = cast("PubSubMessage | None", await read(timeout=POLL_SECONDS))
-            if received is None:
-                continue
-            if received["type"] == SHARD_UNSUBSCRIBED:
-                # the next session subscribes again, and every copy goes: messages of the move are lost
-                return
-            yield decode_message(received["data"])

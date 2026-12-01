@@ -22,7 +22,7 @@ import nox
 
 # nox puts the project on no path, and the catalog of the servers lives in the harness of the tests
 sys.path.insert(0, str(Path(__file__).parent))
-from tests.harness.catalog import CLUSTERS, DEFAULT, LOWEST, MEMCACHED, REDIS, Servers
+from tests.harness.catalog import CLUSTERS, DEFAULT, LOWEST, MEMCACHED, POSTGRES, REDIS, Servers
 
 nox.needs_version = "==2026.10.20"
 nox.options.default_venv_backend = "uv"
@@ -35,9 +35,14 @@ _TESTS: Final = ("tests", "benchmarks")
 _PROCESSES: Final = "4"  # as processes in the justfile
 _OTHERS: Final = [
     nox.param(option, server, id=server)
-    for option, names in (("redis", REDIS), ("cluster", CLUSTERS), ("memcached", MEMCACHED))
+    for option, names in (
+        ("redis", REDIS),
+        ("cluster", CLUSTERS),
+        ("memcached", MEMCACHED),
+        ("postgres", POSTGRES),
+    )
     for server in names
-    if server not in (DEFAULT.redis, DEFAULT.cluster, DEFAULT.memcached)
+    if server not in (DEFAULT.redis, DEFAULT.cluster, DEFAULT.memcached, DEFAULT.postgres)
 ]
 
 type Resolution = Literal["lowest-direct", "highest"]
@@ -86,8 +91,8 @@ def servers(session: nox.Session, option: str, server: str) -> None:
 @nox.session(python=["3.14t", "3.15t"])
 def free_threaded(session: nox.Session) -> None:
     """Run the tests on a Python without the GIL, with the locked versions."""
-    # orjson has no build for a Python without the GIL
-    _sync(session, "--no-install-package", "orjson")
+    # neither has a build for a Python without the GIL; psycopg then takes the libpq of the system
+    _sync(session, "--no-install-package", "orjson", "--no-install-package", "psycopg-binary")
     _pytest(session, DEFAULT, env={"PYTHON_GIL": "0"})
 
 
@@ -121,6 +126,7 @@ def _pytest(
         f"--redis={taken.redis}",
         f"--cluster={taken.cluster}",
         f"--memcached={taken.memcached}",
+        f"--postgres={taken.postgres}",
         *options,
         *(session.posargs or _TESTS),
         env=env,

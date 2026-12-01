@@ -9,6 +9,8 @@ from tests.harness.containers import Cluster, Feature, Server
 
 _REDIS_PORT: Final = 6379
 _MEMCACHED_PORT: Final = 11211
+_POSTGRES_PORT: Final = 5432
+_NATS_PORT: Final = 4222
 
 # KeyDB 6.3.4: no tag of a version covers both amd64 and arm64
 _KEYDB: Final = "eqalpha/keydb@sha256:f1d60f12cb3c933b169886657333a17018580c0fdbde5c3b3717e652e7af3f0a"
@@ -85,6 +87,29 @@ MEMCACHED: Final = {
     "memcached-1.6": Server("memcached:1.6.45-alpine", _MEMCACHED_PORT, ready=_NC_READY),
 }
 
+# over the network: its first start listens on a socket alone, and then starts again
+_PG_READY: Final = "pg_isready -h 127.0.0.1 -p {port} -U postgres"
+_PG_OPTIONS: Final = {"POSTGRES_HOST_AUTH_METHOD": "trust", "PGDATA": "/data/postgres"}  # in memory
+POSTGRES: Final = {
+    "postgres-14": Server(
+        "postgres:14-alpine",
+        _POSTGRES_PORT,
+        command="-c fsync=off -c max_connections=300",
+        ready=_PG_READY,
+        environment=_PG_OPTIONS,
+    ),
+    "postgres-18": Server(
+        "postgres:18-alpine",
+        _POSTGRES_PORT,
+        command="-c fsync=off -c max_connections=300",
+        ready=_PG_READY,
+        environment=_PG_OPTIONS,
+    ),
+}
+NATS: Final = {
+    "nats-2": Server("nats:2-alpine", _NATS_PORT, ready=_NC_READY),
+}
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Servers:
@@ -93,7 +118,10 @@ class Servers:
     redis: str
     cluster: str
     memcached: str
+    postgres: str
 
 
-DEFAULT: Final = Servers(redis="redis-8", cluster="redis-8-cluster", memcached="memcached-1.6")
-LOWEST: Final = Servers(redis="redis-6.2", cluster="redis-6.2-cluster", memcached="memcached-1.6.13")
+DEFAULT: Final = Servers(redis="redis-8", cluster="redis-8-cluster", memcached="memcached-1.6", postgres="postgres-18")
+LOWEST: Final = Servers(
+    redis="redis-6.2", cluster="redis-6.2-cluster", memcached="memcached-1.6.13", postgres="postgres-14"
+)

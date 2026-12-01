@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.harness.catalog import CLUSTERS, DEFAULT, MEMCACHED, REDIS
+from tests.harness.catalog import CLUSTERS, DEFAULT, MEMCACHED, NATS, POSTGRES, REDIS
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -23,6 +23,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption("--redis", choices=list(REDIS), default=DEFAULT.redis, help="default: %(default)s")
     group.addoption("--cluster", choices=list(CLUSTERS), default=DEFAULT.cluster, help="default: %(default)s")
     group.addoption("--memcached", choices=list(MEMCACHED), default=DEFAULT.memcached, help="default: %(default)s")
+    group.addoption("--postgres", choices=list(POSTGRES), default=DEFAULT.postgres, help="default: %(default)s")
 
 
 @pytest.fixture(scope="session")
@@ -54,3 +55,31 @@ def memcached_address(pytestconfig: pytest.Config) -> Iterator[tuple[str, int]]:
     """The host and the port of the memcached of this test process."""
     with MEMCACHED[pytestconfig.option.memcached].running() as endpoint:
         yield endpoint.address
+
+
+@pytest.fixture(scope="session")
+def postgres_url(pytestconfig: pytest.Config) -> Iterator[str]:
+    """The URL of the Postgres of this test process."""
+    with POSTGRES[pytestconfig.option.postgres].running() as endpoint:
+        host, port = endpoint.address
+        yield f"postgresql://postgres@{host}:{port}/postgres"
+
+
+@pytest.fixture(scope="session")
+def postgres_table(postgres_url: str) -> str:
+    """The URL of the Postgres of this test process, with the table of the backends in it."""
+    import psycopg_pool  # noqa: PLC0415 - of the psycopg extra: the plugin is loaded without it too
+
+    from pashe.contrib.psycopg import PostgresBackend  # noqa: PLC0415 - as above
+
+    with psycopg_pool.ConnectionPool(postgres_url, min_size=1, open=True) as pool:
+        PostgresBackend(pool).create_table()
+    return postgres_url
+
+
+@pytest.fixture(scope="session")
+def nats_url() -> Iterator[str]:
+    """The URL of the NATS of this test process."""
+    with NATS["nats-2"].running() as endpoint:
+        host, port = endpoint.address
+        yield f"nats://{host}:{port}"

@@ -17,6 +17,8 @@ keywords = [
     "django",
     "fastapi",
     "memcached",
+    "nats",
+    "postgres",
     "rate-limit",
     "redis",
     "sqlalchemy",
@@ -57,7 +59,12 @@ Repository = "https://github.com/eugeneliukindev/pashe"
 
 [project.optional-dependencies]
 all = [
-    "pashe[cryptography,django,fastapi,lz4,msgspec,opentelemetry,orjson,prometheus,pydantic,redis,sentry,sqlalchemy,zstd]"
+    "pashe[asyncpg,cryptography,django,fastapi,lz4,msgspec,nats,opentelemetry,orjson,prometheus,psycopg,pydantic,redis,sentry,sqlalchemy,zstd]"
+]
+asyncpg = [
+    "asyncpg>=0.30.0,<1; python_version < '3.14'",
+    "asyncpg>=0.31.0,<1; python_version == '3.14'",
+    "asyncpg>=0.32.0,<1; python_version >= '3.15'",
 ]
 cryptography = ["cryptography>=46.0.0,<51"]  # before it AES-GCM-SIV refuses to encrypt no bytes
 django = ["django>=5.2.0,<7"]  # 5.2 LTS, April 2025: the oldest of the last two years
@@ -72,12 +79,16 @@ msgspec = [  # a floor for each Python: the first release with wheels for it
     "msgspec>=0.20.0,<1; python_version == '3.14'",
     "msgspec>=0.22.0,<1; python_version >= '3.15'",
 ]
+nats = ["nats-py>=2.10.0,<3"]  # March 2025: the oldest of the last two years
 opentelemetry = ["opentelemetry-api>=1.30.0,<2"]  # the API only: the application sets up the SDK
 orjson = [
     "orjson>=3.11.0,<4; python_version < '3.14'",
     "orjson>=3.12.0,<4; python_version >= '3.14'",
 ]
 prometheus = ["prometheus-client>=0.22.0,<1"]
+psycopg = [
+    "psycopg[pool]>=3.2.4,<4"
+]  # January 2025: the oldest of the last two years; psycopg-binary is for the application to choose
 pydantic = [
     "pydantic>=2.11.0,<3; python_version < '3.14'",
     "pydantic>=2.12.0,<3; python_version == '3.14'",
@@ -135,6 +146,7 @@ test = [
     "litestar>=2.25.0,<3",
     "nox==2026.10.20",
     "opentelemetry-sdk>=1.30.0,<2",  # reads what the opentelemetry extra records; of the floor of the API, which it pins
+    "psycopg-binary>=3.2.4,<4",  # libpq for the tests; it has no build for a Python without the GIL
     "pyleak>=0.2.0,<0.3",
     "pytest>=9.1.1,<9.2",  # 9.2 silently breaks --dist=loadgroup of xdist 3.8.0: pytest-dev/pytest-xdist#1386
     "pytest-asyncio>=1.5.0,<2",
@@ -178,6 +190,7 @@ output = "coverage/coverage.xml"
 
 [tool.deptry.package_module_name_map]
 "backports.zstd" = "backports"
+"psycopg" = ["psycopg", "psycopg_pool"]  # psycopg-pool is its extra pool
 
 [tool.deptry.per_rule_ignores]
 DEP002 = ["pashe"]
@@ -209,7 +222,6 @@ per-file-ignores = [
     "src/pashe/__init__.py: WPS412",
     # the facade wires every part of a cache and of each cached function together, and the defaults of the groups of options, such as Stale(), are frozen, safe to share
     "src/pashe/_internal/async_/cache/cache.py: WPS201, WPS203, WPS404",
-    "src/pashe/_internal/async_/backends/near/backend.py: WPS404",  # AsyncNoOpBus() as the default of bus has no state, safe to share
     # NoOpBreaker() as the default of breaker has no state, safe to share
     "src/pashe/_internal/async_/backends/redis/backend.py: WPS404",
     "src/pashe/_internal/async_/backends/redis/buses.py: WPS404",
@@ -253,7 +265,7 @@ layers = [
     "pashe.asgi | pashe.backends | pashe.breakers | pashe.buses | pashe.locks | pashe.wsgi",
     "pashe._internal.sqlite",
     # the engine, apart from its checks, which the public types below take too
-    "pashe._internal.async_ : pashe._internal.sync : pashe._internal.backoff : pashe._internal.breakers : pashe._internal.cache : pashe._internal.counters : pashe._internal.keys : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.memcached : pashe._internal.redis : pashe._internal.web",
+    "pashe._internal.async_ : pashe._internal.sync : pashe._internal.retries : pashe._internal.breakers : pashe._internal.cache : pashe._internal.counters : pashe._internal.keys : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.bus_messages : pashe._internal.memcached : pashe._internal.postgres : pashe._internal.redis : pashe._internal.web",
     "pashe._internal.layout",
     "pashe.ciphers | pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.ratelimit",
     "pashe._internal.checks | pashe._internal.json_types",
@@ -297,15 +309,18 @@ forbidden_modules = ["pashe._internal.async_", "pashe._internal.sync"]
 name = "Each extra stands alone"
 type = "independence"
 modules = [
+    "pashe.contrib.asyncpg",
     "pashe.contrib.cdn",
     "pashe.contrib.cryptography",
     "pashe.contrib.django",
     "pashe.contrib.fastapi",
     "pashe.contrib.lz4",
     "pashe.contrib.msgspec",
+    "pashe.contrib.nats",
     "pashe.contrib.opentelemetry",
     "pashe.contrib.orjson",
     "pashe.contrib.prometheus",
+    "pashe.contrib.psycopg",
     "pashe.contrib.pydantic",
     "pashe.contrib.redis",
     "pashe.contrib.sentry",
@@ -337,15 +352,19 @@ source_modules = [
     "pashe.wsgi",
 ]
 forbidden_modules = [
+    "asyncpg",
     "backports",
     "cramjam",
     "cryptography",
     "django",
     "fastapi",
     "msgspec",
+    "nats",
     "opentelemetry",
     "orjson",
     "prometheus_client",
+    "psycopg",
+    "psycopg_pool",
     "pydantic",
     "pydantic_core",
     "redis",
@@ -418,7 +437,9 @@ filterwarnings = ["error"]  # a warning is a bug the tests found; tests/conftest
 markers = [
     "cluster: takes the Redis Cluster of the run, started in Docker",
     "memcached: takes the memcached of the run, started in Docker",
+    "nats: takes the NATS of the run, started in Docker",
     "no_leaks: pyleak fails the test on a task it leaves running or a loop it blocks",
+    "postgres: takes the Postgres of the run, started in Docker",
     "redis: takes the Redis of the run, started in Docker",
 ]
 pythonpath = [".", "docs"]
@@ -472,7 +493,7 @@ typing-extensions = false
 [tool.ruff.lint.flake8-bugbear]
 # The groups of options are frozen: one made as a default is safe to share.
 extend-immutable-calls = [
-    "pashe._internal.backoff.Backoff",
+    "pashe.options.Backoff",
     "pashe.options.Load",
     "pashe.options.Negative",
     "pashe.options.Stale",
@@ -579,6 +600,10 @@ ruff_format = true
 "src/pashe/_internal/async_/backends/redis/buses.py" = "src/pashe/_internal/sync/backends/redis/buses.py"
 "src/pashe/_internal/async_/backends/memcached/__init__.py" = "src/pashe/_internal/sync/backends/memcached/__init__.py"
 "src/pashe/_internal/async_/backends/memcached/backend.py" = "src/pashe/_internal/sync/backends/memcached/backend.py"
+"src/pashe/_internal/async_/backends/postgres/__init__.py" = "src/pashe/_internal/sync/backends/postgres/__init__.py"
+"src/pashe/_internal/async_/backends/postgres/backend.py" = "src/pashe/_internal/sync/backends/postgres/backend.py"
+"src/pashe/_internal/async_/backends/postgres/psycopg.py" = "src/pashe/_internal/sync/backends/postgres/psycopg.py"
+"src/pashe/_internal/async_/backends/postgres/psycopg_bus.py" = "src/pashe/_internal/sync/backends/postgres/psycopg_bus.py"
 
 [tool.unasyncd.add_replacements]
 # A sibling has a name of its own on each side, as the public classes do: unasyncd renames it bare
@@ -651,12 +676,20 @@ AsyncValues = "Values"
 "pashe._internal.async_.cache.values.AsyncValues" = "pashe._internal.sync.cache.values.Values"
 AsyncScanningBackend = "ScanningBackend"
 "pashe._internal.async_.backends.backend.AsyncScanningBackend" = "pashe._internal.sync.backends.backend.ScanningBackend"
+BaseAsyncPostgresBackend = "BasePostgresBackend"
+"pashe._internal.async_.backends.postgres.backend.BaseAsyncPostgresBackend" = "pashe._internal.sync.backends.postgres.backend.BasePostgresBackend"
+AsyncPostgresBackend = "PostgresBackend"
+"pashe._internal.async_.backends.postgres.psycopg.AsyncPostgresBackend" = "pashe._internal.sync.backends.postgres.psycopg.PostgresBackend"
+AsyncPostgresBus = "PostgresBus"
+"pashe._internal.async_.backends.postgres.psycopg_bus.AsyncPostgresBus" = "pashe._internal.sync.backends.postgres.psycopg_bus.PostgresBus"
+AsyncConnectionPool = "ConnectionPool"
+"psycopg_pool.AsyncConnectionPool" = "psycopg_pool.ConnectionPool"
+AsyncRawCursor = "RawCursor"
+"psycopg.AsyncRawCursor" = "psycopg.RawCursor"
 AsyncMemoryBackend = "MemoryBackend"
 "pashe._internal.async_.backends.memory.AsyncMemoryBackend" = "pashe._internal.sync.backends.memory.MemoryBackend"
 AsyncInvalidationBus = "InvalidationBus"
 "pashe._internal.async_.backends.near.bus.AsyncInvalidationBus" = "pashe._internal.sync.backends.near.bus.InvalidationBus"
-AsyncNoOpBus = "NoOpBus"
-"pashe._internal.async_.backends.near.bus.AsyncNoOpBus" = "pashe._internal.sync.backends.near.bus.NoOpBus"
 AsyncNearCacheBackend = "NearCacheBackend"
 "pashe._internal.async_.backends.near.backend.AsyncNearCacheBackend" = "pashe._internal.sync.backends.near.backend.NearCacheBackend"
 AsyncMemcachedBackend = "MemcachedBackend"

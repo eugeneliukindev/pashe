@@ -14,7 +14,6 @@ __all__ = ["Compressor", "GzipCompressor", "NoOpCompressor"]
 
 _GZIP: Final = 31  # the wbits of zlib for the gzip format, as gzip.compress with mtime=0 makes it
 _FASTEST: Final = 1
-_MIN_BYTES: Final = 1024  # a shorter value shrinks little for the time it costs
 _SMALLEST: Final = 9
 
 
@@ -96,7 +95,7 @@ class GzipCompressor(Compressor):
 
     __slots__ = ("_level", "_min_bytes")
 
-    def __init__(self, *, level: int = 6, min_bytes: int = _MIN_BYTES) -> None:
+    def __init__(self, *, level: int = 6, min_bytes: int = 1024) -> None:
         """Create the compressor.
 
         Args:

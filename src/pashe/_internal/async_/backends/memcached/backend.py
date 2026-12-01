@@ -17,7 +17,6 @@ if TYPE_CHECKING:
 
     from pashe.options import Duration
 
-_DEFAULT_PORT: Final = 11211
 _MAX_PORT: Final = 65535
 
 # A key that changes under every turn of a CAS loop: a server that keeps answering EX, as memcached
@@ -53,7 +52,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         host: str = "localhost",
         /,
         *,
-        port: int = _DEFAULT_PORT,
+        port: int = 11211,
         timeout: Duration = 1,
         breaker: Breaker | None = None,
         clock: Callable[[], float] = time.time,

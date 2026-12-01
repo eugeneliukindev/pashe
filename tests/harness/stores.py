@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Final
 
 import pytest
 
+from tests.harness.postgres import async_postgres_backends, asyncpg_backends, postgres_backends
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
@@ -46,11 +48,25 @@ def _memcached(request: pytest.FixtureRequest, side: Side) -> Connect:
     return lambda: side.memcached(host, port)
 
 
+def _postgres(request: pytest.FixtureRequest, side: Side) -> Connect:
+    url: str = request.getfixturevalue("postgres_table")
+    return async_postgres_backends(url) if side.is_async else postgres_backends(url)
+
+
+def _asyncpg(request: pytest.FixtureRequest, side: Side) -> Connect:
+    if not side.is_async:
+        pytest.skip("asyncpg is async alone")
+    url: str = request.getfixturevalue("postgres_table")
+    return asyncpg_backends(url)
+
+
 IN_PROCESS: Final[dict[str, Store]] = {"memory": _memory, "sqlite": _sqlite}
 SERVED: Final[dict[str, Store]] = {
     "redis": _redis,
     "cluster": _cluster,
     "memcached": _memcached,
+    "postgres": _postgres,
+    "asyncpg": _asyncpg,
 }
 STORES: Final = IN_PROCESS | SERVED
 STORE_PARAMS: Final = [
@@ -59,4 +75,6 @@ STORE_PARAMS: Final = [
     # one process runs the tests of the cluster: each would start one of its own, three containers at once
     pytest.param("cluster", marks=[pytest.mark.cluster, pytest.mark.xdist_group("cluster")]),
     pytest.param("memcached", marks=pytest.mark.memcached),
+    pytest.param("postgres", marks=pytest.mark.postgres),
+    pytest.param("asyncpg", marks=pytest.mark.postgres),
 ]

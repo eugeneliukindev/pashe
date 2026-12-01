@@ -1,3 +1,4 @@
+# flake8: noqa: WPS201 - a near cache joins two backends, a bus and the hooks
 from __future__ import annotations
 
 import contextlib
@@ -8,12 +9,13 @@ from typing import TYPE_CHECKING, Final, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.memory import AsyncMemoryBackend
-from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus, AsyncNoOpBus
+from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus
 from pashe._internal.async_.backends.near.follower import AsyncFollower
 from pashe._internal.checks import parse_positive_seconds, validate_type
 from pashe._internal.hooks import Hooks
 from pashe.errors import BackendError, OneProcessWarning, ValueTooLargeError
 from pashe.hooks import Failure, Hook, NearRead, Operation
+from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -52,12 +54,13 @@ class AsyncNearCacheBackend(AsyncBackend):
     """
 
     __slots__ = (
-        "_bus",
+        "_bus_lost",
         "_closed",
         "_copy_versions",
         "_follow_lock",
         "_follower",
         "_hooks",
+        "_invalidation",
         "_local",
         "_local_ttl",
         "_publish_failed",
@@ -71,7 +74,7 @@ class AsyncNearCacheBackend(AsyncBackend):
         /,
         *,
         local_ttl: Duration = 5,
-        bus: AsyncInvalidationBus | None = None,
+        invalidation: Invalidation[AsyncInvalidationBus] | None = None,
         hooks: list[Hook] | tuple[Hook, ...] = (),
     ) -> None:
         """Create a near cache.
@@ -80,8 +83,8 @@ class AsyncNearCacheBackend(AsyncBackend):
             local: where copies live; its limits bound them.
             shared: where entries live for every cache.
             local_ttl: how long a copy read from shared is kept in local: seconds or a timedelta.
-            bus: tells the other near caches which keys this one changed; AsyncNoOpBus, which tells
-                no one, by default: the copies of the others then live out local_ttl.
+            invalidation: how this near cache tells the others which keys it changed, and hears of theirs;
+                none by default: a copy of a key another one changed lives out local_ttl.
             hooks: what the near cache tells of its reads and of its copies dropped at once, for
                 metrics; give it the hooks of the cache over it to see both.
 
@@ -92,7 +95,9 @@ class AsyncNearCacheBackend(AsyncBackend):
         validate_type("local", local, AsyncMemoryBackend)
         validate_type("shared", shared, AsyncBackend)
         local_ttl = parse_positive_seconds("local_ttl", local_ttl, "how long a copy is kept")
-        validate_type("bus", bus, AsyncInvalidationBus | None)
+        validate_type("invalidation", invalidation, Invalidation | None)
+        if invalidation is not None:
+            validate_type("Invalidation.bus", invalidation.bus, AsyncInvalidationBus)
         if not shared.shared_by_processes:
             msg = (
                 f"a near cache keeps copies of shared in this process, but {type(shared).__name__} lives "
@@ -103,15 +108,16 @@ class AsyncNearCacheBackend(AsyncBackend):
         self._local = local
         self._shared = shared
         self._local_ttl = local_ttl
-        self._bus = AsyncNoOpBus() if bus is None else bus
+        self._invalidation = invalidation
         self._hooks = Hooks(hooks)
 
         self._copy_versions = _CopyVersions()
         self._follow_lock = threading.Lock()
-        self._follower: AsyncFollower[list[str] | None] | None = None
+        self._follower: AsyncFollower | None = None
         # a read after aclose starts no follower that nothing would stop
         self._closed = False
         self._publish_failed = False
+        self._bus_lost = False
 
     @property
     @override
@@ -255,7 +261,8 @@ class AsyncNearCacheBackend(AsyncBackend):
         version: int,
     ) -> None:
         """A copy of what the shared backend answered, unless key was dropped since version was read."""
-        if value is None or self._copy_versions.version(key) != version:
+        # no copy while the bus is lost: nothing would tell that it changed
+        if value is None or self._bus_lost or self._copy_versions.version(key) != version:
             return
         self._follow_bus()
         try:
@@ -271,14 +278,14 @@ class AsyncNearCacheBackend(AsyncBackend):
             return
         self._copy_versions.advance(keys)
         await self._local.delete_many(keys)
-        if not publish:
+        if not publish or self._invalidation is None:
             return
         try:
             # a drop that did not reach them: they drop every copy, as after a reconnect
             if self._publish_failed:
-                await self._bus.publish(None)
+                await self._invalidation.bus.publish(None)
                 self._publish_failed = False
-            await self._bus.publish(keys)
+            await self._invalidation.bus.publish(keys)
         except BackendError as error:
             # until a publish goes through, the others keep their copies up to local_ttl
             self._publish_failed = True
@@ -298,27 +305,31 @@ class AsyncNearCacheBackend(AsyncBackend):
 
         A copy kept before the bus subscribes is safe: once subscribed, the bus drops every copy.
         """
-        if self._follower is not None:
+        if self._follower is not None or self._invalidation is None:
             return
         with self._follow_lock:
             if self._closed:
                 return
             if self._follower is None:
-                follower = AsyncFollower(self._bus.subscribe, self._on_invalidation, self._on_bus_failure)
+                follower = AsyncFollower(self._invalidation, self._on_invalidation, self._on_bus_failure)
                 follower.start()
                 self._follower = follower
 
     async def _on_invalidation(self, keys: list[str] | None) -> None:
         if keys is None:
             await self._clear_copies()
+            # only then, and not on an empty list, which a bus may yield before it listens
+            self._bus_lost = False
         elif keys:
             self._copy_versions.advance(keys)
             await self._local.delete_many(keys)
 
     async def _on_bus_failure(self, error: Exception) -> None:
-        """A failure of the bus, or of dropping what it told: every copy goes, as one may be stale."""
-        # first: told even when clear fails
-        self._hooks.on_error(Failure(Operation.LISTEN, "", error))
+        """The bus is lost, or it or dropping what it told has a bug: every copy goes, as one may be stale."""
+        self._bus_lost = True
+        # a lost bus is no bug, and the near cache subscribes again; first: told even when clear fails
+        if not isinstance(error, BackendError):
+            self._hooks.on_error(Failure(Operation.LISTEN, "", error))
         await self._clear_copies()
 
     async def _clear_copies(self) -> None:

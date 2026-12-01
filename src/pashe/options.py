@@ -1,7 +1,7 @@
 """What the decorators and a cache take: the groups of their options, and the values those take.
 
 The groups of ``@cache(...)`` are Stale, Stampede, Load, Store and Negative, and Fallback is of a
-cache. The values are what an option takes beyond a number or a str: IfError and IfSlow for Stale,
+cache, as Invalidation, with Backoff, is of a near cache. The values are what an option takes beyond a number or a str: IfError and IfSlow for Stale,
 XFetch for Stampede.refresh_early, and the types Duration, TTL and Tags.
 A group left out takes its defaults; a duration is seconds, or a timedelta. A group checks its
 options when it is made and raises InvalidOptionsError for options that cannot work together.
@@ -26,13 +26,16 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from pashe.backends import AsyncBackend, Backend
+    from pashe.buses import AsyncInvalidationBus, InvalidationBus
 
 __all__ = [
     "TTL",
+    "Backoff",
     "Duration",
     "Fallback",
     "IfError",
     "IfSlow",
+    "Invalidation",
     "Load",
     "Negative",
     "Stale",
@@ -618,3 +621,88 @@ class Fallback[B: Backend | AsyncBackend]:
         object.__setattr__(
             self, "ttl", parse_positive_seconds("Fallback.ttl", ttl, "the longest a result stays in the fallback")
         )
+
+
+@final
+@dataclass(frozen=True, slots=True, init=False)
+class Backoff:
+    """How long to wait before trying again after a failure: first, then twice as long each time, up to longest.
+
+    Each wait is cut by up to a half at random, so the processes of a service do not try again
+    together; once no failure came for twice longest, the waits start over from first.
+
+    Attributes:
+        first: the first wait, in seconds.
+        longest: the longest wait, in seconds.
+
+    Examples:
+        >>> from datetime import timedelta
+        >>> from pashe.options import Backoff
+        >>> Backoff(first=0.5, longest=timedelta(minutes=1))
+        Backoff(first=0.5, longest=60.0)
+    """
+
+    first: float
+    longest: float
+
+    def __init__(self, *, first: Duration = 1, longest: Duration = 30) -> None:
+        """Check the waits and keep them in seconds.
+
+        Args:
+            first: seconds or a timedelta, more than 0.
+            longest: seconds or a timedelta, first or more.
+
+        Raises:
+            TypeError: an option is not of the type its annotation names.
+            InvalidOptionsError: a wait is not positive, or longest is shorter than first.
+        """
+        first = parse_positive_seconds("Backoff.first", first, "the first wait")
+        longest = parse_positive_seconds("Backoff.longest", longest, "the longest wait")
+        if longest < first:
+            msg = f"Backoff.longest is {longest:g} and Backoff.first is {first:g}: the longest wait is first or more"
+            raise InvalidOptionsError(msg)
+
+        object.__setattr__(self, "first", first)
+        object.__setattr__(self, "longest", longest)
+
+
+@final
+@dataclass(frozen=True, slots=True, init=False)
+class Invalidation[B: InvalidationBus | AsyncInvalidationBus]:
+    """How a near cache hears which keys the others changed: over a bus, and how it comes back to one it lost.
+
+    Attributes:
+        bus: carries the keys that changed, of the side of the near cache.
+        resubscribe: how long the near cache waits before it subscribes again after it lost the bus.
+
+    Examples:
+        >>> from pashe.backends import MemoryBackend, NearCacheBackend
+        >>> from pashe.contrib.redis import RedisBackend, RedisPubSubBus
+        >>> from pashe.options import Backoff, Invalidation
+        >>> from redis import Redis
+        >>> client = Redis.from_url("redis://localhost:6379/0", socket_timeout=1)
+        >>> near = NearCacheBackend(
+        ...     MemoryBackend(max_entries=1000),
+        ...     RedisBackend(client),
+        ...     invalidation=Invalidation(RedisPubSubBus(client), resubscribe=Backoff(first=0.5, longest=10)),
+        ... )
+    """
+
+    bus: B
+    resubscribe: Backoff
+
+    def __init__(self, bus: B, *, resubscribe: Backoff = Backoff()) -> None:  # noqa: WPS404 - frozen, safe to share
+        """Check the options.
+
+        Args:
+            bus: carries the keys that changed.
+            resubscribe: how long to wait; until it hears the bus again, the near cache keeps no copy and
+                reads its shared backend.
+
+        Raises:
+            TypeError: an option is not of the type its annotation names.
+        """
+        validate_type("Invalidation.resubscribe", resubscribe, Backoff)
+
+        object.__setattr__(self, "bus", bus)
+        object.__setattr__(self, "resubscribe", resubscribe)

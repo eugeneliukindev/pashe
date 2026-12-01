@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Final, final, override
+from typing import final, override
 
 from pashe._internal.checks import parse_int
 from pashe.compressors import Compressor
@@ -15,8 +15,6 @@ except ModuleNotFoundError as error:
 
 
 __all__ = ["LZ4Compressor"]
-
-_MIN_BYTES: Final = 1024  # a shorter value shrinks little for the time it costs
 
 
 @final
@@ -32,7 +30,7 @@ class LZ4Compressor(Compressor):
 
     __slots__ = ("_min_bytes",)
 
-    def __init__(self, *, min_bytes: int = _MIN_BYTES) -> None:
+    def __init__(self, *, min_bytes: int = 1024) -> None:
         """Create the compressor.
 
         Args:

@@ -29,7 +29,7 @@ class PurgeApi(Protocol):
         ...
 
 
-class Purger:
+class BasePurger:
     """Purges the copies a CDN keeps, by their tags."""
 
     __slots__ = ("_api", "_key_format", "_send")
@@ -113,7 +113,7 @@ class Purger:
             self._api.check(self._send(request))
 
 
-class AsyncPurger:
+class BaseAsyncPurger:
     """Purges the copies a CDN keeps, by their tags, from async code."""
 
     __slots__ = ("_api", "_key_format", "_send")

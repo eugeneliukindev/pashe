@@ -16,11 +16,10 @@ import redis
 import redis.asyncio.cluster  # noqa: WPS301 - it names redis.asyncio and its cluster too
 import redis.cluster
 
-from pashe._internal.backoff import Backoff
 from pashe._internal.breakers import Breaker, NoOpBreaker
+from pashe._internal.bus_messages import encode_message
 from pashe._internal.checks import validate_type
 from pashe._internal.redis.clients import translated_errors
-from pashe._internal.redis.messages import encode_message
 from pashe._internal.redis.pubsub import PubSubDelivery
 from pashe._internal.sync.backends.near.bus import InvalidationBus
 from pashe._internal.sync.backends.redis.listeners import classic_changes, sharded_changes
@@ -30,8 +29,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
 
     from pashe._internal.redis.clients import Client
-
-_DEFAULT_CHANNEL = "pashe:invalidation"
 
 
 @final
@@ -49,6 +46,7 @@ class RedisPubSubBus(InvalidationBus):
 
         >>> import redis
         >>> from pashe.backends import MemoryBackend, NearCacheBackend
+        >>> from pashe.options import Invalidation
         >>> from pashe.breakers import CircuitBreaker
         >>> from pashe.contrib.redis import RedisBackend, RedisPubSubBus, PubSubDelivery
         >>> client = redis.Redis.from_url("redis://localhost:6379/0", socket_timeout=1)
@@ -56,20 +54,19 @@ class RedisPubSubBus(InvalidationBus):
         >>> backend = NearCacheBackend(
         ...     MemoryBackend(max_entries=1000),
         ...     RedisBackend(client, breaker=breaker),
-        ...     bus=RedisPubSubBus(client, delivery=PubSubDelivery.SHARDED, breaker=breaker),
+        ...     invalidation=Invalidation(RedisPubSubBus(client, delivery=PubSubDelivery.SHARDED, breaker=breaker)),
         ... )
     """
 
-    __slots__ = ("_breaker", "_channel", "_client", "_reconnect", "_send", "_subscribe")
+    __slots__ = ("_breaker", "_channel", "_client", "_send", "_subscribe")
 
     def __init__(
         self,
         client: redis.Redis | redis.cluster.RedisCluster,
         /,
         *,
-        channel: str = _DEFAULT_CHANNEL,
+        channel: str = "pashe:invalidation",
         delivery: PubSubDelivery = PubSubDelivery.CLASSIC,
-        reconnect: Backoff = Backoff(),
         breaker: Breaker | None = None,
     ) -> None:
         """Create a bus over client, which it does not close.
@@ -80,9 +77,6 @@ class RedisPubSubBus(InvalidationBus):
             delivery: how messages travel; the near caches on one channel use the same one.
                 SHARDED needs Redis or Valkey 7: an older one refuses SPUBLISH, which a write then
                 raises as the ResponseError of redis-py.
-            reconnect: how long the near cache waits before it listens again after Redis failed; while
-                it waits, it hears no change, so it reads Redis past its copies. Backoff(), from 1 to
-                30 seconds, by default.
             breaker: decides whether a call may reach Redis; give it the breaker of the backend
                 over the same Redis, so both skip it together; NoOpBreaker, which skips none, by default.
 
@@ -98,17 +92,15 @@ class RedisPubSubBus(InvalidationBus):
             raise InvalidOptionsError(msg)
         validate_type("channel", channel, str)
         validate_type("delivery", delivery, PubSubDelivery)
-        validate_type("reconnect", reconnect, Backoff)
         validate_type("breaker", breaker, Breaker | None)
 
         self._client = client
         self._channel = channel
-        self._reconnect = reconnect
         self._breaker = NoOpBreaker() if breaker is None else breaker
 
         # the one place a delivery is told apart: a new one fails the type checkers here, until it is handled
         self._send: Callable[[str, str], object]
-        self._subscribe: Callable[[Client, str, Backoff], Generator[list[str] | None, None]]
+        self._subscribe: Callable[[Client, str], Generator[list[str] | None, None]]
         match delivery:
             case PubSubDelivery.CLASSIC:
                 self._send = client.publish
@@ -127,4 +119,4 @@ class RedisPubSubBus(InvalidationBus):
 
     @override
     def subscribe(self) -> Generator[list[str] | None, None]:
-        return self._subscribe(self._client, self._channel, self._reconnect)
+        return self._subscribe(self._client, self._channel)

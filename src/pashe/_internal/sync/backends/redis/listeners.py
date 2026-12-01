@@ -3,90 +3,56 @@
 # redis-py is typed in part: what its untyped methods return is unknown to pyright, as to mypy.
 """The changes the Redis buses hear, as streams: written by hand for each side, as asyncio and threads differ.
 
-Each yields an empty list at least every POLL_SECONDS seconds, as the contract of InvalidationBus asks.
+Each yields an empty list at least every IDLE_SECONDS seconds, as the contract of InvalidationBus asks.
 """
 
 from __future__ import annotations
 
-import contextlib
-import functools
-import time
 from typing import TYPE_CHECKING, cast
 
-from redis import RedisError
 from redis.cluster import ClusterPubSub
 
-from pashe._internal.backoff import Retries
-from pashe._internal.redis.clients import is_outage
-from pashe._internal.redis.messages import decode_message
-from pashe._internal.redis.pubsub import POLL_SECONDS, SHARD_UNSUBSCRIBED
+from pashe._internal.bus_messages import IDLE_SECONDS, decode_message
+from pashe._internal.redis.clients import translated_errors
+from pashe._internal.redis.pubsub import SHARD_UNSUBSCRIBED
+from pashe.errors import BackendError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Generator
 
-    from pashe._internal.backoff import Backoff
     from pashe._internal.redis.clients import Client
     from pashe._internal.redis.messages import PubSubMessage
 
 
-def classic_changes(client: Client, channel: str, reconnect: Backoff) -> Generator[list[str] | None]:
-    """The keys published on channel; None once subscribed and after every lost connection."""
-    return _reconnecting(functools.partial(_classic_session, client, channel), reconnect)
+def classic_changes(client: Client, channel: str) -> Generator[list[str] | None]:
+    """The keys published on channel; None once subscribed and once redis-py reconnected.
 
-
-def sharded_changes(client: Client, channel: str, reconnect: Backoff) -> Generator[list[str] | None]:
-    """The keys published on the shard channel; None once subscribed, after a lost connection and a moved slot."""
-    return _reconnecting(functools.partial(_sharded_session, client, channel), reconnect)
-
-
-def _reconnecting(  # noqa: WPS325 - None drops every copy: a message of its own, not a bare yield
-    session: Callable[[], Generator[list[str] | None]],
-    reconnect: Backoff,
-) -> Generator[list[str] | None]:
-    """The changes of one session after another: one that ends opens the next, a lost connection after a pause."""
-    retries = Retries(reconnect)
-    while True:
-        try:
-            with contextlib.closing(session()) as changes:
-                yield from changes
-        except RedisError as error:
-            if not is_outage(error):
-                raise
-            # messages may have been lost meanwhile
-            yield None
-            yield from _wait(retries.next_delay())
-
-
-def _classic_session(client: Client, channel: str) -> Generator[list[str] | None]:
-    with client.pubsub() as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
+    BackendError: the connection is lost.
+    """
+    with translated_errors(), client.pubsub() as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
         # Redis counts the subscriber once it replies: the reply is the first None, and one of every reconnect
         pubsub.subscribe(channel)
         while True:  # noqa: WPS457 - a stream of changes never ends; closing it ends the session
-            received = cast("PubSubMessage | None", pubsub.get_message(timeout=POLL_SECONDS))
+            received = cast("PubSubMessage | None", pubsub.get_message(timeout=IDLE_SECONDS))
             yield [] if received is None else decode_message(received["data"])
 
 
-def _sharded_session(client: Client, channel: str) -> Generator[list[str] | None]:
+def sharded_changes(client: Client, channel: str) -> Generator[list[str] | None]:
+    """The keys published on the shard channel; None once subscribed and once redis-py reconnected.
+
+    BackendError: the connection is lost, or the slot of the channel moved.
+    """
     # with the messages of subscribing: the sunsubscribe of a moved slot is one of them
-    with client.pubsub() as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
+    with translated_errors(), client.pubsub() as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
         pubsub.ssubscribe(channel)
         read = pubsub.get_sharded_message if isinstance(pubsub, ClusterPubSub) else pubsub.get_message
-        while True:  # noqa: WPS457 - as in _classic_session; a moved slot ends the session
-            received = cast("PubSubMessage | None", read(timeout=POLL_SECONDS))
+        while True:  # noqa: WPS457 - as in classic_changes
+            received = cast("PubSubMessage | None", read(timeout=IDLE_SECONDS))
             if received is None:
                 yield []
             elif received["type"] == SHARD_UNSUBSCRIBED:
-                # the next session subscribes again, and every copy goes: messages of the move are lost
-                return
+                # messages of the move are lost
+                msg = f"redis: the slot of {channel} moved"
+                raise BackendError(msg)
             else:
                 yield decode_message(received["data"])
-
-
-def _wait(seconds: float) -> Generator[list[str]]:
-    """Wait seconds before a reconnect, an empty list every POLL_SECONDS of it, so the reader may stop meanwhile."""
-    deadline = time.monotonic() + seconds
-    left = seconds
-    while left > 0:
-        time.sleep(min(POLL_SECONDS, left))
-        yield []
-        left = deadline - time.monotonic()
