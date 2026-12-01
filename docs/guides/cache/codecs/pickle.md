@@ -27,3 +27,7 @@ bytes someone tampered with.
     one that was tampered with, so keep its secret out of Redis: see
     [Security](../../../deep-dive/security.md). It's also the slowest to encode. Use it only for objects
     no other codec can store.
+
+## Parameters
+
+- [`secret`][pashe.codecs.PickleCodec(secret)]: signs every value: 16 bytes or more, kept out of Redis.

@@ -1,18 +1,11 @@
 # Load
 
 [`Load`][pashe.options.Load] limits what a load may cost the source.
-[`Stampede`](stampede.md) makes the callers of one key share a load. But a source can still drown
-in loads of different keys, or hang on one of them. Let's say how much a load may cost.
-`Load` takes two options: how many loads run at once, and how long a call
-waits for one.
 
-## Parameters
+## Basic usage
 
-### `max_at_once`
-
-Some sources can only handle so many requests at once, such as a database with a pool of ten
-connections. [`max_at_once`][pashe.options.Load(max_at_once)] limits how many loads one function
-runs at the same time in one process, whatever their keys.
+[`Stampede`](stampede.md) makes the callers of one key share a load. But a source can still drown in loads of different
+keys, such as a database with a pool of ten connections. Say how many may run at once:
 
 === "Sync"
 
@@ -30,23 +23,30 @@ runs at the same time in one process, whatever their keys.
     --8<-- "stampedes/max_at_once_async.use"
     ```
 
-```text title="Who is asked"
-0.0 s   call 1   you ---> cache ---> database    its report, after 0.2 s
-0.0 s   call 2   you ---> cache                  waits for call 1
-0.2 s   call 2            cache ---> database    its report, after 0.2 s
+```text title="Timeline"
+request 1  [ SELECT ========]                     MISS
+request 2  [ waits .........][ SELECT ========]   MISS: one query at a time
+-----------+----------------+-----------------+-----------> s
+           0                0.2               0.4
 ```
 
-#### Over the limit
+## Parameters
+
+- [`max_at_once`][pashe.options.Load(max_at_once)]: how many loads run at once in a process. See [Over the
+  limit](#over-the-limit).
+- [`timeout`][pashe.options.Load(timeout)]: the longest wait for a load. See [A hanging source](#a-hanging-source).
+
+## Over the limit
 
 A call over the limit waits for a free place. If there's a stale result for it, the call returns
 that result right away instead, and your hooks get an `OverloadedError`. A batch counts as one
 load.
 
-#### Processes
+## Processes
 
 The limit is per process: eight workers with `max_at_once=10` send up to 80 loads at once.
 
-### `timeout`
+## A hanging source
 
 `Stale(if_slow=...)` answers a slow call, but the load still runs to its end. A source that hangs
 holds a task, and a place of `max_at_once`, for as long as it hangs. Give the call a hard limit

@@ -20,9 +20,7 @@ can hold.
     --8<-- "codecs/json_async.use"
     ```
 
-## How it works
-
-### Refused types
+## Refused types
 
 `JsonCodec` and `OrjsonCodec` read every value back as `dict`, `list`, `str`, numbers, `bool`
 or `None`, and every `dict` key as `str`. Say your function returns another type anywhere

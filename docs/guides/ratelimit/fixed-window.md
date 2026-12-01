@@ -23,3 +23,16 @@ window.
 
     --8<-- "locks_and_rate_limits/fixed_window_async.use"
     ```
+
+## Parameters
+
+- [`calls`][pashe.ratelimit.FixedWindow(calls)]: how many calls pass.
+- [`per`][pashe.ratelimit.FixedWindow(per)]: in how many seconds.
+- [`ban_for`][pashe.ratelimit.FixedWindow(ban_for)]: how long a client over the limit is refused; as long as the
+  window by default.
+
+## Methods
+
+- [`per_second()`][pashe.ratelimit.FixedWindow.per_second]: a limit of calls in a second.
+- [`per_minute()`][pashe.ratelimit.FixedWindow.per_minute]: a limit of calls in a minute.
+- [`per_hour()`][pashe.ratelimit.FixedWindow.per_hour]: a limit of calls in an hour.

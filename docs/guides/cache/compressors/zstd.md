@@ -20,3 +20,9 @@
 
 It uses `compression.zstd` from Python 3.14. On older Pythons it uses the backport, which
 `"pashe[zstd]"` installs.
+
+## Parameters
+
+- [`level`][pashe.contrib.zstd.ZstdCompressor(level)]: smaller bytes for more CPU time.
+- [`min_bytes`][pashe.contrib.zstd.ZstdCompressor(min_bytes)]: a shorter value stays as it is. See [Small
+  values](index.md#small-values).

@@ -4,6 +4,8 @@
 extra, records the same metrics as [OpenTelemetry](opentelemetry.md#otelmetricshook) through
 `prometheus_client`, with the names from the Prometheus column.
 
+## Basic usage
+
 === "Sync"
 
     ```python hl_lines="6-7"
@@ -18,7 +20,10 @@ extra, records the same metrics as [OpenTelemetry](opentelemetry.md#otelmetricsh
 
 ## Parameters
 
-### `registry`
+- [`registry`][pashe.contrib.prometheus.PrometheusMetricsHook(registry)]: where the metrics live. See
+  [Registries](#registries).
+
+## Registries
 
 Make one hook per registry and give it to every cache and every near cache. A second hook on the
 same registry raises a `prometheus_client` `ValueError`, because its metrics are there already.

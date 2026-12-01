@@ -1,6 +1,6 @@
 # Buses
 
-A bus tells the [near cache](../index.md#bus) of every process which keys changed.
+A bus tells the [near cache](../index.md#telling-other-processes) of every process which keys changed.
 
 ## Which bus to take
 

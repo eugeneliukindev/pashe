@@ -1,38 +1,105 @@
 # values
 
 [`cache.values(...)`][pashe.Cache.values] keeps data your code writes, under keys of your own.
-Some data has no function to compute it. Your code writes it in one place and reads it later in
-another: a session, a one-time code, the result of a background job.
 
-Make it once, and work with keys of your own:
+## Basic usage
+
+Some data has no function to compute it. Your code writes it in one place and reads it later in another: a session, a
+one-time code, the result of a background job. Make the values once, with a name, their type and how long one is
+fresh:
 
 === "Sync"
 
-    ```python hl_lines="8 19"
-    --8<-- "caching_functions/values_sync.py"
-
-    --8<-- "caching_functions/values_sync.use"
+    ```python
+    login_codes = cache.values("login_codes", str, ttl=600)
     ```
 
 === "Async"
 
-    ```python hl_lines="8 19"
-    --8<-- "caching_functions/values_async.py"
-
-    --8<-- "caching_functions/values_async.use"
+    ```python
+    login_codes = cache.values("login_codes", str, ttl=600)
     ```
 
-You give it three things:
+One process writes a value:
 
-1. A name: what the hooks call these values. `invalidate_all` drops every value of that name.
-2. The type of a value: what pashe decodes.
-3. How long a value is fresh.
+=== "Sync"
 
-A miss is `None`, and nothing loads.
+    ```python
+    login_codes.set("ada@example.com", "482913")
+    ```
 
-## How it works
+=== "Async"
 
-### Keys
+    ```python
+    await login_codes.set("ada@example.com", "482913")
+    ```
+
+Another reads it. A miss is `None`, and nothing loads:
+
+=== "Sync"
+
+    ```python
+    assert login_codes.get("ada@example.com") == "482913"
+    assert login_codes.get("bob@example.com") is None
+    ```
+
+=== "Async"
+
+    ```python
+    assert await login_codes.get("ada@example.com") == "482913"
+    assert await login_codes.get("bob@example.com") is None
+    ```
+
+??? example "The whole example"
+
+    === "Sync"
+
+        ```python hl_lines="8 19"
+        --8<-- "caching_functions/values_sync.py"
+
+        --8<-- "caching_functions/values_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="8 19"
+        --8<-- "caching_functions/values_async.py"
+
+        --8<-- "caching_functions/values_async.use"
+        ```
+
+## Parameters
+
+- [`name`][pashe.Cache.values(name)]: what the hooks call the values, a part of their keys. See [Keys](#keys).
+- [`value_type`][pashe.Cache.values(value_type)]: what a value is decoded as. See [Types](codecs/types.md).
+- [`ttl`][pashe.Cache.values(ttl)]: how long a value is fresh. See [How long](#how-long).
+- [`tags`][pashe.Cache.values(tags)]: what drops a value. See [Tags](#tags).
+- [`stale`][pashe.Cache.values(stale)]: of `get_or_load`: when an old result still answers. See
+  [Stale](../options/stale.md).
+- [`stampede`][pashe.Cache.values(stampede)]: of `get_or_load`: how the callers of a key share its loads. See
+  [Stampede](../options/stampede.md).
+- [`load`][pashe.Cache.values(load)]: of `get_or_load`: how much a load may cost the source. See
+  [Load](../options/load.md).
+- [`store`][pashe.Cache.values(store)]: which results are stored. See [Store](../options/store.md).
+- [`negative`][pashe.Cache.values(negative)]: which errors are kept as answers. See
+  [Negative](../options/negative.md).
+
+## Methods
+
+- [`get()`][pashe.Values.get]: a value, or `None`.
+- [`get_many()`][pashe.Values.get_many]: several in one call.
+- [`get_or_load()`][pashe.Values.get_or_load]: a value, loaded on a miss. See [Loading on a miss](#loading-on-a-miss).
+- [`set()`][pashe.Values.set]: writes one.
+- [`set_many()`][pashe.Values.set_many]: writes several in one call.
+- [`add()`][pashe.Values.add]: writes only if there's none. See [One writer](#one-writer).
+- [`touch()`][pashe.Values.touch]: keeps one longer.
+- [`delete()`][pashe.Values.delete]: removes one.
+- [`delete_many()`][pashe.Values.delete_many]: removes several.
+- [`invalidate_all()`][pashe.Values.invalidate_all]: drops every one.
+
+[What a call costs](../../deep-dive/cost.md#values) tells what each costs over Redis.
+
+## Keys
 
 A key is a string. In the backend it's the cache's `prefix`, the name and your key, such as
 `shop:login_codes:ada@example.com`. So values of two names never share a key, and a name can't
@@ -41,19 +108,7 @@ as that value, so don't start its template with the name of your values.
 [`cache.fill`][pashe.Cache.fill] makes a key with a digest,
 such as `cache.fill("user:{email:hmac}", email=email)`.
 
-### Failures
-
-While the backend fails, a cache with a [fallback](fallback.md) answers `get` and keeps
-`set` there, and the error goes to `on_error`. Without one, they raise
-[`BackendError`][pashe.errors.BackendError]. `add` raises either way: a fallback in one process can't promise one
-write across processes.
-
-Think of a one-time code: "there's no code" and "we couldn't read the code" have to look different
-to your code, so give such a cache no fallback.
-
-## Parameters
-
-### `ttl`
+## How long
 
 What knows how long a value is fresh decides where you give the time.
 
@@ -83,7 +138,7 @@ window of `Stale`.
     --8<-- "values/ttl_async.use"
     ```
 
-### `tags`
+## Tags
 
 Give the [`tags`][pashe.Cache.values(tags)] once, when you make the values. Each is a template, and
 `{key}` is its only field. So `tags=["users", "user:{key}"]` gives the value of the key `1` the tags
@@ -107,21 +162,7 @@ result with the tag `user:1` too.
     --8<-- "values/tags_async.use"
     ```
 
-## Methods
-
-| You want | Call |
-| --- | --- |
-| to read one, or several in one call | `get(key)`, `get_many(keys)` |
-| to write one, or several in one call | `set(key, value)`, `set_many({key: value})` |
-| to write only if there's none | `add(key, value)` |
-| to keep one longer | `touch(key)` |
-| to remove one, or several | `delete(key)`, `delete_many(keys)` |
-| to read one, and load it on a miss | `get_or_load(key, load)` |
-| to drop every one | `invalidate_all()` |
-
-[What a call costs](../../deep-dive/cost.md#values) tells what each costs over Redis.
-
-### `add`
+## One writer
 
 [`add`][pashe.Values.add] stores a value that calls read later, such as the first of several results: of two
 processes that add one key, one stores. To run a job in one process at a time, take a
@@ -143,7 +184,7 @@ processes that add one key, one stores. To run a job in one process at a time, t
     --8<-- "values/add_async.use"
     ```
 
-### `get_or_load`
+## Loading on a miss
 
 Does a miss have a source, but no function to decorate? Say, the key comes from a request, or the
 load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get_or_load].
@@ -164,11 +205,12 @@ load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get
     --8<-- "caching_functions/values_load_async.use"
     ```
 
-```text title="Who is asked"
-MISS   you ---> cache ---> database    Ada
-HIT    you ---> cache                  Ada
-       invalidate_tags("user:1")       the tag user:1 is dropped
-MISS   you ---> cache ---> database    Ada
+```text title="Timeline"
+call       get_or_load   get_or_load   invalidate    get_or_load
+cache      empty         Ada           drops Ada     empty
+SQL        SELECT                                    SELECT
+result     MISS Ada      HIT Ada                     MISS Ada
+-----------+-------------+-------------+-------------+-------------> time
 ```
 
 It does what a call of a cached function does: it answers from the cache, or calls the load and
@@ -180,3 +222,13 @@ share their loads, as the calls of one cached function do. Two `Values` share no
 
     If a function loads the data, decorate it with `@cache(...)`. It builds the key and the tags
     from its arguments, and type checkers check the arguments.
+
+## Failures
+
+While the backend fails, a cache with a [fallback](fallback.md) answers `get` and keeps
+`set` there, and the error goes to `on_error`. Without one, they raise
+[`BackendError`][pashe.errors.BackendError]. `add` raises either way: a fallback in one process can't promise one
+write across processes.
+
+Think of a one-time code: "there's no code" and "we couldn't read the code" have to look different
+to your code, so give such a cache no fallback.

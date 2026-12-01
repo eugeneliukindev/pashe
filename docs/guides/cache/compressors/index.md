@@ -14,7 +14,7 @@ You give a compressor to a cache as its [`compressor`][pashe.Cache(compressor)].
 | [`GzipCompressor`](gzip.md) | the same, and you can't have zstd |
 | [your own](custom.md) | better shrunk by an algorithm none of these has |
 
-Both leave [small values](#min_bytes) as they are.
+Both leave [small values](#small-values) as they are.
 
 A list of 300 products under each. Look at how many bytes are saved:
 
@@ -72,9 +72,7 @@ A list of 300 products under each. Look at how many bytes are saved:
         --8<-- "codecs/zstd_async.use"
         ```
 
-## Parameters
-
-### `min_bytes`
+## Small values
 
 Compression can make a small value bigger. A list of one product is 87 bytes as MessagePack, but
 96 bytes with zstd and 105 with gzip: the format's header costs more than it saves. That's why a

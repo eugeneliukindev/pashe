@@ -2,7 +2,7 @@
 
 [`no_cache`][pashe.no_cache] makes the calls of a block load.
 Inside `with pashe.no_cache()`, every cached call loads, and stores what it loaded for
-the calls after the block. [`honor_no_cache`](../http/cache-headers.md#honor_no_cache) does this for a
+the calls after the block. [`honor_no_cache`](../http/cache-headers.md#asking-for-fresh-data) does this for a
 request that asks for fresh data.
 
 === "Sync"

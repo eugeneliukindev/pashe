@@ -19,3 +19,9 @@ gzip takes less of both.
 
     --8<-- "codecs/gzip_async.use"
     ```
+
+## Parameters
+
+- [`level`][pashe.compressors.GzipCompressor(level)]: smaller bytes for more CPU time.
+- [`min_bytes`][pashe.compressors.GzipCompressor(min_bytes)]: a shorter value stays as it is. See [Small
+  values](index.md#small-values).

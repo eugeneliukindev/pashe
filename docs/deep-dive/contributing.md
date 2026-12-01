@@ -295,17 +295,19 @@ The site has five tabs: **Learn** takes a reader by the hand, **Guides** explain
 - A guide begins with the name it is about, a link to the reference: the first mention of a name is a link, the next
   ones are not. The reference says what a parameter is, its type and its default; a guide says when to take it and
   what comes of it, and lists none.
-- A guide goes in one order, and leaves out a part it has nothing for: what it is in a few sentences, a whole example,
-  which one to take, `## How it works` with how it behaves, `## Parameters` and `## Methods` with a heading each. No
-  heading of a parameter stands among how it behaves.
+- A guide leads from simple to hard: what it is in a sentence, `## Basic usage`, where one example grows a step at a
+  time and stands whole at the end, folded, then `## Parameters` and `## Methods`, each a full list of a name, a few
+  words and a link to its topic, then the topics, named by what happens, and which one to take at the end. A parameter
+  is explained in its topic.
 - Under the name of a parameter stands a link to it in the reference: the build fails once it's renamed or gone.
 - Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
 - A page is of what is made or called on its own, such as a class. What is given to it is a heading of that page.
-- Two levels: `##` is a part, `###` a topic or a parameter; `####` is only of what belongs to one parameter.
+- Two levels: `##` is a topic, `###` a part of it.
 - What happens step by step is a numbered list.
-- A diagram is a `text` block with the title "Who is asked", a row per call: the time or the process, the status, how
-  far the call went, what it gets. It stands under an example whose option makes an arrow appear, go, go behind or
-  break. An example that takes the usual way, as of a codec or a key, has none. Core concepts explain the signs.
+- A diagram is a `text` block with the title "Timeline", in words: who asked, what each place had, the nearest first,
+  the SQL that ran, the result with its status, and the axis of time at the bottom. Requests one after another are
+  columns, requests at once are spans. What an option changes stands without it and with it. It stands under an
+  example whose option changes who is asked; an example that takes the usual way, as of a codec, has none.
 - A guide has no recap and no link to the next page: the footer has it. A recipe ends
   with the guides that explain it.
 - Troubleshooting has the text of an error as a heading, so a search finds it.

@@ -1,28 +1,226 @@
 # Stale
 
-[`Stale`][pashe.options.Stale], from `pashe.options`, lets calls get a result past its TTL for a
-while longer. Every window is off until you set it.
+[`Stale`][pashe.options.Stale] lets calls get a result past its TTL for a while longer. Every window is off until you
+set it.
 
-## Which window to take
+## Basic usage
 
-| A call gets the stale result | Window | Who loads |
+A result is fresh for its `ttl`. Then it's gone, and the next call waits for the source:
+
+=== "Sync"
+
+    ```python
+    @cache(ttl=60, key="price:{product}")
+    def get_price(product: str) -> int:
+        row = fetch_one("SELECT price FROM products WHERE name = ?", product)
+        return row["price"]
+    ```
+
+=== "Async"
+
+    ```python
+    @cache(ttl=60, key="price:{product}")
+    async def get_price(product: str) -> int:
+        row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
+        return row["price"]
+    ```
+
+Often a price a few seconds old is better than a wait. Give the function a window, and the old result answers in it:
+
+=== "Sync"
+
+    ```python
+    @cache(ttl=60, key="price:{product}", stale=Stale(while_revalidate=30))
+    def get_price(product: str) -> int:
+        row = fetch_one("SELECT price FROM products WHERE name = ?", product)
+        return row["price"]
+    ```
+
+=== "Async"
+
+    ```python
+    @cache(ttl=60, key="price:{product}", stale=Stale(while_revalidate=30))
+    async def get_price(product: str) -> int:
+        row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
+        return row["price"]
+    ```
+
+A call 70 seconds later gets the old price at once, and one caller asks the database behind it. The next call has the
+new price:
+
+```text title="Timeline"
+without
+request    [ SELECT ====]        MISS 45: waits for the query
+
+with while_revalidate=30
+request    []                    STALE 40: at once
+SQL        [ SELECT ====]        in the background
+request                     []   HIT 45
+-----------+----------------+------------> s
+           70               71
+```
+
+??? example "The whole example"
+
+    === "Sync"
+
+        ```python hl_lines="35"
+        --8<-- "staleness/while_revalidate_sync.py"
+
+        --8<-- "staleness/while_revalidate_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="38"
+        --8<-- "staleness/while_revalidate_async.py"
+
+        --8<-- "staleness/while_revalidate_async.use"
+        ```
+
+There's a window for each reason to take an old result, and you may set several. Each starts at the end of the TTL.
+
+## Parameters
+
+`Stale` takes:
+
+- [`while_revalidate`][pashe.options.Stale(while_revalidate)]: the old result at once, while it's refreshed. See
+  [While it refreshes](#while-it-refreshes).
+- [`if_error`][pashe.options.Stale(if_error)]: the old result when the source fails. See
+  [When the source fails](#when-the-source-fails).
+- [`if_slow`][pashe.options.Stale(if_slow)]: the old result when the source is slow. See
+  [When the source is slow](#when-the-source-is-slow).
+- [`refresh_for`][pashe.options.Stale(refresh_for)]: how long a refresh may run. See
+  [Long refreshes](#long-refreshes).
+
+[`IfError`][pashe.options.IfError], for `if_error`, takes:
+
+- [`stale_for`][pashe.options.IfError(stale_for)]: how long past its TTL a result answers.
+- [`on`][pashe.options.IfError(on)]: the error it answers, or a tuple of them.
+
+[`IfSlow`][pashe.options.IfSlow], for `if_slow`, takes:
+
+- [`stale_for`][pashe.options.IfSlow(stale_for)]: how long past its TTL a result answers.
+- [`after`][pashe.options.IfSlow(after)]: how long a call waits before it gets the old result.
+
+## While it refreshes
+
+Within `while_revalidate`, as in [Basic usage](#basic-usage), no caller waits for the source. After the window, the
+next call waits for a load, as with no window at all.
+
+Want to refresh before the result goes stale, so nobody gets an old one? See
+[`refresh_early`](stampede.md#before-the-end).
+
+## When the source fails
+
+Your source goes down. Without a stale result, the call raises. With `IfError`, a call that hits one of the errors `on`
+names gets the old result instead, and the error goes to `on_error`.
+
+=== "Sync"
+
+    ```python hl_lines="23"
+    --8<-- "staleness/if_error_sync.py"
+
+    --8<-- "staleness/if_error_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="23"
+    --8<-- "staleness/if_error_async.py"
+
+    --8<-- "staleness/if_error_async.use"
+    ```
+
+```text title="Timeline"
+who        request 1         request 2         request 3
+cache      empty             0.92, stale       ended
+HTTP       GET               fails             fails
+without    MISS 0.92         ConnectionError   ConnectionError
+with it    MISS 0.92         STALE 0.92        ConnectionError
+-----------+-----------------+-----------------+-----------------> s
+           0                 120               720
+```
+
+Any other error reaches the caller.
+
+!!! warning "Name the errors of your source"
+
+    By default `on` covers every `Exception`, so a stale result would hide your own bugs
+    too. Name your source's errors, like `ConnectionError` above.
+
+## When the source is slow
+
+A slow source holds up every call that waits for it. With `IfSlow`, a call that has waited `after` gets the old result.
+The load goes on in the background for the calls after it.
+
+=== "Sync"
+
+    ```python hl_lines="32"
+    --8<-- "staleness/if_slow_sync.py"
+
+    --8<-- "staleness/if_slow_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="35"
+    --8<-- "staleness/if_slow_async.py"
+
+    --8<-- "staleness/if_slow_async.use"
+    ```
+
+```text title="Timeline"
+without
+request    [ SELECT ================]   MISS 40: after 0.25 s
+
+with IfSlow(after=0.1)
+request    [ waits ..]                  STALE 40: after 0.1 s
+SQL        [ SELECT ================]   ends in the background
+-----------+---------+--------------+-----------> s
+           70        70.1           70.25
+```
+
+## Several windows
+
+Windows compose. With `Stale(while_revalidate=30, if_error=IfError(stale_for=600, on=ConnectionError))`, the old
+result answers at once for 30 seconds, and only instead of an error for 10 minutes:
+
+| After the TTL | The source answers | The source fails |
 | --- | --- | --- |
-| at once, while the result is refreshed | [`while_revalidate`](#while_revalidate) | one caller, in the background |
-| when the source fails | [`if_error`](#if_error) | the call, which then gets the stale result |
-| when the source is slow | [`if_slow`](#if_slow) | the call, which stops waiting `after` a while |
+| up to 30 s | the old result, refreshed behind | the old result |
+| up to 600 s | the call waits for the new one | the old result |
+| later | the call waits for the new one | the error |
 
-Windows compose: set any of them on one function. Each starts at the end of the TTL.
+The backend keeps a result for its TTL and the longest window: here for 11 minutes, at a `ttl` of 60.
 
-## How it works
+## Long refreshes
 
-### Storage time
+A refresh in the background may run for `refresh_for`, 60 seconds by default. Past it:
 
-A result is fresh for `ttl`. The backend keeps it longer, by the longest window of `Stale`, so
-the stale result is still there when a call needs it. With `@cache(ttl=60,
-stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600)))`, the backend keeps it for
-11 minutes: 60 seconds of the TTL, and 600 of the longest window.
+1. On the async side the refresh is cancelled and goes to `on_error`, and the result stays stale.
+   A thread can't be interrupted, so the sync side lets it run out.
+2. Another process may refresh the key, should the one that did have died.
 
-### Batches
+Give a slow function a longer one.
+
+=== "Sync"
+
+    ```python hl_lines="31"
+    --8<-- "options/refresh_for_sync.py"
+
+    --8<-- "options/refresh_for_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="34"
+    --8<-- "options/refresh_for_async.py"
+
+    --8<-- "options/refresh_for_async.use"
+    ```
+
+## Batches
 
 When a [batch](../cache/batch.md) function raises, the items are one call:
 
@@ -48,143 +246,15 @@ When a [batch](../cache/batch.md) function raises, the items are one call:
 A batch waits for its load and never loads in the background. So it refuses `while_revalidate` and
 `if_slow`.
 
-### Circuit breaker
+## With a circuit breaker
 
 Decorate the function with a breaker from another library, under the cache. While the breaker
 is open, the call gets the stale result for its error, without waiting for the source.
 
-## Parameters
+## Which window to take
 
-### `while_revalidate`
-
-Right after the TTL, a call would have to wait for the refresh. Within
-[`while_revalidate`][pashe.options.Stale(while_revalidate)], the call gets the stale result right
-away, and one caller refreshes it in the background.
-
-While the window lasts, no caller waits for the source. Want to refresh before the result goes
-stale? See [`refresh_early`](stampede.md#refresh_early).
-
-=== "Sync"
-
-    ```python hl_lines="35"
-    --8<-- "staleness/while_revalidate_sync.py"
-
-    --8<-- "staleness/while_revalidate_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="38"
-    --8<-- "staleness/while_revalidate_async.py"
-
-    --8<-- "staleness/while_revalidate_async.use"
-    ```
-
-```text title="Who is asked"
- 0 s   MISS    you ---> cache ---> database    40
-70 s   STALE   you ---> cache                  40, the old one, at once
-                        cache ...> database    45, behind your back
-71 s   HIT     you ---> cache                  45
-```
-
-### `if_error`
-
-Your source goes down. Without a stale result, the call raises. Within
-[`IfError`][pashe.options.IfError], given as [`if_error`][pashe.options.Stale(if_error)], a call that hits one of the
-errors [`on`][pashe.options.IfError(on)] names gets the stale result instead, and the
-error goes to `on_error`.
-
-=== "Sync"
-
-    ```python hl_lines="23"
-    --8<-- "staleness/if_error_sync.py"
-
-    --8<-- "staleness/if_error_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="23"
-    --8<-- "staleness/if_error_async.py"
-
-    --8<-- "staleness/if_error_async.use"
-    ```
-
-```text title="Who is asked"
-  0 s   MISS    you ---> cache ---> partner    0.92
-120 s   STALE   you ---> cache --x  partner    0.92, the old one, no error
-720 s   error   you ---> cache --x  partner    ConnectionError
-```
-
-#### `on`
-
-[`on`][pashe.options.IfError(on)] names the error a stale result stands for, or a tuple of them. Any other error
-reaches the caller.
-
-!!! warning "Name the errors of your source"
-
-    By default `on` covers every `Exception`, so a stale result would hide your own bugs
-    too. Name your source's errors, like `ConnectionError` above.
-
-### `if_slow`
-
-A slow source holds up every call that waits for it. Within
-[`IfSlow`][pashe.options.IfSlow], given as [`if_slow`][pashe.options.Stale(if_slow)], once a call has waited
-[`after`][pashe.options.IfSlow(after)], it gets the stale result. The load goes on in the
-background for the calls after it.
-
-=== "Sync"
-
-    ```python hl_lines="32"
-    --8<-- "staleness/if_slow_sync.py"
-
-    --8<-- "staleness/if_slow_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="35"
-    --8<-- "staleness/if_slow_async.py"
-
-    --8<-- "staleness/if_slow_async.use"
-    ```
-
-```text title="Who is asked"
- 0 s   MISS    you ---> cache ---> database    40
-70 s   STALE   you ---> cache ---> database    40, the old one, after 0.1 s
-                        cache ...> database    40, the same query goes on
-71 s   HIT     you ---> cache                  40, the new one
-```
-
-#### `after`
-
-[`after`][pashe.options.IfSlow(after)] is how long a call waits before it gets the stale result.
-
-### `refresh_for`
-
-[`refresh_for`][pashe.options.Stale(refresh_for)] is how long a refresh in the background may take,
-60 seconds by default.
-
-Past it:
-
-1. On the async side the refresh is cancelled and goes to `on_error`, and the result stays stale.
-   A thread can't be interrupted, so the sync side lets it run out.
-2. Another process may refresh the key, should the one that did have died.
-
-Give a slow function a longer `refresh_for`.
-
-=== "Sync"
-
-    ```python hl_lines="31"
-    --8<-- "options/refresh_for_sync.py"
-
-    --8<-- "options/refresh_for_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="34"
-    --8<-- "options/refresh_for_async.py"
-
-    --8<-- "options/refresh_for_async.use"
-    ```
+| A call gets the stale result | Window | Who loads |
+| --- | --- | --- |
+| at once, while the result is refreshed | [`while_revalidate`](#while-it-refreshes) | one caller, in the background |
+| when the source fails | [`if_error`](#when-the-source-fails) | the call, which then gets the stale result |
+| when the source is slow | [`if_slow`](#when-the-source-is-slow) | the call, which stops waiting `after` a while |

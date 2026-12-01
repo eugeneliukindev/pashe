@@ -3,6 +3,8 @@
 [`SentryHook`][pashe.contrib.sentry.SentryHook], from the `sentry` extra, leaves every error a
 cache works around as a breadcrumb in Sentry.
 
+## Basic usage
+
 === "Sync"
 
     ```python hl_lines="6"
@@ -15,9 +17,12 @@ cache works around as a breadcrumb in Sentry.
     --8<-- "observability/sentry_async.py"
     ```
 
-## How it works
+## Parameters
 
-### Breadcrumbs
+- [`capture_errors`][pashe.contrib.sentry.SentryHook(capture_errors)]: sends every error as an event too. See
+  [Events](#events).
+
+## Breadcrumbs
 
 Such an error, like a backend that's down, raises nothing: the call is still answered. So no
 Sentry event would ever show it. As a breadcrumb, it shows up in the next event your app sends,
@@ -26,9 +31,7 @@ such as the request's error, as a warning with
 
 The call's key and the error's text are left out, since either one may name a user.
 
-## Parameters
-
-### `capture_errors`
+## Events
 
 Turn on [`capture_errors`][pashe.contrib.sentry.SentryHook(capture_errors)], and it also sends
 every such error as its own event. Leave it off unless you need it. While a backend is down,

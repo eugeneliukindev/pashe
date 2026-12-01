@@ -22,9 +22,12 @@ Save this as `users.py`. The cache keeps its results in memory for now:
     --8<-- "getting_started/function_async.use"
     ```
 
-```text title="Who is asked"
-MISS   you ---> cache ---> database    Ada
-HIT    you ---> cache                  Ada
+```text title="Timeline"
+who        request 1     request 2
+cache      empty         Ada
+SQL        SELECT
+result     MISS Ada      HIT Ada
+-----------+-------------+-------------> time
 ```
 
 The imports and the database are folded: the plus opens them, and the copy button takes the whole file. Run it, for
@@ -58,11 +61,12 @@ Your data changes, and the cache doesn't know. Tag the results, and invalidate t
     --8<-- "getting_started/fresh_async.use"
     ```
 
-```text title="Who is asked"
-MISS   you ---> cache ---> database    Ada
-       rename(1, "Grace")              the tag user:1 is dropped
-MISS   you ---> cache ---> database    Grace
-HIT    you ---> cache                  Grace
+```text title="Timeline"
+call       get_user      rename        get_user      get_user
+cache      empty         drops Ada     empty         Grace
+SQL        SELECT        UPDATE        SELECT
+result     MISS Ada                    MISS Grace    HIT Grace
+-----------+-------------+-------------+-------------+-------------> time
 ```
 
 `invalidate_tags` makes every result with the tag a miss, so the next call loads the new name.

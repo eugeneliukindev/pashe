@@ -19,14 +19,12 @@ tell you how many went each way.
 Pass the cache's hooks to [`hooks`][pashe.backends.NearCacheBackend(hooks)], such as the metrics
 from `pashe.contrib.opentelemetry`. A near cache with no hooks tells you nothing.
 
-## How it works
-
-### `on_near_flush`
+## `on_near_flush`
 
 A near cache drops every copy when it starts listening to its bus, and again whenever bus messages
 may have been lost. Each time, it calls [`on_near_flush`][pashe.hooks.Hook.on_near_flush].
 
-### `Operation.LISTEN`
+## `Operation.LISTEN`
 
 If an error other than a lost connection happens while the near cache follows its bus, such as a
 `NOPERM` of Redis or a bug of your own bus, the near cache calls `on_error` with

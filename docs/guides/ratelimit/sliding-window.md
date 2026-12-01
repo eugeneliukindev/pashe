@@ -24,3 +24,14 @@ soon as the span has room.
 
     --8<-- "locks_and_rate_limits/sliding_window_async.use"
     ```
+
+## Parameters
+
+- [`calls`][pashe.ratelimit.SlidingWindow(calls)]: how many calls pass.
+- [`per`][pashe.ratelimit.SlidingWindow(per)]: in how many seconds.
+
+## Methods
+
+- [`per_second()`][pashe.ratelimit.SlidingWindow.per_second]: a limit of calls in a second.
+- [`per_minute()`][pashe.ratelimit.SlidingWindow.per_minute]: a limit of calls in a minute.
+- [`per_hour()`][pashe.ratelimit.SlidingWindow.per_hour]: a limit of calls in an hour.

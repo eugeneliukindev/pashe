@@ -17,13 +17,6 @@ the current span.
     --8<-- "observability/opentelemetry_async.py"
     ```
 
-## How it works
-
-### SDK
-
-The extra installs only the API, as OpenTelemetry asks libraries to do. Your app sets up the SDK
-and its exporters. Without them, the hooks record nothing and cost next to nothing.
-
 ## `OtelMetricsHook`
 
 [`OtelMetricsHook`][pashe.contrib.opentelemetry.OtelMetricsHook] creates its instruments in the
@@ -63,3 +56,8 @@ answer.
 
     If a key template holds personal data, use a digest, such as `{email:hmac}`. The trace goes
     to whatever service stores your traces.
+
+## SDK
+
+The extra installs only the API, as OpenTelemetry asks libraries to do. Your app sets up the SDK
+and its exporters. Without them, the hooks record nothing and cost next to nothing.

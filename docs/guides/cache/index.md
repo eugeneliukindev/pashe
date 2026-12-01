@@ -1,8 +1,49 @@
 # Cache
 
 [`Cache`][pashe.Cache] joins a backend with the options its functions share.
-Every option has a default, so you
-only pass the ones you need.
+
+## Basic usage
+
+A cache needs a backend, the place where results live:
+
+=== "Sync"
+
+    ```python
+    from pashe import Cache
+    from pashe.backends import MemoryBackend
+
+    cache = Cache(MemoryBackend())  # this process alone
+    ```
+
+=== "Async"
+
+    ```python
+    from pashe import AsyncCache
+    from pashe.backends import AsyncMemoryBackend
+
+    cache = AsyncCache(AsyncMemoryBackend())  # this process alone
+    ```
+
+Then decorate a function, and its results are kept there. `Cache` is for `def` functions, and `AsyncCache` for
+`async def` ones:
+
+=== "Sync"
+
+    ```python
+    @cache(ttl=300, key="user:{user_id}")
+    def get_user(user_id: int) -> dict:
+        return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
+    ```
+
+=== "Async"
+
+    ```python
+    @cache(ttl=300, key="user:{user_id}")
+    async def get_user(user_id: int) -> dict:
+        return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
+    ```
+
+Every other option has a default, so you only pass the ones you need. Here they all are:
 
 === "Sync"
 
@@ -16,55 +57,53 @@ only pass the ones you need.
     --8<-- "setup/cache_options_async.py"
     ```
 
-`Cache` is for `def` functions, and `AsyncCache` for `async def` ones. Their options are the
-same.
-
 ## Parameters
 
-### `backend`
-
-The first argument, [`backend`][pashe.Cache(backend)], and the only one you must pass: where the
-entries live. A process of its own
-can keep them in memory. A service of many processes keeps them in Redis, so every process sees
-the others' results. [Backends](../backends/index.md) helps you pick one.
-
-### `prefix`
-
-[`prefix`][pashe.Cache(prefix)] goes before every key the cache writes. Give each service its own,
-such as `"shop:"`, and several services can share one Redis without their keys meeting.
-
-### `codec`
-
-A result goes to the backend as bytes. The [`codec`][pashe.Cache(codec)] turns it into bytes and back: JSON by
-default. See [Codecs](codecs/index.md).
-
-### `compressor`
-
-The [`compressor`][pashe.Cache(compressor)] shrinks those bytes: none by default. See
-[Compressors](compressors/index.md).
-
-### `hooks`
-
-[`hooks`][pashe.Cache(hooks)] hear how each call was answered, and each error the cache worked
-around. Without one, nobody sees a backend that's down: give at least a `LoggingHook`. See
-[Observability](../hooks/index.md).
-
-### `fallback`
-
-[`fallback`][pashe.Cache(fallback)] is where the cache keeps what it loads while its backend
-fails, so your source gets one load per key and process instead of one per call. See
-[Fallback](fallback.md).
-
-### `key_secret`
-
-[`key_secret`][pashe.Cache(key_secret)] signs the `{email:hmac}` parts of keys and tags, so an
-email never shows up in Redis as it is. You need it only if a template uses `hmac`. See
-[key](key.md).
+- [`backend`][pashe.Cache(backend)]: where the entries live. See [Backends](../backends/index.md).
+- [`prefix`][pashe.Cache(prefix)]: goes before every key. See [Several services](#several-services).
+- [`codec`][pashe.Cache(codec)]: turns a result into bytes and back. See [Codecs](codecs/index.md).
+- [`hooks`][pashe.Cache(hooks)]: hear of calls and errors. See [Watching it](#watching-it).
+- [`fallback`][pashe.Cache(fallback)]: keeps results while the backend fails. See [Fallback](fallback.md).
+- [`compressor`][pashe.Cache(compressor)]: shrinks the bytes. See [Compressors](compressors/index.md).
+- [`key_secret`][pashe.Cache(key_secret)]: signs private parts of keys. See [Private data](#private-data).
+- [`clock`][pashe.Cache(clock)]: the time, for tests. See [Testing](../operations/testing.md).
 
 ## Methods
 
-### `close`
+- [`@cache(...)`][pashe.Cache.__call__]: caches a function. See [Cached function](function.md).
+- [`@cache.batch(...)`][pashe.Cache.batch]: caches a function of many items. See [batch](batch.md).
+- [`values()`][pashe.Cache.values]: keeps data under keys of yours. See [values](values.md).
+- [`@cache.invalidates(...)`][pashe.Cache.invalidates]: drops results after a write. See
+  [invalidates](invalidation/invalidates.md).
+- [`invalidate_tags()`][pashe.Cache.invalidate_tags]: drops what a tag names. See [tags](invalidation/tags.md).
+- [`invalidate_all()`][pashe.Cache.invalidate_all]: drops every result. See
+  [invalidate_all](invalidation/invalidate-all.md).
+- [`delete_all()`][pashe.Cache.delete_all]: removes the entries. See [delete_all](invalidation/delete-all.md).
+- [`fill()`][pashe.Cache.fill]: the key of a call. See [key](key.md#fill).
+- [`ping()`][pashe.Cache.ping]: whether the backend answers.
+- [`close()`][pashe.Cache.close]: closes the backend. See [Closing](#closing).
 
-[`close`][pashe.Cache.close] the cache when your application stops: it closes its backend and its fallback. In a
-script, use a `with` block. In an application, close it in its lifespan, as
-[Getting started](../../getting-started.md#close-it) shows.
+## Several services
+
+Give each service a `prefix` of its own, such as `"shop:"`, and several can share one Redis without their keys
+meeting.
+
+## Watching it
+
+Without a hook, nobody sees a backend that's down: the calls are answered all the same. Give a cache at least a
+`LoggingHook`: see [Hooks](../hooks/index.md).
+
+## When the backend fails
+
+A cached function runs instead, so a call never fails because of the cache. With a `fallback` your source gets one
+load per key and process meanwhile, instead of one per call: see [Fallback](fallback.md).
+
+## Private data
+
+`key_secret` signs the `{email:hmac}` parts of keys and tags, so an email never shows up in Redis as it is. You need
+it only if a template uses `hmac`: see [Digests](key.md#digests).
+
+## Closing
+
+Close the cache when your application stops: it closes its backend and its fallback. In a script, use a `with` block.
+In an application, close it in its lifespan, as [Getting started](../../getting-started.md#close-it) shows.

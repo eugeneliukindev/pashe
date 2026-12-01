@@ -13,17 +13,17 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `@cache(ttl=...)` | [`@cache(ttl=...)`][pashe.Cache.__call__] | [Cached function](../cache/function.md) |
 | `key="user:{user_id}"` | [`key`][pashe.Cache.__call__(key)], the same braces | [key](../cache/key.md) |
 | `prefix=` on each decorator | [`prefix`][pashe.Cache(prefix)], once for the whole cache | [key](../cache/key.md) |
-| `@cache.early(early_ttl=...)` | [`refresh_early`][pashe.options.Stampede(refresh_early)] | [`refresh_early`](../options/stampede.md#refresh_early) |
-| `@cache.soft(soft_ttl=...)`, `@cache.failover(exceptions=...)` | [`if_error`][pashe.options.Stale(if_error)] with an [`IfError`][pashe.options.IfError] | [`if_error`](../options/stale.md#if_error) |
-| `@cache(lock=True)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [`lock_for`](../options/stampede.md#lock_for) |
-| concurrent calls of one key share a task | [`share_loads`][pashe.options.Stampede(share_loads)], on by default | [`share_loads`](../options/stampede.md#share_loads) |
+| `@cache.early(early_ttl=...)` | [`refresh_early`][pashe.options.Stampede(refresh_early)] | [`refresh_early`](../options/stampede.md#before-the-end) |
+| `@cache.soft(soft_ttl=...)`, `@cache.failover(exceptions=...)` | [`if_error`][pashe.options.Stale(if_error)] with an [`IfError`][pashe.options.IfError] | [`if_error`](../options/stale.md#when-the-source-fails) |
+| `@cache(lock=True)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [`lock_for`](../options/stampede.md#between-processes) |
+| concurrent calls of one key share a task | [`share_loads`][pashe.options.Stampede(share_loads)], on by default | [`share_loads`](../options/stampede.md#in-one-process) |
 | `@cache.locked(...)` | [`Locks.lock`][pashe.Locks.lock] | [Locks](../locks.md) |
 | `tags=[...]` and `cache.delete_tags(...)` | [`tags`][pashe.Cache.__call__(tags)] and [`invalidate_tags`][pashe.Cache.invalidate_tags] | [tags](../cache/invalidation/tags.md) |
 | `@cache.delete("key template")` | [`@cache.invalidates(tags=[...])`][pashe.Cache.invalidates]: it drops tags, not keys | [invalidates](../cache/invalidation/invalidates.md) |
 | `@cache.rate_limit(limit, period, ttl)` | [`RateLimiter`][pashe.RateLimiter] with a [`FixedWindow`][pashe.ratelimit.FixedWindow]; cashews' `ttl` ban is `ban_for` | [`FixedWindow`](../ratelimit/fixed-window.md) |
 | `@cache.slice_rate_limit(limit, period)` | [`SlidingWindow`][pashe.ratelimit.SlidingWindow] | [`SlidingWindow`](../ratelimit/sliding-window.md) |
 | `condition=` | [`when`][pashe.options.Store(when)] | [Storing only some results](../options/store.md) |
-| `time_condition=` | [`slower_than`][pashe.options.Store(slower_than)] | [`slower_than`](../options/store.md#slower_than) |
+| `time_condition=` | [`slower_than`][pashe.options.Store(slower_than)] | [`slower_than`](../options/store.md#fast-results) |
 | `pickle_type=` | a [`codec`][pashe.Cache(codec)], such as [`PickleCodec`][pashe.codecs.PickleCodec] | [Codecs](../cache/codecs/index.md) |
 | `"redis://...?client_side=true"` | [`NearCacheBackend`][pashe.backends.NearCacheBackend] with a [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] | [NearCacheBackend](../backends/near-cache/index.md) |
 | `cache.get(key)`, `cache.set(key, ...)`, `cache.delete(key)` | `get`, `set` and `delete` of the cached function, with its arguments; or [`cache.values`][pashe.Cache.values] for keys of yours | [get, set, refresh, delete](../cache/methods.md) |
@@ -32,7 +32,7 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 Two cashews decorators have no counterpart. `@cache.hit` refreshes after a number of hits, and
 pashe only counts time. `@cache.circuit_breaker` wraps your function, while pashe's
 [`CircuitBreaker`][pashe.breakers.CircuitBreaker] guards the backend. For your function, put a
-breaker from another library under the cache, as [`if_error`](../options/stale.md#if_error)
+breaker from another library under the cache, as [`if_error`](../options/stale.md#when-the-source-fails)
 shows.
 
 ## Move from aiocache
@@ -44,7 +44,7 @@ shows.
 | `key=` or `key_builder=` | [`key`][pashe.Cache.__call__(key)], a template over the arguments | [key](../cache/key.md) |
 | `namespace=` | [`prefix`][pashe.Cache(prefix)] | [key](../cache/key.md) |
 | `noself=True` | nothing to do: `self` and `cls` stay out of the default key | [Cached function](../cache/function.md) |
-| `@cached_stampede(lease=...)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [`lock_for`](../options/stampede.md#lock_for) |
+| `@cached_stampede(lease=...)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [`lock_for`](../options/stampede.md#between-processes) |
 | `@multi_cached(keys_from_attr=...)` | [`@cache.batch(...)`][pashe.Cache.batch] | [batch](../cache/batch.md) |
 | `skip_cache_func=` | [`when`][pashe.options.Store(when)], with the meaning flipped: it says what to store | [Storing only some results](../options/store.md) |
 | `serializer=` | a [`codec`][pashe.Cache(codec)] | [Codecs](../cache/codecs/index.md) |

@@ -1,6 +1,9 @@
 # tags
 
 [`invalidate_tags`][pashe.Cache.invalidate_tags] drops every result a tag names.
+
+## Basic usage
+
 When a user changes their profile, you want to drop every cached result about that user, not
 hunt down each key. A tag names a group of results, so one call drops them all: everything about
 one user, one team, or every user.
@@ -32,20 +35,24 @@ filled in.
     --8<-- "invalidation/tags_async.use"
     ```
 
-```text title="Who is asked"
-get_name(1)    MISS   you ---> cache ---> database    Ada
-get_name(2)    MISS   you ---> cache ---> database    Bob
-               rename(1, "Grace")                     drops user:1, team:7
-get_name(1)    MISS   you ---> cache ---> database    Grace
-get_name(2)    HIT    you ---> cache                  Bob
+```text title="Timeline"
+who        process 1    process 1    process 2    process 1    process 1
+call       get_name(1)  get_name(2)  rename(1)    get_name(1)  get_name(2)
+cache      empty        empty        drops 1      empty        Bob
+SQL        SELECT       SELECT       UPDATE       SELECT
+result     MISS Ada     MISS Bob                  MISS Grace   HIT Bob
+-----------+------------+------------+------------+------------+------------> time
 ```
 
 Want to drop a single result? `get_user.delete(1)` deletes it by its arguments: see
 [get, set, refresh, delete](../methods.md).
 
-## How it works
+## Parameters
 
-### Batches
+- [`tags`][pashe.Cache.__call__(tags)]: of a decorator: templates over the arguments, as `key` is.
+- [`tags`][pashe.Cache.invalidate_tags]: of `invalidate_tags`: the tags filled in, such as `"user:1"`.
+
+## Batches
 
 A batch takes [`tags`][pashe.Cache.batch(tags)] too: templates over its item, such as
 `["user:{}"]`. One tag then drops both the result of `get_user(3)` and item 3 of
@@ -69,7 +76,7 @@ A batch takes [`tags`][pashe.Cache.batch(tags)] too: templates over its item, su
 
 See [batch](../batch.md).
 
-### Digests
+## Digests
 
 A tag with a digest, such as `user:{email:hmac}`, is stored filled in and hashed. To invalidate
 it, build the same tag with

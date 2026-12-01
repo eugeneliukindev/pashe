@@ -1,51 +1,35 @@
 # key
 
 [`key`][pashe.Cache.__call__(key)] names the entry of a call in the backend.
-It's the cache's `prefix`, followed by the
-function's key: either the default key, or the [`key`][pashe.Cache.__call__(key)] template filled
-in with the arguments.
 
-## Default key
+## Basic usage
 
-Without `key=`, the key is the module and the function's qualified name, then each argument as
-its name and its `repr`, `name=repr`, joined by `:`. The names tell which part is which when you
-look at the keys in Redis. Each call below shows its key.
-
-They come from a cache with `prefix="shop:"` and functions in the file `app/users.py`, the module `app.users`.
+Give a template over the arguments. Each call fills it:
 
 === "Sync"
 
-    ```python title="app/users.py" hl_lines="29 32 38 45"
-    --8<-- "caching_functions/default_key_sync.py"
-
-    --8<-- "caching_functions/default_key_sync.use"
+    ```python
+    @cache(ttl=300, key="user:{user_id}")
+    def get_user(user_id: int) -> dict:
+        return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
     ```
 
 === "Async"
 
-    ```python title="app/users.py" hl_lines="35 41 48"
-    --8<-- "caching_functions/default_key_async.py"
-
-    --8<-- "caching_functions/default_key_async.use"
+    ```python
+    @cache(ttl=300, key="user:{user_id}")
+    async def get_user(user_id: int) -> dict:
+        return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
     ```
 
-### Arguments
+| Call | Key |
+| --- | --- |
+| `get_user(1)` | `user:1` |
+| `get_user(2)` | `user:2` |
+| `get_user(user_id=1)` | `user:1`, the same entry |
 
-- pashe binds the arguments to the signature first. So a positional call and a keyword call share
-  a key, and a default value goes in the key as if you'd passed it.
-- A string is quoted by its `repr`, so `get_page(1, "2")` and `get_page(1, 2)` don't share a key.
-- A method's `self` and `cls` are left out, so all instances share an entry for the same
-  arguments.
-- An argument must be `str`, `int`, `float`, `bool`, `None`, `date`, `time`, `datetime`, `UUID`,
-  `Decimal` or an enum of those. Anything else raises `TypeError` when you call the function:
-  `argument 'filters' is a dict: pass key= with a template to name it, or to hash it, such as
-  "{filters:blake2b}"`.
-
-### Renames
-
-The default key holds the function's name and module. After a deploy that renames or moves
-it, its old entries become misses and expire with their TTL. A [template](#template) survives a
-rename, and is shorter in the backend too.
+A cache with a `prefix` puts it before the key. Without `key=`, pashe makes one of the function's name and its
+arguments: see [Default key](#default-key).
 
 ## Template
 
@@ -99,6 +83,48 @@ pashe checks a template when you decorate the function. Each of these raises
 1. A field that isn't a parameter, such as `{usr_id}` for `user_id`.
 2. An unknown digest, such as `{query:hsah}`.
 3. `hmac` on a cache without `key_secret`.
+
+## Default key
+
+Without `key=`, the key is the module and the function's qualified name, then each argument as
+its name and its `repr`, `name=repr`, joined by `:`. The names tell which part is which when you
+look at the keys in Redis. Each call below shows its key.
+
+They come from a cache with `prefix="shop:"` and functions in the file `app/users.py`, the module `app.users`.
+
+=== "Sync"
+
+    ```python title="app/users.py" hl_lines="29 32 38 45"
+    --8<-- "caching_functions/default_key_sync.py"
+
+    --8<-- "caching_functions/default_key_sync.use"
+    ```
+
+=== "Async"
+
+    ```python title="app/users.py" hl_lines="35 41 48"
+    --8<-- "caching_functions/default_key_async.py"
+
+    --8<-- "caching_functions/default_key_async.use"
+    ```
+
+### Arguments
+
+- pashe binds the arguments to the signature first. So a positional call and a keyword call share
+  a key, and a default value goes in the key as if you'd passed it.
+- A string is quoted by its `repr`, so `get_page(1, "2")` and `get_page(1, 2)` don't share a key.
+- A method's `self` and `cls` are left out, so all instances share an entry for the same
+  arguments.
+- An argument must be `str`, `int`, `float`, `bool`, `None`, `date`, `time`, `datetime`, `UUID`,
+  `Decimal` or an enum of those. Anything else raises `TypeError` when you call the function:
+  `argument 'filters' is a dict: pass key= with a template to name it, or to hash it, such as
+  "{filters:blake2b}"`.
+
+### Renames
+
+The default key holds the function's name and module. After a deploy that renames or moves
+it, its old entries become misses and expire with their TTL. A [template](#template) survives a
+rename, and is shorter in the backend too.
 
 ## Digests
 

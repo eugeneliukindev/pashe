@@ -1,10 +1,11 @@
 # memo
 
 [`memo`][pashe.memo] makes one request read each key once.
-A request often needs the same data in several places: the view, a permission check, a
-template. Each call reads the backend, and over Redis that's a round trip each time.
 
-Wrap the request in [`pashe.memo()`][pashe.memo]:
+## Basic usage
+
+A request often needs the same data in several places: the view, a permission check, a template. Each call reads the
+backend, and over Redis that's a round trip each time. Wrap the request in `pashe.memo()`:
 
 === "Sync"
 
@@ -22,34 +23,34 @@ Wrap the request in [`pashe.memo()`][pashe.memo]:
     --8<-- "caching_functions/memo_async.use"
     ```
 
-```text title="Who is asked"
-request 1   MISS   you ---> memo ---> Redis ---> database    Ada
-request 1   HIT    you ---> memo                             Ada
-request 2   HIT    you ---> memo ---> Redis                  Ada
-request 2   HIT    you ---> memo                             Ada
+```text title="Timeline"
+who        request 1     request 1     request 2     request 2
+memo       empty         Ada           empty         Ada
+Redis      empty                       Ada
+SQL        SELECT
+result     MISS Ada      HIT Ada       HIT Ada       HIT Ada
+-----------+-------------+-------------+-------------+-------------> time
 ```
 
 The first call of a key reads the backend. The other calls of that key in the block take its
 answer from memory: `can_edit` gets the user without a round trip.
 
-## How it works
-
-### Scope
+## Scope
 
 It holds for every cache, in the thread or the task of the block and the tasks it starts. A
 middleware is a good place for it: one block per request.
 
-### Writes
+## Writes
 
 A `set`, a `delete` or a `refresh` of a key in the block forgets that key's answer, and any
 invalidation forgets them all. So a write in the request is read back as it is now. When the
 block ends, the memory goes with it: nothing lives from one request to the next.
 
-### Near cache
+## Batches
+
+A batch takes the items the block has from memory, and reads the others in one call.
+
+## Near cache
 
 A [near cache](../backends/near-cache/index.md) keeps copies between requests, and a bus drops them
 when keys change. `memo` keeps them for one request, so it needs no bus. You can use both.
-
-### Batches
-
-A batch takes the items the block has from memory, and reads the others in one call.

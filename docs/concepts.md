@@ -20,23 +20,17 @@ That brings three questions of its own, and pashe is about them:
 
 ## The parts
 
-```text title="Who is asked"
-0 s   MISS   you ---> cache ---> database    Ada, now stored as user:1
-1 s   HIT    you ---> cache                  Ada, the database isn't asked
+```text title="Timeline"
+who        request 1     request 2
+cache      empty         Ada
+SQL        SELECT
+result     MISS Ada      HIT Ada
+-----------+-------------+-------------> s
+           0             1
 ```
 
-An arrow that stops at the cache means that the database wasn't asked. The diagrams of these docs have four
-signs:
-
-| Sign | What it means |
-| --- | --- |
-| `--->` | asks, and you wait |
-| `...>` | asks behind your back: nobody waits |
-| `--x` | asks, and gets an error |
-| no arrow | doesn't ask |
-
-On the left stand the time or the process, and the status, with `STALE` for any of the stale ones. On the right
-stands what you get.
+Time goes to the right. Go down a column, and you read what one request met: an empty cell wasn't asked. Requests at
+once have a row each, as long as they took. The distances aren't to scale, and the numbers are.
 
 - The **source** is what your function asks: a database, an API, a slow computation.
 - A **cached function** is yours, under [`@cache(...)`](guides/cache/function.md). You call it as before.
@@ -58,7 +52,7 @@ cache keeps two kinds of things:
 | a function that computes the data | [`@cache(...)`](guides/cache/function.md) | the function runs |
 | a function that loads many items at once | [`@cache.batch(...)`](guides/cache/batch.md) | it runs for the missing items |
 | data your code writes | [`cache.values(...)`](guides/cache/values.md) | you get `None` |
-| a key and a load, but no function | [`cache.values(...).get_or_load`](guides/cache/values.md#get_or_load) | the load runs |
+| a key and a load, but no function | [`cache.values(...).get_or_load`](guides/cache/values.md#loading-on-a-miss) | the load runs |
 
 ## Keys
 
@@ -87,13 +81,14 @@ result answer a while longer, each window in its own case. With
 `@cache(ttl=60, stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600)))`, one call of a result stored at
 0 s gets:
 
-```text title="Who is asked"
- 10 s   HIT     you ---> cache                  the result
- 70 s   STALE   you ---> cache                  the old one, at once
-                         cache ...> database    a new one, behind your back
-120 s   MISS    you ---> cache ---> database    a new one
-120 s   STALE   you ---> cache --x  database    the old one, no error
-700 s   error   you ---> cache --x  database    the error: both windows ended
+```text title="Timeline"
+cache      fresh         stale         stale         stale
+SQL                      SELECT        SELECT        SELECT
+                         (background)                fails
+result     HIT           STALE         MISS          STALE
+                         at once       waits for it  no error
+-----------+-------------+-------------+-------------+-------------> s
+           10            70            120           120
 ```
 
 ### Every answer a call can get

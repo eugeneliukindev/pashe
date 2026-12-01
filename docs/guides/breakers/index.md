@@ -12,6 +12,6 @@ A breaker decides whether a call may reach a server, from how the server answere
 
 ## Who takes one
 
-[`RedisBackend`](../backends/redis.md#breaker), [`MemcachedBackend`](../backends/memcached.md) and
-[`RedisPubSubBus`](../backends/near-cache/buses/redis.md#breaker) take it as `breaker`. Give one breaker to everything
+[`RedisBackend`](../backends/redis.md#a-redis-that-is-down), [`MemcachedBackend`](../backends/memcached.md) and
+[`RedisPubSubBus`](../backends/near-cache/buses/redis.md#with-a-breaker) take it as `breaker`. Give one breaker to everything
 over the same server, so all skip it together.
