@@ -79,7 +79,8 @@ are misses. The versions of `__all` and of a function have no TTL.
 
 ## Near cache
 
-By default, `RedisPubSubBus` publishes on the channel `pashe:invalidation`. A message is JSON:
+By default, `RedisPubSubBus` publishes on the channel `pashe:invalidation`, `PostgresBus` on `pashe_invalidation`
+and `AsyncNATSBus` on the subject `pashe.invalidation`. A message is JSON:
 
 ```json
 {"keys": ["shop:user:1"]}

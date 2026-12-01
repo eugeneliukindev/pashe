@@ -66,10 +66,13 @@ nav = [
             { "MemoryBackend" = "concepts/backends/memory-backend.md" },
             { "SQLiteBackend" = "concepts/backends/sqlite-backend.md" },
             { "RedisBackend" = "concepts/backends/redis-backend.md" },
+            { "PostgresBackend" = "concepts/backends/postgres-backend.md" },
             { "MemcachedBackend" = "concepts/backends/memcached-backend.md" },
             { "NearCacheBackend" = [
                 "concepts/backends/near-cache-backend/index.md",
                 { "RedisPubSubBus" = "concepts/backends/near-cache-backend/redis-pubsub-bus.md" },
+                { "PostgresBus" = "concepts/backends/near-cache-backend/postgres-bus.md" },
+                { "AsyncNATSBus" = "concepts/backends/near-cache-backend/nats-bus.md" },
                 { "InvalidationBus" = "concepts/backends/near-cache-backend/invalidation-bus.md" },
             ] },
             { "CircuitBreaker" = [
@@ -171,6 +174,9 @@ nav = [
         { "pashe.errors" = "reference/errors.md" },
         { "pashe.contrib" = [
             { "redis" = "reference/contrib/redis.md" },
+            { "psycopg" = "reference/contrib/psycopg.md" },
+            { "asyncpg" = "reference/contrib/asyncpg.md" },
+            { "nats" = "reference/contrib/nats.md" },
             { "msgspec" = "reference/contrib/msgspec.md" },
             { "pydantic" = "reference/contrib/pydantic.md" },
             { "orjson" = "reference/contrib/orjson.md" },

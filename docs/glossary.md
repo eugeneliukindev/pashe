@@ -8,8 +8,8 @@ code.
 | Word | What it is |
 | --- | --- |
 | cache | the object you decorate functions with: `Cache`, or `AsyncCache` for `async def` code |
-| backend | where a cache keeps its entries: `MemoryBackend`, `SQLiteBackend`, `RedisBackend`, `MemcachedBackend`, `NearCacheBackend` |
-| server | a Redis server, or Valkey, Dragonfly, KeyDB or Garnet, that a `RedisBackend` talks to, or a memcached that a `MemcachedBackend` talks to; an HTTP server such as gunicorn or uvicorn is a WSGI or ASGI server |
+| backend | where a cache keeps its entries: `MemoryBackend`, `SQLiteBackend`, `RedisBackend`, `PostgresBackend`, `MemcachedBackend`, `NearCacheBackend` |
+| server | a Redis server, or Valkey, Dragonfly, KeyDB or Garnet, that a `RedisBackend` talks to, a memcached that a `MemcachedBackend` talks to, or a Postgres that a `PostgresBackend` talks to; an HTTP server such as gunicorn or uvicorn is a WSGI or ASGI server |
 | process | one running copy of your application, such as a worker of gunicorn |
 | machine | a computer or a virtual machine that runs processes |
 | service | your application as a whole: all its processes on all machines |
@@ -55,7 +55,9 @@ that lives in the cache works only in its own process. See
 | near cache | `NearCacheBackend`: copies of hot entries in each process, in front of a shared backend |
 | copy | an entry a near cache keeps in the memory of one process; it's dropped when the bus says the key changed |
 | local, shared | the memory of a near cache in this process, and the backend behind it |
-| bus | what tells the near cache in every process that keys changed: `RedisPubSubBus` |
+| bus | what tells the near cache in every process that keys changed: `RedisPubSubBus`, `PostgresBus`, `AsyncNATSBus` |
+| pool | the connections of a process to Postgres, of `psycopg_pool` or asyncpg; it belongs to the application |
+| table | where a `PostgresBackend` keeps its entries |
 | fallback | where a cache keeps what it loads while its backend fails: `Fallback` |
 | breaker | what skips a backend that's down, for a while: `CircuitBreaker` |
 | lock | a lock in the backend that one holder takes at a time, or `max_holders` of them: `Locks` takes them |

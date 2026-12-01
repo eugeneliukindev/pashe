@@ -8,17 +8,17 @@ Needs: a [`NearCacheBackend`](index.md), in several processes.
 
 ## Basic usage
 
-Pass it to the near cache as its [`bus`][pashe.backends.NearCacheBackend(bus)]:
+Pass it to the near cache in its [`invalidation`][pashe.backends.NearCacheBackend(invalidation)]:
 
 === "Sync"
 
-    ```python hl_lines="11"
+    ```python hl_lines="12"
     --8<-- "backends/bus_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="11"
+    ```python hl_lines="12"
     --8<-- "backends/bus_async.py"
     ```
 
@@ -35,7 +35,7 @@ Redis as it is. The next call takes the new price from there:
 
     === "Sync"
 
-        ```python hl_lines="38 43 51"
+        ```python hl_lines="39 44 52"
         --8<-- "backends/pubsub_bus_sync.py"
 
         --8<-- "backends/pubsub_bus_sync.use"
@@ -43,7 +43,7 @@ Redis as it is. The next call takes the new price from there:
 
     === "Async"
 
-        ```python hl_lines="40 45 53"
+        ```python hl_lines="41 46 54"
         --8<-- "backends/pubsub_bus_async.py"
 
         --8<-- "backends/pubsub_bus_async.use"
@@ -128,7 +128,7 @@ Redis as it is. The next call takes the new price from there:
 
 If every write goes through pashe, the near cache that writes publishes the changed keys on a
 [`channel`][pashe.contrib.redis.RedisPubSubBus(channel)]. `AsyncRedisPubSubBus` is the async
-side: see [both with and without a bus](index.md#bus).
+side: see [both with and without a bus](index.md#invalidation).
 
 Give every process of one cache the same channel. Two caches that shouldn't hear each other get
 different channels. Writes that skip pashe, from another service or by hand, aren't published, so
@@ -149,25 +149,6 @@ raises the `ResponseError` of redis-py. When the cluster moves the slot of the c
 caches subscribe again and drop every copy, as after a lost connection. Give every process of one
 cache the same `delivery`, as the same channel.
 
-### `reconnect`
-
-How long it waits before it listens again is
-[`reconnect`][pashe.contrib.redis.RedisPubSubBus(reconnect)], a
-[`Backoff`][pashe.buses.Backoff] from `pashe.buses`: longer after each failure in a row.
-While it waits, the near cache hears nothing, so it
-reads Redis past its copies. A shorter wait gets it back sooner; a longer one spares a Redis that is
-down from every process at once.
-
-```python
-from redis import Redis
-
-from pashe.buses import Backoff
-from pashe.contrib.redis import RedisPubSubBus
-
-client = Redis.from_url("redis://localhost:6379/0")
-bus = RedisPubSubBus(client, reconnect=Backoff(first=0.5, longest=10))
-```
-
 ### `breaker`
 
 Give the bus the [`breaker`][pashe.contrib.redis.RedisPubSubBus(breaker)] of the backend over the same Redis, so both
@@ -175,13 +156,13 @@ skip it together: see [CircuitBreaker](../circuit-breaker/index.md).
 
 === "Sync"
 
-    ```python hl_lines="13"
+    ```python hl_lines="14"
     --8<-- "backends/bus_breaker_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="13"
+    ```python hl_lines="14"
     --8<-- "backends/bus_breaker_async.py"
     ```
 
@@ -212,22 +193,20 @@ Give that bus the channel and the `delivery` of the near caches.
 
 A message sent while a process is disconnected never reaches it. So whenever a bus can't be sure
 it heard everything, say after a connection error, the near cache drops all its copies and starts
-listening again on its own.
+listening again on its own, as [`resubscribe`](index.md#resubscribe) says. Until it listens again it keeps no
+copies and reads the shared backend.
 
 ## Failed publishes
 
 A publish that fails because Redis is down isn't raised, because the write itself succeeded. The
 other processes then drop their copies within `local_ttl` at the latest.
 
-## `NoOpBus`
-
-[`NoOpBus`][pashe.buses.NoOpBus] tells nobody, and it's the default. Copies of other processes live out their
-`local_ttl`. Take it for one process, or when an answer a few seconds old is fine.
-
 ## Which bus to take
 
 | Bus | Take it when |
 | --- | --- |
 | [`RedisPubSubBus`](redis-pubsub-bus.md) | several processes keep copies of what Redis has |
-| [`NoOpBus`](#noopbus), the default | there's one process, or copies may live out their `local_ttl` |
-| [your own](invalidation-bus.md) | your messages go over another transport, such as NATS |
+| none, the default | there's one process, or copies may live out their `local_ttl` |
+| [`PostgresBus`](postgres-bus.md) | you have Postgres and no Redis, and writes are few |
+| [`AsyncNATSBus`](nats-bus.md) | you have NATS, and async code |
+| [your own](invalidation-bus.md) | your messages go over another transport, such as Kafka |

@@ -6,6 +6,7 @@ from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.buses import AsyncInvalidationBus
 from pashe.contrib.redis import AsyncRedisBackend
+from pashe.options import Invalidation
 
 
 class MyBus(AsyncInvalidationBus):
@@ -25,6 +26,6 @@ client = redis.asyncio.Redis.from_url("redis://localhost:6379")
 backend = AsyncNearCacheBackend(
     AsyncMemoryBackend(max_entries=1000),
     AsyncRedisBackend(client),
-    bus=MyBus(),
+    invalidation=Invalidation(MyBus()),
 )
 cache = AsyncCache(backend)

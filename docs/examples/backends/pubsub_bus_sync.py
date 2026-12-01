@@ -6,6 +6,7 @@ from redis import Redis
 from pashe import Cache
 from pashe.backends import MemoryBackend, NearCacheBackend
 from pashe.contrib.redis import RedisBackend, RedisPubSubBus
+from pashe.options import Invalidation
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row
@@ -35,7 +36,7 @@ client = Redis.from_url("redis://localhost:6379")
 backend = NearCacheBackend(
     MemoryBackend(max_entries=1000),
     RedisBackend(client),
-    bus=RedisPubSubBus(client, channel="pashe:invalidation"),  # the default channel
+    invalidation=Invalidation(RedisPubSubBus(client, channel="pashe:invalidation")),  # the default channel
 )
 cache = Cache(backend)
 

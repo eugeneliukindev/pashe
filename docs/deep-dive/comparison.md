@@ -9,7 +9,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 | | pashe | cachetools | aiocache | cashews | dogpile.cache |
 | --- | --- | --- | --- | --- | --- |
 | Sync and async | both, one API | sync | async | async | sync |
-| Shared by processes | Redis, Redis Cluster, Memcached, SQLite | no, the process's memory | Redis, Memcached | Redis, Redis Cluster, a disk cache | Redis, Redis Cluster, Valkey, Memcached, DBM files |
+| Shared by processes | Redis, Redis Cluster, Postgres, Memcached, SQLite | no, the process's memory | Redis, Memcached | Redis, Redis Cluster, a disk cache | Redis, Redis Cluster, Valkey, Memcached, DBM files |
 | Keys from templates | `"user:{user.id}"`, with digests | a key function | a key function | `"user:{user.id}"` | a key function |
 | Values by keys of yours | `cache.values(...)`, with the options of a cached function | `cache[key]` | `get`, `set`, `delete` | `get`, `set`, `delete` | `get_or_create` of a region |
 | Dropping everything | `invalidate_all`, with no scan; `delete_all`, by a scan | `clear()` | `clear()` of a namespace | `clear()`, `delete_match` | `invalidate()` of a region |
@@ -18,7 +18,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 | Stampedes, in a process | one load per key, a limit of loads at once, a timeout of a load | with a lock you give | `@cached_stampede`: a lock in the backend | one load per key | one load per key |
 | Stampedes, across processes | a lock in the backend | no | a lock in the backend | a lock in the backend | a lock in Redis, Valkey or Memcached |
 | Locks and rate limits | both, with ASGI and FastAPI | no | locks marked as not for consistency | both, and a circuit breaker | no |
-| Near cache | in front of any backend, by pub/sub, classic or sharded | no | no | Redis client-side caching | no |
+| Near cache | in front of any backend, by pub/sub of Redis, NOTIFY of Postgres or NATS | no | no | Redis client-side caching | no |
 | Negative caching | the errors you name, for a TTL of their own | caches `None` | a cached `None` is a miss | caches `None` and errors | caches `None` |
 | A failing backend | a fallback in memory, a circuit breaker | no | no | no | no |
 | Metrics | Prometheus, OpenTelemetry, Sentry, logging | hit and miss counts | plugins for timing and hit ratio | middleware, Prometheus | logging |

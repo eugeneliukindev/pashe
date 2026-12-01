@@ -2,6 +2,7 @@
 
 ```python
 from pashe.backends import MemcachedBackend, MemoryBackend, NearCacheBackend, SQLiteBackend
+from pashe.contrib.psycopg import PostgresBackend
 from pashe.contrib.redis import RedisBackend
 ```
 
@@ -17,6 +18,7 @@ locks and rate limits, under `prefix + "__"`.
 | several processes on one machine and no Redis, or entries that outlive a restart | [`SQLiteBackend`](sqlite-backend.md) |
 | several processes or machines | [`RedisBackend`](redis-backend.md), with `fallback=Fallback(MemoryBackend())`, so a failing Redis doesn't send every call to the source |
 | several processes or machines, and a memcached already running | [`MemcachedBackend`](memcached-backend.md), with the same fallback; keep locks and rate limits on Redis if memcached runs full |
+| several processes or machines, Postgres and no Redis | [`PostgresBackend`](postgres-backend.md) |
 | hot keys read by every request | [`NearCacheBackend`](near-cache-backend/index.md) in front of Redis |
 | a near cache | [`RedisPubSubBus`](near-cache-backend/redis-pubsub-bus.md); a service that writes past pashe publishes what it wrote |
 | sync code and Redis 6 or later | the client-side cache of redis-py, see [`RedisBackend`](redis-backend.md) |
@@ -108,6 +110,8 @@ They sound alike, and do different jobs:
 | KeyDB | yes | `RedisBackend`; KeyDB 6.3.4, not checked with every release |
 | Garnet | yes, started with `--lua --lua-transaction-mode`, and with `RedisPubSubBus` for a near cache | `RedisBackend`; see the warning below; an `incr` past 2^63 raises `WrongTypeError` instead of `OverflowError`; Garnet 2.2.14, not checked with every release |
 | Redis Cluster | yes, with `RedisPubSubBus` for a near cache | `RedisBackend` over a `RedisCluster` client; `AsyncRedisPubSubBus` refuses an async one of redis-py before 8, which has no pub/sub |
+| Postgres | yes, 14 or later, with `PostgresBus` for a near cache | `PostgresBackend` of `pashe.contrib.psycopg`, or `AsyncPostgresBackend` of `pashe.contrib.asyncpg`; a crash empties its table |
+| NATS | yes, as the bus of a near cache | `AsyncNATSBus` |
 | SQLite | yes | `SQLiteBackend`, with `sqlite3` of the standard library |
 | Memcached | yes, 1.6.13 or later | `MemcachedBackend`, over memcached's meta commands; no bus for a near cache, and a full memcached drops locks and rate limit counts as it drops entries |
 

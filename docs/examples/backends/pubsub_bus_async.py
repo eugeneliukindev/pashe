@@ -7,6 +7,7 @@ import redis.asyncio
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.contrib.redis import AsyncRedisBackend, AsyncRedisPubSubBus
+from pashe.options import Invalidation
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""
@@ -37,7 +38,7 @@ client = redis.asyncio.Redis.from_url("redis://localhost:6379")
 backend = AsyncNearCacheBackend(
     AsyncMemoryBackend(max_entries=1000),
     AsyncRedisBackend(client),
-    bus=AsyncRedisPubSubBus(client, channel="pashe:invalidation"),  # the default channel
+    invalidation=Invalidation(AsyncRedisPubSubBus(client, channel="pashe:invalidation")),  # the default channel
 )
 cache = AsyncCache(backend)
 

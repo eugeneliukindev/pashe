@@ -12,7 +12,7 @@ Each worker keeps hot entries in its own memory for five seconds. A write drops 
 
 === "Sync"
 
-    ```python hl_lines="40 41 43 47 55"
+    ```python hl_lines="40 41 42 44 48 56"
     --8<-- "shop/production_sync.py"
 
     --8<-- "shop/production_sync.use"
@@ -20,7 +20,7 @@ Each worker keeps hot entries in its own memory for five seconds. A write drops 
 
 === "Async"
 
-    ```python hl_lines="42 43 45 49 57"
+    ```python hl_lines="42 43 44 46 50 58"
     --8<-- "shop/production_async.py"
 
     --8<-- "shop/production_async.use"

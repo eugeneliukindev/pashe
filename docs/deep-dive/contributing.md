@@ -18,7 +18,7 @@ codespell and tombi.
 | `just fmt` | regenerates the sync side, then formats the code |
 | `just lint` | every linter, plus the check that every test fixture is used; each one is also a recipe of its own, such as `just ruff` |
 | `just types` | mypy and pyright; each one is also a recipe of its own, such as `just mypy` |
-| `just test` | every test, with Redis, a Redis Cluster and memcached in Docker, then the docstring and docs examples; reports in `coverage/` |
+| `just test` | every test, with Redis, a Redis Cluster, memcached, Postgres and NATS in Docker, then the docstring and docs examples; reports in `coverage/` |
 | `just doctest` | the docstring examples |
 | `just examples` | the docs examples |
 | `just check` | every check that takes no Docker: `lint`, `types` and `deps` |
@@ -176,6 +176,12 @@ The nouns, besides those of the [glossary](../glossary.md):
 | miss | a call with no result: nothing answered a `get`, or the load failed |
 | slot, lease | one key of a lock of `max_holders`; a slot acquired, with the token that extends and releases it |
 
+A class that only holds what its subclasses share starts with `Base`, as `BaseLock` and `_BaseMsgspecCodec`; a
+contract, such as `Codec`, does not. The word is Postgres, not PostgreSQL or PG.
+
+The default of a parameter stands in the signature as it is, such as `local_ttl: Duration = 5`, and not as a constant,
+unless nobody reads the number, such as the seconds of a month.
+
 Read the state of another object where you use it, as `if self._hooks.empty`: a copy of it in a field of
 your own is a second name for one thing, which a reader has to look up.
 
@@ -258,10 +264,11 @@ Arrange, Act and Assert, with a blank line between the three.
 The tests are the package `tests`, and they import their harness as `tests.harness`, which any
 IDE finds from the project root.
 
-A test that takes the `redis_url`, `redis_cluster` or `memcached_address` fixture, or runs over a
-store with a server, is marked `redis`, `cluster` or `memcached`. `pytest --redis valkey-9 -m redis`
-runs the tests of Redis over another server of `catalog.py`; `--cluster` and `--memcached` pick the
-others. Without Docker, run `pytest -m "not redis and not cluster and not memcached"`.
+A test that takes the `redis_url`, `redis_cluster` or `memcached_address` fixture, or one of Postgres or NATS,
+or runs over a
+store with a server, is marked `redis`, `cluster`, `memcached`, `postgres` or `nats`. `pytest --redis valkey-9 -m redis`
+runs the tests of Redis over another server of `catalog.py`; `--cluster`, `--memcached` and `--postgres` pick the
+others. Without Docker, run `pytest -m "not redis and not cluster and not memcached and not postgres and not nats"`.
 
 The sessions of `noxfile.py`, in their order:
 

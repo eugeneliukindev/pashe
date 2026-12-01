@@ -83,8 +83,9 @@ With 5 failures and 10 seconds, the defaults:
 
 ## Who takes a breaker
 
-[`RedisBackend`](../redis-backend.md#breaker), [`MemcachedBackend`](../memcached-backend.md) and
-[`RedisPubSubBus`](../near-cache-backend/redis-pubsub-bus.md#breaker) take it as `breaker`. Give one breaker to everything
+[`RedisBackend`](../redis-backend.md#breaker), [`PostgresBackend`](../postgres-backend.md#breaker),
+[`MemcachedBackend`](../memcached-backend.md) and the buses, such as
+[`RedisPubSubBus`](../near-cache-backend/redis-pubsub-bus.md#breaker), take it as `breaker`. Give one breaker to everything
 over the same server, so all skip it together, such as a backend and the bus of its near cache. A hook hears through
 `on_circuit` when the breaker opens and closes, so you can alert when Redis is down.
 
