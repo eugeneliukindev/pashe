@@ -54,9 +54,9 @@ class Hooks(Hook):
             hook.on_near_read(read)
 
     @override
-    def on_near_flush(self) -> None:
+    def on_near_clear(self) -> None:
         for hook in self._hooks:
-            hook.on_near_flush()
+            hook.on_near_clear()
 
     @override
     def on_circuit(self, circuit: Circuit, /) -> None:

@@ -8,7 +8,7 @@ import pytest
 
 from pashe import Cache
 from pashe.ciphers import NoOpCipher
-from pashe.codecs import BytesCodec, Codec, JsonCodec, PickleCodec
+from pashe.codecs import BytesCodec, Codec, JSONCodec, PickleCodec
 from pashe.compressors import GzipCompressor, NoOpCompressor
 from pashe.contrib.cryptography import AESCipher
 from pashe.errors import InvalidOptionsError
@@ -83,7 +83,7 @@ async def _store(side: Side, kind: str, backend: Any, options: Any, override: An
     [
         ({}, {"codec": BytesCodec()}, _BYTES),
         ({"codec": BytesCodec()}, {}, _BYTES),
-        ({"codec": BytesCodec()}, {"codec": JsonCodec()}, _JSON),
+        ({"codec": BytesCodec()}, {"codec": JSONCodec()}, _JSON),
         ({}, {"compressor": _GZIP}, _GZIP.compress(_JSON)),
         ({"compressor": _GZIP}, {"compressor": NoOpCompressor()}, _JSON),
         ({"cipher": _AES}, {"cipher": NoOpCipher()}, _JSON),

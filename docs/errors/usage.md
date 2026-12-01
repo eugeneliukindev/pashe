@@ -71,11 +71,11 @@ Name yours without the two underscores.
 --8<-- "errors/tag_own.py"
 ```
 
-## JsonCodec reads User back as another type
+## JSONCodec reads User back as another type
 
-The default `JsonCodec` reads back only what JSON can hold. So if a function returns a
+The default `JSONCodec` reads back only what JSON can hold. So if a function returns a
 dataclass or a model, the decorator refuses it. Return a `TypedDict`, or give the cache a codec
-that rebuilds types from the return annotation: `MsgspecJsonCodec`, `MsgspecMsgpackCodec` or
+that rebuilds types from the return annotation: `MsgspecJSONCodec`, `MsgspecMsgpackCodec` or
 `PydanticCodec`. See [Recommended setup](../concepts/recommended.md).
 
 ```python

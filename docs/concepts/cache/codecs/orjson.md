@@ -29,5 +29,5 @@ and decodes them faster.
     --8<-- "codecs/orjson_async.use"
     ```
 
-It reads back the same types as `JsonCodec`, `dict`s and `list`s. So it refuses the same return
+It reads back the same types as `JSONCodec`, `dict`s and `list`s. So it refuses the same return
 types when you decorate the function.

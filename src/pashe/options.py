@@ -669,7 +669,7 @@ class Backoff:
 @final
 @dataclass(frozen=True, slots=True, init=False)
 class Invalidation[B: InvalidationBus | AsyncInvalidationBus]:
-    """How a near cache hears which keys the others changed: over a bus, and how it comes back to one it lost.
+    """How near caches tell each other which keys they changed: over a bus, and how it comes back to one it lost.
 
     Attributes:
         bus: carries the keys that changed, of the side of the near cache.
@@ -696,7 +696,7 @@ class Invalidation[B: InvalidationBus | AsyncInvalidationBus]:
 
         Args:
             bus: carries the keys that changed.
-            resubscribe: how long to wait; until it hears the bus again, the near cache keeps no copy and
+            resubscribe: how long to wait; until it is subscribed again, the near cache keeps no copy and
                 reads its shared backend.
 
         Raises:

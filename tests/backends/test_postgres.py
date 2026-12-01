@@ -71,7 +71,7 @@ class _Library:
 
     async def close(self) -> None:
         if self.name == "asyncpg":
-            # what a bus listens with has no one to wait for
+            # what a bus is subscribed with has no one to wait for
             self.pool.terminate()
         else:
             await call(self.pool.close)
@@ -341,7 +341,7 @@ async def test_a_bus_hears_more_keys_than_a_notification_takes(library: _Library
     assert sorted(heard) == sorted(keys)
 
 
-async def test_a_bus_over_a_connection_that_is_lost_drops_every_copy_and_listens_again(
+async def test_a_bus_over_a_connection_that_is_lost_drops_every_copy_and_subscribes_again(
     library: _Library,
     postgres_table: str,
     key_prefix: str,
@@ -357,9 +357,9 @@ async def test_a_bus_over_a_connection_that_is_lost_drops_every_copy_and_listens
     near: Any = near_class(memory, library.backend(), local_ttl=600, invalidation=Invalidation(bus))  # type: ignore[arg-type]
     key = f"{key_prefix}k"
     await call(near.set, key, b"before", ttl=60)
-    # a near cache listens from its first copy
+    # a near cache subscribes with its first copy
     assert await _reads(near, key, b"before")
-    await _until(lambda: _listens(postgres_table, channel))
+    await _until(lambda: _is_subscribed(postgres_table, channel))
 
     async with await psycopg.AsyncConnection.connect(postgres_table, autocommit=True) as other:
         await other.execute(
@@ -369,7 +369,7 @@ async def test_a_bus_over_a_connection_that_is_lost_drops_every_copy_and_listens
         await other.execute("UPDATE pashe_cache SET value = %s WHERE key = %s", (b"after", key.encode()))
 
     await _until(lambda: _reads(near, key, b"after"))
-    await _until(lambda: _listens(postgres_table, channel))
+    await _until(lambda: _is_subscribed(postgres_table, channel))
     await call(getattr(near, "close" if library.name == "psycopg" else "aclose"))
 
 
@@ -380,7 +380,7 @@ async def test_a_bus_that_stops_gives_its_connection_back(
     channel = f"stop_{key_prefix.rstrip(':')}"
     await _heard(library, library.bus(channel=channel), lambda: None, lambda _: True)
 
-    await _until(lambda: _listens_not(postgres_table, channel))
+    await _until(lambda: _is_not_subscribed(postgres_table, channel))
     assert await call(library.backend().get, "missing") is None
 
 
@@ -408,7 +408,7 @@ async def _heard(
     publish: Callable[[], Any],
     is_enough: Callable[[list[str]], bool],
 ) -> list[str]:
-    """What a stream of bus hears after it listens, until is_enough."""
+    """What a stream of bus hears after it is subscribed, until is_enough."""
     found: list[str] = []
     if library.name == "psycopg":
 
@@ -443,18 +443,18 @@ async def _reads(near: Any, key: str, value: bytes) -> bool:
     return bool(await call(near.get, key) == value)
 
 
-async def _listens(url: str, channel: str, *, listeners: int = 1) -> bool:
+async def _is_subscribed(url: str, channel: str, *, subscribers: int = 1) -> bool:
     async with await psycopg.AsyncConnection.connect(url) as connection:
         cursor = await connection.execute(
             "SELECT count(*) FROM pg_stat_activity WHERE query ILIKE %s", (f'listen "{channel}"%',)
         )
         row = await cursor.fetchone()
     assert row is not None
-    return bool(row[0] >= listeners)
+    return bool(row[0] >= subscribers)
 
 
-async def _listens_not(url: str, channel: str) -> bool:
-    return not await _listens(url, channel)
+async def _is_not_subscribed(url: str, channel: str) -> bool:
+    return not await _is_subscribed(url, channel)
 
 
 @contextlib.asynccontextmanager
@@ -480,11 +480,11 @@ async def _near_caches(url: str, channel: str) -> AsyncIterator[list[Any]]:
             nears.append(
                 AsyncNearCacheBackend(AsyncMemoryBackend(), backend, local_ttl=600, invalidation=Invalidation(bus))
             )
-    # a near cache listens from its first copy
+    # a near cache subscribes with its first copy
     await call(nears[0].set, channel, b"warm", ttl=60)
     for near in nears:
         await call(near.get, channel)
-    await _until(lambda: _listens(url, channel, listeners=len(nears)))
+    await _until(lambda: _is_subscribed(url, channel, subscribers=len(nears)))
     yield nears
     for library, near in zip(libraries, nears, strict=True):
         await call(getattr(near, "close" if library.name == "psycopg" else "aclose"))

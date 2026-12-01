@@ -1,7 +1,7 @@
-from pashe.codecs import JsonCodec
+from pashe.codecs import JSONCodec
 from pashe.errors import CodecError
 
 try:
-    JsonCodec().decode(b"not json", dict)
+    JSONCodec().decode(b"not json", dict)
 except CodecError as error:
     print(error)

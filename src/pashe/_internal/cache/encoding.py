@@ -7,7 +7,7 @@ from typing import Final, final
 
 from pashe._internal.checks import validate_type
 from pashe.ciphers import Cipher, NoOpCipher
-from pashe.codecs import Codec, JsonCodec
+from pashe.codecs import Codec, JSONCodec
 from pashe.compressors import Compressor, NoOpCompressor
 
 
@@ -38,4 +38,4 @@ class Encoding:
         )
 
 
-DEFAULT_ENCODING: Final = Encoding(codec=JsonCodec(), compressor=NoOpCompressor(), cipher=NoOpCipher())
+DEFAULT_ENCODING: Final = Encoding(codec=JSONCodec(), compressor=NoOpCompressor(), cipher=NoOpCipher())

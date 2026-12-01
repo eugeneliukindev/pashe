@@ -52,7 +52,7 @@ async def test_a_bus_drops_the_copies_of_other_processes(client: Client, key_pre
 
 
 @pytest.mark.nats
-async def test_a_bus_listens_to_a_message_sent_once_it_says_so(
+async def test_a_bus_receives_a_message_sent_once_it_says_so(
     nats_url: str,
     client: Client,
     key_prefix: str,

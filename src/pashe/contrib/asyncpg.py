@@ -128,7 +128,7 @@ class AsyncPostgresBus(AsyncInvalidationBus):
             pool: the pool of the backend, or another one of the same database.
             channel: the channel of NOTIFY; the near caches over the same backend use the same one.
             timeout: the most a publish waits for a connection of the pool and for Postgres, and a near cache
-                until it listens: seconds or a timedelta.
+                until it is subscribed: seconds or a timedelta.
             breaker: decides whether a call may reach Postgres; give it the breaker of the backend
                 over the same one, so both skip it together; NoOpBreaker, which skips none, by default.
 
@@ -165,7 +165,7 @@ class AsyncPostgresBus(AsyncInvalidationBus):
         with _translated_errors():
             async with asyncio.timeout(self._timeout):
                 connection = await self._pool.acquire()
-            try:  # noqa: WPS229, WPS243 - whatever of listening fails, the connection goes back
+            try:  # noqa: WPS229, WPS243 - whatever of subscribing fails, the connection goes back
                 connection.add_termination_listener(on_lost)
                 async with asyncio.timeout(self._timeout):
                     await connection.add_listener(self._channel, on_message)
@@ -173,11 +173,11 @@ class AsyncPostgresBus(AsyncInvalidationBus):
                 while (message := await heard.get()) is not None:  # noqa: WPS332 - read once, where it is tested
                     yield decode_message(message)
             finally:
-                # closed, as it listens: the pool makes another in its place
+                # closed, as it is subscribed: the pool makes another in its place
                 connection.remove_termination_listener(on_lost)
                 connection.terminate()
                 await self._pool.release(connection)
-        msg = "postgres: the connection that listens is lost"
+        msg = "postgres: the connection of the subscription is lost"
         raise BackendError(msg)
 
 

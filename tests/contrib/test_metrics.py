@@ -51,7 +51,7 @@ def test_otel_metrics_count_calls_loads_and_errors() -> None:
         ("pashe.rate_limit.calls", frozenset({("pashe.rate_limit.result", "refused")})): 1,
         ("pashe.near.reads", frozenset({("pashe.near.source", "shared")})): 2,
         ("pashe.near.reads", frozenset({("pashe.near.source", "local")})): 1,
-        ("pashe.near.flushes", frozenset()): 1,
+        ("pashe.near.clears", frozenset()): 1,
         ("pashe.circuit.changes", frozenset({("pashe.circuit.state", "open")})): 1,
         ("pashe.circuit.changes", frozenset({("pashe.circuit.state", "closed")})): 1,
     }
@@ -73,7 +73,7 @@ def test_prometheus_metrics_count_calls_loads_and_errors() -> None:
     assert sample("pashe_rate_limit_calls_total", pashe_rate_limit_result="refused") == 1
     assert sample("pashe_near_reads_total", pashe_near_source="shared") == 2
     assert sample("pashe_near_reads_total", pashe_near_source="local") == 1
-    assert sample("pashe_near_flushes_total") == 1
+    assert sample("pashe_near_clears_total") == 1
     assert sample("pashe_circuit_changes_total", pashe_circuit_state="open") == 1
     assert sample("pashe_circuit_changes_total", pashe_circuit_state="closed") == 1
 

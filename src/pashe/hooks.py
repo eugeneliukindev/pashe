@@ -84,8 +84,8 @@ class Operation(enum.StrEnum):
     """Writing what a refused call leaves, such as taking its count back or starting a ban: it is refused all the same."""
     PUBLISH = "publish"
     """Telling the other near caches through the bus which keys changed: their copies stay up to local_ttl."""
-    LISTEN = "listen"
-    """Listening to the bus, failed past a lost connection: every copy goes, and the bus listens again."""
+    SUBSCRIBE = "subscribe"
+    """Being subscribed to the bus, failed past a lost connection: every copy goes, and it subscribes again."""
     INVALIDATE = "invalidate"
     """Invalidating the tags of cache.invalidates after a write: their results stay up to their TTL."""
 
@@ -187,7 +187,7 @@ class Failure:
         operation: what the cache was doing.
         key: the key it was doing it with: of a cache, with its prefix, as the backend keeps it, and
             as a near cache names it too, a failure for each tag of an invalidation; of locks and a rate
-            limiter, as the lock or count was given it; "" for a batch and for listening to a bus.
+            limiter, as the lock or count was given it; "" for a batch and for subscribing to a bus.
         error: the error: a PasheError of the cache, or the one the function raised, as it raised it.
 
     Examples:
@@ -423,10 +423,10 @@ class Hook:
             read: the keys its copies answered, and the keys it read from the shared backend.
         """
 
-    def on_near_flush(self) -> None:
+    def on_near_clear(self) -> None:
         """Take that a near cache given the hook dropped every copy; nothing by default.
 
-        It does when it starts to listen to its bus, and whenever messages of the bus may have
+        It does when it subscribes to its bus, and whenever messages of the bus may have
         been lost: often, its copies answer seldom.
         """
 

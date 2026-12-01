@@ -1,10 +1,10 @@
-# MsgspecJsonCodec
+# MsgspecJSONCodec
 
 ```python
-from pashe.contrib.msgspec import MsgspecJsonCodec
+from pashe.contrib.msgspec import MsgspecJSONCodec
 ```
 
-[`MsgspecJsonCodec`][pashe.contrib.msgspec.MsgspecJsonCodec] stores JSON, for when other services read the values
+[`MsgspecJSONCodec`][pashe.contrib.msgspec.MsgspecJSONCodec] stores JSON, for when other services read the values
 too, or you do with `redis-cli`. It rebuilds the types [`MsgspecMsgpackCodec`](msgspec-msgpack.md) does.
 
 Needs: the `msgspec` extra.

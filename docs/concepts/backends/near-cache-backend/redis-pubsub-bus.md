@@ -23,7 +23,7 @@ Pass it to the near cache in its [`invalidation`][pashe.backends.NearCacheBacken
     ```
 
 1. A process writes a key, and its near cache publishes the key on the bus.
-2. Redis passes the message to every process that listens.
+2. Redis passes the message to every subscribed process.
 3. Each drops its copy of that key, and its next read takes the value from Redis.
 
 Process 2 changes a price that process 1 has a copy of. The message carries the key alone: it drops the copy and leaves
@@ -192,8 +192,8 @@ Give that bus the channel and the `delivery` of the near caches.
 ## Lost messages
 
 A message sent while a process is disconnected never reaches it. So whenever a bus can't be sure
-it heard everything, say after a connection error, the near cache drops all its copies and starts
-listening again on its own, as [`resubscribe`](index.md#resubscribe) says. Until it listens again it keeps no
+it heard everything, say after a connection error, the near cache drops all its copies and subscribes
+again on its own, as [`resubscribe`](index.md#resubscribe) says. Until then it keeps no
 copies and reads the shared backend.
 
 ## Failed publishes

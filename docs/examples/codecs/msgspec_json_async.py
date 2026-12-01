@@ -6,7 +6,7 @@ import aiosqlite
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-from pashe.contrib.msgspec import MsgspecJsonCodec
+from pashe.contrib.msgspec import MsgspecJSONCodec
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""
@@ -29,7 +29,7 @@ async def fetch_one(sql, *args):
 
 # endregion
 
-cache = AsyncCache(AsyncMemoryBackend(), codec=MsgspecJsonCodec())  # this process alone
+cache = AsyncCache(AsyncMemoryBackend(), codec=MsgspecJSONCodec())  # this process alone
 
 
 @dataclass

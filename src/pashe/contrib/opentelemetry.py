@@ -42,7 +42,7 @@ class OtelMetricsHook(Hook):
       ``pashe.rate_limit.result``, ``allowed`` or ``refused``.
     - ``pashe.near.reads``, a counter of ``{read}``: every key a near cache given the hook read,
       by ``pashe.near.source``: ``local``, its copy answered, or ``shared``.
-    - ``pashe.near.flushes``, a counter of ``{flush}``: every time such a near cache dropped
+    - ``pashe.near.clears``, a counter of ``{clear}``: every time such a near cache dropped
       every copy.
     - ``pashe.circuit.changes``, a counter of ``{change}``: every time a CircuitBreaker given the
       hook opened or closed, by ``pashe.circuit.state``, ``open`` or ``closed``.
@@ -58,7 +58,7 @@ class OtelMetricsHook(Hook):
         >>> cache = AsyncCache(AsyncMemoryBackend(), hooks=[OtelMetricsHook()])
     """
 
-    __slots__ = ("_calls", "_circuit_changes", "_errors", "_flushes", "_loads", "_near_reads", "_rate_limit_calls")
+    __slots__ = ("_calls", "_circuit_changes", "_errors", "_loads", "_near_clears", "_near_reads", "_rate_limit_calls")
 
     def __init__(self, *, meter: metrics.Meter | None = None) -> None:
         """Create the instruments.
@@ -92,8 +92,8 @@ class OtelMetricsHook(Hook):
         self._near_reads = meter.create_counter(
             "pashe.near.reads", unit="{read}", description="Keys near caches read, by where they found them."
         )
-        self._flushes = meter.create_counter(
-            "pashe.near.flushes", unit="{flush}", description="Times near caches dropped every copy."
+        self._near_clears = meter.create_counter(
+            "pashe.near.clears", unit="{clear}", description="Times near caches dropped every copy."
         )
         self._circuit_changes = meter.create_counter(
             "pashe.circuit.changes", unit="{change}", description="Times breakers of backends opened or closed."
@@ -119,8 +119,8 @@ class OtelMetricsHook(Hook):
             self._near_reads.add(count, {"pashe.near.source": source})
 
     @override
-    def on_near_flush(self) -> None:
-        self._flushes.add(1)
+    def on_near_clear(self) -> None:
+        self._near_clears.add(1)
 
     @override
     def on_circuit(self, circuit: Circuit, /) -> None:

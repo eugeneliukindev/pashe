@@ -39,7 +39,7 @@ The buses of both libraries hear each other. The near cache may be in front of a
 ### `pool`
 
 [`pool`][pashe.contrib.psycopg.PostgresBus(pool)] is the pool of the backend, or another one of the same database.
-While a near cache listens, it holds one connection of the pool, so the pool has to have more than one.
+While a near cache is subscribed, it holds one connection of the pool, so the pool has to have more than one.
 
 !!! warning "Not through PgBouncer in transaction mode"
 
@@ -54,7 +54,7 @@ by default, from 1 to 63 bytes. Two caches that shouldn't hear each other get di
 ### `timeout`
 
 Of `pashe.contrib.asyncpg` alone: [`timeout`][pashe.contrib.asyncpg.AsyncPostgresBus(timeout)], 1 second by default,
-is the most a publish waits, and a near cache until it listens. With psycopg the pool has a `timeout` of its own.
+is the most a publish waits, and a near cache until it is subscribed. With psycopg the pool has a `timeout` of its own.
 
 ### `breaker`
 

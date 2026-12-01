@@ -34,7 +34,7 @@ from pashe.backends import (
     SQLiteBackend,
 )
 from pashe.buses import InvalidationBus
-from pashe.codecs import JsonCodec
+from pashe.codecs import JSONCodec
 from pashe.contrib.redis import AsyncRedisBackend, RedisBackend
 from pashe.errors import BackendError
 from pashe.hooks import Hook
@@ -546,11 +546,11 @@ def recording_calls(function: Callable[..., object], calls: list[tuple[object, .
 
 
 def json_codecs() -> list[Codec]:
-    """Return the codecs of plain JSON: JsonCodec, and OrjsonCodec where orjson is installed.
+    """Return the codecs of plain JSON: JSONCodec, and OrjsonCodec where orjson is installed.
 
     orjson has no build for a Python without the GIL, so the tests run there without it.
     """
-    codecs: list[Codec] = [JsonCodec()]
+    codecs: list[Codec] = [JSONCodec()]
     if importlib.util.find_spec("orjson") is not None:
         from pashe.contrib.orjson import OrjsonCodec  # noqa: PLC0415 - imported only where orjson is installed
 

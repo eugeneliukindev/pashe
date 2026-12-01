@@ -1,7 +1,7 @@
 # Codecs
 
 ```python
-from pashe.codecs import BytesCodec, JsonCodec, PickleCodec
+from pashe.codecs import BytesCodec, JSONCodec, PickleCodec
 ```
 
 A backend stores bytes, so every value your cache keeps has to turn into bytes and back. That's a
@@ -14,9 +14,9 @@ to [one function](../cached.md#codec).
 
 | Codec | Your functions return | Rebuilds the type | Stored as |
 | --- | --- | --- | --- |
-| [`JsonCodec`](json.md), the default | what JSON holds: `dict`s, `list`s, `TypedDict`s | no | JSON |
+| [`JSONCodec`](json.md), the default | what JSON holds: `dict`s, `list`s, `TypedDict`s | no | JSON |
 | [`MsgspecMsgpackCodec`](msgspec-msgpack.md) | dataclasses, `TypedDict`s, `msgspec.Struct`s | yes | MessagePack |
-| [`MsgspecJsonCodec`](msgspec-json.md) | the same, and other services read the values | yes | JSON |
+| [`MsgspecJSONCodec`](msgspec-json.md) | the same, and other services read the values | yes | JSON |
 | [`PydanticCodec`](pydantic.md) | pydantic models, anything a `TypeAdapter` takes | yes | JSON |
 | [`OrjsonCodec`](orjson.md) | what JSON holds, and a lot of it | no | JSON |
 | [`BytesCodec`](bytes.md) | `bytes` or `str`, such as images and pages | yes | the bytes |
@@ -30,5 +30,5 @@ For what each one costs in bytes and microseconds, see
 
 !!! tip "The default is the one with no dependency, not the fastest"
 
-    `JsonCodec` needs nothing installed. If your service caches a lot, msgspec is almost four
+    `JSONCodec` needs nothing installed. If your service caches a lot, msgspec is almost four
     times faster to encode and twice as fast to decode. It also gives you your dataclasses back.

@@ -13,10 +13,10 @@ from typing import TYPE_CHECKING, Any, Literal, TypedDict
 import cramjam
 import pytest
 
-from pashe.codecs import BytesCodec, JsonCodec, PickleCodec
+from pashe.codecs import BytesCodec, JSONCodec, PickleCodec
 from pashe.compressors import GzipCompressor
 from pashe.contrib.lz4 import LZ4Compressor
-from pashe.contrib.msgspec import MsgspecJsonCodec, MsgspecMsgpackCodec
+from pashe.contrib.msgspec import MsgspecJSONCodec, MsgspecMsgpackCodec
 from pashe.contrib.pydantic import PydanticCodec
 from pashe.contrib.zstd import ZstdCompressor
 from pashe.errors import CodecError, CompressorError, InvalidOptionsError, MissingExtraError
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from pashe.compressors import Compressor
 
 _SECRET = "a secret of 16+ bytes"
-_TYPED = [MsgspecJsonCodec(), MsgspecMsgpackCodec(), PydanticCodec(), PickleCodec(secret=_SECRET)]
+_TYPED = [MsgspecJSONCodec(), MsgspecMsgpackCodec(), PydanticCodec(), PickleCodec(secret=_SECRET)]
 _DATA = [*json_codecs(), *_TYPED[:3]]
 _ALL = [*json_codecs(), *_TYPED]
 
@@ -80,7 +80,7 @@ def test_typed_codecs_rebuild_the_type(codec: Codec) -> None:
 
 
 def test_json_returns_what_the_parser_gives() -> None:
-    codec = JsonCodec()
+    codec = JSONCodec()
     decoded: object = codec.decode(codec.encode({"id": 1}), User)
     assert decoded == {"id": 1}
 
@@ -97,7 +97,7 @@ def test_value_it_cannot_hold_is_a_codec_error(codec: Codec) -> None:
         codec.encode(object())
 
 
-@pytest.mark.parametrize("codec", [MsgspecJsonCodec(), MsgspecMsgpackCodec()], ids=lambda codec: type(codec).__name__)
+@pytest.mark.parametrize("codec", [MsgspecJSONCodec(), MsgspecMsgpackCodec()], ids=lambda codec: type(codec).__name__)
 def test_a_str_of_broken_utf8_is_a_codec_error(codec: Codec) -> None:
     broken = codec.encode("e")[:-1] + b"\xff"
 
@@ -108,12 +108,12 @@ def test_a_str_of_broken_utf8_is_a_codec_error(codec: Codec) -> None:
 @pytest.mark.parametrize("form", [tuple[int, int], set[int], frozenset[str]], ids=repr)
 def test_json_refuses_a_generic_it_reads_back_as_a_list(form: object) -> None:
     with pytest.raises(InvalidOptionsError, match="back as another type"):
-        JsonCodec().validate(form)
+        JSONCodec().validate(form)
 
 
 def test_json_refuses_what_a_type_alias_stands_for() -> None:
     with pytest.raises(InvalidOptionsError, match="reads tuple back"):
-        JsonCodec().validate(_Pair)
+        JSONCodec().validate(_Pair)
 
 
 class _Point(TypedDict):
@@ -229,7 +229,7 @@ def test_options_out_of_range_are_refused(make: Callable[[], object], message: s
 
 
 @pytest.mark.parametrize(
-    "codec", [MsgspecJsonCodec(), MsgspecMsgpackCodec(), PydanticCodec()], ids=lambda it: type(it).__name__
+    "codec", [MsgspecJSONCodec(), MsgspecMsgpackCodec(), PydanticCodec()], ids=lambda it: type(it).__name__
 )
 def test_a_typed_codec_refuses_a_class_it_cannot_rebuild(codec: Codec) -> None:
     with pytest.raises(InvalidOptionsError, match="cannot rebuild"):

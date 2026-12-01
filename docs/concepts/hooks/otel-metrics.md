@@ -45,7 +45,7 @@ dashboard works with either.
 | `pashe.errors`, `{error}` | `pashe_errors_total` | every error a cache works around | operation, `error.type` |
 | `pashe.rate_limit.calls`, `{call}` | `pashe_rate_limit_calls_total` | every call a rate limit counted | result: `allowed`, `refused` |
 | `pashe.near.reads`, `{read}` | `pashe_near_reads_total` | every key a near cache read, given the hook | source: `local`, `shared` |
-| `pashe.near.flushes`, `{flush}` | `pashe_near_flushes_total` | every time such a near cache dropped every copy | |
+| `pashe.near.clears`, `{clear}` | `pashe_near_clears_total` | every time such a near cache dropped every copy | |
 | `pashe.circuit.changes`, `{change}` | `pashe_circuit_changes_total` | every time a `CircuitBreaker` given the hook opened or closed | state: `open`, `closed` |
 
 ### Labels

@@ -172,7 +172,7 @@ It keeps "there's no such data": see [Negative](options/negative.md).
 
 | | the function gives it | only the cache gives it | nobody does |
 | --- | --- | --- | --- |
-| `codec` | the function's | the cache's | [`JsonCodec`](codecs/json.md) |
+| `codec` | the function's | the cache's | [`JSONCodec`](codecs/json.md) |
 | `compressor` | the function's | the cache's | [`NoOpCompressor`](compressors/index.md#noopcompressor) |
 | `cipher` | the function's | the cache's | [`NoOpCipher`](ciphers/index.md#noopcipher) |
 

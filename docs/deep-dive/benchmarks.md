@@ -43,9 +43,9 @@ that rebuilds your types returns `list[Product]`; a plain JSON codec returns a l
 | `MsgspecMsgpackCodec` | <span class="pashe-best">87</span> | <span class="pashe-second">8 693</span> | <span class="pashe-second">908 509</span> |
 | `PickleCodec` | <span class="pashe-worst">198</span> | <span class="pashe-best">5 734</span> | <span class="pashe-best">588 868</span> |
 | `OrjsonCodec` | <span class="pashe-second">117</span> | <span class="pashe-worst">11 715</span> | <span class="pashe-worst">1 212 405</span> |
-| `MsgspecJsonCodec` | <span class="pashe-second">117</span> | <span class="pashe-worst">11 715</span> | <span class="pashe-worst">1 212 405</span> |
+| `MsgspecJSONCodec` | <span class="pashe-second">117</span> | <span class="pashe-worst">11 715</span> | <span class="pashe-worst">1 212 405</span> |
 | `PydanticCodec` | <span class="pashe-second">117</span> | <span class="pashe-worst">11 715</span> | <span class="pashe-worst">1 212 405</span> |
-| `JsonCodec`, the default | <span class="pashe-second">117</span> | <span class="pashe-worst">11 715</span> | <span class="pashe-worst">1 212 405</span> |
+| `JSONCodec`, the default | <span class="pashe-second">117</span> | <span class="pashe-worst">11 715</span> | <span class="pashe-worst">1 212 405</span> |
 
 ### Encode, us
 
@@ -53,9 +53,9 @@ that rebuilds your types returns `list[Product]`; a plain JSON codec returns a l
 | --- | ---: | ---: | ---: |
 | `OrjsonCodec` | <span class="pashe-best">0.25</span> | <span class="pashe-best">11</span> | <span class="pashe-best">984</span> |
 | `MsgspecMsgpackCodec` | <span class="pashe-second">0.34</span> | <span class="pashe-second">18</span> | <span class="pashe-second">1 682</span> |
-| `MsgspecJsonCodec` | 0.41 | <span class="pashe-second">18</span> | 1 711 |
+| `MsgspecJSONCodec` | 0.41 | <span class="pashe-second">18</span> | 1 711 |
 | `PydanticCodec` | 0.96 | 63 | 6 492 |
-| `JsonCodec`, the default | 1.8 | 67 | 7 416 |
+| `JSONCodec`, the default | 1.8 | 67 | 7 416 |
 | `PickleCodec` | <span class="pashe-worst">4.4</span> | <span class="pashe-worst">76</span> | <span class="pashe-worst">7 791</span> |
 
 ### Decode, us
@@ -64,9 +64,9 @@ that rebuilds your types returns `list[Product]`; a plain JSON codec returns a l
 | --- | ---: | ---: | ---: |
 | `OrjsonCodec` | <span class="pashe-best">0.64</span> | <span class="pashe-best">38</span> | <span class="pashe-best">5 492</span> |
 | `MsgspecMsgpackCodec` | <span class="pashe-second">1</span> | <span class="pashe-second">41</span> | <span class="pashe-second">5 575</span> |
-| `MsgspecJsonCodec` | <span class="pashe-second">1</span> | 45 | 6 022 |
+| `MsgspecJSONCodec` | <span class="pashe-second">1</span> | 45 | 6 022 |
 | `PydanticCodec` | 1.5 | <span class="pashe-worst">97</span> | <span class="pashe-worst">12 374</span> |
-| `JsonCodec`, the default | 1.6 | 86 | 10 797 |
+| `JSONCodec`, the default | 1.6 | 86 | 10 797 |
 | `PickleCodec` | <span class="pashe-worst">4.7</span> | 80 | 9 803 |
 
 ## Compressors

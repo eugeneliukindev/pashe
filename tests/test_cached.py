@@ -21,7 +21,7 @@ import pashe
 from pashe import AsyncCache, AsyncRateLimiter, Cache, Locks, RateLimiter
 from pashe.backends import AsyncMemoryBackend, MemoryBackend, SQLiteBackend
 from pashe.compressors import Compressor, GzipCompressor
-from pashe.contrib.msgspec import MsgspecJsonCodec
+from pashe.contrib.msgspec import MsgspecJSONCodec
 from pashe.errors import (
     BackendError,
     EntryError,
@@ -1409,7 +1409,7 @@ async def test_store_max_bytes_skips_a_larger_result(side: Side, max_bytes: int,
 
 
 async def test_typed_results_read_back_as_their_type() -> None:
-    cache = AsyncCache(AsyncMemoryBackend(), codec=MsgspecJsonCodec())
+    cache = AsyncCache(AsyncMemoryBackend(), codec=MsgspecJSONCodec())
 
     @cache(ttl=60)
     async def get_user(user_id: int) -> User:
@@ -1436,7 +1436,7 @@ async def test_a_changed_value_type_makes_old_entries_misses(side: Side) -> None
     deploys = [side.function(before), side.function(after), side.function(after)]
 
     for function in deploys:
-        cache = side.new_cache(backend, codec=MsgspecJsonCodec())
+        cache = side.new_cache(backend, codec=MsgspecJSONCodec())
         await call(cache(ttl=60, key="user")(function))
         await close(cache)
 
@@ -1833,7 +1833,7 @@ def test_a_return_type_not_defined_yet_is_refused_at_the_decorator(side: Side, n
 
 
 async def test_a_codec_that_rebuilds_the_type_takes_it(side: Side, new_process_cache: NewCache) -> None:
-    cache = new_process_cache(codec=MsgspecJsonCodec())
+    cache = new_process_cache(codec=MsgspecJSONCodec())
 
     def get_plan(plan_id: int) -> _Plan:
         return _Plan(plan_id)

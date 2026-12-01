@@ -89,7 +89,7 @@ class AsyncNATSBus(AsyncInvalidationBus):
     async def subscribe(self) -> AsyncGenerator[list[str] | None]:  # noqa: WPS231 - one session, read top down
         with _translated_errors():
             subscription = await self._client.subscribe(self._subject)  # pyright: ignore[reportUnknownMemberType] - typed in part
-            try:  # noqa: WPS229 - whatever of listening fails, the subscription ends
+            try:  # noqa: WPS229 - whatever of subscribing fails, the subscription ends
                 # the server may read the subscription after a message of another connection
                 await self._client.flush()
                 reconnects = self._client.stats["reconnects"]

@@ -3,7 +3,7 @@ import time
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-from pashe.codecs import JsonCodec
+from pashe.codecs import JSONCodec
 from pashe.compressors import GzipCompressor
 from pashe.contrib.cryptography import AESCipher
 from pashe.hooks import LoggingHook
@@ -12,7 +12,7 @@ from pashe.options import Fallback
 cache = AsyncCache(
     AsyncMemoryBackend(),  # (1)!
     prefix="shop:",  # (2)!
-    codec=JsonCodec(),  # (3)!
+    codec=JSONCodec(),  # (3)!
     compressor=GzipCompressor(min_bytes=1024),  # (4)!
     cipher=AESCipher(secret=os.environ["CACHE_SECRET"]),  # (5)!
     hooks=[LoggingHook()],  # (6)!

@@ -1,10 +1,10 @@
 """Formats that turn values into bytes and back.
 
-JsonCodec, the default, BytesCodec and PickleCodec need nothing. The others live in pashe.contrib, a
+JSONCodec, the default, BytesCodec and PickleCodec need nothing. The others live in pashe.contrib, a
 module per extra; importing one without its extra raises MissingExtraError with the command
 that installs it::
 
-    from pashe.contrib.msgspec import MsgspecJsonCodec  # pip install "pashe[msgspec]"
+    from pashe.contrib.msgspec import MsgspecJSONCodec  # pip install "pashe[msgspec]"
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pashe._internal.checks import parse_secret
 from pashe._internal.json_types import validate_json_type
 from pashe.errors import CodecError, InvalidOptionsError
 
-__all__ = ["BytesCodec", "Codec", "JsonCodec", "PickleCodec"]
+__all__ = ["BytesCodec", "Codec", "JSONCodec", "PickleCodec"]
 
 
 _BYTES_MARK: Final = b"bytes:"  # in front of a value: what another codec or a cipher wrote does not pass for one
@@ -62,8 +62,8 @@ class Codec(ABC):
             CodecError: value has a type the format cannot hold.
 
         Examples:
-            >>> from pashe.codecs import JsonCodec
-            >>> JsonCodec().encode({"id": 1})
+            >>> from pashe.codecs import JSONCodec
+            >>> JSONCodec().encode({"id": 1})
             b'{"id":1}'
         """
         raise NotImplementedError
@@ -87,8 +87,8 @@ class Codec(ABC):
             CodecError: data is not of this format, or does not fit type_.
 
         Examples:
-            >>> from pashe.codecs import JsonCodec
-            >>> JsonCodec().decode(b'{"id":1}', dict)
+            >>> from pashe.codecs import JSONCodec
+            >>> JSONCodec().decode(b'{"id":1}', dict)
             {'id': 1}
         """
         raise NotImplementedError
@@ -109,15 +109,15 @@ class Codec(ABC):
 
         Examples:
             >>> from dataclasses import dataclass
-            >>> from pashe.codecs import JsonCodec
+            >>> from pashe.codecs import JSONCodec
             >>> @dataclass
             ... class User:
             ...     id: int
-            >>> JsonCodec().validate(dict[str, int])
-            >>> JsonCodec().validate(User)
+            >>> JSONCodec().validate(dict[str, int])
+            >>> JSONCodec().validate(User)
             Traceback (most recent call last):
             ...
-            pashe.errors.InvalidOptionsError: JsonCodec reads User back as another type: ...
+            pashe.errors.InvalidOptionsError: JSONCodec reads User back as another type: ...
         """
 
 
@@ -169,17 +169,17 @@ class BytesCodec(Codec):
 
 
 @final
-class JsonCodec(Codec):
+class JSONCodec(Codec):
     """JSON through the json module, for values JSON holds as they are: dict, list, str, numbers, bool, None.
 
     It reads back what it wrote as those types, so a TypedDict works. A function that returns
     another type at any depth, such as a dataclass, a model, the tuples of list[tuple[int, int]]
     or the int keys of dict[int, str], is refused with InvalidOptionsError when it is decorated:
-    for those use MsgspecJsonCodec or PydanticCodec. It is the default codec.
+    for those use MsgspecJSONCodec or PydanticCodec. It is the default codec.
 
     Examples:
-        >>> from pashe.codecs import JsonCodec
-        >>> codec = JsonCodec()
+        >>> from pashe.codecs import JSONCodec
+        >>> codec = JSONCodec()
         >>> codec.decode(codec.encode({"id": 1, "tags": ["a"]}), dict)
         {'id': 1, 'tags': ['a']}
     """
@@ -196,7 +196,7 @@ class JsonCodec(Codec):
 
     @override
     def validate(self, type_: object, /) -> None:
-        validate_json_type("JsonCodec", type_)
+        validate_json_type("JSONCodec", type_)
 
     @override
     def decode[T](self, data: bytes, type_: type[T], /) -> T:

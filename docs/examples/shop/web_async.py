@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from pashe import AsyncCache, AsyncRateLimiter
 from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
 from pashe.backends import AsyncMemoryBackend
-from pashe.contrib.msgspec import MsgspecJsonCodec
+from pashe.contrib.msgspec import MsgspecJSONCodec
 from pashe.errors import RateLimitedError
 from pashe.ratelimit import SlidingWindow
 
@@ -37,7 +37,7 @@ async def fetch_one(sql, *args):
 
 headers = CacheHeadersHook()
 backend = AsyncMemoryBackend()  # Redis, once the service has several processes
-cache = AsyncCache(backend, prefix="shop:", codec=MsgspecJsonCodec(), hooks=[headers])
+cache = AsyncCache(backend, prefix="shop:", codec=MsgspecJSONCodec(), hooks=[headers])
 limiter = AsyncRateLimiter(backend, prefix="shop:")
 
 app = FastAPI()

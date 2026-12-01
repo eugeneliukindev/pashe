@@ -22,7 +22,7 @@ from pashe._internal.checks import validate_type
 from pashe._internal.redis.clients import translated_errors
 from pashe._internal.redis.pubsub import PubSubDelivery
 from pashe._internal.sync.backends.near.bus import InvalidationBus
-from pashe._internal.sync.backends.redis.listeners import classic_changes, sharded_changes
+from pashe._internal.sync.backends.redis.subscriptions import classic_changes, sharded_changes
 from pashe.errors import InvalidOptionsError
 
 if TYPE_CHECKING:

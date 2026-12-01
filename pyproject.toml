@@ -229,11 +229,11 @@ per-file-ignores = [
     "src/pashe/_internal/async_/backends/memcached/backend.py: WPS404, WPS476",
     "src/pashe/_internal/async_/limiter.py: WPS201",
     "src/pashe/_internal/async_/locks/locks.py: WPS201",
-    # deep bodies: a follower is a restart around a stream around an item, and a call of memcached a send
+    # deep bodies: a subscription is a restart around a stream around an item, and a call of memcached a send
     # and the read of each answer
     "src/pashe/_internal/async_/cache/loads.py: WPS220, WPS231",  # the deadline around the wait for a place around the load
-    "src/pashe/_internal/async_/backends/near/follower.py: WPS220, WPS231",
-    "src/pashe/_internal/sync/backends/near/follower.py: WPS220, WPS231",
+    "src/pashe/_internal/async_/backends/near/subscription.py: WPS220, WPS231",
+    "src/pashe/_internal/sync/backends/near/subscription.py: WPS220, WPS231",
     "src/pashe/_internal/async_/backends/memcached/connections.py: WPS220",
     "src/pashe/_internal/sync/backends/memcached/connections.py: WPS231",
     "src/pashe/errors.py: WPS202",
@@ -265,7 +265,7 @@ layers = [
     "pashe.asgi | pashe.backends | pashe.breakers | pashe.buses | pashe.locks | pashe.wsgi",
     "pashe._internal.sqlite",
     # the engine, apart from its checks, which the public types below take too
-    "pashe._internal.async_ : pashe._internal.sync : pashe._internal.retries : pashe._internal.breakers : pashe._internal.cache : pashe._internal.counters : pashe._internal.keys : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.bus_messages : pashe._internal.memcached : pashe._internal.postgres : pashe._internal.redis : pashe._internal.web",
+    "pashe._internal.async_ : pashe._internal.sync : pashe._internal.delays : pashe._internal.breakers : pashe._internal.cache : pashe._internal.counters : pashe._internal.keys : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.bus_messages : pashe._internal.memcached : pashe._internal.postgres : pashe._internal.redis : pashe._internal.web",
     "pashe._internal.layout",
     "pashe.ciphers | pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.ratelimit",
     "pashe._internal.checks | pashe._internal.json_types",
@@ -404,7 +404,7 @@ ignore_missing_imports = true
 # Docstrings in Google style must agree with the signatures they document.
 [tool.pydoclint]
 style = "google"
-exclude = '_internal/sync/(?!side\.py|cache/loads\.py|locks/lock\.py|backends/near/follower\.py|backends/redis/listeners\.py)'  # generated from async_, checked there; these five are written by hand
+exclude = '_internal/sync/(?!side\.py|cache/loads\.py|locks/lock\.py|backends/near/subscription\.py|backends/redis/subscriptions\.py)'  # generated from async_, checked there; these five are written by hand
 arg-type-hints-in-docstring = false
 check-return-types = false
 check-yield-types = false
@@ -566,7 +566,7 @@ ruff_fix = true
 ruff_format = true
 
 # Every module of the async side but those written by hand for each side, side.py, cache/loads.py, locks/lock.py,
-# backends/near/follower.py, backends/redis/listeners.py and backends/memcached/connections.py: they do what
+# backends/near/subscription.py, backends/redis/subscriptions.py and backends/memcached/connections.py: they do what
 # asyncio and threads do their own ways. A new module of the async side goes here.
 [tool.unasyncd.files]
 "src/pashe/_internal/async_/__init__.py" = "src/pashe/_internal/sync/__init__.py"
@@ -643,11 +643,11 @@ AsyncLoadApart = "LoadApart"
 AsyncPrefixedBackend = "PrefixedBackend"
 "pashe._internal.async_.backends.prefixed.AsyncPrefixedBackend" = "pashe._internal.sync.backends.prefixed.PrefixedBackend"
 aclassic_changes = "classic_changes"
-"pashe._internal.async_.backends.redis.listeners.aclassic_changes" = "pashe._internal.sync.backends.redis.listeners.classic_changes"
+"pashe._internal.async_.backends.redis.subscriptions.aclassic_changes" = "pashe._internal.sync.backends.redis.subscriptions.classic_changes"
 asharded_changes = "sharded_changes"
-"pashe._internal.async_.backends.redis.listeners.asharded_changes" = "pashe._internal.sync.backends.redis.listeners.sharded_changes"
-AsyncFollower = "Follower"
-"pashe._internal.async_.backends.near.follower.AsyncFollower" = "pashe._internal.sync.backends.near.follower.Follower"
+"pashe._internal.async_.backends.redis.subscriptions.asharded_changes" = "pashe._internal.sync.backends.redis.subscriptions.sharded_changes"
+AsyncSubscription = "Subscription"
+"pashe._internal.async_.backends.near.subscription.AsyncSubscription" = "pashe._internal.sync.backends.near.subscription.Subscription"
 AsyncLeases = "Leases"
 AsyncLocks = "Locks"
 "pashe._internal.async_.locks.locks.AsyncLocks" = "pashe._internal.sync.locks.locks.Locks"

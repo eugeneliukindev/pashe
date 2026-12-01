@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 
-__all__ = ["MsgspecJsonCodec", "MsgspecMsgpackCodec"]
+__all__ = ["MsgspecJSONCodec", "MsgspecMsgpackCodec"]
 
 
 class _BaseMsgspecCodec(Codec):
@@ -66,18 +66,18 @@ class _BaseMsgspecCodec(Codec):
 
 
 @final
-class MsgspecJsonCodec(_BaseMsgspecCodec):
+class MsgspecJSONCodec(_BaseMsgspecCodec):
     """msgspec as JSON: rebuilds dataclasses, TypedDict, msgspec.Struct, datetimes, UUIDs, enums and more.
 
     It writes NaN and infinity as null, as JSON has neither: MsgspecMsgpackCodec keeps them.
 
     Examples:
         >>> from dataclasses import dataclass
-        >>> from pashe.contrib.msgspec import MsgspecJsonCodec
+        >>> from pashe.contrib.msgspec import MsgspecJSONCodec
         >>> @dataclass
         ... class User:
         ...     id: int
-        >>> codec = MsgspecJsonCodec()
+        >>> codec = MsgspecJSONCodec()
         >>> codec.decode(codec.encode(User(1)), User)
         User(id=1)
     """

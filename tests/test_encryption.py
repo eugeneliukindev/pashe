@@ -9,7 +9,7 @@ import pytest
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend, AsyncSQLiteBackend
 from pashe.ciphers import Cipher
-from pashe.codecs import BytesCodec, JsonCodec
+from pashe.codecs import BytesCodec, JSONCodec
 from pashe.compressors import Compressor, GzipCompressor
 from pashe.contrib.cryptography import AESCipher
 from pashe.errors import BackendError, CipherError, CompressorError
@@ -145,7 +145,7 @@ async def test_a_value_moved_to_the_prefix_of_another_cache_is_a_miss() -> None:
     assert [failure.operation for failure in hook.failures] == [Operation.DECODE]
 
 
-@pytest.mark.parametrize("codec", [JsonCodec(), BytesCodec()], ids=lambda it: type(it).__name__)
+@pytest.mark.parametrize("codec", [JSONCodec(), BytesCodec()], ids=lambda it: type(it).__name__)
 @pytest.mark.parametrize("turned", ["on", "off"])
 async def test_turning_the_cipher_on_or_off_makes_every_value_a_miss(codec: Codec, turned: str) -> None:
     backend, loads = AsyncMemoryBackend(), list[int]()

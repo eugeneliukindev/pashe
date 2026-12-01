@@ -14,7 +14,7 @@ _JITTER: Final = 0.5  # a wait is cut by up to this share, so processes do not t
 
 
 @final
-class Retries:
+class Delays:
     # The waits of a Backoff between tries that fail: each twice the last, up to the longest, and from the
     # first again after a calm, so the processes of a service do not hammer a server that is down.
     __slots__ = ("_backoff", "_clock", "_delay", "_failed_at")

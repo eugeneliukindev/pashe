@@ -45,10 +45,10 @@ class AsyncLeases:
         key: str,
     ) -> AsyncLease | None:
         """A slot of the lock, waiting while each is taken; None after timeout."""
-        backoff = _Backoff(ttl, timeout)
+        pauses = _Pauses(ttl, timeout)
         lease = await self.try_acquire(slots, ttl, key=key)
         while lease is None:
-            pause = backoff.next_pause()
+            pause = pauses.next_pause()
             if pause is None:
                 return None
             await asyncio.sleep(pause)
@@ -125,7 +125,7 @@ class AsyncLease:
 
 
 @final
-class _Backoff:
+class _Pauses:
     __slots__ = ("_deadline", "_longest", "_pause")
 
     def __init__(self, ttl: float, timeout: float | None) -> None:

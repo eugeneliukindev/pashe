@@ -106,7 +106,7 @@ class AsyncCache:
             prefix: put in front of every key, the cache's own included, so services can share a
                 backend. The cache keeps its own keys under ``prefix + "__"``: keys of yours must
                 not start with ``"__"``.
-            codec: the format of stored values; JsonCodec by default.
+            codec: the format of stored values; JSONCodec by default.
             compressor: shrinks stored values from its min_bytes; NoOpCompressor, which stores them as
                 they are, by default.
             cipher: encrypts stored values, each for its key, after they are compressed; NoOpCipher,

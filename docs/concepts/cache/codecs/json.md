@@ -1,10 +1,10 @@
-# JsonCodec
+# JSONCodec
 
 ```python
-from pashe.codecs import JsonCodec
+from pashe.codecs import JSONCodec
 ```
 
-[`JsonCodec`][pashe.codecs.JsonCodec] is the codec of a cache you give none.
+[`JSONCodec`][pashe.codecs.JSONCodec] is the codec of a cache you give none.
 
 ## Basic usage
 
@@ -29,9 +29,9 @@ can hold.
 
 ## Refused types
 
-`JsonCodec` and `OrjsonCodec` read every value back as `dict`, `list`, `str`, numbers, `bool`
+`JSONCodec` and `OrjsonCodec` read every value back as `dict`, `list`, `str`, numbers, `bool`
 or `None`, and every `dict` key as `str`. Say your function returns another type anywhere
 inside: a dataclass, a pydantic model, a `tuple`, a `set`, a `list[User]`, a `User | None` or
 a `dict[int, str]`. Then the decorator raises `InvalidOptionsError` when your app starts,
 because the results wouldn't be the type the function promises. Give that cache
-`MsgspecJsonCodec` or `PydanticCodec`: they rebuild the type.
+`MsgspecJSONCodec` or `PydanticCodec`: they rebuild the type.

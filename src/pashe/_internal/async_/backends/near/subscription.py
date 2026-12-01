@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.retries import Retries
+from pashe._internal.delays import Delays
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -14,10 +14,10 @@ if TYPE_CHECKING:
 
 
 @final
-class AsyncFollower:
-    """Hands the keys a bus hears to on_keys in a task of its own, until stopped.
+class AsyncSubscription:
+    """Hands the keys a bus receives to on_keys in a task of its own, until stopped.
 
-    A failure of the bus, or of on_keys, goes to on_failure; after it, the follower
+    A failure of the bus, or of on_keys, goes to on_failure; after it, it
     subscribes again, ever less often while it keeps failing. A stream that ends has nothing more to tell, and the task ends with it.
     """
 
@@ -35,15 +35,15 @@ class AsyncFollower:
         self._task: asyncio.Task[None] | None = None
 
     def start(self) -> None:
-        """Start following; it runs in a task of the running loop, over a stream opened here.
+        """Subscribe; it runs in a task of the running loop, over a stream opened here.
 
         Opening is cheap, as for a generator, and it comes before start returns, so what the
         stream registers on opening, such as a subscription of a bus in memory, is there at once.
         """
-        self._task = asyncio.create_task(self._follow(self._invalidation.bus.subscribe()))
+        self._task = asyncio.create_task(self._receive(self._invalidation.bus.subscribe()))
 
     async def stop(self) -> None:
-        """Stop following and close the stream; a follower not started has nothing to stop.
+        """Unsubscribe and close the stream; a subscription not started has nothing to stop.
 
         Raises:
             Exception: on_failure itself failed, which ended the task: nobody else heard of it.
@@ -56,9 +56,9 @@ class AsyncFollower:
         if failure is not None:
             raise failure
 
-    async def _follow(self, stream: AsyncGenerator[list[str] | None] | None) -> None:
+    async def _receive(self, stream: AsyncGenerator[list[str] | None] | None) -> None:
         """None: open the stream again first."""
-        retries = Retries(self._invalidation.resubscribe)
+        delays = Delays(self._invalidation.resubscribe)
         while True:
             try:  # noqa: WPS229 - opening a stream fails as reading it does: both open it again
                 if stream is None:
@@ -70,4 +70,4 @@ class AsyncFollower:
             except Exception as error:  # noqa: BLE001 - a task has no caller: on_failure tells it
                 stream = None
                 await self._on_failure(error)
-                await asyncio.sleep(retries.next_delay())
+                await asyncio.sleep(delays.next_delay())

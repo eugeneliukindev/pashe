@@ -71,9 +71,9 @@ counted: its `key`, and whether it was `allowed`.
 [near cache](../backends/near-cache-backend/index.md#hooks): how many keys its copies answered, `from_local`, and how many it
 read from the shared backend, `from_shared`.
 
-### `on_near_flush`
+### `on_near_clear`
 
-A near cache dropped every copy: see [`on_near_flush`](../backends/near-cache-backend/index.md#on_near_flush).
+A near cache dropped every copy: see [`on_near_clear`](../backends/near-cache-backend/index.md#on_near_clear).
 
 ### `on_circuit`
 

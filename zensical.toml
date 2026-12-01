@@ -37,9 +37,9 @@ nav = [
             ] },
             { "Codecs" = [
                 "concepts/cache/codecs/index.md",
-                { "JsonCodec" = "concepts/cache/codecs/json.md" },
+                { "JSONCodec" = "concepts/cache/codecs/json.md" },
                 { "MsgspecMsgpackCodec" = "concepts/cache/codecs/msgspec-msgpack.md" },
-                { "MsgspecJsonCodec" = "concepts/cache/codecs/msgspec-json.md" },
+                { "MsgspecJSONCodec" = "concepts/cache/codecs/msgspec-json.md" },
                 { "PydanticCodec" = "concepts/cache/codecs/pydantic.md" },
                 { "OrjsonCodec" = "concepts/cache/codecs/orjson.md" },
                 { "BytesCodec" = "concepts/cache/codecs/bytes.md" },

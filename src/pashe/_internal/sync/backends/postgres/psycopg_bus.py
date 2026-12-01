@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 class PostgresBus(InvalidationBus):
     """A near cache bus over NOTIFY of Postgres: every near cache on the channel hears every change.
 
-    It takes one connection of the pool for as long as a near cache listens. A message is lost while
+    It takes one connection of the pool for as long as a near cache is subscribed. A message is lost while
     a near cache is disconnected, so after an error it drops all its copies. A NOTIFY takes a lock of the
     whole server as it commits: under many writes take a bus over Redis or NATS.
 
@@ -78,7 +78,7 @@ class PostgresBus(InvalidationBus):
     def subscribe(self) -> Generator[list[str] | None, None]:
         with translated_errors():
             connection = self._pool.getconn()
-            try:  # noqa: WPS229 - whatever of listening fails, the connection goes back
+            try:  # noqa: WPS229 - whatever of subscribing fails, the connection goes back
                 connection.set_autocommit(True)
                 connection.execute(sql.SQL("LISTEN {}").format(sql.Identifier(self._channel)))
                 yield None
@@ -87,6 +87,6 @@ class PostgresBus(InvalidationBus):
                         yield decode_message(notification.payload)  # noqa: WPS220 - one session, read top down
                     yield []
             finally:
-                # closed, as it listens: the pool makes another in its place
+                # closed, as it is subscribed: the pool makes another in its place
                 connection.close()
                 self._pool.putconn(connection)

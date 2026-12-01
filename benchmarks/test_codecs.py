@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from benchmarks.products import COUNTS, Product, product_dicts, products
-from pashe.codecs import Codec, JsonCodec, PickleCodec
-from pashe.contrib.msgspec import MsgspecJsonCodec, MsgspecMsgpackCodec
+from pashe.codecs import Codec, JSONCodec, PickleCodec
+from pashe.contrib.msgspec import MsgspecJSONCodec, MsgspecMsgpackCodec
 from pashe.contrib.pydantic import PydanticCodec
 
 if TYPE_CHECKING:
@@ -17,8 +17,8 @@ if TYPE_CHECKING:
 
 # a codec, whether it rebuilds the products or gives back dicts, as each codec does on a page
 _CODECS: dict[str, tuple[Codec, bool]] = {
-    "JsonCodec": (JsonCodec(), False),
-    "MsgspecJsonCodec": (MsgspecJsonCodec(), True),
+    "JSONCodec": (JSONCodec(), False),
+    "MsgspecJSONCodec": (MsgspecJSONCodec(), True),
     "MsgspecMsgpackCodec": (MsgspecMsgpackCodec(), True),
     "PydanticCodec": (PydanticCodec(), True),
     "PickleCodec": (PickleCodec(secret="a secret of sixteen bytes or more"), True),

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.contrib.msgspec import MsgspecJsonCodec
+from pashe.contrib.msgspec import MsgspecJSONCodec
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row
@@ -26,7 +26,7 @@ def fetch_one(sql, *args):
 
 # endregion
 
-cache = Cache(MemoryBackend(), codec=MsgspecJsonCodec())  # this process alone
+cache = Cache(MemoryBackend(), codec=MsgspecJSONCodec())  # this process alone
 
 
 @dataclass

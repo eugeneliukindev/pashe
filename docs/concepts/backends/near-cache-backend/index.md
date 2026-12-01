@@ -97,8 +97,8 @@ When another process writes a key and no bus tells you, your copy can still be r
 
 [`invalidation`][pashe.backends.NearCacheBackend(invalidation)] takes an
 [`Invalidation`][pashe.options.Invalidation]: how the near caches of every process tell each other "these keys
-changed". Only key names travel, never values. A near cache starts listening with its first copy. When a process hears
-about a key, it drops its copy, so its next read goes to the shared backend.
+changed". Only key names travel, never values. A near cache subscribes with its first copy. When a process receives
+a key, it drops its copy, so its next read goes to the shared backend.
 
 Without one, the default, a copy answers for up to `local_ttl` after another process changed it. With one, `local_ttl`
 only bounds how long a lost message may matter, so minutes do: a longer `local_ttl` means fewer reads of Redis.
@@ -147,18 +147,18 @@ tell you how many went each way.
 Pass the cache's hooks to [`hooks`][pashe.backends.NearCacheBackend(hooks)], such as the metrics
 from `pashe.contrib.opentelemetry`. A near cache with no hooks tells you nothing.
 
-#### `on_near_flush`
+#### `on_near_clear`
 
-A near cache drops every copy when it starts listening to its bus, and again whenever bus messages
-may have been lost. Each time, it calls [`on_near_flush`][pashe.hooks.Hook.on_near_flush].
+A near cache drops every copy when it subscribes to its bus, and again whenever bus messages
+may have been lost. Each time, it calls [`on_near_clear`][pashe.hooks.Hook.on_near_clear].
 
-#### `Operation.LISTEN`
+#### `Operation.SUBSCRIBE`
 
-If an error other than a lost connection happens while the near cache follows its bus, such as a
+If an error other than a lost connection happens while the near cache is subscribed to its bus, such as a
 `NOPERM` of Redis or a bug of your own bus, the near cache calls `on_error` with
-[`Operation.LISTEN`][pashe.hooks.Operation], drops every copy, as one may be stale, and calls `on_near_flush`. A lost
+[`Operation.SUBSCRIBE`][pashe.hooks.Operation], drops every copy, as one may be stale, and calls `on_near_clear`. A lost
 connection isn't told: the near cache drops every copy and subscribes again. A hook that raises while the
-near cache drops its copies is a bug of the hook: following the bus stops, and closing the near
+near cache drops its copies is a bug of the hook: the subscription ends, and closing the near
 cache raises the error.
 
 ## Whether to take one

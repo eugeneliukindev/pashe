@@ -54,7 +54,7 @@ The default codec needs nothing installed, and it's not the fastest. 100 product
 
 | Codec | Bytes | Encode | Decode |
 | --- | ---: | ---: | ---: |
-| `JsonCodec`, the default | 11 715 | 67 us | 86 us |
+| `JSONCodec`, the default | 11 715 | 67 us | 86 us |
 | `MsgspecMsgpackCodec` | 8 693 | 18 us | 41 us |
 | `OrjsonCodec` | 11 715 | 11 us | 38 us |
 

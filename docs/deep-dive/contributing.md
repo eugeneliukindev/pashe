@@ -47,9 +47,9 @@ hand-written copy:
 
 - `side.py`: what a side is, such as which functions its decorators take;
 - `cache/loads.py`: the shared loads, the load limit and the background tasks;
-- `backends/near/follower.py`: the follower of a near cache's bus;
+- `backends/near/subscription.py`: the subscription of a near cache's bus;
 - `locks/lock.py`: the lock of `with` blocks;
-- `backends/redis/listeners.py`: the streams of changes the Redis buses hear;
+- `backends/redis/subscriptions.py`: the streams of changes the Redis buses receive;
 - `backends/memcached/connections.py`: the connections to memcached.
 
 When you change one side, change the other too.
@@ -159,6 +159,8 @@ after the verb, such as `set_loaded`, and not another verb.
 | `encode`, `decode` | a result to what is stored, and back | |
 | `to_bytes`, `from_bytes` | an object to its own bytes, and back | pack, unpack |
 | `parse_*`, `validate_*` | return what was checked, or check alone | check |
+| `publish`, `subscribe`, `receive` | the keys that changed, over a bus | listen, follow, hear |
+| `drop` | remove the copy of one key from a near cache; `clear` removes every one | flush, evict |
 | `purge` | the copies of a CDN, as Cloudflare and Fastly name it | |
 
 `while_revalidate` keeps the word of HTTP, `stale-while-revalidate`. memcached names its own commands.

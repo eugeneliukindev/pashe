@@ -7,7 +7,7 @@
 
 ::: pashe.codecs.Codec
 
-::: pashe.codecs.JsonCodec
+::: pashe.codecs.JSONCodec
     options:
       filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^encode$", "!^validate$", "!^decode$"]  # its base tells the contract; the library calls the rest
 

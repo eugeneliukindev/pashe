@@ -57,7 +57,7 @@ class AsyncInvalidationBus(ABC):
     def subscribe(self) -> AsyncGenerator[list[str] | None]:
         """The keys others changed, as they come, until the near cache closes the generator.
 
-        It yields None once it listens, and whenever messages may have been lost since, so every copy
+        It yields None once it is subscribed, and whenever messages may have been lost since, so every copy
         goes. It need not reconnect: after a BackendError the near cache keeps no copy and subscribes
         again after a wait, as its Invalidation says. A generator that ends hears nothing
         more. On the sync side it yields at least once a second, an empty list when nothing changed, so

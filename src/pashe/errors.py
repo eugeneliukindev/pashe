@@ -181,10 +181,10 @@ class CodecError(PasheError):
     """A value could not be turned into bytes, or bytes into a value of the asked type.
 
     Examples:
-        >>> from pashe.codecs import JsonCodec
+        >>> from pashe.codecs import JSONCodec
         >>> from pashe.errors import CodecError
         >>> try:
-        ...     JsonCodec().encode({"opened": object()})
+        ...     JSONCodec().encode({"opened": object()})
         ... except CodecError as error:
         ...     print(error.__cause__)
         Object of type object is not JSON serializable

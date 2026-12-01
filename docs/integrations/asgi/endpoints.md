@@ -26,8 +26,8 @@ as a `Request`, stays out of it.
 
 The cache's codec stores what the endpoint returns. Use
 [`PydanticCodec`][pashe.contrib.pydantic.PydanticCodec] for pydantic models and
-[`MsgspecJsonCodec`][pashe.contrib.msgspec.MsgspecJsonCodec] for dataclasses. The default,
-[`JsonCodec`][pashe.codecs.JsonCodec], holds plain `dict`s and `list`s.
+[`MsgspecJSONCodec`][pashe.contrib.msgspec.MsgspecJSONCodec] for dataclasses. The default,
+[`JSONCodec`][pashe.codecs.JSONCodec], holds plain `dict`s and `list`s.
 
 !!! warning "Public only when it's the same for every user"
 

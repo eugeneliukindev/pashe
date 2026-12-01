@@ -49,7 +49,7 @@ def validate_json_type(codec_name: str, form: object) -> None:  # noqa: WPS231 -
         if kind not in _JSON_TYPES and not any(issubclass(read, kind) for read in _JSON_VALUES):
             msg = (
                 f"{codec_name} reads {kind.__name__} back as another type: return dict, list, str, numbers,"
-                " bool or None, or give the cache MsgspecJsonCodec or PydanticCodec, which rebuild it"
+                " bool or None, or give the cache MsgspecJSONCodec or PydanticCodec, which rebuild it"
             )
             raise InvalidOptionsError(msg)
 
@@ -58,7 +58,7 @@ def validate_json_type(codec_name: str, form: object) -> None:  # noqa: WPS231 -
         if inspect.isclass(key) and key not in _JSON_KEYS:
             msg = (
                 f"{codec_name} reads the keys of {part!r} back as str: key it by str, or give the cache"
-                " MsgspecJsonCodec or PydanticCodec, which rebuild it"
+                " MsgspecJSONCodec or PydanticCodec, which rebuild it"
             )
             raise InvalidOptionsError(msg)
 

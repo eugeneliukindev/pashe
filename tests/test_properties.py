@@ -11,8 +11,8 @@ from hypothesis import assume, given, strategies
 
 from pashe import RateLimiter
 from pashe._internal.cache.entry import Entry, EntryKind, Packing
+from pashe._internal.delays import Delays
 from pashe._internal.keys.template import canonical
-from pashe._internal.retries import Retries
 from pashe._internal.web.headers import has_matching_etag, parse_if_none_match
 from pashe.backends import MemoryBackend
 from pashe.errors import EntryError, RateLimitedError
@@ -186,14 +186,14 @@ def test_a_cut_or_older_entry_is_a_codec_error(raw: bytes) -> None:
 
 def test_a_retry_waits_longer_while_tries_keep_failing_and_starts_over_after_a_calm() -> None:
     clock = Clock()
-    retries = Retries(Backoff(), clock)
+    delays = Delays(Backoff(), clock)
 
     waits = []
     for _ in range(8):
-        waits.append(retries.next_delay())
+        waits.append(delays.next_delay())
         clock.now += 1
     clock.now += 600
-    after_calm = retries.next_delay()
+    after_calm = delays.next_delay()
 
     assert all(earlier <= later * 2 for earlier, later in itertools.pairwise(waits))
     assert 0.5 <= waits[0] <= 1

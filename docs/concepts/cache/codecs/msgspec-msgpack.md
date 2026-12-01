@@ -11,7 +11,7 @@ Needs: the `msgspec` extra.
 
 ## Basic usage
 
-Does your function return dataclasses? `JsonCodec` refuses them: JSON gives `dict`s back. This one rebuilds them.
+Does your function return dataclasses? `JSONCodec` refuses them: JSON gives `dict`s back. This one rebuilds them.
 
 === "Sync"
 

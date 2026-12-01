@@ -19,10 +19,10 @@ __all__ = ["OrjsonCodec"]
 
 @final
 class OrjsonCodec(Codec):
-    """JSON through orjson: faster than JsonCodec, and reads back the same types.
+    """JSON through orjson: faster than JSONCodec, and reads back the same types.
 
         orjson also writes dataclasses and datetimes, but reads them back as dict and str. It writes
-        NaN and infinity as null, which reads back as None, where JsonCodec refuses to store them.
+        NaN and infinity as null, which reads back as None, where JSONCodec refuses to store them.
 
     Examples:
         >>> from pashe.contrib.orjson import OrjsonCodec

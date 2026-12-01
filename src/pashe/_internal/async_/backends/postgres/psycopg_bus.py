@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 class AsyncPostgresBus(AsyncInvalidationBus):
     """A near cache bus over NOTIFY of Postgres: every near cache on the channel hears every change.
 
-    It takes one connection of the pool for as long as a near cache listens. A message is lost while
+    It takes one connection of the pool for as long as a near cache is subscribed. A message is lost while
     a near cache is disconnected, so after an error it drops all its copies. A NOTIFY takes a lock of the
     whole server as it commits: under many writes take a bus over Redis or NATS.
 
@@ -77,7 +77,7 @@ class AsyncPostgresBus(AsyncInvalidationBus):
     async def subscribe(self) -> AsyncGenerator[list[str] | None]:
         with translated_errors():
             connection = await self._pool.getconn()
-            try:  # noqa: WPS229 - whatever of listening fails, the connection goes back
+            try:  # noqa: WPS229 - whatever of subscribing fails, the connection goes back
                 await connection.set_autocommit(True)
                 await connection.execute(sql.SQL("LISTEN {}").format(sql.Identifier(self._channel)))
                 yield None
@@ -86,6 +86,6 @@ class AsyncPostgresBus(AsyncInvalidationBus):
                         yield decode_message(notification.payload)  # noqa: WPS220 - one session, read top down
                     yield []
             finally:
-                # closed, as it listens: the pool makes another in its place
+                # closed, as it is subscribed: the pool makes another in its place
                 await connection.close()
                 await self._pool.putconn(connection)

@@ -16,7 +16,7 @@ it, or `AsyncInvalidationBus`, from
 
 You write two methods. [`publish`][pashe.buses.InvalidationBus.publish] sends the keys that
 changed. [`subscribe`][pashe.buses.InvalidationBus.subscribe] is a generator of the keys
-others changed: yield `None` once you listen, and raise `BackendError` when the connection is lost. The near cache
+others changed: yield `None` once you are subscribed, and raise `BackendError` when the connection is lost. The near cache
 then keeps no copies, waits, and subscribes again, so you write no reconnects. The near cache reads it in a
 task or a thread of its own, so an error of
 your bus, or of its hooks, never mixes with the other's. On the sync side, yield an empty list at

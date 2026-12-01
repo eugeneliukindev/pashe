@@ -2,7 +2,7 @@
 
 A cached function has the same type as the function it caches. Your type checker sees the same
 parameters and the same result. A stored result comes back as its type when the codec can rebuild
-it. The default codec, [`JsonCodec`][pashe.codecs.JsonCodec], gives back what JSON holds, so a
+it. The default codec, [`JSONCodec`][pashe.codecs.JSONCodec], gives back what JSON holds, so a
 `TypedDict` works as it is.
 
 Needs: a [codec](index.md), which a `Cache` has by default.
@@ -35,7 +35,7 @@ decides which types come back whole. [Codecs](index.md#which-codec-to-take) list
 
 What if the codec would give your type back as something else? Then pashe refuses it when you
 decorate the function, not when it first reads a result. For example, a dataclass under
-`JsonCodec` raises [`InvalidOptionsError`][pashe.errors.InvalidOptionsError], and the error names
+`JSONCodec` raises [`InvalidOptionsError`][pashe.errors.InvalidOptionsError], and the error names
 the codecs that can rebuild it.
 
 A type the codec accepts comes back as it went in. So a miss returns the result your function
@@ -45,7 +45,7 @@ returned, and a hit returns the same thing.
 
 "yes" is a hit that gives back an equal value of the same type. "refused" is an error when you decorate.
 
-| Return type | `JsonCodec` | `OrjsonCodec` | `MsgspecMsgpackCodec` | `MsgspecJsonCodec` | `PydanticCodec` | `PickleCodec` |
+| Return type | `JSONCodec` | `OrjsonCodec` | `MsgspecMsgpackCodec` | `MsgspecJSONCodec` | `PydanticCodec` | `PickleCodec` |
 | --- | --- | --- | --- | --- | --- | --- |
 | `str`, `int`, `float`, `bool`, `None` | yes | yes | yes | yes | yes | yes |
 | `list`, `dict` with `str` keys, `TypedDict` | yes | yes | yes | yes | yes | yes |
@@ -64,7 +64,7 @@ returned, and a hit returns the same thing.
 
 If your function has no return annotation, or part of
 its type is `Any`, a hit gets whatever the codec reads on its own: for example, a list instead of a
-tuple under `JsonCodec`.
+tuple under `JSONCodec`.
 
 ## Type changes
 

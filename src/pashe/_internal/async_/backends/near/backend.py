@@ -3,14 +3,16 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import os
 import threading
 import warnings
+import weakref
 from typing import TYPE_CHECKING, Final, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.memory import AsyncMemoryBackend
 from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus
-from pashe._internal.async_.backends.near.follower import AsyncFollower
+from pashe._internal.async_.backends.near.subscription import AsyncSubscription
 from pashe._internal.checks import parse_positive_seconds, validate_type
 from pashe._internal.hooks import Hooks
 from pashe.errors import BackendError, OneProcessWarning, ValueTooLargeError
@@ -31,9 +33,9 @@ class AsyncNearCacheBackend(AsyncBackend):
     """Reads through local, then shared: a small cache in memory in front of a shared one.
 
     Another near cache keeps answering with its copy of a key this one changed for up to local_ttl,
-    unless a bus tells it at once. The near cache follows its bus from the first copy it keeps, in
-    a task of the running loop, so it serves the loop of that first copy; the sync side follows
-    in a thread of its own. Closing it stops following and closes both backends.
+    unless a bus tells it at once. The near cache subscribes to its bus with the first copy it keeps, in
+    a task of the running loop, so it serves the loop of that first copy; the sync side does it
+    in a thread of its own. Closing it unsubscribes and closes both backends.
 
     pashe.contrib.redis shows one in front of Redis, with a bus.
 
@@ -54,17 +56,19 @@ class AsyncNearCacheBackend(AsyncBackend):
     """
 
     __slots__ = (
+        "__weakref__",
         "_bus_lost",
         "_closed",
         "_copy_versions",
-        "_follow_lock",
-        "_follower",
+        "_forked",
         "_hooks",
         "_invalidation",
         "_local",
         "_local_ttl",
         "_publish_failed",
         "_shared",
+        "_subscribe_lock",
+        "_subscription",
     )
 
     def __init__(
@@ -83,7 +87,7 @@ class AsyncNearCacheBackend(AsyncBackend):
             local: where copies live; its limits bound them.
             shared: where entries live for every cache.
             local_ttl: how long a copy read from shared is kept in local: seconds or a timedelta.
-            invalidation: how this near cache tells the others which keys it changed, and hears of theirs;
+            invalidation: how this near cache tells the others which keys it changed, and receives theirs;
                 none by default: a copy of a key another one changed lives out local_ttl.
             hooks: what the near cache tells of its reads and of its copies dropped at once, for
                 metrics; give it the hooks of the cache over it to see both.
@@ -112,12 +116,16 @@ class AsyncNearCacheBackend(AsyncBackend):
         self._hooks = Hooks(hooks)
 
         self._copy_versions = _CopyVersions()
-        self._follow_lock = threading.Lock()
-        self._follower: AsyncFollower | None = None
-        # a read after aclose starts no follower that nothing would stop
+        self._subscribe_lock = threading.Lock()
+        self._subscription: AsyncSubscription | None = None
+        # a read after aclose starts no subscription that nothing would stop
         self._closed = False
         self._publish_failed = False
         self._bus_lost = False
+        self._forked = False
+        # Windows has no fork
+        if hasattr(os, "register_at_fork"):
+            os.register_at_fork(after_in_child=functools.partial(_call_if_alive, weakref.WeakMethod(self._start_over)))
 
     @property
     @override
@@ -126,6 +134,7 @@ class AsyncNearCacheBackend(AsyncBackend):
 
     @override
     async def get(self, key: str, /) -> bytes | None:
+        await self._clear_copies_of_parent()
         copy = await self._local.get(key)
         self._hooks.on_near_read(
             NearRead(from_local=0, from_shared=1) if copy is None else NearRead(from_local=1, from_shared=0)
@@ -141,6 +150,7 @@ class AsyncNearCacheBackend(AsyncBackend):
 
     @override
     async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
+        await self._clear_copies_of_parent()
         found = await self._local.get_many(keys)
         indexes = [index for index, value in enumerate(found) if value is None]
         self._hooks.on_near_read(NearRead(from_local=len(keys) - len(indexes), from_shared=len(indexes)))
@@ -240,19 +250,19 @@ class AsyncNearCacheBackend(AsyncBackend):
 
     @override
     async def aclose(self) -> None:
-        """Stop following the bus, and close both backends; the bus shares a client, so it stays open.
+        """Unsubscribe from the bus, and close both backends; the bus shares a client, so it stays open.
 
         Each is closed even when one before it fails; the error of the last one that failed is raised.
         """
-        with self._follow_lock:
+        with self._subscribe_lock:
             self._closed = True
-            follower = self._follower
-            self._follower = None
+            subscription = self._subscription
+            self._subscription = None
         async with contextlib.AsyncExitStack() as closing:
             closing.push_async_callback(self._shared.aclose)
             closing.push_async_callback(self._local.aclose)
-            if follower is not None:
-                closing.push_async_callback(follower.stop)
+            if subscription is not None:
+                closing.push_async_callback(subscription.stop)
 
     async def _set_copy(
         self,
@@ -264,7 +274,7 @@ class AsyncNearCacheBackend(AsyncBackend):
         # no copy while the bus is lost: nothing would tell that it changed
         if value is None or self._bus_lost or self._copy_versions.version(key) != version:
             return
-        self._follow_bus()
+        self._subscribe_once()
         try:
             await self._local.set(key, value, ttl=self._local_ttl)
         except ValueTooLargeError:
@@ -300,25 +310,25 @@ class AsyncNearCacheBackend(AsyncBackend):
             await self._delete_copies(key, publish=changed)
         return changed
 
-    def _follow_bus(self) -> None:
-        """Start following the bus with the first copy: before it, there is nothing it could drop.
+    def _subscribe_once(self) -> None:
+        """Subscribe to the bus with the first copy: before it, there is nothing it could drop.
 
         A copy kept before the bus subscribes is safe: once subscribed, the bus drops every copy.
         """
-        if self._follower is not None or self._invalidation is None:
+        if self._subscription is not None or self._invalidation is None:
             return
-        with self._follow_lock:
+        with self._subscribe_lock:
             if self._closed:
                 return
-            if self._follower is None:
-                follower = AsyncFollower(self._invalidation, self._on_invalidation, self._on_bus_failure)
-                follower.start()
-                self._follower = follower
+            if self._subscription is None:
+                subscription = AsyncSubscription(self._invalidation, self._on_invalidation, self._on_bus_failure)
+                subscription.start()
+                self._subscription = subscription
 
     async def _on_invalidation(self, keys: list[str] | None) -> None:
         if keys is None:
             await self._clear_copies()
-            # only then, and not on an empty list, which a bus may yield before it listens
+            # only then, and not on an empty list, which a bus may yield before it is subscribed
             self._bus_lost = False
         elif keys:
             self._copy_versions.advance(keys)
@@ -329,13 +339,25 @@ class AsyncNearCacheBackend(AsyncBackend):
         self._bus_lost = True
         # a lost bus is no bug, and the near cache subscribes again; first: told even when clear fails
         if not isinstance(error, BackendError):
-            self._hooks.on_error(Failure(Operation.LISTEN, "", error))
+            self._hooks.on_error(Failure(Operation.SUBSCRIBE, "", error))
         await self._clear_copies()
+
+    async def _clear_copies_of_parent(self) -> None:
+        if self._forked:
+            await self._clear_copies()
+            self._forked = False
+
+    def _start_over(self) -> None:
+        """In a process just forked: it has the copies of its parent, and not the thread that received what changed."""
+        self._forked = True
+        self._subscription = None
+        # a thread of the parent may have held it
+        self._subscribe_lock = threading.Lock()
 
     async def _clear_copies(self) -> None:
         self._copy_versions.advance(None)
         await self._local.clear()
-        self._hooks.on_near_flush()
+        self._hooks.on_near_clear()
 
 
 @final
@@ -357,3 +379,10 @@ class _CopyVersions:
                 return
             for key in keys:
                 self._stripes[hash(key) % _STRIPES] += 1
+
+
+def _call_if_alive(method: weakref.WeakMethod[Callable[[], None]]) -> None:
+    """What runs after a fork is registered for good: it holds no near cache that is gone."""
+    alive = method()
+    if alive is not None:
+        alive()

@@ -56,6 +56,11 @@ that lives in the cache works only in its own process. See
 | copy | an entry a near cache keeps in the memory of one process; it's dropped when the bus says the key changed |
 | local, shared | the memory of a near cache in this process, and the backend behind it |
 | bus | what tells the near cache in every process that keys changed: `RedisPubSubBus`, `PostgresBus`, `AsyncNATSBus` |
+| invalidation | how near caches tell each other which keys changed, so each drops its copies: `Invalidation`; `invalidate_tags` is another thing, of results |
+| publish, subscribe | send the keys that changed over a bus, and receive them |
+| drop, clear | remove the copy of one key, and remove every copy |
+| lost | a bus whose connection is gone; until it is back the near cache keeps no copies |
+| backoff | how long to wait before the next try: `Backoff` |
 | pool | the connections of a process to Postgres, of `psycopg_pool` or asyncpg; it belongs to the application |
 | table | where a `PostgresBackend` keeps its entries |
 | fallback | where a cache keeps what it loads while its backend fails: `Fallback` |

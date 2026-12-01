@@ -37,7 +37,7 @@ class PrometheusMetricsHook(Hook):
       ``pashe_rate_limit_result``, ``allowed`` or ``refused``.
     - ``pashe_near_reads_total``: every key a near cache given the hook read, by
       ``pashe_near_source``: ``local``, its copy answered, or ``shared``.
-    - ``pashe_near_flushes_total``: every time such a near cache dropped every copy.
+    - ``pashe_near_clears_total``: every time such a near cache dropped every copy.
     - ``pashe_circuit_changes_total``: every time a CircuitBreaker given the hook opened or closed,
       by ``pashe_circuit_state``, ``open`` or ``closed``.
 
@@ -53,7 +53,7 @@ class PrometheusMetricsHook(Hook):
         >>> cache = AsyncCache(AsyncMemoryBackend(), hooks=[PrometheusMetricsHook(registry=CollectorRegistry())])
     """
 
-    __slots__ = ("_calls", "_circuit_changes", "_errors", "_flushes", "_loads", "_near_reads", "_rate_limit_calls")
+    __slots__ = ("_calls", "_circuit_changes", "_errors", "_loads", "_near_clears", "_near_reads", "_rate_limit_calls")
 
     def __init__(self, *, registry: prometheus_client.CollectorRegistry = prometheus_client.REGISTRY) -> None:
         """Register the metrics.
@@ -93,8 +93,8 @@ class PrometheusMetricsHook(Hook):
             ("pashe_near_source",),
             registry=registry,
         )
-        self._flushes = prometheus_client.Counter(
-            "pashe_near_flushes", "Times near caches dropped every copy.", registry=registry
+        self._near_clears = prometheus_client.Counter(
+            "pashe_near_clears", "Times near caches dropped every copy.", registry=registry
         )
         self._circuit_changes = prometheus_client.Counter(
             "pashe_circuit_changes",
@@ -123,8 +123,8 @@ class PrometheusMetricsHook(Hook):
             self._near_reads.labels(source).inc(count)
 
     @override
-    def on_near_flush(self) -> None:
-        self._flushes.inc()
+    def on_near_clear(self) -> None:
+        self._near_clears.inc()
 
     @override
     def on_circuit(self, circuit: Circuit, /) -> None:

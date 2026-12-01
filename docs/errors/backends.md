@@ -80,8 +80,8 @@ delete that key, and give each service a [`prefix`](../concepts/cache/index.md#p
 Redis refused the login, or the user of the client lacks a permission a command needs, such
 as `EVALSHA` for locks or `SPUBLISH` for a sharded bus. No wait fixes it, so pashe doesn't
 take it for an outage: it reaches the call instead of the fallback. Fix the password or the
-ACL of the user. A near cache that meets it while it follows its bus tells `on_error` with
-`Operation.LISTEN` and tries again ever less often.
+ACL of the user. A near cache that meets it while it is subscribed to its bus tells `on_error` with
+`Operation.SUBSCRIBE` and tries again ever less often.
 
 ## MissingExtraError
 

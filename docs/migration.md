@@ -72,7 +72,7 @@ choose one on every decorator: [ttl](concepts/cache/cached.md#ttl).
 ### Annotations decide types
 
 The return annotation decides the type. cashews pickles values in Redis by default, and
-aiocache's `RedisCache` uses JSON. pashe's default [`JsonCodec`][pashe.codecs.JsonCodec] stores
+aiocache's `RedisCache` uses JSON. pashe's default [`JSONCodec`][pashe.codecs.JSONCodec] stores
 what JSON holds, such as dicts and `TypedDict`s, and refuses a type it can't give back when you
 decorate the function; the msgspec and pydantic codecs rebuild dataclasses and models. Pick a
 codec that fits your types: [Codecs](concepts/cache/codecs/index.md).

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, assert_never, final, override
 import redis.asyncio.cluster  # noqa: WPS301 - it names redis.asyncio and its cluster too
 
 from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus
-from pashe._internal.async_.backends.redis.listeners import aclassic_changes, asharded_changes
+from pashe._internal.async_.backends.redis.subscriptions import aclassic_changes, asharded_changes
 from pashe._internal.breakers import Breaker, NoOpBreaker
 from pashe._internal.bus_messages import encode_message
 from pashe._internal.checks import validate_type
