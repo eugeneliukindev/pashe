@@ -1,14 +1,7 @@
 # ttl
 
-- API: [`Cache.__call__`][pashe.Cache.__call__] -
-  [`TTL`][pashe.options.TTL] -
-  [`Duration`][pashe.options.Duration]
-  { .pashe-api }
-
 [`ttl`][pashe.Cache.__call__(ttl)] sets how long a result stays fresh. Give it seconds, a
 `timedelta`, or a function of the result.
-
-## Which to take
 
 === "Seconds"
 
@@ -50,12 +43,14 @@
         --8<-- "caching_functions/ttl_from_result_async.use"
         ```
 
-## Seconds
+## How it works
+
+### Seconds
 
 A result is fresh for `ttl`, and calls in that time get it from the cache. The first call after
 that loads it again and stores the new result.
 
-## Function of the result
+### Function of the result
 
 Sometimes the result itself says how long it's valid, as a token does. Then give `ttl` a function
 of the result:
@@ -64,4 +59,4 @@ of the result:
 
 If your function gives a result a negative TTL, pashe doesn't store it, and the error goes to
 `on_error`. To leave a result out on purpose, use
-[`Store(when=...)`](../options/store/when.md).
+[`Store(when=...)`](../options/store.md#when).

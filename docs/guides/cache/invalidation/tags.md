@@ -1,9 +1,6 @@
 # tags
 
-- API: [`Cache.invalidate_tags`][pashe.Cache.invalidate_tags] -
-  [`Tags`][pashe.options.Tags]
-  { .pashe-api }
-
+[`invalidate_tags`][pashe.Cache.invalidate_tags] drops every result a tag names.
 When a user changes their profile, you want to drop every cached result about that user, not
 hunt down each key. A tag names a group of results, so one call drops them all: everything about
 one user, one team, or every user.
@@ -14,8 +11,6 @@ one user, one team, or every user.
     changes. Over Redis it covers every process on every machine. Over SQLite it covers every process
     on one machine, and over memory one process. See
     [Where each feature works](../../operations/choosing.md#where-each-feature-works).
-
-## `invalidate_tags`
 
 Give the decorator [`tags`][pashe.Cache.__call__(tags)]: templates over the arguments, the same
 way `key=` works. Then call [`cache.invalidate_tags`][pashe.Cache.invalidate_tags] with the tags
@@ -46,9 +41,11 @@ get_name(2)    HIT    you ---> cache                  Bob
 ```
 
 Want to drop a single result? `get_user.delete(1)` deletes it by its arguments: see
-[get, set, refresh, delete](../methods/index.md).
+[get, set, refresh, delete](../methods.md).
 
-## Batches
+## How it works
+
+### Batches
 
 A batch takes [`tags`][pashe.Cache.batch(tags)] too: templates over its item, such as
 `["user:{}"]`. One tag then drops both the result of `get_user(3)` and item 3 of
@@ -72,7 +69,7 @@ A batch takes [`tags`][pashe.Cache.batch(tags)] too: templates over its item, su
 
 See [batch](../batch.md).
 
-## Digests
+### Digests
 
 A tag with a digest, such as `user:{email:hmac}`, is stored filled in and hashed. To invalidate
 it, build the same tag with
@@ -95,4 +92,4 @@ the cache's `key_secret`.
     --8<-- "invalidation/digest_tags_async.use"
     ```
 
-See [`fill`](../key/digests.md).
+See [`fill`](../key.md#digests).

@@ -1,9 +1,5 @@
 # msgspec
 
-- API: [`MsgspecMsgpackCodec`][pashe.contrib.msgspec.MsgspecMsgpackCodec] -
-  [`MsgspecJsonCodec`][pashe.contrib.msgspec.MsgspecJsonCodec]
-  { .pashe-api }
-
 The codecs in [`pashe.contrib.msgspec`][pashe.contrib.msgspec], from the `msgspec` extra, rebuild your dataclasses, and
 they're fast.
 

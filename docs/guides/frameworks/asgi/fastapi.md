@@ -1,11 +1,6 @@
 # FastAPI
 
-- API: [`rate_limit`][pashe.contrib.fastapi.rate_limit] -
-  [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] -
-  [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
-  { .pashe-api }
-
-`rate_limit` from `pashe.contrib.fastapi`, in the `fastapi`
+[`rate_limit`][pashe.contrib.fastapi.rate_limit] from `pashe.contrib.fastapi`, in the `fastapi`
 extra, is a dependency. It counts a route's requests with an
 [`AsyncRateLimiter`][pashe.AsyncRateLimiter] from `pashe`. [RateLimiter](../../ratelimit/index.md) tells
 which limits there are.
@@ -58,7 +53,7 @@ content-type: application/json
 
 ## Headers
 
-[`CacheHeadersMiddleware`](../../http/cache-headers/index.md) goes on the application:
+[`CacheHeadersMiddleware`](../../http/cache-headers.md) goes on the application:
 
 ```python
 --8<-- "web/headers_fastapi.py"

@@ -1,9 +1,5 @@
 # Events
 
-- API: [`Hook`][pashe.hooks.Hook] -
-  [`pashe.hooks`][pashe.hooks]
-  { .pashe-api }
-
 A cache calls [`on_call`][pashe.hooks.Hook.on_call] for every call and
 [`on_error`][pashe.hooks.Hook.on_error] for every error it works around. A rate limit calls
 [`on_rate_limit`][pashe.hooks.Hook.on_rate_limit]. A near cache calls

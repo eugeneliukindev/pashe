@@ -1,14 +1,9 @@
 # batch
 
-- API: [`Cache.batch`][pashe.Cache.batch] -
-  [`CachedBatchFunction`][pashe.CachedBatchFunction]
-  { .pashe-api }
-
+[`@cache.batch(...)`][pashe.Cache.batch] caches every item of a list on its own.
 Some functions take many items and return a result for each: `f(items) -> {item: value}`.
-`@cache.batch(...)` caches every item on its own. A call reads all the items
+A call reads all the items
 in one backend call, then calls your function once with only the missing ones.
-
-## `key`
 
 Say you cache a function that loads many users at once with plain `@cache(...)`. You get one entry
 per list of users, so `[1, 2]` and `[2, 3]` don't share anything. A batch caches each item, so a
@@ -42,7 +37,7 @@ get_names([1, 2])   1 ---> cache                  Ada
 
 The [`key`][pashe.Cache.batch(key)] is a template for one item, such as `"user:{}"`.
 
-## Other options
+## Parameters
 
 A batch takes
 the other options of `@cache(...)` too, except `negative`. Each option's page says how it works
@@ -52,5 +47,5 @@ with a batch.
 
 `get`, `set`, `refresh` and `delete` take items, as the call does. After a write to the source you
 can store what you know with `get_users.set({1: user})`, or load it again with
-`get_users.refresh([1])`. [Writing and dropping a result](methods/index.md#which-call-to-take) says which
+`get_users.refresh([1])`. [Writing and dropping a result](methods.md#which-call-to-take) says which
 one to take.

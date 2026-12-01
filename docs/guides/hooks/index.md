@@ -1,8 +1,5 @@
 # Hooks
 
-- API: [`Hook`][pashe.hooks.Hook]
-  { .pashe-api }
-
 A cache tells its hooks how it answered each call, and about each error it worked around.
 
 ## Which hook to take
@@ -11,9 +8,9 @@ A cache tells its hooks how it answered each call, and about each error it worke
 | --- | --- | --- |
 | logs only | `LoggingHook`: without it, nobody sees a backend that's down | [Logging](logging.md) |
 | Prometheus | `PrometheusMetricsHook` | [Prometheus](prometheus.md) |
-| OpenTelemetry | `OtelMetricsHook`, and `OtelSpanEventsHook` for traces | [OpenTelemetry](opentelemetry/index.md) |
+| OpenTelemetry | `OtelMetricsHook`, and `OtelSpanEventsHook` for traces | [OpenTelemetry](opentelemetry.md) |
 | Sentry | `SentryHook` | [Sentry](sentry.md) |
-| HTTP caches in front of you, a CDN or a browser | `CacheHeadersMiddleware` | [CacheHeadersMiddleware](../http/cache-headers/index.md) |
+| HTTP caches in front of you, a CDN or a browser | `CacheHeadersMiddleware` | [CacheHeadersMiddleware](../http/cache-headers.md) |
 
 ## `Hook`
 

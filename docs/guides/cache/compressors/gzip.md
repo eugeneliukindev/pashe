@@ -1,11 +1,8 @@
 # GzipCompressor
 
-- API: [`GzipCompressor`][pashe.compressors.GzipCompressor]
-  { .pashe-api }
-
+[`GzipCompressor`][pashe.compressors.GzipCompressor] shrinks values, with nothing to install.
 Values of a few kilobytes take memory in Redis and bytes on the network.
-`GzipCompressor` shrinks them, and you don't need to install
-anything.
+gzip takes less of both.
 
 === "Sync"
 

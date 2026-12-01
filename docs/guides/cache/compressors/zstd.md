@@ -1,9 +1,6 @@
 # ZstdCompressor
 
-- API: [`ZstdCompressor`][pashe.contrib.zstd.ZstdCompressor]
-  { .pashe-api }
-
-`ZstdCompressor` is faster than gzip for the same size.
+[`ZstdCompressor`][pashe.contrib.zstd.ZstdCompressor] is faster than gzip for the same size.
 
 === "Sync"
 

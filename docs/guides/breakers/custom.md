@@ -1,9 +1,7 @@
 # Custom breaker
 
-- API: [`Breaker`][pashe.breakers.Breaker]
-  { .pashe-api }
-
-For another policy, subclass `Breaker` and write four methods.
+[`Breaker`][pashe.breakers.Breaker] is the base class of a breaker of your own.
+For another policy, subclass it and write four methods.
 
 1. [`before_call`][pashe.breakers.Breaker.before_call] runs before each call to the server, and raises
    `CircuitOpenError` to skip it.

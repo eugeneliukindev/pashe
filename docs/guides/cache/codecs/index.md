@@ -1,8 +1,5 @@
 # Codecs
 
-- API: [`Codec`][pashe.codecs.Codec]
-  { .pashe-api }
-
 A backend stores bytes, so every value your cache keeps has to turn into bytes and back. That's a
 codec's job. The return annotation of a cached function tells the codec which type to rebuild.
 

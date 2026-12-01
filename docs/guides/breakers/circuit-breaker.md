@@ -1,12 +1,9 @@
 # CircuitBreaker
 
-- API: [`CircuitBreaker`][pashe.breakers.CircuitBreaker]
-  { .pashe-api }
-
+[`CircuitBreaker`][pashe.breakers.CircuitBreaker] skips a server for a while once it has failed several times in a row.
 Until Redis is back, every call waits for its connection's timeout before it loads. Two settings
 cut that wait short: short client timeouts, and a
-`CircuitBreaker` from `pashe.breakers`. The breaker skips Redis
-for a while once it has failed several times in a row.
+breaker.
 
 === "Sync"
 
@@ -30,10 +27,11 @@ call 2   closed   you --x  Redis   ---> memory ---> database    Bob
 call 3   open     you              ---> memory                  Ada
 ```
 
-## `failure_threshold` and `open_for`
+## How it works
 
-After [`failure_threshold`][pashe.breakers.CircuitBreaker(failure_threshold)] failures in a row, Redis is
-skipped for [`open_for`][pashe.breakers.CircuitBreaker(open_for)]. With 5 and 10 seconds, the defaults:
+### States
+
+With 5 failures and 10 seconds, the defaults:
 
 | Calls | What happens |
 | --- | --- |
@@ -41,8 +39,19 @@ skipped for [`open_for`][pashe.breakers.CircuitBreaker(open_for)]. With 5 and 10
 | the next ones, for 10 s | each skips Redis at once: [`CircuitOpenError`][pashe.errors.CircuitOpenError], a `BackendError`, goes to `on_error` |
 | after 10 s | one call tries Redis: if Redis answers, the breaker closes; if it fails, the breaker opens for 10 s more |
 
-## Near cache
+### Near cache
 
 Does a near cache use the same Redis? Give its bus the same breaker,
 `RedisPubSubBus(client, breaker=breaker)`, so both skip Redis together. A hook hears when the
 breaker opens and closes through `on_circuit`, so you can alert when Redis is down.
+
+## Parameters
+
+### `failure_threshold`
+
+After [`failure_threshold`][pashe.breakers.CircuitBreaker(failure_threshold)] failures in a row, it opens. A low one
+opens at a passing glitch, a high one makes more calls wait.
+
+### `open_for`
+
+[`open_for`][pashe.breakers.CircuitBreaker(open_for)] is how long it skips the server before one call tries again.

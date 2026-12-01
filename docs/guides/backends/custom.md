@@ -1,10 +1,13 @@
 # Custom backend
 
-- API: [`Backend`][pashe.backends.Backend] -
-  [`ScanningBackend`][pashe.backends.ScanningBackend]
-  { .pashe-api }
+[`Backend`][pashe.backends.Backend] is the base class of a backend of your own.
+Yours keeps entries in any store that holds bytes.
 
-A backend of your own keeps entries in any store that holds bytes.
+## How it works
+
+### Atomicity
+
+Each method has to be atomic, because several processes call it on the same key at once.
 
 ## Methods
 
@@ -22,12 +25,12 @@ Some part of a cache uses every method:
 
 - entries need the reads and writes;
 - tags need `add`, `set_many` and `expire`;
-- locks, and the load lock of [`Stampede.lock_for`](../options/stampede/lock-for.md),
+- locks, and the load lock of [`Stampede.lock_for`](../options/stampede.md#lock_for),
 need `add`, `delete_if_equals` and
   `expire_if_equals`;
 - rate limits need `incr`, `expire` and `ttl`.
 
-## `delete_starting_with`
+### `delete_starting_with`
 
 Can your store find its keys by how they start? Subclass
 [`ScanningBackend`][pashe.backends.ScanningBackend] instead, or
@@ -35,7 +38,3 @@ Can your store find its keys by how they start? Subclass
 [`delete_starting_with`][pashe.backends.ScanningBackend.delete_starting_with] too. Its
 `sparing` is the start of keys it leaves, such as those of pashe itself:
 [`cache.delete_all()`](../cache/invalidation/delete-all.md) needs it.
-
-## Atomicity
-
-Each method has to be atomic, because several processes call it on the same key at once.

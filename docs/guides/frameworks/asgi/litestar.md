@@ -1,15 +1,11 @@
 # Litestar
 
-- API: [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] -
-  [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
-  { .pashe-api }
-
 Litestar takes the middlewares of [`pashe.asgi`][pashe.asgi] in a `DefineMiddleware`, for the application, and for a
 route.
 
 ## Headers
 
-[`CacheHeadersMiddleware`](../../http/cache-headers/index.md) goes on the application:
+[`CacheHeadersMiddleware`](../../http/cache-headers.md) goes on the application:
 
 ```python
 --8<-- "web/headers_litestar.py"

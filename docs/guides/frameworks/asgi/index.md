@@ -1,9 +1,5 @@
 # ASGI
 
-- API: [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] -
-  [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
-  { .pashe-api }
-
 The middlewares of [`pashe.asgi`][pashe.asgi] work in every ASGI framework, and need no extra. Your functions use
 `AsyncCache`.
 
@@ -11,7 +7,7 @@ The middlewares of [`pashe.asgi`][pashe.asgi] work in every ASGI framework, and 
 
 | You want | Take |
 | --- | --- |
-| headers for browsers and CDNs | [`CacheHeadersMiddleware`](../../http/cache-headers/index.md) |
+| headers for browsers and CDNs | [`CacheHeadersMiddleware`](../../http/cache-headers.md) |
 | a limit for the application or for a route | [`RateLimitMiddleware`](../../http/rate-limit.md) |
 | a limit as a FastAPI dependency | [`rate_limit`](fastapi.md#rate_limit) |
 | an endpoint's result in the cache | [`@cache` on the endpoint](../../http/endpoint.md) |

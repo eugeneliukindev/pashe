@@ -1,9 +1,7 @@
 # OrjsonCodec
 
-- API: [`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec]
-  { .pashe-api }
-
-If your values are plain JSON data, `OrjsonCodec` encodes
+[`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec] stores JSON, fast.
+If your values are plain JSON data, it encodes
 and decodes them faster.
 
 === "Sync"

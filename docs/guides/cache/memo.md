@@ -1,13 +1,8 @@
 # memo
 
-- API: [`memo`][pashe.memo]
-  { .pashe-api }
-
+[`memo`][pashe.memo] makes one request read each key once.
 A request often needs the same data in several places: the view, a permission check, a
-template. Each call reads the backend, and over Redis that's a round trip each time. Let's make
-one request read each key once.
-
-## `memo`
+template. Each call reads the backend, and over Redis that's a round trip each time.
 
 Wrap the request in [`pashe.memo()`][pashe.memo]:
 
@@ -36,6 +31,8 @@ request 2   HIT    you ---> memo                             Ada
 
 The first call of a key reads the backend. The other calls of that key in the block take its
 answer from memory: `can_edit` gets the user without a round trip.
+
+## How it works
 
 ### Scope
 

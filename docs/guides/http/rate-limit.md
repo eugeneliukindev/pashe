@@ -1,9 +1,22 @@
 # RateLimitMiddleware
 
-- API: [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
-  { .pashe-api }
+[`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware] applies a [rate limit](../ratelimit/index.md) to an ASGI application.
 
-`RateLimitMiddleware` applies a [rate limit](../ratelimit/index.md) to an ASGI application.
+```python hl_lines="21-23 32"
+--8<-- "web/rate_limit_starlette.py"
+```
+
+The 101st request within the minute:
+
+```console hl_lines="2 3"
+$ curl -i http://localhost:8000/search -H 'X-Forwarded-For: 203.0.113.7'
+HTTP/1.1 429 Too Many Requests
+retry-after: 19
+content-type: text/plain; charset=utf-8
+content-length: 17
+
+Too Many Requests
+```
 
 ## Which to take
 
@@ -24,30 +37,16 @@ The FastAPI dependency runs with the route. It takes the `Request` and whatever 
 produced, such as the current user. It raises `RateLimitedError`, and your handler turns it into a
 response in your API's format.
 
-## Application
+## How it works
 
-```python hl_lines="21-23 32"
---8<-- "web/rate_limit_starlette.py"
-```
-
-The 101st request within the minute:
-
-```console hl_lines="2 3"
-$ curl -i http://localhost:8000/search -H 'X-Forwarded-For: 203.0.113.7'
-HTTP/1.1 429 Too Many Requests
-retry-after: 19
-content-type: text/plain; charset=utf-8
-content-length: 17
-
-Too Many Requests
-```
-
-## Frameworks
+### Frameworks
 
 [Starlette](../frameworks/asgi/starlette.md#route-limit), [Litestar](../frameworks/asgi/litestar.md#route-limit) and
 [FastAPI](../frameworks/asgi/fastapi.md#route-limit) show a limit of one route.
 
-## `key`
+## Parameters
+
+### `key`
 
 !!! warning "`key` is required"
 

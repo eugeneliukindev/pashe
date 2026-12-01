@@ -1,10 +1,8 @@
 # JsonCodec
 
-- API: [`JsonCodec`][pashe.codecs.JsonCodec]
-  { .pashe-api }
-
-A cache has to work with nothing extra installed. `JsonCodec` stores
-what JSON can hold, and a cache uses it when you don't pass `codec=`.
+[`JsonCodec`][pashe.codecs.JsonCodec] is the codec of a cache you give none.
+A cache has to work with nothing extra installed. It stores what JSON
+can hold.
 
 === "Sync"
 
@@ -22,7 +20,9 @@ what JSON can hold, and a cache uses it when you don't pass `codec=`.
     --8<-- "codecs/json_async.use"
     ```
 
-## Refused types
+## How it works
+
+### Refused types
 
 `JsonCodec` and `OrjsonCodec` read every value back as `dict`, `list`, `str`, numbers, `bool`
 or `None`, and every `dict` key as `str`. Say your function returns another type anywhere

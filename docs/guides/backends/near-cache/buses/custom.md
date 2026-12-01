@@ -1,10 +1,8 @@
 # Custom bus
 
-- API: [`InvalidationBus`][pashe.buses.InvalidationBus]
-  { .pashe-api }
-
+[`InvalidationBus`][pashe.buses.InvalidationBus] is the base class of a bus of your own.
 Using another transport, such as NATS or Kafka? Subclass
-`InvalidationBus`, or `AsyncInvalidationBus`, from
+it, or `AsyncInvalidationBus`, from
 `pashe.buses`, and pass it as `bus=`. It reaches wherever your transport does.
 
 You write two methods. [`publish`][pashe.buses.InvalidationBus.publish] sends the keys that

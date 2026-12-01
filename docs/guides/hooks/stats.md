@@ -1,12 +1,9 @@
 # StatsHook
 
-- API: [`StatsHook`][pashe.hooks.StatsHook] -
-  [`CallStats`][pashe.hooks.CallStats]
-  { .pashe-api }
-
+[`StatsHook`][pashe.hooks.StatsHook] counts how calls were answered, in the process.
 You want to know whether the cache works: how many calls hit it? In production, metrics answer
-that: see [OpenTelemetry](opentelemetry/index.md) and [Prometheus](prometheus.md). In development or in
-a test, a `StatsHook` is enough.
+that: see [OpenTelemetry](opentelemetry.md) and [Prometheus](prometheus.md). In development or in
+a test, this hook is enough.
 
 === "Sync"
 
@@ -24,15 +21,19 @@ a test, a `StatsHook` is enough.
     --8<-- "observability/stats_async.use"
     ```
 
-## `stats`
+## How it works
+
+### Scope
+
+The counts live in this process. That's what you want in a test, and why production needs
+metrics instead.
+
+## Methods
+
+### `stats`
 
 [`stats()`][pashe.hooks.StatsHook.stats] returns a copy of the counts by function, each a
 [`CallStats`][pashe.hooks.CallStats]: how many calls each status answered, in `statuses`, all of them, in `calls`, and
 the share answered without a load, in `hit_ratio`. A stale answer counts as a hit, since the function didn't
 run. `clear()` forgets
 the counts, as between two tests.
-
-## Scope
-
-The counts live in this process. That's what you want in a test, and why production needs
-metrics instead.

@@ -249,21 +249,6 @@ body {
 [data-md-color-scheme="slate"] .md-typeset .twemoji.brand-pypi { color: #7fb0dc; }
 [data-md-color-scheme="slate"] .md-typeset .twemoji.brand-fastapi { color: #2ec4b6; }
 
-/* The line under the title that links the reference: as large as the text, and quiet */
-.md-typeset ul:has(> .pashe-api) {
-  margin: -0.6rem 0 1.2em;
-  list-style: none;
-}
-
-.md-typeset ul:has(> .pashe-api) > li {
-  margin-left: 0;
-  color: var(--md-default-fg-color--light);
-}
-
-.md-typeset .pashe-api a {
-  padding: 0.2rem 0;
-}
-
 /* One size for what is read: the text, tables and boxes; code in a line is as tall as its words */
 .md-typeset table:not([class]),
 .md-typeset .admonition,

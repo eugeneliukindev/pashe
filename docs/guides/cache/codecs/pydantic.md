@@ -1,10 +1,8 @@
 # PydanticCodec
 
-- API: [`PydanticCodec`][pashe.contrib.pydantic.PydanticCodec]
-  { .pashe-api }
-
+[`PydanticCodec`][pashe.contrib.pydantic.PydanticCodec] stores pydantic models.
 If your function returns pydantic models, or anything a `TypeAdapter` validates, use
-`PydanticCodec`. You get them back, validated.
+it. You get them back, validated.
 
 === "Sync"
 

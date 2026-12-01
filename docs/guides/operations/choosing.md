@@ -8,7 +8,7 @@ has a table that tells which option to take.
 | Your question | Where the answer is |
 | --- | --- |
 | cache a function, many items, or values of mine? | [Functions and values](../../concepts.md#functions-and-values) |
-| delete or invalidate? | [Writing and dropping a result](../cache/methods/index.md#which-call-to-take) |
+| delete or invalidate? | [Writing and dropping a result](../cache/methods.md#which-call-to-take) |
 | where do the entries live? | [Choosing a backend](../backends/index.md#which-backend-to-take) |
 | memory, near cache, fallback or memo? | [Four kinds of memory](../backends/index.md#four-kinds-of-memory) |
 | do I need a near cache, and which bus? | [Near cache](../backends/near-cache/index.md#whether-to-take-one) |
@@ -17,8 +17,8 @@ has a table that tells which option to take.
 | which compressor, if any? | [Compressors](../cache/compressors/index.md#which-compressor-to-take) |
 | may a result be old, and how old? | [Allow old results](../options/index.md#allow-old-results) |
 | how do I spare the source? | [Protect the source](../options/index.md#protect-the-source) |
-| which refresh is which? | [Stampede](../options/stampede/index.md#which-refresh-to-take) |
-| which lock? | [Locks](../locks/index.md#which-lock-to-take) |
+| which refresh is which? | [Stampede](../options/stampede.md#which-refresh-to-take) |
+| which lock? | [Locks](../locks.md#which-lock-to-take) |
 | which rate limit? | [RateLimiter](../ratelimit/index.md#which-limit-to-take) |
 | logs, metrics or traces? | [How hooks work](../hooks/index.md#which-hook-to-take) |
 

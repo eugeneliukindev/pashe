@@ -1,9 +1,6 @@
 # invalidate_all
 
-- API: [`Cache.invalidate_all`][pashe.Cache.invalidate_all] -
-  [`CachedFunction.invalidate_all`][pashe.CachedFunction.invalidate_all]
-  { .pashe-api }
-
+[`invalidate_all`][pashe.Cache.invalidate_all] makes every result of a function, or of a cache, a miss.
 Sometimes a tag is too narrow. You fixed a bug in how reports are built, and every stored report
 is wrong, whatever its day. Drop them all.
 Need the space back? See [`delete_all`](delete-all.md).
@@ -30,7 +27,9 @@ MISS   you ---> cache ---> database    40
 MISS   you ---> cache ---> database    40
 ```
 
-## What it drops
+## How it works
+
+### What it drops
 
 Each entry carries two tags of pashe's own, besides yours: one of its function and one of the
 whole cache. So dropping everything costs what one tag costs, with no scan:
@@ -44,7 +43,7 @@ whole cache. So dropping everything costs what one tag costs, with no scan:
 As with tags, the entries stay in the backend until their TTL ends. pashe's own tags start with
 `__`, so `tags=` refuses a tag of yours that starts with it.
 
-### Type changes
+#### Type changes
 
 Did the type of a result change? Then there's nothing to drop. An entry stored for another return
 type is a miss already.

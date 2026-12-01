@@ -1,8 +1,6 @@
 # SQLAlchemy
 
-- API: [`after_commit`][pashe.contrib.sqlalchemy.after_commit]
-  { .pashe-api }
-
+[`after_commit`][pashe.contrib.sqlalchemy.after_commit] invalidates once a session of SQLAlchemy commits.
 Your cached functions read rows through SQLAlchemy, and you want their results dropped when a row
 changes, right after the commit.
 

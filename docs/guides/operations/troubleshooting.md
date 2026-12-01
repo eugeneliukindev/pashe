@@ -118,7 +118,7 @@ cache. Use `cache.invalidate_all()`: the entries are misses at once, and go with
 The call waited for a place under `Load(max_at_once=...)` and for its load longer than
 `Load(timeout=...)`, so its load was cancelled. Give the function `Stale(if_error=...)`, and
 a stale result answers instead. A timeout far over your source's usual time means it hangs:
-see [`timeout`](../options/load/timeout.md).
+see [`timeout`](../options/load.md#timeout).
 
 ### OverloadedError
 

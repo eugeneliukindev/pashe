@@ -57,12 +57,12 @@ cache keeps two kinds of things:
 | --- | --- | --- |
 | a function that computes the data | [`@cache(...)`](guides/cache/function.md) | the function runs |
 | a function that loads many items at once | [`@cache.batch(...)`](guides/cache/batch.md) | it runs for the missing items |
-| data your code writes | [`cache.values(...)`](guides/cache/values/index.md) | you get `None` |
-| a key and a load, but no function | [`cache.values(...).get_or_load`](guides/cache/values/get-or-load.md) | the load runs |
+| data your code writes | [`cache.values(...)`](guides/cache/values.md) | you get `None` |
+| a key and a load, but no function | [`cache.values(...).get_or_load`](guides/cache/values.md#get_or_load) | the load runs |
 
 ## Keys
 
-Two calls share an entry when their keys are equal, and only then. The [key](guides/cache/key/index.md) is a template
+Two calls share an entry when their keys are equal, and only then. The [key](guides/cache/key.md) is a template
 over the arguments:
 
 | Template | Call | Key |
@@ -82,7 +82,7 @@ Each cache has a `prefix`, such as `shop:`, so several services can share one Re
 A result is **fresh** for its [`ttl`](guides/cache/ttl.md), and answers. Then it's **stale**: it may be wrong. By
 default a stale result is gone, and the next call loads again and waits.
 
-Often an old answer is better than waiting, or than an error. [`Stale`](guides/options/stale/index.md) lets a stale
+Often an old answer is better than waiting, or than an error. [`Stale`](guides/options/stale.md) lets a stale
 result answer a while longer, each window in its own case. With
 `@cache(ttl=60, stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600)))`, one call of a result stored at
 0 s gets:
@@ -125,8 +125,8 @@ The data changed. There are three ways to tell the cache, and they differ in wha
 
 | You know | Call | What happens to the entry |
 | --- | --- | --- |
-| the new result | [`get_user.set(user, 1)`](guides/cache/methods/index.md) | replaced |
-| which call is wrong | [`get_user.delete(1)`](guides/cache/methods/index.md) | removed |
+| the new result | [`get_user.set(user, 1)`](guides/cache/methods.md) | replaced |
+| which call is wrong | [`get_user.delete(1)`](guides/cache/methods.md) | removed |
 | what changed, not which results show it | [`cache.invalidate_tags("user:1")`](guides/cache/invalidation/tags.md) | stays, and answers no more |
 
 ### Tags
@@ -170,14 +170,14 @@ ends.
 ### Many callers at once
 
 A popular entry ends, and a thousand callers miss in the same moment. That's a
-[stampede](guides/options/stampede/index.md), and the source gets a thousand equal queries. pashe makes it one:
+[stampede](guides/options/stampede.md), and the source gets a thousand equal queries. pashe makes it one:
 
 - In a process, callers of one key share one load. It's on by default.
 - Across processes, `Stampede(lock_for=...)` takes a lock in the backend: one loads, the others wait and read
   what it stored.
 - `Stampede(refresh_early=...)` reloads before the end, so nobody misses at all.
 
-[`Load`](guides/options/load/index.md) limits how many loads of different keys run at once.
+[`Load`](guides/options/load.md) limits how many loads of different keys run at once.
 
 ### The source fails
 

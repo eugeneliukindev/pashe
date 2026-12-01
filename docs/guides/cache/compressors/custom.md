@@ -1,9 +1,7 @@
 # Custom compressor
 
-- API: [`Compressor`][pashe.compressors.Compressor]
-  { .pashe-api }
-
-Need an algorithm none of these has? Subclass `Compressor` and write
+[`Compressor`][pashe.compressors.Compressor] is the base class of a compressor of your own.
+Need an algorithm none of these has? Subclass it and write
 [`compress`][pashe.compressors.Compressor.compress] and [`decompress`][pashe.compressors.Compressor.decompress]. Watch
 its [`min_bytes`][pashe.compressors.Compressor.min_bytes]: it's `0` unless you set it, so your
 compressor compresses every value, small ones too.

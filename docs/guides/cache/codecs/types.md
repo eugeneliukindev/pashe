@@ -1,9 +1,5 @@
 # Types
 
-- API: [`Codec`][pashe.codecs.Codec] -
-  [`InvalidOptionsError`][pashe.errors.InvalidOptionsError]
-  { .pashe-api }
-
 A cached function has the same type as the function it caches. Your type checker sees the same
 parameters and the same result. A stored result comes back as its type when the codec can rebuild
 it. The default codec, [`JsonCodec`][pashe.codecs.JsonCodec], gives back what JSON holds, so a

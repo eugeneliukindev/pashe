@@ -1,13 +1,8 @@
 # Cached endpoints
 
-- API: [`Cache.__call__`][pashe.Cache.__call__] -
-  [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware]
-  { .pashe-api }
-
-Decorate the endpoint itself with `@cache(...)`, under its route decorator. The framework still
+[`@cache(...)`][pashe.Cache.__call__] caches an endpoint too.
+Decorate the endpoint itself with it, under its route decorator. The framework still
 routes, validates and serializes, and the endpoint's body runs once per key and TTL.
-
-## `@cache` on an endpoint
 
 Add [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] from `pashe.asgi`, or from
 `pashe.wsgi`, with [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] set to
@@ -17,6 +12,8 @@ stays fresh.
 ```python hl_lines="17-18 20 24-25 31"
 --8<-- "web/endpoint_async.py"
 ```
+
+## How it works
 
 ### Key
 
@@ -42,7 +39,7 @@ The cache's codec stores what the endpoint returns. Use
     asks, leave the default `Sharing.PRIVATE`. Also put who asks into the key, or the endpoint gives
     everyone one user's result.
 
-## Responses
+### Responses
 
 The first request runs the endpoint. The next one is answered from the cache:
 
@@ -67,12 +64,12 @@ cache-status: pashe; hit; ttl=59
 {"id":1,"name":"Kettle","lang":"ru"}
 ```
 
-### Invalidation
+#### Invalidation
 
 After `rename(1)`, `invalidate_tags("product:1")` drops the product in every language. The next
 request is a miss and runs the endpoint again.
 
-## Whole responses
+### Whole responses
 
 pashe caches what endpoints return, not HTTP responses. Want to keep whole responses, such as
 rendered HTML? Put a proxy or a CDN in front of your service, such as nginx, Varnish or

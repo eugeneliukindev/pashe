@@ -1,10 +1,7 @@
 # PrometheusMetricsHook
 
-- API: [`PrometheusMetricsHook`][pashe.contrib.prometheus.PrometheusMetricsHook]
-  { .pashe-api }
-
-`PrometheusMetricsHook`, from the `prometheus`
-extra, records the same metrics as [OpenTelemetry](opentelemetry/metrics.md) through
+[`PrometheusMetricsHook`][pashe.contrib.prometheus.PrometheusMetricsHook], from the `prometheus`
+extra, records the same metrics as [OpenTelemetry](opentelemetry.md#otelmetricshook) through
 `prometheus_client`, with the names from the Prometheus column.
 
 === "Sync"
@@ -19,7 +16,9 @@ extra, records the same metrics as [OpenTelemetry](opentelemetry/metrics.md) thr
     --8<-- "observability/prometheus_async.py"
     ```
 
-## `registry`
+## Parameters
+
+### `registry`
 
 Make one hook per registry and give it to every cache and every near cache. A second hook on the
 same registry raises a `prometheus_client` `ValueError`, because its metrics are there already.

@@ -292,16 +292,16 @@ The site has five tabs: **Learn** takes a reader by the hand, **Guides** explain
   alone is under it, such as a bus under the near cache, what several take is apart, and a heading is a
   parameter by its name, in the order of the signature. So what you change in the
   code has one place here, under the same word. What has no name there is a noun phrase, such as `Eviction`.
-- Under its title a guide has a line of links to the reference, `- API: ...` of the class `.pashe-api`: the main one
-  first, of two sides the sync one. An item of a list, as the description of the page is its first paragraph. The
-  reference says what a
-  parameter is, its type and its default; a guide says when to take it and what comes of it, and lists none.
+- A guide begins with the name it is about, a link to the reference: the first mention of a name is a link, the next
+  ones are not. The reference says what a parameter is, its type and its default; a guide says when to take it and
+  what comes of it, and lists none.
+- A guide goes in one order, and leaves out a part it has nothing for: what it is in a few sentences, a whole example,
+  which one to take, `## How it works` with how it behaves, `## Parameters` and `## Methods` with a heading each. No
+  heading of a parameter stands among how it behaves.
 - Under the name of a parameter stands a link to it in the reference: the build fails once it's renamed or gone.
 - Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
-- A small page rather than a large one: a method, an option or a class to choose has a page of its own, under the one
-  that says which to take.
-- Two levels: `##` is an option or a topic, `###` a part of it.
-- A page goes from what to take to how to use it, then to the options, the failures and every option.
+- A page is of what is made or called on its own, such as a class. What is given to it is a heading of that page.
+- Two levels: `##` is a part, `###` a topic or a parameter; `####` is only of what belongs to one parameter.
 - What happens step by step is a numbered list.
 - A diagram is a `text` block with the title "Who is asked", a row per call: the time or the process, the status, how
   far the call went, what it gets. It stands under an example whose option makes an arrow appear, go, go behind or

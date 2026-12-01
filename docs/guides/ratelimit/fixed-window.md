@@ -1,9 +1,7 @@
 # FixedWindow
 
-- API: [`FixedWindow`][pashe.ratelimit.FixedWindow]
-  { .pashe-api }
-
-Want a client who goes over to wait longer? With `FixedWindow`,
+[`FixedWindow`][pashe.ratelimit.FixedWindow] bans a client that goes over.
+Want a client who goes over to wait longer? Here,
 `calls` calls pass per window, and the window starts with the first call. The first call over the
 limit blocks the key for `ban_for`. If you don't set `ban_for`, the ban lasts as long as the
 window.

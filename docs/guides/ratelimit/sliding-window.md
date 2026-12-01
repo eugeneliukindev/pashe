@@ -1,9 +1,7 @@
 # SlidingWindow
 
-- API: [`SlidingWindow`][pashe.ratelimit.SlidingWindow]
-  { .pashe-api }
-
-With `SlidingWindow`, about `calls` calls pass in any span of
+[`SlidingWindow`][pashe.ratelimit.SlidingWindow] limits the calls in any span of time.
+About `calls` calls pass in any span of
 `per` seconds, even across the boundary between two windows.
 
 Refused calls aren't counted. So a client that keeps calling over the limit gets through again as

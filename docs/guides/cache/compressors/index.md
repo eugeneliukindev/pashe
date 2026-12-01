@@ -1,9 +1,5 @@
 # Compressors
 
-- API: [`Compressor`][pashe.compressors.Compressor] -
-  [`NoOpCompressor`][pashe.compressors.NoOpCompressor]
-  { .pashe-api }
-
 A compressor shrinks the codec's bytes before they're stored. You save memory in Redis and bytes
 on the network, and you pay with CPU time on every read and write.
 
@@ -76,7 +72,9 @@ A list of 300 products under each. Look at how many bytes are saved:
         --8<-- "codecs/zstd_async.use"
         ```
 
-## `min_bytes`
+## Parameters
+
+### `min_bytes`
 
 Compression can make a small value bigger. A list of one product is 87 bytes as MessagePack, but
 96 bytes with zstd and 105 with gzip: the format's header costs more than it saves. That's why a

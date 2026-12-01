@@ -1,15 +1,9 @@
 # Cached function
 
-- API: [`Cache.__call__`][pashe.Cache.__call__] -
-  [`CachedFunction`][pashe.CachedFunction]
-  { .pashe-api }
-
-`@cache(...)` caches what your function returns. Use `def` functions with a
+[`@cache(...)`][pashe.Cache.__call__] caches what your function returns. Use `def` functions with a
 `Cache` and `async def` ones with an `AsyncCache`. The first call with some arguments runs the
 function and stores its result. Later calls with the same arguments get it from the backend, until
 its TTL ends.
-
-## `@cache`
 
 === "Sync"
 
@@ -37,14 +31,11 @@ What happened:
 
     When several calls miss the same key at once, they share one load and get the same object.
     So if one caller changes it, the others see the change. Copy a result before you change it.
-    See [`share_loads`](../options/stampede/share-loads.md).
+    See [`share_loads`](../options/stampede.md#share_loads).
 
-## Methods
+## How it works
 
-A cached function keeps its signature and gets methods, such as `get_user.get(1)` and
-`get_user.delete(1)`: see [get, set, refresh, delete](methods/index.md).
-
-## Methods of a class
+### Methods of a class
 
 You can cache a method too.
 
@@ -54,8 +45,13 @@ You can cache a method too.
     arguments. If the result depends on the instance, put it in the template, such as
     `key="user:{self.id}"`.
 
-## Options
+## Parameters
 
-Each option has its own page: [`ttl`](ttl.md), [`key`](key/index.md), [`tags`](invalidation/tags.md),
-[`stale`](../options/stale/index.md), [`stampede`](../options/stampede/index.md), [`load`](../options/load/index.md),
-[`store`](../options/store/index.md) and [`negative`](../options/negative.md).
+Each option has its own page: [`ttl`](ttl.md), [`key`](key.md), [`tags`](invalidation/tags.md),
+[`stale`](../options/stale.md), [`stampede`](../options/stampede.md), [`load`](../options/load.md),
+[`store`](../options/store.md) and [`negative`](../options/negative.md).
+
+## Methods
+
+A cached function keeps its signature and gets methods, such as `get_user.get(1)` and
+`get_user.delete(1)`: see [get, set, refresh, delete](methods.md).

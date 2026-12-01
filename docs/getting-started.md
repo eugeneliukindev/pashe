@@ -124,6 +124,6 @@ the [tutorial](tutorial.md). After that the guides go in the order you'll work:
 2. [When the source is slow or fails](guides/options/index.md): stale results, stampedes, limits of
    loads.
 3. [Where entries live](guides/cache/index.md): backends, codecs, a near cache, a fallback.
-4. [Locks and rate limits](guides/locks/index.md), [the web](guides/http/cache-headers/index.md) and
-   [frameworks](guides/frameworks/wsgi/django/index.md).
+4. [Locks and rate limits](guides/locks.md), [the web](guides/http/cache-headers.md) and
+   [frameworks](guides/frameworks/wsgi/django.md).
 5. [In production](guides/operations/choosing.md): what to choose, what to watch, how to test.

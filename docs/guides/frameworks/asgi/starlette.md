@@ -1,14 +1,10 @@
 # Starlette
 
-- API: [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] -
-  [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware]
-  { .pashe-api }
-
 Starlette takes the middlewares of [`pashe.asgi`][pashe.asgi] for the application, and for a route.
 
 ## Headers
 
-[`CacheHeadersMiddleware`](../../http/cache-headers/index.md) goes on the application:
+[`CacheHeadersMiddleware`](../../http/cache-headers.md) goes on the application:
 
 ```python
 --8<-- "web/headers_starlette.py"

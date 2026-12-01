@@ -1,13 +1,7 @@
 # RateLimiter
 
-- API: [`RateLimiter`][pashe.RateLimiter] -
-  [`SlidingWindow`][pashe.ratelimit.SlidingWindow] -
-  [`FixedWindow`][pashe.ratelimit.FixedWindow] -
-  [`RateLimitState`][pashe.ratelimit.RateLimitState]
-  { .pashe-api }
-
-You want each client to make at most so many calls, however many processes serve them.
-`RateLimiter`, from `pashe`, counts calls for a key in a backend, so every
+[`RateLimiter`][pashe.RateLimiter] limits how many calls a client makes, however many processes serve it.
+It counts calls for a key in a backend, so every
 process that uses it shares the count. Calls over the limit get
 [`RateLimitedError`][pashe.errors.RateLimitedError]. [`AsyncRateLimiter`][pashe.AsyncRateLimiter]
 is the async side.
@@ -21,13 +15,6 @@ limiter doesn't close anything: the backend belongs to whoever created it.
     on one machine, and over memory one process. See
     [Where each feature works](../operations/choosing.md#where-each-feature-works).
 
-## Which call to take
-
-- [`count`](count.md): one call, by hand.
-- [`limited`](limited.md): every call of a function.
-- [`cost`](cost.md): a call that counts as several.
-- [`fail_open`](fail-open.md): what happens when the backend fails.
-
 ## Which limit to take
 
 | You have | Take | See |
@@ -37,13 +24,15 @@ limiter doesn't close anything: the backend belongs to whoever created it.
 | a limit for a whole ASGI application | `RateLimitMiddleware` from `pashe.asgi` | [`RateLimitMiddleware`](../http/rate-limit.md) |
 | a limit for a FastAPI route, per current user | `rate_limit` from `pashe.contrib.fastapi` | [FastAPI](../frameworks/asgi/fastapi.md) |
 
-## Counters
+## How it works
+
+### Counters
 
 Each limit has its own counters, named by the key and the limit. Say one address has two limits:
 10 calls a minute and 100 an hour. They count separately, and a call passes only when both let it.
 If you use the same limit in two places with the same key, they share counters.
 
-## Bursts
+### Bursts
 
 A limit is checked in a few calls to the backend, not at once:
 
@@ -54,7 +43,116 @@ A limit is checked in a few calls to the backend, not at once:
 In between, other processes already see the call counted. So under a burst right at the limit, a few
 calls may be refused that a single check would let through. Calls over the limit never get through.
 
-## HTTP requests
+### HTTP requests
 
 [`RateLimitMiddleware`](../http/rate-limit.md) limits an application or a route, and
 [`rate_limit`](../frameworks/asgi/fastapi.md) a route of FastAPI.
+
+## Methods
+
+### `count`
+
+[`limiter.count`][pashe.RateLimiter.count] counts one call for a key you choose, such as a client's address.
+
+=== "Sync"
+
+    ```python hl_lines="35 42"
+    --8<-- "locks_and_rate_limits/rate_limit_sync.py"
+
+    --8<-- "locks_and_rate_limits/rate_limit_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="39 46"
+    --8<-- "locks_and_rate_limits/rate_limit_async.py"
+
+    --8<-- "locks_and_rate_limits/rate_limit_async.use"
+    ```
+
+A call over the limit raises `RateLimitedError`. Its `retry_after_seconds` is what you put in a
+`Retry-After` header.
+
+#### `RateLimitState`
+
+`count` returns a [`RateLimitState`][pashe.ratelimit.RateLimitState], what is left of the limit.
+It's `None` when the backend failed, and the call got through uncounted.
+
+### `limited`
+
+[`@limiter.limited`][pashe.RateLimiter.limited] counts every call of a function. Its
+[`key`][pashe.RateLimiter.limited(key)] is a template over the arguments, the same as for `@cache`. Without a key, the
+function has one counter for all calls.
+
+=== "Sync"
+
+    ```python hl_lines="31"
+    --8<-- "locks_and_rate_limits/limited_sync.py"
+
+    --8<-- "locks_and_rate_limits/limited_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="34"
+    --8<-- "locks_and_rate_limits/limited_async.py"
+
+    --8<-- "locks_and_rate_limits/limited_async.use"
+    ```
+
+## Parameters
+
+### `cost`
+
+Some calls cost your source more than others, such as an exact search. Give such a call a
+[`cost`][pashe.RateLimiter.count(cost)], and it counts as that many calls.
+When every call of a function is heavy, give the [`cost`][pashe.RateLimiter.limited(cost)] to
+`@limiter.limited`.
+
+=== "Sync"
+
+    ```python hl_lines="32 36"
+    --8<-- "locks_and_rate_limits/cost_sync.py"
+
+    --8<-- "locks_and_rate_limits/cost_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="36 40"
+    --8<-- "locks_and_rate_limits/cost_async.py"
+
+    --8<-- "locks_and_rate_limits/cost_async.use"
+    ```
+
+### `fail_open`
+
+When the backend fails, the call gets through uncounted, and the error goes to `on_error` with
+`Operation.RATE_LIMIT`. A broken rate limit shouldn't take your service down.
+
+A call already over the limit is refused all the same, even when the backend fails right after
+the count: when pashe can't take back the count of a refused call, or can't start the ban of a
+`FixedWindow`. That error goes to `on_error` with `Operation.RATE_LIMIT_REFUSAL`.
+
+#### Fail closed
+
+When a limit guards against abuse, such as for logins or password resets, you want it to fail
+closed. Turn [`fail_open`][pashe.RateLimiter.count(fail_open)] off, and a failing backend raises
+[`BackendError`][pashe.errors.BackendError]. `@limiter.limited` takes
+[`fail_open`][pashe.RateLimiter.limited(fail_open)] too.
+
+=== "Sync"
+
+    ```python hl_lines="39 43 49"
+    --8<-- "locks_and_rate_limits/fail_open_sync.py"
+
+    --8<-- "locks_and_rate_limits/fail_open_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="41 45 51"
+    --8<-- "locks_and_rate_limits/fail_open_async.py"
+
+    --8<-- "locks_and_rate_limits/fail_open_async.use"
+    ```

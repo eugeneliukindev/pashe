@@ -1,10 +1,5 @@
 # Breakers
 
-- API: [`Breaker`][pashe.breakers.Breaker] -
-  [`CircuitBreaker`][pashe.breakers.CircuitBreaker] -
-  [`NoOpBreaker`][pashe.breakers.NoOpBreaker]
-  { .pashe-api }
-
 A breaker decides whether a call may reach a server, from how the server answered the calls before it.
 
 ## Which breaker to take
@@ -17,6 +12,6 @@ A breaker decides whether a call may reach a server, from how the server answere
 
 ## Who takes one
 
-[`RedisBackend`](../backends/redis/index.md#breaker), [`MemcachedBackend`](../backends/memcached.md) and
+[`RedisBackend`](../backends/redis.md#breaker), [`MemcachedBackend`](../backends/memcached.md) and
 [`RedisPubSubBus`](../backends/near-cache/buses/redis.md#breaker) take it as `breaker`. Give one breaker to everything
 over the same server, so all skip it together.
