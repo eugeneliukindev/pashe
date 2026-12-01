@@ -30,11 +30,10 @@ It uses `compression.zstd` from Python 3.14, and on older Pythons the backport, 
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`level`](#level) | smaller bytes for more CPU time |
-| [`min_bytes`](index.md#min_bytes) | a shorter value stays as it is |
-
-## `level`
+### `level`
 
 [`level`][pashe.contrib.zstd.ZstdCompressor(level)] is from 1 to 22. A higher one makes smaller bytes and takes longer.
+
+### `min_bytes`
+
+A shorter value stays as it is: see [`min_bytes`](index.md#min_bytes).

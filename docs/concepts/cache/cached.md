@@ -89,27 +89,7 @@ You call it as before. The first call finds nothing and runs the function: a `MI
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`ttl`](#ttl) | how long a result is fresh |
-| [`key`](key.md) | names the entry of a call |
-| [`tags`](tags.md) | what drops the result |
-| [`stale`](options/stale.md), [`stampede`](options/stampede.md), [`load`](options/load.md), [`store`](options/store.md), [`negative`](options/negative.md) | the groups of [pashe.options](options/index.md) |
-
-## Methods
-
-The function becomes a [`CachedFunction`][pashe.CachedFunction]: it keeps its signature and gets methods, which take
-its arguments.
-
-| Name | What it is |
-| --- | --- |
-| [`get`](#get) | the stored result, without a load |
-| [`set`](#set) | stores a result you know |
-| [`refresh`](#refresh) | runs the function now |
-| [`delete`](#delete) | removes the result |
-| [`invalidate_all`](tags.md#invalidate_all) | drops every result of the function |
-
-## `ttl`
+### `ttl`
 
 [`ttl`][pashe.Cache.__call__(ttl)] is how long a result is fresh: seconds, a `timedelta`, or a function of the result. A
 `Duration` in a signature is either of the first two, and every time of pashe is one.
@@ -130,7 +110,7 @@ its arguments.
     --8<-- "caching_functions/ttl_async.use"
     ```
 
-### A function of the result
+#### A function of the result
 
 Sometimes the result itself says how long it's valid, as a token does. Then give `ttl` a function of the
 result:
@@ -151,13 +131,46 @@ result:
     --8<-- "caching_functions/ttl_from_result_async.use"
     ```
 
-### Negative TTL
+#### Negative TTL
 
 If your function gives a result a negative TTL, pashe doesn't store it, and the error goes to
 `on_error`. To leave a result out on purpose, use
 [`Store(when=...)`](options/store.md#basic-usage).
 
-## `get`
+### `key`
+
+It names the entry of a call: see [key](key.md).
+
+### `tags`
+
+What drops the result after a write: see [tags](tags.md).
+
+### `stale`
+
+It lets an old result answer: see [Stale](options/stale.md).
+
+### `stampede`
+
+It keeps a load from running many times at once: see [Stampede](options/stampede.md).
+
+### `load`
+
+It limits the loads that run: see [Load](options/load.md).
+
+### `store`
+
+It chooses the results to keep: see [Store](options/store.md).
+
+### `negative`
+
+It keeps "there's no such data": see [Negative](options/negative.md).
+
+## Methods
+
+The function becomes a [`CachedFunction`][pashe.CachedFunction]: it keeps its signature and gets methods, which take
+its arguments.
+
+### `get`
 
 [`get_name.get(1)`][pashe.CachedFunction.get] is not a call of the function: it reads the fresh
 result and loads nothing. It's
@@ -179,7 +192,7 @@ result and loads nothing. It's
     --8<-- "methods/get_async.use"
     ```
 
-## `set`
+### `set`
 
 You know the new result, so nobody has to ask for it: [`get_name.set(result, ...)`][pashe.CachedFunction.set] stores it
 under the call those arguments make, fresh for the `ttl` of the function.
@@ -202,7 +215,7 @@ under the call those arguments make, fresh for the `ttl` of the function.
 
 A load in another process may store the old result over yours: see [Races](#races).
 
-## `refresh`
+### `refresh`
 
 [`get_name.refresh(1)`][pashe.CachedFunction.refresh] runs the function now, whatever is stored, and stores what it returns.
 
@@ -224,7 +237,7 @@ A load in another process may store the old result over yours: see [Races](#race
 
 When [`refresh`][pashe.CachedFunction.refresh] fails, its error reaches you, and the stored result stays.
 
-## `delete`
+### `delete`
 
 One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes it, and the next call loads.
 
@@ -246,6 +259,10 @@ One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes
 
 One write makes several results wrong? [Tags](tags.md#basic-usage) find them all.
 
+### `invalidate_all`
+
+It drops every result of the function: see [`invalidate_all`](tags.md#invalidate_all).
+
 ## Delete or invalidate
 
 **`delete` removes an entry. `invalidate` declares entries old.**
@@ -265,7 +282,20 @@ A load that started before your `set` or `delete` read the old data:
 
 With more than one process, invalidate after a write to the source:
 
-```text title="Timeline"
+```text title="delete, in another process"
+          reader                      @cache           database                     writer
+            |                           |                 |                           |
+            |--- get_price("Kettle") -->|---- SELECT ---->|                           |
+            |                           |<------ 40 ------|                           |
+            |                           |                 |<------- UPDATE: 45 -------|
+            |                           |<-------- get_price.delete("Kettle") --------|
+            |<----------- 40 -----------|                 |                           |
+            |                           |                 |                           |
+            |--- get_price("Kettle") -->|                 |                           |
+            |<----------- 40 -----------|                 |                           |
+```
+
+```text title="invalidate_tags, in another process"
           reader                      @cache           database                     writer
             |                           |                 |                           |
             |--- get_price("Kettle") -->|---- SELECT ---->|                           |

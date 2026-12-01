@@ -20,11 +20,7 @@ extra, records the same metrics as [`OtelMetricsHook`](otel-metrics.md#metrics) 
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`registry`](#registry) | where the metrics live |
-
-## `registry`
+### `registry`
 
 Make one hook per registry and give it to every cache and every near cache. A second hook on the
 same registry raises a `prometheus_client` `ValueError`, because its metrics are there already.

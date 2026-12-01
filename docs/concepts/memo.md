@@ -27,6 +27,26 @@ backend, and over Redis that's a round trip each time. Wrap the request in `pash
     --8<-- "caching_functions/memo_async.use"
     ```
 
+```text title="without"
+         show_profile                   @cache                  Redis
+              |                           |                       |
+              |------- get_user(1) ------>|--------- GET -------->|
+              |<---------- Ada -----------|<-------- Ada ---------|
+              |                           |                       |
+              |------- get_user(1) ------>|--------- GET -------->|
+              |<---------- Ada -----------|<-------- Ada ---------|
+```
+
+```text title="with pashe.memo()"
+         show_profile                   @cache                  Redis
+              |                           |                       |
+              |------- get_user(1) ------>|--------- GET -------->|
+              |<---------- Ada -----------|<-------- Ada ---------|
+              |                           |                       |
+              |------- get_user(1) ------>|                       |
+              |<---------- Ada -----------|                       |
+```
+
 The first call of a key reads the backend. The other calls of that key in the block take its
 answer from memory: `can_edit` gets the user without a round trip.
 

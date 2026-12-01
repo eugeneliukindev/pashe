@@ -28,11 +28,10 @@ Needs: nothing installed.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`level`](#level) | smaller bytes for more CPU time |
-| [`min_bytes`](index.md#min_bytes) | a shorter value stays as it is |
-
-## `level`
+### `level`
 
 [`level`][pashe.compressors.GzipCompressor(level)] is from 1, the fastest, to 9, the smallest.
+
+### `min_bytes`
+
+A shorter value stays as it is: see [`min_bytes`](index.md#min_bytes).

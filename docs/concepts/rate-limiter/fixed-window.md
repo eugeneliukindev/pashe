@@ -33,10 +33,36 @@ window.
     --8<-- "locks_and_rate_limits/fixed_window_async.use"
     ```
 
+```text title="Timeline"
+time      process 1             process 2                          limiter
+              |                     |                                 |
+0 s           |-------------- log_in("ada@example.com") ------------->|
+1 s           |-------------- log_in("ada@example.com") ------------->|
+2 s           |                     |--- log_in("ada@example.com") -->|
+3 s           |                     |--- log_in("ada@example.com") -->|
+              |                     |<------- RateLimitedError -------|
+              |                     |                                 |
+60 s      ========================== per=60 ends ==========================
+              |                     |                                 |
+61 s          |-------------- log_in("ada@example.com") ------------->|
+              |<-------------- RateLimitedError, banned --------------|
+              |                     |                                 |
+303 s     ======================= ban_for=300 ends ========================
+              |                     |                                 |
+304 s         |-------------- log_in("ada@example.com") ------------->|
+```
+
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`calls`][pashe.ratelimit.FixedWindow(calls)] | how many calls pass |
-| [`per`][pashe.ratelimit.FixedWindow(per)] | the seconds of a window |
-| [`ban_for`][pashe.ratelimit.FixedWindow(ban_for)] | how long a client over the limit is refused: as long as the window by default |
+### `calls`
+
+[`calls`][pashe.ratelimit.FixedWindow(calls)] is how many calls pass.
+
+### `per`
+
+[`per`][pashe.ratelimit.FixedWindow(per)] is the seconds of a window.
+
+### `ban_for`
+
+[`ban_for`][pashe.ratelimit.FixedWindow(ban_for)] is how long a client over the limit is refused:
+as long as the window by default.

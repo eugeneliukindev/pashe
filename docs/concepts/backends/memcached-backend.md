@@ -24,21 +24,29 @@ The address is one server: pashe doesn't spread keys over several.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`host`][pashe.backends.MemcachedBackend(host)] | the server |
-| [`port`][pashe.backends.MemcachedBackend(port)] | its port |
-| [`timeout`](#timeout) | the longest wait for it |
-| [`breaker`](circuit-breaker/index.md) | skips a server that's down |
-| `clock` | the time, for tests: see [Testing](../testing.md#clock) |
+### `host`
 
-## `timeout`
+[`host`][pashe.backends.MemcachedBackend(host)] is the server.
+
+### `port`
+
+[`port`][pashe.backends.MemcachedBackend(port)] is its port.
+
+### `timeout`
 
 A call
 waits up to [`timeout`][pashe.backends.MemcachedBackend(timeout)], 1 second by default, then
 raises `BackendError`, so a fallback or a [breaker](circuit-breaker/index.md) can step in. A value bigger than memcached
 takes, 1 MB unless it runs with `-I`, raises `ValueTooLargeError` instead: memcached is up, so the
 breaker doesn't count it, and a cached function answers with the value and tells `on_error`.
+
+### `breaker`
+
+It skips a server that's down: see [CircuitBreaker](circuit-breaker/index.md).
+
+### `clock`
+
+It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).
 
 ## Eviction
 

@@ -34,9 +34,9 @@ locks = AsyncLocks(AsyncSQLiteBackend("cache.db"))  # every process of this mach
 
 async def build_report() -> str:
     try:
-        async with locks.lock("report", ttl=30, timeout=0.2):  # wait at most 0.2 seconds
+        async with locks.lock("report", ttl=30, timeout=5):  # wait at most 5 seconds
             row = await fetch_one("SELECT sum(total) AS total FROM orders")
-            await asyncio.sleep(1)  # a slow report
+            await asyncio.sleep(10)  # a slow report
     except LockTimeoutError:
         return "someone else builds it"
     return f"sold for {row['total']}"

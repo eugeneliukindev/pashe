@@ -34,5 +34,5 @@ def build_report() -> str:
         return "another process builds it"
     with lock:
         row = fetch_one("SELECT sum(total) AS total FROM orders")
-        time.sleep(0.5)  # a slow report
+        time.sleep(10)  # a slow report
     return f"sold for {row['total']}"

@@ -34,7 +34,7 @@ locks = AsyncLocks(AsyncSQLiteBackend("cache.db"))  # every process of this mach
 @locks.locked(ttl=60, key="export", max_holders=2)  # at most two exports at once, in every process
 async def export(status: str) -> int:
     row = await fetch_one("SELECT count(*) AS found FROM orders WHERE status = ?", status)
-    await asyncio.sleep(0.5)  # a slow export
+    await asyncio.sleep(10)  # a slow export
     return row["found"]
 
 

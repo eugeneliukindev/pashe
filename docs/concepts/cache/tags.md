@@ -44,27 +44,20 @@ Want to drop a single result? `get_user.delete(1)` deletes it by its arguments: 
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`tags`][pashe.Cache.__call__(tags)] | of `@cache`: templates over the arguments, as `key` is |
+### `tags`
+
+[`tags`][pashe.Cache.__call__(tags)] of `@cache` are templates over the arguments, as `key` is.
 
 ## Methods
 
 They belong to [`Cache`](index.md):
 
-| Name | What it is |
-| --- | --- |
-| [`invalidate_tags`](#invalidate_tags) | drops every result a tag names |
-| [`@cache.invalidates(...)`](#invalidates) | the same, after a function that writes |
-| [`invalidate_all`](#invalidate_all) | drops every result of a function, or of a cache |
-| [`delete_all`](#delete_all) | removes the entries, for the space |
-
-## `invalidate_tags`
+### `invalidate_tags`
 
 [`cache.invalidate_tags("user:1")`][pashe.Cache.invalidate_tags] takes the tags filled in. It writes one key of the
 backend for each, however many entries carry them, and reaches every process over it.
 
-## `invalidates`
+### `invalidates`
 
 [`@cache.invalidates(...)`][pashe.Cache.invalidates] drops results after a write.
 
@@ -96,17 +89,43 @@ way as [`tags=`][pashe.Cache.invalidates(tags)]. So writing user 1 drops only th
     `cache.invalidates(tags=["user:1"])` with no function under it only makes a decorator. To
     invalidate right now, call `cache.invalidate_tags("user:1")`.
 
-### Errors
+#### Errors
 
 The tags are invalidated even when the call raised. Why? A write that raised may still have
 changed the data, like a commit whose answer got lost. If the backend fails to invalidate, the
 error goes to `on_error`, and the results stay until their TTL ends.
 
-### Transactions
+#### Transactions
 
 Invalidate after the commit, not before it. Otherwise a read between the invalidation and the
 commit loads the old row, since the write isn't committed yet, and stores it again. Then callers
-get the old data until its TTL ends.
+get the old data until its TTL ends:
+
+```text title="before the commit"
+time       rename()           reader                  @cache               database
+              |                 |                       |                     |
+1 s           |------------------ UPDATE: Grace, no commit ------------------>|
+2 s           |------------ invalidate_tags ----------->|                     |
+3 s           |                 |----- get_name(1) ---->|------ SELECT ------>|
+              |                 |<-------- Ada ---------|<------- Ada --------|
+4 s           |--------------------------- COMMIT --------------------------->|
+              |                 |                       |                     |
+5 s           |                 |----- get_name(1) ---->|                     |
+              |                 |<-------- Ada ---------|                     |
+```
+
+```text title="after the commit"
+time       rename()           reader                  @cache               database
+              |                 |                       |                     |
+1 s           |------------------ UPDATE: Grace, no commit ------------------>|
+2 s           |                 |                       |                     |
+3 s           |                 |----- get_name(1) ---->|                     |
+              |                 |<-------- Ada ---------|                     |
+4 s           |--------------------------- COMMIT --------------------------->|
+              |------------ invalidate_tags ----------->|                     |
+5 s           |                 |----- get_name(1) ---->|------ SELECT ------>|
+              |                 |<------- Grace --------|<------ Grace -------|
+```
 
 [Show a change at once](../../recipes/show-changes.md) is a whole program.
 
@@ -127,7 +146,7 @@ calls several writes in one transaction. Then wait for that commit:
 Both run the invalidation after the commit of the outermost transaction, and not at all after a
 rollback.
 
-## `invalidate_all`
+### `invalidate_all`
 
 [`invalidate_all`][pashe.Cache.invalidate_all] makes every result of a function, or of a cache, a miss.
 
@@ -151,7 +170,7 @@ Need the space back? See [`delete_all`](#delete_all).
     --8<-- "invalidation/all_async.use"
     ```
 
-### What it drops
+#### What it drops
 
 Each entry carries two tags of pashe's own, besides yours: one of its function and one of the
 whole cache. So dropping everything costs what one tag costs, with no scan:
@@ -165,12 +184,12 @@ whole cache. So dropping everything costs what one tag costs, with no scan:
 As with tags, the entries stay in the backend until their TTL ends. pashe's own tags start with
 `__`, so `tags=` refuses a tag of yours that starts with it.
 
-#### Type changes
+##### Type changes
 
 Did the type of a result change? Then there's nothing to drop. An entry stored for another return
 type is a miss already.
 
-## `delete_all`
+### `delete_all`
 
 [`cache.delete_all()`][pashe.Cache.delete_all] removes the entries from the backend: every one
 under the cache's `prefix`, or with `starting_with="report:"`, those whose key starts with
@@ -193,7 +212,7 @@ keys it removed.
     --8<-- "methods/delete_all_async.use"
     ```
 
-### Cost
+#### Cost
 
 It's a scan of every key of the backend, a page at a time: on Redis, `SCAN` and `UNLINK`. A big
 database takes a while, though no call blocks Redis for long. Only a backend that can find its

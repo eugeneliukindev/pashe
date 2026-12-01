@@ -43,6 +43,6 @@ cache = AsyncCache(
     load=Load(max_at_once=2),  # at most two reports build at once in a process
 )
 async def get_report(status: str) -> int:
-    await asyncio.sleep(0.5)  # seconds, on a real database
+    await asyncio.sleep(5)  # a slow query
     row = await fetch_one("SELECT sum(total) AS total FROM orders WHERE status = ?", status)
     return row["total"]

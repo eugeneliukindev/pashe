@@ -42,37 +42,42 @@ its hooks in list order, in the same task or thread as the call.
 
 ## Methods
 
-| Name | What it is |
-| --- | --- |
-| [`on_call`](#outcome) | a call was answered: gets an `Outcome` |
-| [`on_error`](#failure) | an error was worked around: gets a `Failure` |
-| [`on_rate_limit`](#ratelimitdecision) | a limit decided of a call: gets a `RateLimitDecision` |
-| [`on_near_read`](#nearread) | a near cache read: gets a `NearRead` |
-| [`on_near_flush`](../backends/near-cache-backend/index.md#on_near_flush) | a near cache dropped every copy |
-| [`on_circuit`](#circuit) | a breaker opened or closed: gets a `Circuit` |
+### `on_call`
 
-## `Outcome`
+#### `Outcome`
 
 `on_call` gets an [`Outcome`][pashe.hooks.Outcome], one per call, or per key of a batch. Its `status` is a
 [`CacheStatus`][pashe.hooks.CacheStatus]: [every answer a call can get](../../concepts.md#every-answer-a-call-can-get).
 
-## `Failure`
+### `on_error`
+
+#### `Failure`
 
 `on_error` gets a [`Failure`][pashe.hooks.Failure]. Its `operation` is an
 [`Operation`][pashe.hooks.Operation], which tells what the cache was doing, and what it did instead.
 
-## `RateLimitDecision`
+### `on_rate_limit`
+
+#### `RateLimitDecision`
 
 `on_rate_limit` gets a [`RateLimitDecision`][pashe.hooks.RateLimitDecision] of every call a [limit](../rate-limiter/index.md)
 counted: its `key`, and whether it was `allowed`.
 
-## `NearRead`
+### `on_near_read`
+
+#### `NearRead`
 
 `on_near_read` gets a [`NearRead`][pashe.hooks.NearRead] of every read of a
 [near cache](../backends/near-cache-backend/index.md#hooks): how many keys its copies answered, `from_local`, and how many it
 read from the shared backend, `from_shared`.
 
-## `Circuit`
+### `on_near_flush`
+
+A near cache dropped every copy: see [`on_near_flush`](../backends/near-cache-backend/index.md#on_near_flush).
+
+### `on_circuit`
+
+#### `Circuit`
 
 `on_circuit` gets a [`Circuit`][pashe.hooks.Circuit] when a [breaker](../backends/circuit-breaker/index.md) opens or closes: whether it is
 `open`, and the `failures` in a row that opened it.

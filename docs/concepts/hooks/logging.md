@@ -21,9 +21,9 @@ hook, or your own `on_error`.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`logger`](#records) | where it writes: the `pashe` logger by default |
+### `logger`
+
+[`logger`][pashe.hooks.LoggingHook(logger)] is where it writes: the `pashe` logger by default.
 
 ## Records
 

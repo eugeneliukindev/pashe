@@ -80,12 +80,11 @@ time    your code                 @cache            Redis              database
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`backend`][pashe.options.Fallback(backend)] | where the results are kept, usually a `MemoryBackend` |
-| [`ttl`](#ttl) | the longest a result stays there |
+### `backend`
 
-## `ttl`
+[`backend`][pashe.options.Fallback(backend)] is where the results are kept, usually a `MemoryBackend`.
+
+### `ttl`
 
 While Redis is down, `invalidate_tags` and `invalidate_all` can't reach the fallback. So a result
 stays there for at most [`Fallback.ttl`][pashe.options.Fallback(ttl)], 30 seconds by default.

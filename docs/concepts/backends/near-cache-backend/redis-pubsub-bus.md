@@ -120,21 +120,11 @@ Redis as it is. The next call takes the new price from there:
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`client`][pashe.contrib.redis.RedisPubSubBus(client)] | a client of redis-py |
-| [`channel`](#channel) | where the messages go |
-| [`delivery`](#delivery) | to which nodes of a cluster |
-| [`reconnect`](#reconnect) | how long it waits after a failure |
-| [`breaker`](#breaker) | skips a Redis that's down |
+### `client`
 
-## Methods
+[`client`][pashe.contrib.redis.RedisPubSubBus(client)] is a client of redis-py.
 
-| Name | What it is |
-| --- | --- |
-| [`publish`](#publish) | tells the near caches that keys changed |
-
-## `channel`
+### `channel`
 
 If every write goes through pashe, the near cache that writes publishes the changed keys on a
 [`channel`][pashe.contrib.redis.RedisPubSubBus(channel)]. `AsyncRedisPubSubBus` is the async
@@ -148,7 +138,7 @@ Near caches can share a bus and its client. The async Redis Cluster client has p
 redis-py 8 on. With an older redis-py, `AsyncRedisPubSubBus` refuses it with
 `InvalidOptionsError`.
 
-## `delivery`
+### `delivery`
 
 On a Redis Cluster, a plain `PUBLISH` reaches every node, so each write costs every node of the
 cluster a message. Pass
@@ -159,7 +149,7 @@ raises the `ResponseError` of redis-py. When the cluster moves the slot of the c
 caches subscribe again and drop every copy, as after a lost connection. Give every process of one
 cache the same `delivery`, as the same channel.
 
-## `reconnect`
+### `reconnect`
 
 How long it waits before it listens again is
 [`reconnect`][pashe.contrib.redis.RedisPubSubBus(reconnect)], a
@@ -178,7 +168,7 @@ client = Redis.from_url("redis://localhost:6379/0")
 bus = RedisPubSubBus(client, reconnect=Backoff(first=0.5, longest=10))
 ```
 
-## `breaker`
+### `breaker`
 
 Give the bus the [`breaker`][pashe.contrib.redis.RedisPubSubBus(breaker)] of the backend over the same Redis, so both
 skip it together: see [CircuitBreaker](../circuit-breaker/index.md).
@@ -195,7 +185,9 @@ skip it together: see [CircuitBreaker](../circuit-breaker/index.md).
     --8<-- "backends/bus_breaker_async.py"
     ```
 
-## `publish`
+## Methods
+
+### `publish`
 
 A write that skips every near cache isn't published: a worker that caches without one, a script,
 a `DEL` or `FLUSHDB` by hand. The copies of those keys live out their `local_ttl`. To drop them at

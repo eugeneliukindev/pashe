@@ -37,6 +37,6 @@ bytes someone tampered with.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`secret`][pashe.codecs.PickleCodec(secret)] | signs every value: 16 bytes or more, kept out of Redis |
+### `secret`
+
+[`secret`][pashe.codecs.PickleCodec(secret)] signs every value: 16 bytes or more, kept out of Redis.

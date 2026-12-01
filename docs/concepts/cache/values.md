@@ -76,32 +76,7 @@ Another reads it. A miss is `None`, and nothing loads:
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`name`](#name) | what the hooks call the values, a part of their keys |
-| [`value_type`](codecs/types.md) | what a value is decoded as |
-| [`ttl`](#ttl) | how long a value is fresh |
-| [`tags`](#tags) | what drops a value |
-| [`stale`](options/stale.md), [`stampede`](options/stampede.md), [`load`](options/load.md), [`store`](options/store.md), [`negative`](options/negative.md) | the groups of [pashe.options](options/index.md) |
-
-## Methods
-
-[What a call costs](../../deep-dive/cost.md#values) tells what each costs over Redis.
-
-| Name | What it is |
-| --- | --- |
-| [`get`][pashe.Values.get] | a value, or `None` |
-| [`get_many`][pashe.Values.get_many] | several in one call |
-| [`get_or_load`](#get_or_load) | a value, loaded on a miss |
-| [`set`][pashe.Values.set] | writes one |
-| [`set_many`][pashe.Values.set_many] | writes several in one call |
-| [`add`](#add) | writes only if there's none |
-| [`touch`](#touch) | keeps one longer |
-| [`delete`][pashe.Values.delete] | removes one |
-| [`delete_many`](#delete_many) | removes several |
-| [`invalidate_all`](tags.md#invalidate_all) | drops every one |
-
-## `name`
+### `name`
 
 A key is a string. In the backend it's the cache's `prefix`, the name and your key, such as
 `shop:login_codes:ada@example.com`. So values of two names never share a key, and a name can't
@@ -110,7 +85,11 @@ as that value, so don't start its template with the name of your values.
 [`cache.fill`][pashe.Cache.fill] makes a key with a digest,
 such as `cache.fill("user:{email:hmac}", email=email)`.
 
-## `ttl`
+### `value_type`
+
+What a value is decoded as: see [Types](codecs/types.md).
+
+### `ttl`
 
 What knows how long a value is fresh decides where you give the time.
 
@@ -140,7 +119,7 @@ window of `Stale`.
     --8<-- "values/ttl_async.use"
     ```
 
-## `tags`
+### `tags`
 
 Give the [`tags`][pashe.Cache.values(tags)] once, when you make the values. Each is a template, and
 `{key}` is its only field. So `tags=["users", "user:{key}"]` gives the value of the key `1` the tags
@@ -164,7 +143,39 @@ result with the tag `user:1` too.
     --8<-- "values/tags_async.use"
     ```
 
-## `get_or_load`
+### `stale`
+
+It lets an old result answer: see [Stale](options/stale.md).
+
+### `stampede`
+
+It keeps a load from running many times at once: see [Stampede](options/stampede.md).
+
+### `load`
+
+It limits the loads that run: see [Load](options/load.md).
+
+### `store`
+
+It chooses the results to keep: see [Store](options/store.md).
+
+### `negative`
+
+It keeps "there's no such data": see [Negative](options/negative.md).
+
+## Methods
+
+[What a call costs](../../deep-dive/cost.md#values) tells what each costs over Redis.
+
+### `get`
+
+[`get`][pashe.Values.get] gives a value, or `None`.
+
+### `get_many`
+
+[`get_many`][pashe.Values.get_many] gives several in one call.
+
+### `get_or_load`
 
 Does a miss have a source, but no function to decorate? Say, the key comes from a request, or the
 load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get_or_load].
@@ -195,7 +206,15 @@ share their loads, as the calls of one cached function do. Two `Values` share no
     If a function loads the data, decorate it with `@cache(...)`. It builds the key and the tags
     from its arguments, and type checkers check the arguments.
 
-## `add`
+### `set`
+
+[`set`][pashe.Values.set] writes one.
+
+### `set_many`
+
+[`set_many`][pashe.Values.set_many] writes several in one call.
+
+### `add`
 
 [`add`][pashe.Values.add] stores a value that calls read later, such as the first of several results: of two
 processes that add one key, one stores. To run a job in one process at a time, take a
@@ -217,7 +236,7 @@ processes that add one key, one stores. To run a job in one process at a time, t
     --8<-- "values/add_async.use"
     ```
 
-## `touch`
+### `touch`
 
 [`touch`][pashe.Values.touch] stores a fresh value again for a whole `ttl`, such as a session while its user is
 active. It
@@ -239,7 +258,11 @@ is `False` when there is none.
     --8<-- "values/touch_async.use"
     ```
 
-## `delete_many`
+### `delete`
+
+[`delete`][pashe.Values.delete] removes one.
+
+### `delete_many`
 
 [`delete_many`][pashe.Values.delete_many] removes several in one call, and tells how many there were.
 
@@ -258,6 +281,10 @@ is `False` when there is none.
 
     --8<-- "values/delete_many_async.use"
     ```
+
+### `invalidate_all`
+
+It drops every value: see [`invalidate_all`](tags.md#invalidate_all).
 
 ## Failures
 

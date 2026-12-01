@@ -31,7 +31,7 @@ class Errors(Hook):
 cache = Cache(MemoryBackend(), hooks=[Errors()])  # hears of every error that is worked around
 
 
-@cache(ttl=60, key="name:{user_id}", negative=Negative(on=LookupError, ttl=30))
+@cache(ttl=60, key="name:{user_id}", negative=Negative(ttl=30, on=LookupError))
 def get_name(user_id: int) -> str:
     users = fetch("SELECT name FROM users WHERE id = ?", user_id)
     if not users:

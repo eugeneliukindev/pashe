@@ -49,10 +49,10 @@ cache = AsyncCache(
     key="price:{product}",
     tags=["price:{product}"],
     stale=Stale(while_revalidate=600, if_error=IfError(stale_for=3600, on=sqlite3.OperationalError)),
-    stampede=Stampede(lock_for=5),  # one process loads, the others wait and take its result
+    stampede=Stampede(lock_for=30),  # one process loads, the others wait and take its result
 )
 async def get_price(product: str) -> int:
-    await asyncio.sleep(0.5)  # a slow query
+    await asyncio.sleep(5)  # a slow query
     row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
     return row["price"]
 

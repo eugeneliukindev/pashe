@@ -35,5 +35,5 @@ cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 @cache(ttl=60, key="report:{status}", load=Load(max_at_once=1))  # one load at once in this process
 async def get_report(status: str) -> int:
     row = await fetch_one("SELECT count(*) AS found FROM orders WHERE status = ?", status)
-    await asyncio.sleep(0.2)  # a heavy report
+    await asyncio.sleep(5)  # a heavy report
     return row["found"]

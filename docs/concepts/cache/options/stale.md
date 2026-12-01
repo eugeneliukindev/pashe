@@ -66,9 +66,9 @@ time      your code                     @cache                 database
               |                           |                       |
 70 s          |--- get_price("Kettle") -->|------- SELECT ------->|
               |                           |                       |
-71 s          |<----------- 45 -----------|<--------- 45 ---------|
+75 s          |<----------- 45 -----------|<--------- 45 ---------|
               |                           |                       |
-72 s          |--- get_price("Kettle") -->|                       |
+80 s          |--- get_price("Kettle") -->|                       |
               |<----------- 45 -----------|                       |
 ```
 
@@ -84,9 +84,9 @@ time      your code                     @cache                 database
               |                           |                       |
 70 s          |--- get_price("Kettle") -->|                       |
               |<----------- 40 -----------|....... SELECT .......>|
-71 s          |                           |<......... 45 .........|
+75 s          |                           |<......... 45 .........|
               |                           |                       |
-72 s          |--- get_price("Kettle") -->|                       |
+80 s          |--- get_price("Kettle") -->|                       |
               |<----------- 45 -----------|                       |
 ```
 
@@ -112,14 +112,7 @@ There's a window for each reason to take an old result, and you may set several.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`while_revalidate`](#while_revalidate) | the old result at once, while it is refreshed |
-| [`if_error`](#if_error) | the old result when the source fails: an `IfError` |
-| [`if_slow`](#if_slow) | the old result when the source is slow: an `IfSlow` |
-| [`refresh_for`](#refresh_for) | how long a refresh may run |
-
-## `while_revalidate`
+### `while_revalidate`
 
 Within `while_revalidate`, as in [Basic usage](#basic-usage), no caller waits for the source. After the window, the
 next call waits for a load, as with no window at all.
@@ -127,7 +120,7 @@ next call waits for a load, as with no window at all.
 Want to refresh before the result goes stale, so nobody gets an old one? See
 [`refresh_early`](stampede.md#refresh_early).
 
-## `if_error`
+### `if_error`
 
 Your source goes down. Without a stale result, the call raises. With `IfError`, a call that hits one of the errors `on`
 names gets the old result instead, and the error goes to `on_error`.
@@ -189,12 +182,12 @@ Any other error reaches the caller.
     By default `on` covers every `Exception`, so a stale result would hide your own bugs
     too. Name your source's errors, like `ConnectionError` above.
 
-### `IfError`
+#### `IfError`
 
 [`IfError`][pashe.options.IfError] takes [`stale_for`][pashe.options.IfError(stale_for)], how long past its TTL a result
 answers, and [`on`][pashe.options.IfError(on)], the error it answers, or a tuple of them.
 
-## `if_slow`
+### `if_slow`
 
 A slow source holds up every call that waits for it. With `IfSlow`, a call that has waited `after` gets the old result.
 The load goes on in the background for the calls after it.
@@ -224,14 +217,14 @@ time      your code                     @cache                 database
 60 s      ======================== ttl=60 ends ========================
               |                           |                       |
 70 s          |--- get_price("Kettle") -->|------- SELECT ------->|
-70.1 s        |                           |                       |
-70.25 s       |<----------- 40 -----------|<--------- 40 ---------|
+71 s          |                           |                       |
+75 s          |<----------- 40 -----------|<--------- 40 ---------|
               |                           |                       |
-71 s          |--- get_price("Kettle") -->|                       |
+80 s          |--- get_price("Kettle") -->|                       |
               |<----------- 40 -----------|                       |
 ```
 
-```text title="with IfSlow(stale_for=300, after=0.1)"
+```text title="with IfSlow(stale_for=300, after=1)"
 time      your code                     @cache                 database
               |                           |                       |
 0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
@@ -240,19 +233,19 @@ time      your code                     @cache                 database
 60 s      ======================== ttl=60 ends ========================
               |                           |                       |
 70 s          |--- get_price("Kettle") -->|------- SELECT ------->|
-70.1 s        |<----------- 40 -----------|                       :
-70.25 s       |                           |<......... 40 .........|
+71 s          |<----------- 40 -----------|                       :
+75 s          |                           |<......... 40 .........|
               |                           |                       |
-71 s          |--- get_price("Kettle") -->|                       |
+80 s          |--- get_price("Kettle") -->|                       |
               |<----------- 40 -----------|                       |
 ```
 
-### `IfSlow`
+#### `IfSlow`
 
 [`IfSlow`][pashe.options.IfSlow] takes [`stale_for`][pashe.options.IfSlow(stale_for)], how long past its TTL a result
 answers, and [`after`][pashe.options.IfSlow(after)], how long a call waits before it gets the old result.
 
-## `refresh_for`
+### `refresh_for`
 
 A refresh in the background may run for `refresh_for`, 60 seconds by default. Past it:
 

@@ -37,5 +37,5 @@ async def build_report() -> str:
         return "another process builds it"
     async with lock:
         row = await fetch_one("SELECT sum(total) AS total FROM orders")
-        await asyncio.sleep(0.5)  # a slow report
+        await asyncio.sleep(10)  # a slow report
     return f"sold for {row['total']}"

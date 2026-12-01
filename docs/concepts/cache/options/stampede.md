@@ -17,24 +17,24 @@ In one process pashe makes it one load, with nothing to set: the first call load
 time      call 1          call 2                      @cache             database
             |               |                           |                   |
 0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-0.1 s       |               |--- get_price("Kettle") -->|----- SELECT ----->|
+1 s         |               |--- get_price("Kettle") -->|----- SELECT ----->|
             |               |                           |                   |
             |               |                           |                   |
-0.2 s       |<------------------- 40 -------------------|<------- 40 -------|
+5 s         |<------------------- 40 -------------------|<------- 40 -------|
             |               |                           |                   |
-0.3 s       |               |<----------- 40 -----------|<------- 40 -------|
+6 s         |               |<----------- 40 -----------|<------- 40 -------|
 ```
 
 ```text title="share_loads=True, the default"
 time      call 1          call 2                      @cache             database
             |               |                           |                   |
 0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-0.1 s       |               |--- get_price("Kettle") -->|                   |
+1 s         |               |--- get_price("Kettle") -->|                   |
             |             waits                         |                   |
             |               |                           |                   |
-0.2 s       |<------------------- 40 -------------------|<------- 40 -------|
+5 s         |<------------------- 40 -------------------|<------- 40 -------|
             |               |<----------- 40 -----------|                   |
-0.3 s       |               |                           |                   |
+6 s         |               |                           |                   |
 ```
 
 Ten processes are still ten loads. Give the function `lock_for`, and the processes share a load too:
@@ -42,7 +42,7 @@ Ten processes are still ten loads. Give the function `lock_for`, and the process
 === "Sync"
 
     ```python
-    @cache(ttl=60, key="price:{product}", stampede=Stampede(lock_for=5))
+    @cache(ttl=60, key="price:{product}", stampede=Stampede(lock_for=30))
     def get_price(product: str) -> int:
         row = fetch_one("SELECT price FROM products WHERE name = ?", product)
         return row["price"]
@@ -51,7 +51,7 @@ Ten processes are still ten loads. Give the function `lock_for`, and the process
 === "Async"
 
     ```python
-    @cache(ttl=60, key="price:{product}", stampede=Stampede(lock_for=5))
+    @cache(ttl=60, key="price:{product}", stampede=Stampede(lock_for=30))
     async def get_price(product: str) -> int:
         row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
         return row["price"]
@@ -61,24 +61,24 @@ Ten processes are still ten loads. Give the function `lock_for`, and the process
 time    process 1       process 2                     @cache             database
             |               |                           |                   |
 0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-0.1 s       |               |--- get_price("Kettle") -->|----- SELECT ----->|
+1 s         |               |--- get_price("Kettle") -->|----- SELECT ----->|
             |               |                           |                   |
             |               |                           |                   |
-0.5 s       |<------------------- 40 -------------------|<------- 40 -------|
+5 s         |<------------------- 40 -------------------|<------- 40 -------|
             |               |                           |                   |
-0.6 s       |               |<----------- 40 -----------|<------- 40 -------|
+6 s         |               |<----------- 40 -----------|<------- 40 -------|
 ```
 
-```text title="with lock_for=5"
+```text title="with lock_for=30"
 time    process 1       process 2                     @cache             database
             |               |                           |                   |
 0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-0.1 s       |               |--- get_price("Kettle") -->|                   |
+1 s         |               |--- get_price("Kettle") -->|                   |
             |             waits                         |                   |
             |               |                           |                   |
-0.5 s       |<------------------- 40 -------------------|<------- 40 -------|
+5 s         |<------------------- 40 -------------------|<------- 40 -------|
             |               |<----------- 40 -----------|                   |
-0.6 s       |               |                           |                   |
+6 s         |               |                           |                   |
 ```
 
 ??? example "The whole example"
@@ -101,14 +101,7 @@ time    process 1       process 2                     @cache             databas
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`share_loads`](#share_loads) | calls of one process share a load |
-| [`lock_for`](#lock_for) | processes share a load |
-| [`refresh_early`](#refresh_early) | refreshes before the TTL ends: seconds, or an `XFetch` |
-| [`jitter`](#jitter) | entries end apart |
-
-## `share_loads`
+### `share_loads`
 
 When several calls in one process miss the same key at the same time, they share one load. The
 first call loads, and the others wait for it and get its result. This is on by default. Set
@@ -130,23 +123,23 @@ first call loads, and the others wait for it and get its result. This is on by d
     --8<-- "stampedes/share_loads_async.use"
     ```
 
-### Shared objects
+#### Shared objects
 
 Everyone who waited for the same load gets the same object. Copy a result before you change
 it. If your callers change what the function returns, turn `share_loads` off for it.
 
-## `lock_for`
+### `lock_for`
 
 `share_loads` still leaves one load per process. With ten processes, that's ten loads. Take a
 lock in the backend with [`lock_for`][pashe.options.Stampede(lock_for)], and you're down to one
 load for all of them.
 
-### Lock time
+#### Lock time
 
 `lock_for` is the longest time the lock is held. If a process dies while it holds the lock, the
 lock frees itself after that time. Set it higher than your slowest load.
 
-## `refresh_early`
+### `refresh_early`
 
 Even a key you read all the time expires, and the calls right after that miss or get a stale
 result. With [`refresh_early`][pashe.options.Stampede(refresh_early)], pashe refreshes the
@@ -205,7 +198,7 @@ time      your code                     @cache                 database
               |<----------- 40 -----------|                       |
 ```
 
-### Failures
+#### Failures
 
 The refresh holds a lock in the backend, so only one process refreshes a key at a time. If a refresh
 fails, the error goes to `on_error`. The old result is still returned until its TTL ends, and
@@ -215,7 +208,7 @@ If nobody reads the key in those last seconds, it expires as usual. Compare this
 `Stale(while_revalidate=...)`: here no call ever gets a result past its TTL. The price is a load a
 little more often.
 
-### `XFetch`
+#### `XFetch`
 
 Which window fits `refresh_early`? It depends on how long the load takes, and you pick it for
 each function. Give it [`XFetch`][pashe.options.XFetch] instead of a number, and it picks the
@@ -248,7 +241,7 @@ load, so it refreshes at the TTL.
     --8<-- "stampedes/xfetch_async.use"
     ```
 
-## `jitter`
+### `jitter`
 
 Entries stored together, say after a deploy or a cold start, also expire together. Then your
 source gets all their loads at once. [`jitter`][pashe.options.Stampede(jitter)] gives each entry a

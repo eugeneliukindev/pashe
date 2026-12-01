@@ -29,5 +29,5 @@ def nightly_export() -> str:
         return "skipped"  # another process runs it
     with lock:
         orders = fetch("SELECT id, total FROM orders WHERE status = 'done'")
-        time.sleep(0.5)  # the export itself
+        time.sleep(10)  # the export itself
     return f"exported {len(orders)}"

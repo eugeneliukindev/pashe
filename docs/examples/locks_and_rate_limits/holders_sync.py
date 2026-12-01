@@ -31,7 +31,7 @@ locks = Locks(SQLiteBackend("cache.db"))  # every process of this machine
 @locks.locked(ttl=60, key="export", max_holders=2)  # at most two exports at once, in every process
 def export(status: str) -> int:
     row = fetch_one("SELECT count(*) AS found FROM orders WHERE status = ?", status)
-    time.sleep(0.5)  # a slow export
+    time.sleep(10)  # a slow export
     return row["found"]
 
 

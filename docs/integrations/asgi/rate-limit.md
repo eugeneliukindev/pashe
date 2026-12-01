@@ -22,20 +22,29 @@ Too Many Requests
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`limiter`][pashe.asgi.RateLimitMiddleware(limiter)] | counts the requests in its backend |
-| `limit` | a [limit](../../concepts/rate-limiter/index.md#which-limit-to-take), such as `SlidingWindow.per_minute(100)` |
-| [`key`](#key) | who is limited, from the scope |
-| [`cost`](../../concepts/rate-limiter/index.md#cost) | how many calls a request counts as |
-| [`fail_open`](../../concepts/rate-limiter/index.md#fail_open) | lets requests through a failing backend |
+### `limiter`
 
-## `key`
+[`limiter`][pashe.asgi.RateLimitMiddleware(limiter)] counts the requests in its backend.
+
+### `limit`
+
+[`limit`][pashe.asgi.RateLimitMiddleware(limit)] is how many requests pass, such as `SlidingWindow.per_minute(100)`: see
+[Which limit to take](../../concepts/rate-limiter/index.md#which-limit-to-take).
+
+### `key`
 
 !!! warning "`key` is required"
 
     Behind a proxy, the connection's address is the proxy's address. Take the client from a
     header your proxy sets.
+
+### `cost`
+
+How many calls a request counts as: see [`cost`](../../concepts/rate-limiter/index.md#cost).
+
+### `fail_open`
+
+It lets requests through a failing backend: see [`fail_open`](../../concepts/rate-limiter/index.md#fail_open).
 
 ## Frameworks
 

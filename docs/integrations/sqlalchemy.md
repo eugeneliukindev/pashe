@@ -31,7 +31,7 @@ a write, and two routes.
 `get_session` commits after the route, so `rename` can't invalidate when it returns: the change
 isn't committed yet. A read between the invalidation and the commit would load the old name and
 store it again, for its whole TTL. And `get_session` serves every route, so it doesn't know which
-tags to drop.
+tags to drop. [Transactions](../concepts/cache/tags.md#transactions) shows both moments side by side.
 
 ## `after_commit`
 
@@ -44,11 +44,17 @@ transaction of its caller, several writes in one unit of work, a write inside `b
 
 ### Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`session`][pashe.contrib.sqlalchemy.after_commit(session)] | whose commit it waits for |
-| [`callback`][pashe.contrib.sqlalchemy.after_commit(callback)] | what runs then |
-| `*args` | what it is called with |
+#### `session`
+
+[`session`][pashe.contrib.sqlalchemy.after_commit(session)] is the one whose commit it waits for.
+
+#### `callback`
+
+[`callback`][pashe.contrib.sqlalchemy.after_commit(callback)] runs then.
+
+#### `*args`
+
+What the callback is called with.
 
 ## When the callback runs
 

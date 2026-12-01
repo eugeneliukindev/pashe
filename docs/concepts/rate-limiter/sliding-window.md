@@ -34,9 +34,27 @@ soon as the span has room.
     --8<-- "locks_and_rate_limits/sliding_window_async.use"
     ```
 
+```text title="Timeline"
+time      process 1             process 2                          limiter
+              |                     |                                 |
+0 s           |---------------- search("ada", "pot") ---------------->|
+1 s           |---------------- search("ada", "lamp") --------------->|
+2 s           |                     |---- search("ada", "kettle") --->|
+3 s           |                     |----- search("ada", "pot") ----->|
+              |                     |<------- RateLimitedError -------|
+              |                     |                                 |
+80 s      ============== the first calls are out of the span ==============
+              |                     |                                 |
+81 s          |                     |----- search("ada", "pot") ----->|
+              |                     |<----------- through ------------|
+```
+
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`calls`][pashe.ratelimit.SlidingWindow(calls)] | how many calls pass |
-| [`per`][pashe.ratelimit.SlidingWindow(per)] | in how many seconds |
+### `calls`
+
+[`calls`][pashe.ratelimit.SlidingWindow(calls)] is how many calls pass.
+
+### `per`
+
+[`per`][pashe.ratelimit.SlidingWindow(per)] is the seconds of the span.

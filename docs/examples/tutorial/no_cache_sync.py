@@ -24,6 +24,6 @@ def fetch_one(sql, *args):
 
 
 def get_price(product: str) -> int:
-    time.sleep(0.2)  # a slow query
+    time.sleep(1)  # a slow query
     row = fetch_one("SELECT price FROM products WHERE name = ?", product)
     return row["price"]

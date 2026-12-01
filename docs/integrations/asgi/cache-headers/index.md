@@ -74,18 +74,11 @@ the transfer. A streamed response passes through as it is, and so does a WSGI re
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`hook`](#hook) | records the cached calls of a request |
-| [`sharing`](#sharing) | who may keep a response |
-| [`tag_header`](cdn/index.md#tag_header) | names the tags for a CDN |
-| [`honor_no_cache`](#honor_no_cache) | who may ask for fresh data |
-
-## `hook`
+### `hook`
 
 The middleware reads the cached calls of a request from its [`hook`][pashe.asgi.CacheHeadersMiddleware(hook)].
 
-### `CacheHeadersHook`
+#### `CacheHeadersHook`
 
 A [`CacheHeadersHook`][pashe.asgi.CacheHeadersHook] from `pashe.asgi`, or `pashe.wsgi`, hears them.
 Give it to every cache your app calls, and to the middleware as `hook`. Your endpoint code doesn't change.
@@ -94,19 +87,23 @@ Calls to a cache without the hook are left out of `Cache-Control` and `Cache-Sta
 `304` work either way. The ETag is a hash of the response, not of a cached value, so it's correct
 whatever else the response holds.
 
-## `sharing`
+### `sharing`
 
 The default [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)], `Sharing.PRIVATE`,
 lets only the client keep a response, since cached data may belong to one user. Set
 `sharing=Sharing.PUBLIC` only when responses are the same for everyone. Then shared caches
 and proxies keep them too.
 
-## `honor_no_cache`
+### `tag_header`
+
+It names the tags for a CDN: see [CDN](cdn/index.md#tag_header).
+
+### `honor_no_cache`
 
 A browser on a hard refresh, or `curl -H 'Cache-Control: no-cache'`, asks to skip every stored
 response. So does HTTP/1.0's `Pragma: no-cache`.
 
-### Allowing
+#### Allowing
 
 The middleware lets such a request through to the source only if
 [`honor_no_cache`][pashe.asgi.CacheHeadersMiddleware(honor_no_cache)] allows it. Then its cached
@@ -125,7 +122,7 @@ $ curl -si http://localhost:8000/products/1 -H 'Cache-Control: no-cache' -H 'X-R
 cache-status: pashe; fwd=request; ttl=60
 ```
 
-### `no_cache`
+#### `no_cache`
 
 `Cache-Control: max-age=0`, which a browser sends on a plain refresh, doesn't count. In code,
 `with` [`pashe.no_cache()`][pashe.no_cache] does the same for every cached call in the block.

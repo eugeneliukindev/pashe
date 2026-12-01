@@ -53,22 +53,23 @@ breaker.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`failure_threshold`](#failure_threshold) | the failures in a row that open it |
-| [`open_for`](#open_for) | how long it skips the server |
-| [`hooks`](../../hooks/index.md) | hear when it opens and closes |
-| `clock` | the time, for tests: see [Testing](../../testing.md#clock) |
-
-## `failure_threshold`
+### `failure_threshold`
 
 After [`failure_threshold`][pashe.breakers.CircuitBreaker(failure_threshold)] failures in a row it opens, 5 by default.
 A low one opens at a passing glitch, a high one makes more calls wait.
 
-## `open_for`
+### `open_for`
 
 It skips the server for [`open_for`][pashe.breakers.CircuitBreaker(open_for)], 10 seconds by default.
 Then one call tries the server.
+
+### `hooks`
+
+They hear when it opens and closes, through `on_circuit`: see [Hooks](../../hooks/index.md).
+
+### `clock`
+
+It tells the time. A test gives a clock of its own: see [Testing](../../testing.md#clock).
 
 ## States
 

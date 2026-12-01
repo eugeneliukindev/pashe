@@ -75,15 +75,7 @@ Hot keys stop loading one Redis node, and reads keep working for a while when Re
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`local`](#local-and-shared) | the copies of this process: a `MemoryBackend` |
-| [`shared`](#local-and-shared) | the entries of every process: any other backend |
-| [`local_ttl`](#local_ttl) | how long a copy answers |
-| [`bus`](#bus) | tells other processes what changed |
-| [`hooks`](#hooks) | hear of reads and flushes |
-
-## `local` and `shared`
+### `local` and `shared`
 
 1. A read looks in local memory first. If there's a copy, you get it right away.
 2. If there's no copy, the read goes to the shared backend, and the value is copied to local memory
@@ -95,13 +87,13 @@ Hot keys stop loading one Redis node, and reads keep working for a while when Re
    `local_ttl`: that's how stale a near cache can get. With a bus, they hear about the write right
    away.
 
-## `local_ttl`
+### `local_ttl`
 
 When another process writes a key and no bus tells you, your copy can still be returned for
 [`local_ttl`][pashe.backends.NearCacheBackend(local_ttl)], 5 seconds by default. A shorter
 `local_ttl` keeps copies fresher, but you read the shared backend more often.
 
-## `bus`
+### `bus`
 
 A [`bus`][pashe.backends.NearCacheBackend(bus)] carries "these keys changed" between the near
 caches in every process. Only key names travel, never values. A near cache starts listening to its
@@ -111,7 +103,7 @@ to the shared backend.
 Without one, a copy answers for up to `local_ttl` after another process changed it. Over Redis take
 [`RedisPubSubBus`](redis-pubsub-bus.md); for another transport, write [a bus of your own](invalidation-bus.md).
 
-## `hooks`
+### `hooks`
 
 [`NearCacheBackend`][pashe.backends.NearCacheBackend(hooks)] tells its hooks of its reads.
 A near cache answers some reads from memory and sends the rest to the shared backend. Its hooks
@@ -132,12 +124,12 @@ tell you how many went each way.
 Pass the cache's hooks to [`hooks`][pashe.backends.NearCacheBackend(hooks)], such as the metrics
 from `pashe.contrib.opentelemetry`. A near cache with no hooks tells you nothing.
 
-### `on_near_flush`
+#### `on_near_flush`
 
 A near cache drops every copy when it starts listening to its bus, and again whenever bus messages
 may have been lost. Each time, it calls [`on_near_flush`][pashe.hooks.Hook.on_near_flush].
 
-### `Operation.LISTEN`
+#### `Operation.LISTEN`
 
 If an error other than a lost connection happens while the near cache follows its bus, such as a
 `NOPERM` of Redis or a bug of your own bus, the near cache calls `on_error` with

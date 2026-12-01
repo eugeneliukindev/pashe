@@ -32,9 +32,9 @@ async def fetch_one(sql, *args):
 cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
-@cache(ttl=300, key="sales:{status}", store=Store(slower_than=0.1))  # kept only if its load took 100 ms or more
+@cache(ttl=300, key="sales:{status}", store=Store(slower_than=1))  # kept only if its load took 100 ms or more
 async def count_orders(status: str) -> int:
     if status == "done":
-        await asyncio.sleep(0.2)  # a report over many orders
+        await asyncio.sleep(5)  # a report over many orders
     row = await fetch_one("SELECT count(*) AS found FROM orders WHERE status = ?", status)
     return row["found"]

@@ -32,5 +32,5 @@ async def nightly_export() -> str:
         return "skipped"  # another process runs it
     async with lock:
         orders = await fetch("SELECT id, total FROM orders WHERE status = 'done'")
-        await asyncio.sleep(0.5)  # the export itself
+        await asyncio.sleep(10)  # the export itself
     return f"exported {len(orders)}"

@@ -74,11 +74,11 @@ reads, so keep copies of them in the process: see [NearCacheBackend](backends/ne
 ## Don't keep what is cheap
 
 A result the source returns in a millisecond costs a write and takes room. Keep only the slow ones, with
-`Store(slower_than=0.1)`: see [`slower_than`](cache/options/store.md#slower_than).
+`Store(slower_than=1)`: see [`slower_than`](cache/options/store.md#slower_than).
 
 ## Don't let everybody load
 
-When a hot key ends, every process loads it. `Stampede(lock_for=5)` makes it one load, and `refresh_early` makes it none
+When a hot key ends, every process loads it. `Stampede(lock_for=30)` makes it one load, and `refresh_early` makes it none
 that anybody waits for: see [Stampede](cache/options/stampede.md).
 
 ## Invalidate by tag

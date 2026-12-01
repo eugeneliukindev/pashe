@@ -88,20 +88,29 @@ the backend belongs to whoever made it.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`backend`](#where-it-works) | where the counters live |
-| `prefix`, `hooks`, `key_secret` | as of [`Cache`](../cache/index.md#parameters) |
-| `clock` | the time, for tests: see [Testing](../testing.md#clock) |
+### `backend`
+
+Where the counters live: see [Where it works](#where-it-works).
+
+### `prefix`
+
+It goes before every key, as the [`prefix`](../cache/index.md#prefix) of a cache does.
+
+### `hooks`
+
+They hear of the decisions and the errors: see [Hooks](../hooks/index.md).
+
+### `key_secret`
+
+It signs the private parts of keys, as the [`key_secret`](../cache/index.md#key_secret) of a cache does.
+
+### `clock`
+
+It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).
 
 ## Methods
 
-| Name | What it is |
-| --- | --- |
-| [`count`](#count) | counts one call, by hand |
-| [`limited`](#limited) | counts every call of a function |
-
-## `count`
+### `count`
 
 [`limiter.count`][pashe.RateLimiter.count] counts one call for a key you choose, such as a client's address.
 
@@ -124,18 +133,15 @@ the backend belongs to whoever made it.
 A call over the limit raises `RateLimitedError`. Its `retry_after_seconds` is what you put in a
 `Retry-After` header.
 
-| Name | What it is |
-| --- | --- |
-| [`key`][pashe.RateLimiter.count(key)] | who is limited |
-| [`limit`](#limit) | how many calls pass |
-| [`cost`](#cost) | how many calls it counts as |
-| [`fail_open`](#fail_open) | lets calls through a failing backend |
-
-### `limit`
+#### `limit`
 
 A [`SlidingWindow`](sliding-window.md), or a [`FixedWindow`](fixed-window.md), which bans a client over it.
 
-### `cost`
+#### `key`
+
+[`key`][pashe.RateLimiter.count(key)] says who is limited, such as an address.
+
+#### `cost`
 
 Some calls cost your source more than others, such as an exact search. Give such a call a
 [`cost`][pashe.RateLimiter.count(cost)], and it counts as that many calls.
@@ -158,7 +164,7 @@ When every call of a function is heavy, give the [`cost`][pashe.RateLimiter.limi
     --8<-- "locks_and_rate_limits/cost_async.use"
     ```
 
-### `fail_open`
+#### `fail_open`
 
 When the backend fails, the call gets through uncounted, and the error goes to `on_error` with
 `Operation.RATE_LIMIT`. A broken rate limit shouldn't take your service down.
@@ -188,12 +194,26 @@ closed. Turn [`fail_open`][pashe.RateLimiter.count(fail_open)] off, and a failin
     --8<-- "locks_and_rate_limits/fail_open_async.use"
     ```
 
-### `RateLimitState`
+```text title="fail_open=True, the default"
+          your code                        limiter              Redis
+              |                               |                   |
+              |-------- search("pot") ------->|------- GET ------>|
+              |<----- through, uncounted -----|<----- fails ------|
+```
+
+```text title="fail_open=False"
+          your code                        limiter              Redis
+              |                               |                   |
+              |-- log_in("ada@example.com") ->|------- GET ------>|
+              |<-------- BackendError --------|<----- fails ------|
+```
+
+#### `RateLimitState`
 
 `count` returns a [`RateLimitState`][pashe.ratelimit.RateLimitState], what is left of the limit.
 It's `None` when the backend failed, and the call got through uncounted.
 
-## `limited`
+### `limited`
 
 [`@limiter.limited`][pashe.RateLimiter.limited] counts every call of a function. Its
 [`key`][pashe.RateLimiter.limited(key)] is a template over the arguments, the same as for `@cache`. Without a key, the

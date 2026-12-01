@@ -32,5 +32,5 @@ cache = Cache(MemoryBackend())  # this process alone
 @cache(ttl=60, key="report:{status}", load=Load(max_at_once=1))  # one load at once in this process
 def get_report(status: str) -> int:
     row = fetch_one("SELECT count(*) AS found FROM orders WHERE status = ?", status)
-    time.sleep(0.2)  # a heavy report
+    time.sleep(5)  # a heavy report
     return row["found"]

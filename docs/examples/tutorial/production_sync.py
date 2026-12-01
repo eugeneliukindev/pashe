@@ -47,10 +47,10 @@ cache = Cache(
     key="price:{product}",
     tags=["price:{product}"],
     stale=Stale(while_revalidate=600, if_error=IfError(stale_for=3600, on=sqlite3.OperationalError)),
-    stampede=Stampede(lock_for=5),  # one process loads, the others wait and take its result
+    stampede=Stampede(lock_for=30),  # one process loads, the others wait and take its result
 )
 def get_price(product: str) -> int:
-    time.sleep(0.5)  # a slow query
+    time.sleep(5)  # a slow query
     row = fetch_one("SELECT price FROM products WHERE name = ?", product)
     return row["price"]
 

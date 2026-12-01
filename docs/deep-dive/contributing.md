@@ -296,19 +296,20 @@ looks up, **About** tells the rest. A parent of the menu is a page.
   page shows only where to put what they give. A base class you subclass is the last page of its parent, by its name.
   A parent that only lists begins with the table of what to take; an object ends with it. A page under another one
   says what it needs in a line. The import stands on top, unless the first example shows it.
-- An example stands on one page, Why pashe and the recipes aside, and the sections follow the rows of their table.
-- Every public name has one home: a row of a list and a heading, both by that name. Elsewhere it's a link. What several
+- An example stands on one page, Why pashe and the recipes aside, and the parameters go in the order of the code.
+- Every public name has one home: a heading by that name. Elsewhere it's a link. What several
   objects take alike, such as `stale`, has a page of its own, and an object says only what differs, as a batch does.
 - A guide begins with the name it is about, a link to the reference: the first mention of a name is a link, the next
   ones are not. The reference says what a parameter is, its type and its default; a guide says when to take it and
   what comes of it, and lists none.
 - A page leads from simple to hard: what it is in a sentence, `## Basic usage`, where one example grows a step at a
-  time and stands whole at the end, folded, then the tables `## Parameters` and `## Methods`, a name and a few words,
-  then a section for each name that needs one, then what has no name in the code, such as races, and which one to take
+  time and stands whole at the end, folded, then `## Parameters` and `## Methods`, with no table: under each the
+  names are its headings, every one of them, so the contents on the right list them. A name that has a page of its own
+  gets a sentence and a link to it. Then comes what has no name in the code, such as races, and which one to take
   at the end.
 - Under the name of a parameter stands a link to it in the reference: the build fails once it's renamed or gone.
 - Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
-- Two levels: `##` is a topic, `###` a part of it.
+- `##` is a topic and `###` a part of it. A parameter of a method is `####` under that method.
 - What happens step by step is a numbered list.
 - What happens in time is a `text` block with the title "Timeline": the time on the left goes down, and a column is who
   asks, the cache and the source, four at most. `--->` asks, `<---` answers, `...>` runs in the background, and `====`

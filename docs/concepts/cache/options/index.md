@@ -83,14 +83,14 @@ To drop results when the data changes, see
 | a source that may hang, and a call that must end | `Load(timeout=...)`, on `AsyncCache` | [`timeout`](load.md#timeout) |
 | a request that reads the same keys in several places | `with pashe.memo():` around it | [memo and no_cache](../../memo.md) |
 | many entries stored at once, such as after a deploy | `Stampede(jitter=0.1)`, so they don't expire together | [`jitter`](stampede.md#jitter) |
-| the same "not found" asked for again and again, such as for unknown ids | `Negative(on=UserNotFoundError, ttl=...)` | [Negative caching](negative.md) |
+| the same "not found" asked for again and again, such as for unknown ids | `Negative(ttl=..., on=UserNotFoundError)` | [Negative caching](negative.md) |
 
 ### Run less at once
 
 | What | Who waits | For what | Where it works |
 | --- | --- | --- | --- |
 | `Stampede(share_loads=True)` | callers of one key | the one load of that key, and they take its result | one process |
-| `Stampede(lock_for=5)` | callers of one key | the same, across processes | every process of the backend |
+| `Stampede(lock_for=30)` | callers of one key | the same, across processes | every process of the backend |
 | `Load(max_at_once=10)` | loads of any keys of one function | a free place, then each loads its own | one process |
 | `@locks.locked(ttl=10)` | calls of a function, cached or not | the lock, then each does its own work | every process of the backend |
 

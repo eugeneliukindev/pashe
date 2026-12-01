@@ -36,9 +36,9 @@ time      call 1          call 2                      @cache             databas
             |               |-- get_report("pending") ->|----- SELECT ----->|
             |               |                           |                   |
             |               |                           |                   |
-0.2 s       |<------------------- 1 --------------------|<------- 1 --------|
+5 s         |<------------------- 1 --------------------|<------- 1 --------|
             |               |<----------- 1 ------------|<------- 1 --------|
-0.4 s       |               |                           |                   |
+10 s        |               |                           |                   |
 ```
 
 ```text title="with max_at_once=1"
@@ -48,29 +48,24 @@ time      call 1          call 2                      @cache             databas
             |               |-- get_report("pending") ->|                   |
             |             waits                         |                   |
             |               |                           |                   |
-0.2 s       |<------------------- 1 --------------------|<------- 1 --------|
+5 s         |<------------------- 1 --------------------|<------- 1 --------|
             |               |                           |----- SELECT ----->|
-0.4 s       |               |<----------- 1 ------------|<------- 1 --------|
+10 s        |               |<----------- 1 ------------|<------- 1 --------|
 ```
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`max_at_once`](#max_at_once) | how many loads run at once in a process |
-| [`timeout`](#timeout) | the longest wait for a load |
-
-## `max_at_once`
+### `max_at_once`
 
 A call over the limit waits for a free place. If there's a stale result for it, the call returns
 that result right away instead, and your hooks get an `OverloadedError`. A batch counts as one
 load.
 
-### Processes
+#### Processes
 
 The limit is per process: eight workers with `max_at_once=10` send up to 80 loads at once.
 
-## `timeout`
+### `timeout`
 
 `Stale(if_slow=...)` answers a slow call, but the load still runs to its end. A source that hangs
 holds a task, and a place of `max_at_once`, for as long as it hangs. Give the call a hard limit
@@ -78,6 +73,17 @@ with [`timeout`][pashe.options.Load(timeout)].
 
 ```python hl_lines="16"
 --8<-- "stampedes/timeout_async.py"
+```
+
+```text title="Timeline"
+time      your code                     @cache                   API
+              |                           |                       |
+0 s           |---- get_quote("AAPL") --->|--------- GET -------->|
+            waits                         |                       |
+              |                           |                       |
+2 s       ====================== timeout=2 ends =======================
+              |                           |                       |
+              |<---- LoadTimeoutError ----|------ cancelled ----->|
 ```
 
 `timeout` counts the wait for a place and the load together. A call past it has its load

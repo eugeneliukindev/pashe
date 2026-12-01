@@ -28,7 +28,7 @@ class UnknownCurrencyError(LookupError):
     ttl=600,
     key="rate:{currency}",
     stale=Stale(if_error=IfError(stale_for=3600, on=ConnectionError)),
-    negative=Negative(on=UnknownCurrencyError, ttl=600),
+    negative=Negative(ttl=600, on=UnknownCurrencyError),
 )
 async def get_rate(currency: str) -> float:
     answer = await ask_partner(f"/rates/{currency}")

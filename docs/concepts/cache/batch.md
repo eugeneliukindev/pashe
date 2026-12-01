@@ -65,24 +65,51 @@ at once, then calls your function with only the missing ones:
         --8<-- "caching_functions/batches_async.use"
         ```
 
-## Differences from @cache
+## Parameters
 
-It takes what [`@cache`](cached.md) takes, with these differences:
+It takes what [`@cache`](cached.md#parameters) takes, with these differences.
 
-| Name | What it is |
-| --- | --- |
-| [`key`][pashe.Cache.batch(key)] | a template of one item, such as `"user:{}"` |
-| [`tags`](tags.md#batches) | templates over the item too: `["user:{}"]` |
-| `negative` | none: the function leaves out what it did not find |
-| `lock_for`, `refresh_early` | refused: a batch waits for its own load |
-| `while_revalidate`, `if_slow` | refused: a batch loads nothing in the background |
+### `key`
 
-[`CachedBatchFunction`][pashe.CachedBatchFunction] has the methods of a cached function, over items:
+[`key`][pashe.Cache.batch(key)] is a template of one item, such as `"user:{}"`.
 
-| Name | What it is |
-| --- | --- |
-| [`get`][pashe.CachedBatchFunction.get] | `get_users.get([1, 2])` is a `dict` of the ones stored |
-| [`set`][pashe.CachedBatchFunction.set] | `get_users.set({1: user})` |
-| [`refresh`][pashe.CachedBatchFunction.refresh] | `get_users.refresh([1, 2])`; an item your function leaves out is removed |
-| [`delete`][pashe.CachedBatchFunction.delete] | `get_users.delete([1, 2])` is how many there were |
-| [`invalidate_all`](tags.md#invalidate_all) | drops every item |
+### `tags`
+
+They are templates over the item too, such as `["user:{}"]`: see [tags](tags.md#batches).
+
+### `stale`
+
+It takes `if_error`. It refuses `while_revalidate` and `if_slow`: a batch loads nothing in the background.
+
+### `stampede`
+
+It refuses `lock_for` and `refresh_early`: a batch waits for its own load.
+
+### `negative`
+
+A batch takes none: the function leaves out what it did not find.
+
+## Methods
+
+[`CachedBatchFunction`][pashe.CachedBatchFunction] has the methods of a cached function, over items.
+
+### `get`
+
+[`get_users.get([1, 2])`][pashe.CachedBatchFunction.get] is a `dict` of the ones stored.
+
+### `set`
+
+[`get_users.set({1: user})`][pashe.CachedBatchFunction.set] stores results you know.
+
+### `refresh`
+
+[`get_users.refresh([1, 2])`][pashe.CachedBatchFunction.refresh] loads them now. An item your function leaves out is
+removed.
+
+### `delete`
+
+[`get_users.delete([1, 2])`][pashe.CachedBatchFunction.delete] removes them, and is how many there were.
+
+### `invalidate_all`
+
+It drops every item: see [`invalidate_all`](tags.md#invalidate_all).

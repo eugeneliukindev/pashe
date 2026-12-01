@@ -52,13 +52,13 @@ time      process 1           process 2                      lock
               |                   |                           |
 0 s           |--------------- lock("report") --------------->|
             builds                |                           |
-0.1 s         |                   |----- lock("report") ----->|
+1 s           |                   |----- lock("report") ----->|
               |                 waits                         |
               |                   |                           |
-0.5 s         |------------------ releases ------------------>|
+10 s          |------------------ releases ------------------>|
               |                 builds                        |
               |                   |                           |
-1 s           |                   |-------- releases -------->|
+20 s          |                   |-------- releases -------->|
 ```
 
 ??? example "The whole example"
@@ -84,32 +84,34 @@ backend belongs to whoever made it.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`backend`](#where-it-works) | where the locks live |
-| `prefix`, `hooks`, `key_secret` | as of [`Cache`](cache/index.md#parameters) |
+### `backend`
+
+Where the locks live: see [Where it works](#where-it-works).
+
+### `prefix`
+
+It goes before every key, as the [`prefix`](cache/index.md#prefix) of a cache does.
+
+### `hooks`
+
+They hear of the errors of the backend: see [Hooks](hooks/index.md).
+
+### `key_secret`
+
+It signs the private parts of keys, as the [`key_secret`](cache/index.md#key_secret) of a cache does.
 
 ## Methods
 
-| Name | What it is |
-| --- | --- |
-| [`lock`](#lock) | a lock for a block, which waits until it is free |
-| [`try_lock`](#try_lock) | the lock if it is free now, else `None` |
-| [`locked`](#locked) | every call of a function under a lock |
-
-## `lock`
+### `lock`
 
 [`lock`][pashe.Locks.lock] gives a [`Lock`][pashe.locks.Lock] for a `with` block: entering it takes the lock, leaving it
 releases it, as in [Basic usage](#basic-usage).
 
-| Name | What it is |
-| --- | --- |
-| [`key`][pashe.Locks.lock(key)] | names the lock |
-| [`ttl`](#ttl) | how long a lock outlives a process that died |
-| [`timeout`](#timeout) | the longest wait for it |
-| [`max_holders`](#max_holders) | how many hold it at once |
+#### `key`
 
-### `ttl`
+[`key`][pashe.Locks.lock(key)] names the lock.
+
+#### `ttl`
 
 While the block runs, its lock is extended to `ttl` again, every third of it. So the block can run longer than `ttl`.
 When a process dies, nobody extends its lock, and it frees itself within `ttl`.
@@ -129,7 +131,7 @@ time      process 1           process 2                      lock
               |                 builds                        |
 ```
 
-### `timeout`
+#### `timeout`
 
 By default, entering a lock waits as long as someone else holds it, with no limit. Set `timeout` to cap the wait: when
 it runs out, you get [`LockTimeoutError`][pashe.errors.LockTimeoutError].
@@ -150,7 +152,21 @@ it runs out, you get [`LockTimeoutError`][pashe.errors.LockTimeoutError].
     --8<-- "locks_and_rate_limits/timeout_async.use"
     ```
 
-### `max_holders`
+```text title="Timeline"
+time      process 1               process 2                      lock
+              |                       |                           |
+0 s           |---------------------- lock ---------------------->|
+1 s           |                       |---------- lock ---------->|
+              |                     waits                         |
+              |                       |                           |
+6 s       ===================== timeout=5 ends ======================
+              |                       |                           |
+              |                       |<---- LockTimeoutError ----|
+              |                       |                           |
+10 s          |-------------------- releases -------------------->|
+```
+
+#### `max_holders`
 
 Sometimes a few at once is fine, but not more. With `max_holders=3` a lock is a semaphore across processes: a fourth
 waits while three hold it. Each holder is extended and released on its own.
@@ -171,13 +187,28 @@ waits while three hold it. Each holder is extended and released on its own.
     --8<-- "locks_and_rate_limits/holders_async.use"
     ```
 
+```text title="Timeline"
+time    process 1       process 2       process 3                lock
+            |               |               |                     |
+0 s         |------------------ export("done") ------------------>|
+            |               |---------- export("done") ---------->|
+            |               |               |-- export("done") -->|
+            |               |             waits                   |
+            |               |               |                     |
+10 s        |--------------------- releases --------------------->|
+            |               |            exports                  |
+            |               |------------- releases ------------->|
+            |               |               |                     |
+20 s        |               |               |----- releases ----->|
+```
+
 !!! warning "One number of holders for a key"
 
     Use the same `max_holders` everywhere you lock a key. Each holder takes one of that many keys in
     the backend, and the first one is the key itself. A lock on the key with fewer holders checks
     fewer of them, and lets in more than either number says.
 
-## `try_lock`
+### `try_lock`
 
 Is another process already building the report? Then there may be no need to wait for it. `try_lock` takes the lock
 only if it's free right now, and gives you `None` when someone holds it. It never waits, so it takes no `timeout`.
@@ -198,7 +229,29 @@ only if it's free right now, and gives you `None` when someone holds it. It neve
     --8<-- "locks_and_rate_limits/try_lock_async.use"
     ```
 
-## `locked`
+```text title="lock"
+time      process 1               process 2                      lock
+              |                       |                           |
+0 s           |---------------------- lock ---------------------->|
+1 s           |                       |---------- lock ---------->|
+              |                     waits                         |
+              |                       |                           |
+10 s          |-------------------- releases -------------------->|
+              |                     builds                        |
+```
+
+```text title="try_lock"
+time      process 1               process 2                      lock
+              |                       |                           |
+0 s           |-------------------- try_lock -------------------->|
+1 s           |                       |-------- try_lock -------->|
+              |                       |<---------- None ----------|
+              |                       |                           |
+10 s          |-------------------- releases -------------------->|
+              |                  has gone on                      |
+```
+
+### `locked`
 
 `@locks.locked` runs every call of a function under a lock, as if you put `with locks.lock(...)` around it. Its
 [`key`][pashe.Locks.locked(key)] is a template over the arguments, the same as for `@cache`. Without a key, all calls
@@ -231,6 +284,22 @@ of the function share one lock. It takes `ttl`, `timeout` and `max_holders` as `
 A lock can end while its block runs, for example when Redis was unreachable for longer than `ttl`. Then someone else
 may hold it now, and you get [`LockLostError`][pashe.errors.LockLostError]. A sync block runs to its end first, since a
 thread can't be interrupted. An async block is cancelled right away.
+
+```text title="Timeline"
+time      process 1               process 2                      lock
+              |                       |                           |
+0 s           |------------- lock("report", ttl=30) ------------->|
+            builds                    |                           |
+              |                       |                           |
+5 s      loses Redis                  |                           |
+              |                       |                           |
+30 s      ======================== ttl=30 ends ========================
+              |                       |                           |
+31 s          |                       |----- lock("report") ----->|
+              |                     builds                        |
+              |                       |                           |
+40 s          |<----------------- LockLostError ------------------|
+```
 
 ## Where it works
 

@@ -10,7 +10,7 @@ Needs: a function under [`@cache`](../cached.md) or [values](../values.md).
 
 ## Basic usage
 
-Someone asks for user 7, and there's no user 7. Without a cache, every request for user 7 asks the
+Someone asks for user 404, and there's no such user. Without a cache, every request for user 404 asks the
 source again, and gets the same answer. Let's cache that "not found"
 instead.
 
@@ -30,16 +30,50 @@ instead.
     --8<-- "staleness/not_found_async.use"
     ```
 
+```text title="without"
+time      your code                     @cache                 database
+              |                           |                       |
+0 s           |------ get_name(404) ----->|------- SELECT ------->|
+              |<--- UserNotFoundError ----|<------ no rows -------|
+              |                           |                       |
+1 s           |------ get_name(404) ----->|------- SELECT ------->|
+              |<--- UserNotFoundError ----|<------ no rows -------|
+              |                           |                       |
+30 s          |                           |                       |
+              |                           |                       |
+31 s          |------ get_name(404) ----->|------- SELECT ------->|
+              |<--- UserNotFoundError ----|<------ no rows -------|
+```
+
+```text title="with Negative(ttl=30, on=UserNotFoundError)"
+time      your code                     @cache                 database
+              |                           |                       |
+0 s           |------ get_name(404) ----->|------- SELECT ------->|
+              |<----- NotFoundError ------|<------ no rows -------|
+              |                           |                       |
+1 s           |------ get_name(404) ----->|                       |
+              |<----- NotFoundError ------|                       |
+              |                           |                       |
+30 s      =================== Negative.ttl=30 ends ====================
+              |                           |                       |
+31 s          |------ get_name(404) ----->|------- SELECT ------->|
+              |<----- NotFoundError ------|<------ no rows -------|
+```
+
 1. The function returns a user: it's stored for 300 seconds.
 2. It raises `UserNotFoundError`: the call raises `NotFoundError`, and that answer is kept for 30 seconds.
 3. It raises another error: the call raises it, and nothing is kept.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`on`][pashe.options.Negative(on)] | the error that means "there's no such data", or a tuple of them |
-| [`ttl`][pashe.options.Negative(ttl)] | how long that answer is kept: a short one sees data that appears sooner, a long one spares the source more |
+### `ttl`
+
+[`ttl`][pashe.options.Negative(ttl)] is how long that answer is kept. A short one sees data that appears
+sooner, a long one spares the source more.
+
+### `on`
+
+[`on`][pashe.options.Negative(on)] is the error that means "there's no such data", or a tuple of them.
 
 ## `NotFoundError`
 

@@ -31,5 +31,5 @@ locks = Locks(SQLiteBackend("cache.db"))  # every process of this machine
 def build_report() -> str:
     with locks.lock("report", ttl=30):
         row = fetch_one("SELECT sum(total) AS total FROM orders")
-        time.sleep(0.5)  # a slow report
+        time.sleep(10)  # a slow report
     return f"sold for {row['total']}"

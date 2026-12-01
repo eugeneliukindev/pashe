@@ -40,13 +40,26 @@ application; a limit of a route is a dependency.
 
 ### Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`limiter`][pashe.contrib.fastapi.rate_limit(limiter)] | counts the requests in its backend |
-| [`limit`][pashe.contrib.fastapi.rate_limit(limit)] | how many requests pass |
-| [`key`][pashe.contrib.fastapi.rate_limit(key)] | who is limited: a dependency |
-| [`cost`](../../concepts/rate-limiter/index.md#cost) | how many calls a request counts as |
-| [`fail_open`](../../concepts/rate-limiter/index.md#fail_open) | lets requests through a failing backend |
+#### `limiter`
+
+[`limiter`][pashe.contrib.fastapi.rate_limit(limiter)] counts the requests in its backend.
+
+#### `limit`
+
+[`limit`][pashe.contrib.fastapi.rate_limit(limit)] is how many requests pass, such as `SlidingWindow.per_minute(100)`: see
+[Which limit to take](../../concepts/rate-limiter/index.md#which-limit-to-take).
+
+#### `key`
+
+[`key`][pashe.contrib.fastapi.rate_limit(key)] says who is limited. It is a dependency.
+
+#### `cost`
+
+How many calls a request counts as: see [`cost`](../../concepts/rate-limiter/index.md#cost).
+
+#### `fail_open`
+
+It lets requests through a failing backend: see [`fail_open`](../../concepts/rate-limiter/index.md#fail_open).
 
 ### Counting
 

@@ -31,18 +31,12 @@ status changes. `when` stores only the results it returns true for:
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`when`](#when) | a function of the result |
-| [`slower_than`](#slower_than) | how long its load took |
-| [`max_bytes`](#max_bytes) | how large it is |
-
-## `when`
+### `when`
 
 [`when`][pashe.options.Store(when)] gets the result, and it is stored if `when` returns true, as in
 [Basic usage](#basic-usage).
 
-## `slower_than`
+### `slower_than`
 
 A result the source returns fast is cheap to refresh, so you'd rather keep the room in the cache for
 the slow ones. [`slower_than`][pashe.options.Store(slower_than)] stores only the results whose load
@@ -64,7 +58,7 @@ took at least that long.
     --8<-- "caching_functions/store_slower_than_async.use"
     ```
 
-## `max_bytes`
+### `max_bytes`
 
 One huge result, such as a report of a whole year, can take the room of thousands of small ones and
 evict them all. [`max_bytes`][pashe.options.Store(max_bytes)] stores only results whose payload,

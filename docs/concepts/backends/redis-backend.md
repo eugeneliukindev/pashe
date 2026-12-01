@@ -33,16 +33,11 @@ it's created.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`client`](#client) | a client of redis-py, of one node or of a cluster |
-| [`breaker`](#breaker) | skips a Redis that's down |
-
-## `client`
+### `client`
 
 What you set on the [`client`][pashe.contrib.redis.RedisBackend(client)] decides how long a call waits.
 
-### Timeouts
+#### Timeouts
 
 redis-py 8 sets a `socket_timeout` of 5 seconds, so the other examples in these docs leave it out.
 Before redis-py 8 a client has none: pass it there.
@@ -50,13 +45,13 @@ Before redis-py 8 a client has none: pass it there.
 For a cache, 5 seconds is long: every call waits that long for a Redis that hangs before the
 fallback or a breaker steps in. `socket_timeout=1` gives up sooner.
 
-### Retries
+#### Retries
 
 redis-py 8 tries a failed command again, up to ten times with growing pauses. When Redis is down, each
 call then waits more than 4 seconds, whatever its timeouts are. Turn the retries off for a cache, with
 `retry=Retry(NoBackoff(), retries=0)`, as under [`breaker`](#breaker).
 
-### Cluster
+#### Cluster
 
 Pass the same backend a cluster client. You give the client one node, and it finds the others.
 
@@ -75,13 +70,13 @@ Pass the same backend a cluster client. You give the client one node, and it fin
 pashe needs no atomicity across keys, so tags, batches, locks, rate limits and a near cache with
 `RedisPubSubBus` work the same as on one node.
 
-#### Commands
+##### Commands
 
 1. A command for one key goes to the node that owns the key's slot.
 2. A cached call reads its entry and the versions of its tags with one `MGET` per node they live on.
 3. A batch writes with one pipeline per node.
 
-### Client-side caching
+#### Client-side caching
 
 In sync code, redis-py can cache reads itself. Give `RedisBackend` a client made with
 `protocol=3, cache_config=CacheConfig()`, and reads come from memory, with Redis telling the
@@ -89,7 +84,7 @@ client when to drop them.
 
 redis-py has no such cache for async clients: there, a [near cache](near-cache-backend/index.md) does the job.
 
-## `breaker`
+### `breaker`
 
 When Redis is down, a cached call loads from the source, and the error goes to `on_error`.
 [Fallback](../cache/fallback.md) shows how to spare the source meanwhile.

@@ -29,9 +29,9 @@ def fetch_one(sql, *args):
 cache = Cache(MemoryBackend())  # this process alone
 
 
-@cache(ttl=300, key="sales:{status}", store=Store(slower_than=0.1))  # kept only if its load took 100 ms or more
+@cache(ttl=300, key="sales:{status}", store=Store(slower_than=1))  # kept only if its load took 100 ms or more
 def count_orders(status: str) -> int:
     if status == "done":
-        time.sleep(0.2)  # a report over many orders
+        time.sleep(5)  # a report over many orders
     row = fetch_one("SELECT count(*) AS found FROM orders WHERE status = ?", status)
     return row["found"]

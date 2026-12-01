@@ -6,7 +6,7 @@ from pashe.options import Negative
 cache = Cache(MemoryBackend())
 
 
-@cache(ttl=60, key="user:{user_id}", negative=Negative(on=LookupError, ttl=30))
+@cache(ttl=60, key="user:{user_id}", negative=Negative(ttl=30, on=LookupError))
 def get_user(user_id: int) -> str:
     raise LookupError(user_id)
 

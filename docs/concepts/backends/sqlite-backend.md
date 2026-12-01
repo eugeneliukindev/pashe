@@ -22,23 +22,21 @@ workers on one machine, a CLI from one run to the next, or a desktop app.
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`path`](#path) | the file |
-| [`busy_timeout`](#busy_timeout) | the longest wait for the write of another process |
-| `clock` | the time, for tests: see [Testing](../testing.md#clock) |
-
-## `path`
+### `path`
 
 Expired entries are never returned, and every write drops them. Keep the file of
 [`path`][pashe.backends.SQLiteBackend(path)] on a local disk:
 SQLite locks don't work over a network file system. Other machines don't see the file, so for
 several machines, use Redis.
 
-## `busy_timeout`
+### `busy_timeout`
 
 Locks, counters and rate limits work across processes, because SQLite writes one at a time. A call
 waits up to [`busy_timeout`][pashe.backends.SQLiteBackend(busy_timeout)] for another process's write, 5
 seconds by default, then raises `BackendError`.
 [`AsyncSQLiteBackend`][pashe.backends.AsyncSQLiteBackend] runs every call in a thread, so that wait
 doesn't block any task.
+
+### `clock`
+
+It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).

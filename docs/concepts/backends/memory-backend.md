@@ -22,13 +22,7 @@ Use it for tests, for a single process, as a fallback, and as the local side of 
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`max_entries`](#max_entries) | how many entries it holds |
-| [`max_bytes`](#max_bytes) | how many bytes they take |
-| `clock` | the time, for tests: see [Testing](../testing.md#clock) |
-
-## `max_entries`
+### `max_entries`
 
 It holds 1000 entries by default, of any size: set `max_bytes` when results are large.
 
@@ -37,7 +31,11 @@ only marks an entry as read, and a hand that walks from the oldest spares a read
 evicts the first unread one. An entry read once and never again goes soon, and a hot one stays, with
 fewer misses than LRU on most loads. A live lock or counter goes only when nothing else is left.
 
-## `max_bytes`
+### `max_bytes`
 
 A single value bigger than `max_bytes` isn't stored: it raises `ValueTooLargeError`. A cached
 function still answers with it and reports the error to `on_error`.
+
+### `clock`
+
+It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).

@@ -31,13 +31,13 @@ cache = Cache(MemoryBackend())  # this process alone
 
 @cache(ttl=60, key="price:{product}")
 def get_price(product: str) -> int:
-    time.sleep(0.2)  # a slow query
+    time.sleep(5)  # a slow query
     row = fetch_one("SELECT price FROM products WHERE name = ?", product)
     return row["price"]
 
 
 @cache(ttl=60, key="own:{product}", stampede=Stampede(share_loads=False))  # every call loads on its own
 def get_price_alone(product: str) -> int:
-    time.sleep(0.2)  # a slow query
+    time.sleep(5)  # a slow query
     row = fetch_one("SELECT price FROM products WHERE name = ?", product)
     return row["price"]

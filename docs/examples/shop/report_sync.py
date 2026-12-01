@@ -39,6 +39,6 @@ cache = Cache(RedisBackend(Redis.from_url("redis://localhost:6379")))  # every p
     load=Load(max_at_once=2),  # at most two reports build at once in a process
 )
 def get_report(status: str) -> int:
-    time.sleep(0.5)  # seconds, on a real database
+    time.sleep(5)  # a slow query
     row = fetch_one("SELECT sum(total) AS total FROM orders WHERE status = ?", status)
     return row["total"]

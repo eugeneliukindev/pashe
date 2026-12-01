@@ -34,7 +34,7 @@ class Errors(Hook):
 cache = AsyncCache(AsyncMemoryBackend(), hooks=[Errors()])  # hears of every error that is worked around
 
 
-@cache(ttl=60, key="name:{user_id}", negative=Negative(on=LookupError, ttl=30))
+@cache(ttl=60, key="name:{user_id}", negative=Negative(ttl=30, on=LookupError))
 async def get_name(user_id: int) -> str:
     users = await fetch("SELECT name FROM users WHERE id = ?", user_id)
     if not users:

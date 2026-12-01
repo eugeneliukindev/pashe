@@ -30,20 +30,19 @@ a test, this hook is enough.
 
 ## Methods
 
-| Name | What it is |
-| --- | --- |
-| [`stats`](#stats) | a copy of the counts |
-| [`clear`][pashe.hooks.StatsHook.clear] | forgets them, as between two tests |
-
-## `stats`
+### `stats`
 
 [`stats()`][pashe.hooks.StatsHook.stats] returns a copy of the counts by function.
 
-### `CallStats`
+#### `CallStats`
 
 A [`CallStats`][pashe.hooks.CallStats] tells how many calls of a function each status answered, in `statuses`, all of
 them, in `calls`, and the share answered without a load, in `hit_ratio`. A stale answer counts as a hit, since the
 function didn't run.
+
+### `clear`
+
+[`clear`][pashe.hooks.StatsHook.clear] forgets the counts, as between two tests.
 
 ## Scope
 

@@ -32,8 +32,8 @@ async def fetch_one(sql, *args):
 cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
-@cache(ttl=60, key="price:{product}", stale=Stale(if_slow=IfSlow(stale_for=300, after=0.1)))
+@cache(ttl=60, key="price:{product}", stale=Stale(if_slow=IfSlow(stale_for=300, after=1)))
 async def get_price(product: str) -> int:
-    await asyncio.sleep(0.25)  # the database is slow today
+    await asyncio.sleep(5)  # the database is slow today
     row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
     return row["price"]

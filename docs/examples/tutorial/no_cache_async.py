@@ -27,6 +27,6 @@ async def fetch_one(sql, *args):
 
 
 async def get_price(product: str) -> int:
-    await asyncio.sleep(0.2)  # a slow query
+    await asyncio.sleep(1)  # a slow query
     row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
     return row["price"]

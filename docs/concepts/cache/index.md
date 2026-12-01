@@ -77,53 +77,81 @@ Every other option has a default, so you only pass the ones you need. Here they 
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`backend`](../backends/index.md) | where the entries live |
-| [`prefix`](#prefix) | goes before every key |
-| [`codec`](codecs/index.md) | turns a result into bytes and back |
-| [`hooks`](#hooks) | hear of calls and errors |
-| [`fallback`](fallback.md) | keeps results while the backend fails |
-| [`compressor`](compressors/index.md) | shrinks the bytes |
-| [`key_secret`](#key_secret) | signs private parts of keys |
-| `clock` | the time, for tests: see [Testing](../testing.md#clock) |
+### `backend`
 
-## Methods
+Where the entries live: see [Backends](../backends/index.md).
 
-| Name | What it is |
-| --- | --- |
-| [`@cache(...)`](cached.md) | caches a function |
-| [`@cache.batch(...)`](batch.md) | caches a function of many items |
-| [`values`](values.md) | keeps data under keys of yours |
-| [`invalidate_tags`](tags.md#invalidate_tags) | drops what a tag names |
-| [`@cache.invalidates(...)`](tags.md#invalidates) | drops results after a write |
-| [`invalidate_all`](tags.md#invalidate_all) | drops every result |
-| [`delete_all`](tags.md#delete_all) | removes the entries |
-| [`fill`](key.md#fill) | the key of a call |
-| [`ping`](#ping) | whether the backend answers |
-| [`close`](#close) | closes the backend and the fallback |
-
-## `prefix`
+### `prefix`
 
 Give each service a `prefix` of its own, such as `"shop:"`, and several can share one Redis without their keys
 meeting.
 
-## `hooks`
+### `codec`
+
+It turns a result into bytes and back: see [Codecs](codecs/index.md).
+
+### `hooks`
 
 Without a hook, nobody sees a backend that's down: the calls are answered all the same. Give a cache at least a
 `LoggingHook`: see [Hooks](../hooks/index.md).
 
-## `key_secret`
+### `fallback`
+
+It keeps results while the backend fails: see [Fallback](fallback.md).
+
+### `compressor`
+
+It shrinks the bytes: see [Compressors](compressors/index.md).
+
+### `key_secret`
 
 It signs the `{email:hmac}` parts of keys and tags, so an email never shows up in Redis as it is. You need it only if
 a template uses `hmac`: see [digests](key.md#digests).
 
-## `ping`
+### `clock`
+
+It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).
+
+## Methods
+
+### `@cache`
+
+It caches a function: see [@cache](cached.md).
+
+### `@cache.batch`
+
+It caches a function of many items: see [@cache.batch](batch.md).
+
+### `values`
+
+It keeps data under keys of yours: see [values](values.md).
+
+### `invalidate_tags`
+
+It drops what a tag names: see [`invalidate_tags`](tags.md#invalidate_tags).
+
+### `@cache.invalidates`
+
+It drops results after a write: see [`@cache.invalidates`](tags.md#invalidates).
+
+### `invalidate_all`
+
+It drops every result: see [`invalidate_all`](tags.md#invalidate_all).
+
+### `delete_all`
+
+It removes the entries: see [`delete_all`](tags.md#delete_all).
+
+### `fill`
+
+The key of a call: see [`fill`](key.md#fill).
+
+### `ping`
 
 [`ping`][pashe.Cache.ping] returns when the backend answers, and raises `BackendError` when it doesn't. Call it in the
 readiness check of your service: while Redis is down your functions still work, so decide whether that is ready.
 
-## `close`
+### `close`
 
 Close the cache when your application stops: it closes its backend and its fallback. In a script, use a `with` block.
 In an application, close it in its lifespan, as [Getting started](../../getting-started.md#close-it) shows.

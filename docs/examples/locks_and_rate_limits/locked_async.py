@@ -34,5 +34,5 @@ locks = AsyncLocks(AsyncSQLiteBackend("cache.db"))  # every process of this mach
 @locks.locked(ttl=30, key="report:{status}")  # every call under the lock of its key
 async def build_report(status: str) -> int:
     row = await fetch_one("SELECT sum(total) AS total FROM orders WHERE status = ?", status)
-    await asyncio.sleep(0.5)  # a slow report
+    await asyncio.sleep(10)  # a slow report
     return row["total"]

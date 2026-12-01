@@ -26,27 +26,31 @@ Needs: a [CDN](index.md) that keeps the responses, with `TagHeader.CACHE_TAG`. N
 
 ## Parameters
 
-| Name | What it is |
-| --- | --- |
-| [`send`](index.md#send) | sends a request with your HTTP client |
-| [`zone_id`][pashe.contrib.cdn.cloudflare.CloudflareZone(zone_id)] | which zone |
-| [`token`][pashe.contrib.cdn.cloudflare.CloudflareZone(token)] | an API token with the permission Cache Purge |
-| [`key_secret`][pashe.contrib.cdn.cloudflare.CloudflareZone(key_secret)] | the one of the cache, when the tags have `{name:hmac}` |
+### `send`
+
+It sends a request with your HTTP client: see [`Send`](index.md#send).
+
+### `zone_id`
+
+[`zone_id`][pashe.contrib.cdn.cloudflare.CloudflareZone(zone_id)] is the zone.
+
+### `token`
+
+[`token`][pashe.contrib.cdn.cloudflare.CloudflareZone(token)] is an API token with the permission Cache Purge.
+
+### `key_secret`
+
+[`key_secret`][pashe.contrib.cdn.cloudflare.CloudflareZone(key_secret)] is the one of the cache, when the tags have `{name:hmac}`.
 
 ## Methods
 
-| Name | What it is |
-| --- | --- |
-| [`@zone.purges(...)`](#purges) | purges after a function that writes |
-| [`purge_tags`](#purge_tags) | purges by hand |
-
-## `purges`
+### `purges`
 
 [`@zone.purges`][pashe.contrib.cdn.cloudflare.CloudflareZone] purges the tags after every call of
 a function that writes. Put it above `@cache.invalidates`: the cache has to drop the tags first,
 or the CDN fetches the old response from it and keeps that.
 
-## `purge_tags`
+### `purge_tags`
 
 `zone.purge_tags(...)` purges them by hand. Not every invalidation needs it: only tags of the
 responses the CDN keeps.

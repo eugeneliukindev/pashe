@@ -22,10 +22,11 @@ Needs: a [CDN](index.md) that keeps the responses, with `TagHeader.SURROGATE_KEY
     --8<-- "web/cdn_purge_fastly_async.py"
     ```
 
-## Differences from CloudflareZone
+## Parameters
 
-It has the methods of [`CloudflareZone`](cloudflare.md), and takes the same, but one:
+It takes what [`CloudflareZone`](cloudflare.md#parameters) takes, with `service_id` in place of `zone_id`, and has the
+same [methods](cloudflare.md#methods).
 
-| Name | What it is |
-| --- | --- |
-| [`service_id`][pashe.contrib.cdn.fastly.FastlyService(service_id)] | which service, in place of `zone_id` |
+### `service_id`
+
+[`service_id`][pashe.contrib.cdn.fastly.FastlyService(service_id)] is the service.
