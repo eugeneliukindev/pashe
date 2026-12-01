@@ -146,7 +146,7 @@ jobs:
       - name: Install just
         run: uv tool install rust-just==1.59.0
       - name: Install nox
-        run: uv sync --locked --only-group test  # nox makes the environment of the run itself
+        run: uv sync --locked --only-group test --no-install-package psycopg-binary  # it has no build without the GIL; nox makes the environment of the run itself
       - name: Run the session
         run: just nox "$SESSION"  # nox alone, installed above: the project itself is the session's to install
         env:
