@@ -39,14 +39,14 @@ The words of the first line, in their order:
 | `stale_at` | `1764000300.0` | when the result stops being fresh: the moment of the call plus `ttl` |
 | `load_seconds` | `0.25` | how long the load took; `Stampede(refresh_early=XFetch())` refreshes that much earlier |
 | kind | `result` | or `not_found`: it's a "not found" kept by `Negative` |
-| packing | `plain` | or `compressed`: the payload went through the compressor |
+| packing | `plain` | or `compressed`: the payload went through the compressor, before the cipher |
 | `type_fingerprint` | `9687dfb8c0ce3423` | a hash of the return type and its fields; when a deploy changes it, the entry is a miss |
 | `tag_versions` | `0be3ab06f1d5cb80...` | each tag's version when the result was stored, between dots: of `users`, then of the function and of the cache |
 
 ### Payload
 
-Everything after the first line is the payload: the value, as the codec wrote it and the compressor
-shrank it. It may hold line breaks of its own.
+Everything after the first line is the payload: the value, as the codec wrote it, the compressor
+shrank it and the [cipher](../concepts/cache/ciphers/index.md) encrypted it. It may hold line breaks of its own.
 
 ### TTL
 

@@ -37,8 +37,9 @@ is.
 | it raises an error of `Negative(on=...)` | raises [`NotFoundError`](calls.md#notfounderror) | nothing |
 | it runs past `Load(timeout=...)` | raises [`LoadTimeoutError`](calls.md#loadtimeouterror) | nothing |
 | the backend is down | runs your function, or answers from the fallback | `on_error`, `GET` or `SET` |
-| a stored result can't be read | runs your function | `on_error`, `DECODE` |
+| a stored result can't be read | runs your function | `on_error`, `DECODE`: [`CodecError`](backends.md#codecerror), [`CompressorError`](backends.md#compressorerror), [`CipherError`](backends.md#ciphererror) or [`EntryError`](backends.md#entryerror) |
 | the result can't be stored | returns it | `on_error`, `ENCODE` or `SET` |
+| the version of a tag is broken | raises [`EntryError`](backends.md#entryerror) | nothing |
 | Redis refuses the login or a command | raises the error of redis-py | nothing |
 
 ## What you do by hand

@@ -2,24 +2,27 @@
 
 ```python
 from pashe.compressors import GzipCompressor, NoOpCompressor
+from pashe.contrib.lz4 import LZ4Compressor
 from pashe.contrib.zstd import ZstdCompressor
 ```
 
 A compressor shrinks the codec's bytes before they're stored. You save memory in Redis and bytes
 on the network, and you pay with CPU time on every read and write.
 
-You give a compressor to a cache as its [`compressor`][pashe.Cache(compressor)].
+You give a compressor to a cache as its [`compressor`][pashe.Cache(compressor)], or to
+[one function](../cached.md#compressor).
 
 ## Which compressor to take
 
 | Compressor | Your values are |
 | --- | --- |
 | [`ZstdCompressor`](zstd.md) | kilobytes or more, such as lists and pages |
+| [`LZ4Compressor`](lz4.md) | the same, and the time of a call counts more than the bytes |
 | [`GzipCompressor`](gzip.md) | the same, and you can't have zstd |
 | [`NoOpCompressor`](#noopcompressor), the default | up to a kilobyte |
 | [your own](compressor.md) | better shrunk by an algorithm none of these has |
 
-zstd and gzip leave [small values](#min_bytes) as they are.
+They leave [small values](#min_bytes) as they are.
 
 ## `NoOpCompressor`
 
@@ -49,5 +52,5 @@ it is, in the same cache.
 
 ## Comparison
 
-100 products as MessagePack take 8 693 bytes. They shrink to 631 bytes with zstd and 844 with
-gzip, and zstd is three times faster. See [Benchmarks](../../../deep-dive/benchmarks.md#compressors).
+100 products as MessagePack take 8 693 bytes. They shrink to 631 bytes with zstd, 844 with
+gzip and 1 707 with LZ4. zstd is three times faster than gzip, and LZ4 three times faster than zstd. See [Benchmarks](../../../deep-dive/benchmarks.md#compressors).

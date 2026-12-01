@@ -121,6 +121,7 @@ reaches a backend, and `Storage` knows no time. import-linter holds the layers.
 | `cache/policy.py` | what the options decide |
 | `cache/entry.py` | what lies under a key, and its bytes |
 | `cache/entry_format.py` | how a result becomes an entry, and how an entry answers a call |
+| `cache/encoding.py` | the codec, the compressor and the cipher of a cache, or of one of its functions |
 | `cache/result_codec.py` | how a result becomes the payload of an entry |
 | `async_/side.py` | what a side is: the functions its decorators take |
 | `async_/cache/cache.py` | the options of a cache, checked, and the parts made of them |

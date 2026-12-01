@@ -89,6 +89,18 @@ It refuses `lock_for` and `refresh_early`: a batch waits for its own load.
 
 A batch takes none: the function leaves out what it did not find.
 
+### `codec`
+
+It takes the place of the cache's, as [of a function](cached.md#codec), for each item.
+
+### `compressor`
+
+It takes the place of the cache's, as [of a function](cached.md#compressor), for each item.
+
+### `cipher`
+
+It takes the place of the cache's, as [of a function](cached.md#cipher), for each item.
+
 ## Methods
 
 [`CachedBatchFunction`][pashe.CachedBatchFunction] has the methods of a cached function, over items.

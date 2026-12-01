@@ -23,7 +23,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 | A failing backend | a fallback in memory, a circuit breaker | no | no | no | no |
 | Metrics | Prometheus, OpenTelemetry, Sentry, logging | hit and miss counts | plugins for timing and hit ratio | middleware, Prometheus | logging |
 | Typed | `py.typed`, the signature of your function kept | `py.typed` | no, in the release | `py.typed` | `py.typed` |
-| Values | JSON, orjson, msgspec, pydantic, signed pickle; gzip, zstd | objects in memory | JSON, pickle, msgpack | pickle, JSON; gzip, zlib | pickle, or what you give |
+| Values | JSON, orjson, msgspec, pydantic, bytes, signed pickle; gzip, zstd, LZ4; AES | objects in memory | JSON, pickle, msgpack | pickle, JSON; gzip, zlib | pickle, or what you give |
 
 ## Other libraries
 

@@ -1,0 +1,2 @@
+assert get_email_before(1) == "ada@example.com"  # MISS: asks the database, keeps it under the old secret
+assert get_email_after(1) == "ada@example.com"   # HIT: the old secret reads it

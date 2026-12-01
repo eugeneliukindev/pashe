@@ -15,7 +15,8 @@ secret out of Redis, and use the same one in every process.
 
 The signature is checked after the compressor has decompressed the value, and decompression has
 no limit. So anyone who can write to Redis can still make a reader decompress a few kilobytes
-into gigabytes. Let only your own services write to it.
+into gigabytes. Let only your own services write to it. A [cipher](../concepts/cache/ciphers/index.md) refuses such a
+value before it is decompressed.
 
 ## Personal data
 
@@ -26,6 +27,16 @@ Put it in a template as `{email:hmac}` instead. The key then holds an HMAC-SHA25
 `key_secret`. Unlike a plain digest, nobody can find the original by hashing a list of guesses.
 Keep the secret out of Redis, and use the same one in every process. If you change it, every
 such key becomes a miss, which is safe.
+
+## Encryption
+
+A [cipher](../concepts/cache/ciphers/index.md) encrypts the values. `AESCipher` uses AES-256-GCM-SIV of the `cryptography`
+package, with a key made from your secret by HMAC-SHA256 and 12 random bytes for each value. AES-GCM-SIV stays safe if two
+of them are ever the same, which plain AES-GCM does not.
+
+The key of the entry, with the prefix of the cache, is authenticated with the value: one moved to another key is a miss.
+The header of an entry is neither hidden nor authenticated, so whoever can write to Redis can still delete an entry, put
+back an older one of the same key, change its TTL, or store that there's "no such data".
 
 ## HTTP caching
 

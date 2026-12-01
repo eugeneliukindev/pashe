@@ -64,4 +64,4 @@ that lives in the cache works only in its own process. See
 | window | the span of time a rate limit counts calls in, such as a minute; not a stale window |
 | hook | what a cache tells how it answered each call, and each error it worked around: `Hook` |
 | sharing | who may keep an HTTP response: the client, every shared cache, or a CDN by its own header: `Sharing` |
-| codec, compressor | how a result turns into bytes, and how those bytes shrink: `Codec`, `Compressor` |
+| codec, compressor, cipher | how a result turns into bytes, how those bytes shrink, and how they become unreadable: `Codec`, `Compressor`, `Cipher` |

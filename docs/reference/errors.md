@@ -21,6 +21,12 @@
 
 ::: pashe.errors.CodecError
 
+::: pashe.errors.CompressorError
+
+::: pashe.errors.CipherError
+
+::: pashe.errors.EntryError
+
 ::: pashe.errors.LockLostError
 
 ::: pashe.errors.LockLoss

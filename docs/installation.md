@@ -36,7 +36,7 @@ pip install "pashe[redis,msgspec]"
 | --- | --- |
 | `"pashe[redis]"` | :simple-redis:{ .brand-redis } Redis and Valkey backends and invalidation buses: `pashe.contrib.redis` |
 
-### Codecs and compression
+### Codecs, compression and encryption
 
 | Extra | What it brings |
 | --- | --- |
@@ -44,6 +44,8 @@ pip install "pashe[redis,msgspec]"
 | `"pashe[pydantic]"` | a codec that rebuilds pydantic models |
 | `"pashe[orjson]"` | a fast JSON codec |
 | `"pashe[zstd]"` | the zstd compressor, from the standard library on Python 3.14 |
+| `"pashe[lz4]"` | the LZ4 compressor, through `cramjam` |
+| `"pashe[cryptography]"` | the AES cipher, which encrypts what is stored |
 
 ### Web frameworks
 

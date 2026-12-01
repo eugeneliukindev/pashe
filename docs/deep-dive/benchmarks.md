@@ -80,25 +80,28 @@ value under its `min_bytes` as it is.
 | Compressor | 1 product | 100 products | 10 000 products |
 | --- | ---: | ---: | ---: |
 | none, as MessagePack | 87 | 8 693 | 908 509 |
-| `ZstdCompressor(level=3)` | <span class="pashe-best">96</span> | <span class="pashe-best">631</span> | <span class="pashe-best">54 034</span> |
-| `GzipCompressor(level=1)` | <span class="pashe-worst">105</span> | <span class="pashe-worst">958</span> | <span class="pashe-second">83 574</span> |
-| `GzipCompressor(level=6)` | <span class="pashe-worst">105</span> | <span class="pashe-second">844</span> | <span class="pashe-worst">91 126</span> |
+| `ZstdCompressor(level=3)` | <span class="pashe-second">96</span> | <span class="pashe-best">631</span> | <span class="pashe-best">54 034</span> |
+| `LZ4Compressor()` | <span class="pashe-best">92</span> | <span class="pashe-worst">1 707</span> | <span class="pashe-worst">161 146</span> |
+| `GzipCompressor(level=1)` | <span class="pashe-worst">105</span> | 958 | <span class="pashe-second">83 574</span> |
+| `GzipCompressor(level=6)` | <span class="pashe-worst">105</span> | <span class="pashe-second">844</span> | 91 126 |
 
 ### Compress, us
 
 | Compressor | 1 product | 100 products | 10 000 products |
 | --- | ---: | ---: | ---: |
-| `ZstdCompressor(level=3)` | <span class="pashe-best">4.1</span> | <span class="pashe-best">16</span> | <span class="pashe-best">870</span> |
-| `GzipCompressor(level=1)` | <span class="pashe-second">4.8</span> | <span class="pashe-second">21</span> | <span class="pashe-second">1 836</span> |
+| `ZstdCompressor(level=3)` | <span class="pashe-second">4.1</span> | <span class="pashe-second">16</span> | <span class="pashe-second">870</span> |
+| `LZ4Compressor()` | <span class="pashe-best">0.74</span> | <span class="pashe-best">6.1</span> | <span class="pashe-best">593</span> |
+| `GzipCompressor(level=1)` | 4.8 | 21 | 1 836 |
 | `GzipCompressor(level=6)` | <span class="pashe-worst">5</span> | <span class="pashe-worst">55</span> | <span class="pashe-worst">4 886</span> |
 
 ### Decompress, us
 
 | Compressor | 1 product | 100 products | 10 000 products |
 | --- | ---: | ---: | ---: |
-| `ZstdCompressor(level=3)` | <span class="pashe-worst">0.78</span> | <span class="pashe-best">6.5</span> | <span class="pashe-best">427</span> |
-| `GzipCompressor(level=1)` | <span class="pashe-best">0.69</span> | <span class="pashe-worst">9</span> | <span class="pashe-worst">803</span> |
-| `GzipCompressor(level=6)` | <span class="pashe-best">0.69</span> | <span class="pashe-second">8.7</span> | <span class="pashe-second">729</span> |
+| `ZstdCompressor(level=3)` | <span class="pashe-worst">0.78</span> | <span class="pashe-second">6.5</span> | <span class="pashe-second">427</span> |
+| `LZ4Compressor()` | <span class="pashe-best">0.36</span> | <span class="pashe-best">2</span> | <span class="pashe-best">180</span> |
+| `GzipCompressor(level=1)` | <span class="pashe-second">0.69</span> | <span class="pashe-worst">9</span> | <span class="pashe-worst">803</span> |
+| `GzipCompressor(level=6)` | <span class="pashe-second">0.69</span> | 8.7 | 729 |
 
 ## A call of the cache
 

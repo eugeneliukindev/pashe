@@ -54,11 +54,12 @@ Every other option has a default, so you only pass the ones you need. Here they 
     1. Where the entries live: a RedisBackend in production.
     2. Goes before every key, so services can share one Redis.
     3. How a result becomes bytes and back.
-    4. Who hears how calls went, and of the errors worked around.
-    5. Where results go while the backend fails.
-    6. Shrinks a payload of 1 KB or more.
-    7. The secret of {email:hmac} in keys and tags.
-    8. Seconds of the Unix time: a fake one in tests.
+    4. Shrinks a payload of 1 KB or more.
+    5. Makes the values unreadable in the backend.
+    6. Who hears how calls went, and of the errors worked around.
+    7. Where results go while the backend fails.
+    8. The secret of {email:hmac} in keys and tags.
+    9. Seconds of the Unix time: a fake one in tests.
 
 === "Async"
 
@@ -69,11 +70,12 @@ Every other option has a default, so you only pass the ones you need. Here they 
     1. Where the entries live: a RedisBackend in production.
     2. Goes before every key, so services can share one Redis.
     3. How a result becomes bytes and back.
-    4. Who hears how calls went, and of the errors worked around.
-    5. Where results go while the backend fails.
-    6. Shrinks a payload of 1 KB or more.
-    7. The secret of {email:hmac} in keys and tags.
-    8. Seconds of the Unix time: a fake one in tests.
+    4. Shrinks a payload of 1 KB or more.
+    5. Makes the values unreadable in the backend.
+    6. Who hears how calls went, and of the errors worked around.
+    7. Where results go while the backend fails.
+    8. The secret of {email:hmac} in keys and tags.
+    9. Seconds of the Unix time: a fake one in tests.
 
 ## Parameters
 
@@ -88,7 +90,15 @@ meeting.
 
 ### `codec`
 
-It turns a result into bytes and back: see [Codecs](codecs/index.md).
+It turns a result into bytes and back: see [Codecs](codecs/index.md). A function may have [its own](cached.md#codec).
+
+### `compressor`
+
+It shrinks the bytes: see [Compressors](compressors/index.md). A function may have [its own](cached.md#compressor).
+
+### `cipher`
+
+It makes the bytes unreadable: see [Ciphers](ciphers/index.md). A function may have [its own](cached.md#cipher).
 
 ### `hooks`
 
@@ -98,10 +108,6 @@ Without a hook, nobody sees a backend that's down: the calls are answered all th
 ### `fallback`
 
 It keeps results while the backend fails: see [Fallback](fallback.md).
-
-### `compressor`
-
-It shrinks the bytes: see [Compressors](compressors/index.md).
 
 ### `key_secret`
 

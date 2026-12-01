@@ -1,0 +1,2 @@
+assert get_email(1) == "ada@example.com"  # MISS: asks the database, keeps it encrypted for 300 s
+assert get_email(1) == "ada@example.com"  # HIT: from the cache

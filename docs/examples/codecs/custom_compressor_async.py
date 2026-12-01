@@ -8,7 +8,7 @@ import lzma
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 from pashe.compressors import Compressor
-from pashe.errors import CodecError
+from pashe.errors import CompressorError
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""
@@ -37,7 +37,7 @@ class LzmaCompressor(Compressor):
         try:
             return lzma.decompress(data)
         except lzma.LZMAError as error:
-            raise CodecError("not lzma data") from error
+            raise CompressorError("not lzma data") from error
 
 
 cache = AsyncCache(AsyncMemoryBackend(), compressor=LzmaCompressor())

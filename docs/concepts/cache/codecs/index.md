@@ -1,13 +1,14 @@
 # Codecs
 
 ```python
-from pashe.codecs import JsonCodec, PickleCodec
+from pashe.codecs import BytesCodec, JsonCodec, PickleCodec
 ```
 
 A backend stores bytes, so every value your cache keeps has to turn into bytes and back. That's a
 codec's job. The return annotation of a cached function tells the codec which type to rebuild.
 
-You give a codec to a cache as its [`codec`][pashe.Cache(codec)], and every value that cache stores goes through it.
+You give a codec to a cache as its [`codec`][pashe.Cache(codec)], and every value that cache stores goes through it, or
+to [one function](../cached.md#codec).
 
 ## Which codec to take
 
@@ -18,6 +19,7 @@ You give a codec to a cache as its [`codec`][pashe.Cache(codec)], and every valu
 | [`MsgspecJsonCodec`](msgspec-json.md) | the same, and other services read the values | yes | JSON |
 | [`PydanticCodec`](pydantic.md) | pydantic models, anything a `TypeAdapter` takes | yes | JSON |
 | [`OrjsonCodec`](orjson.md) | what JSON holds, and a lot of it | no | JSON |
+| [`BytesCodec`](bytes.md) | `bytes` or `str`, such as images and pages | yes | the bytes |
 | [`PickleCodec`](pickle.md) | any object, read by Python alone | yes | signed pickle |
 | [your own](codec.md) | a format none of these writes | as you write it | as you write it |
 

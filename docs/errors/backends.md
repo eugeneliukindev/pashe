@@ -45,6 +45,36 @@ result it can't read for a miss.
 --8<-- "errors/codec_error.py"
 ```
 
+## CompressorError
+
+Bytes can't be compressed, or what was stored is not what the compressor made. A cached function answers without storing,
+and takes such a result for a miss.
+
+```python
+--8<-- "errors/compressor_error.py"
+```
+
+## CipherError
+
+A value was encrypted with another secret, changed since, or moved from another key. A cached function takes it for a
+miss. Many at once after a deploy? The secret was changed with nothing in
+[`old_secrets`](../concepts/cache/ciphers/aes.md#old_secrets). Many at once with no deploy? Somebody else writes to your
+Redis.
+
+```python
+--8<-- "errors/cipher_error.py"
+```
+
+## EntryError
+
+What is kept under a key of the cache is not what the cache stores there: another service writes to the same keys. An
+entry is a miss then. What is no version under the key of a tag is raised, as no call can tell which entries are live:
+delete that key, and give each service a [`prefix`](../concepts/cache/index.md#prefix) of its own.
+
+```python
+--8<-- "errors/entry_error.py"
+```
+
 ## AuthenticationError and NoPermissionError of redis-py
 
 Redis refused the login, or the user of the client lacks a permission a command needs, such

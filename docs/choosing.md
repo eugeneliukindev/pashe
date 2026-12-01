@@ -15,6 +15,7 @@ has a table that tells which option to take.
 | what if Redis goes down? | [Fallback and breaker](concepts/cache/fallback.md#which-one-to-take) |
 | which codec? | [Codecs](concepts/cache/codecs/index.md#which-codec-to-take) |
 | which compressor, if any? | [Compressors](concepts/cache/compressors/index.md#which-compressor-to-take) |
+| do I need to encrypt? | [Ciphers](concepts/cache/ciphers/index.md#what-it-hides) |
 | may a result be old, and how old? | [Allow old results](concepts/cache/options/index.md#allow-old-results) |
 | how do I spare the source? | [Protect the source](concepts/cache/options/index.md#protect-the-source) |
 | which refresh is which? | [Stampede](concepts/cache/options/index.md#which-refresh-to-take) |

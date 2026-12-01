@@ -165,6 +165,55 @@ It chooses the results to keep: see [Store](options/store.md).
 
 It keeps "there's no such data": see [Negative](options/negative.md).
 
+### `codec`
+
+[`codec`][pashe.Cache.__call__(codec)] is the format of this function's results, in place of the cache's. Each of
+`codec`, `compressor` and `cipher` is taken on its own, the first one given:
+
+| | the function gives it | only the cache gives it | nobody does |
+| --- | --- | --- | --- |
+| `codec` | the function's | the cache's | [`JsonCodec`](codecs/json.md) |
+| `compressor` | the function's | the cache's | [`NoOpCompressor`](compressors/index.md#noopcompressor) |
+| `cipher` | the function's | the cache's | [`NoOpCipher`](ciphers/index.md#noopcipher) |
+
+A function that gives a `cipher` alone still has the codec and the compressor of the cache. `None` is the same as not
+given; to switch off what the cache has, give `NoOpCompressor()` or `NoOpCipher()`. One cache may keep JSON, pages as they
+are and encrypted emails:
+
+=== "Sync"
+
+    ```python hl_lines="40 46"
+    --8<-- "caching_functions/override_sync.py"
+
+    --8<-- "caching_functions/override_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="43 49"
+    --8<-- "caching_functions/override_async.py"
+
+    --8<-- "caching_functions/override_async.use"
+    ```
+
+The types are checked by the codec of the function. Change it, and the results stored before are misses. See
+[Codecs](codecs/index.md).
+
+### `compressor`
+
+[`compressor`][pashe.Cache.__call__(compressor)] shrinks this function's results, in place of the cache's, such as of one
+huge report. `NoOpCompressor()` leaves them as they are. See [Compressors](compressors/index.md).
+
+### `cipher`
+
+[`cipher`][pashe.Cache.__call__(cipher)] encrypts this function's results, in place of the cache's. `NoOpCipher()` leaves
+them readable. See [Ciphers](ciphers/index.md).
+
+!!! tip "A secret of every function belongs to the cache"
+
+    A function is easy to forget. Give the cipher to the [cache](index.md#cipher) when most of its results are personal,
+    and to the functions when a few are.
+
 ## Methods
 
 The function becomes a [`CachedFunction`][pashe.CachedFunction]: it keeps its signature and gets methods, which take

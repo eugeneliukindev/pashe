@@ -163,6 +163,18 @@ It chooses the results to keep: see [Store](options/store.md).
 
 It keeps "there's no such data": see [Negative](options/negative.md).
 
+### `codec`
+
+It takes the place of the cache's, as [of a function](cached.md#codec).
+
+### `compressor`
+
+It takes the place of the cache's, as [of a function](cached.md#compressor).
+
+### `cipher`
+
+It takes the place of the cache's, as [of a function](cached.md#cipher).
+
 ## Methods
 
 [What a call costs](../../deep-dive/cost.md#values) tells what each costs over Redis.
