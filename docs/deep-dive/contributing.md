@@ -285,15 +285,18 @@ A page of a concept is in `docs/concepts/`, of another library in `docs/integrat
 ### Pages
 
 The site has seven tabs: **Get started** takes a reader by the hand, **Concepts** explain one thing each, **Integrations**
-join pashe to a library, **Recipes** solve one problem with a program to copy, **Errors** tell what went wrong, **API**
-looks up, **About** tells the rest. The menu has three
-levels at most, and a parent is a page.
+put pashe into a framework, **Recipes** solve one problem with a program to copy, **Errors** tell what went wrong, **API**
+looks up, **About** tells the rest. A parent of the menu is a page.
 
 - The first line says what the thing is. A pitfall stands in a box next to what it spoils.
 - A page is an object you make or get, by its name in the code, `@cache` or `RedisBackend`, so a reader goes from the
   code to its page and back by one word. What one object alone takes is under it in the menu: a bus is only of
-  `NearCacheBackend`. What several take stands beside them: a breaker is of three. A page under another one says what it
-  needs in a line. The import stands on top, unless the first example shows it.
+  `NearCacheBackend`. What several take stands beside them: a breaker is of three. So a codec
+  of another library is under Codecs, its hook under Hooks, and a framework under `pashe.asgi` or `pashe.wsgi`, where its
+  page shows only where to put what they give. A base class you subclass is the last page of its parent, by its name.
+  A parent that only lists begins with the table of what to take; an object ends with it. A page under another one
+  says what it needs in a line. The import stands on top, unless the first example shows it.
+- An example stands on one page, Why pashe and the recipes aside, and the sections follow the rows of their table.
 - Every public name has one home: a row of a list and a heading, both by that name. Elsewhere it's a link. What several
   objects take alike, such as `stale`, has a page of its own, and an object says only what differs, as a batch does.
 - A guide begins with the name it is about, a link to the reference: the first mention of a name is a link, the next
@@ -307,10 +310,11 @@ levels at most, and a parent is a page.
 - Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
 - Two levels: `##` is a topic, `###` a part of it.
 - What happens step by step is a numbered list.
-- A diagram is a `text` block with the title "Timeline", in words: who asked, what each place had, the nearest first,
-  the SQL that ran, the result with its status, and the axis of time at the bottom. Requests one after another are
-  columns, requests at once are spans. What an option changes stands without it and with it. It stands under an
-  example whose option changes who is asked; an example that takes the usual way, as of a codec, has none.
+- What happens in time is a `text` block with the title "Timeline": the time on the left goes down, and a column is who
+  asks, the cache and the source, four at most. `--->` asks, `<---` answers, `...>` runs in the background, and `====`
+  is the moment after which the answer changes, by the option behind it. The calls and the values are those of the
+  example, in its order, which a test checks. What an option changes stands in two blocks, titled "without" and "with"
+  and the option, with the same moments on the same rows. What the comments of an example already tell has no diagram.
 - A guide has no recap and no link to the next page: the footer has it. A recipe ends
   with the guides that explain it.
 - An error is a heading by its text, so a search finds it, with code that raises it and what works.

@@ -21,16 +21,17 @@ That brings three questions of its own, and pashe is about them:
 ## The parts
 
 ```text title="Timeline"
-who        request 1     request 2
-cache      empty         Ada
-SQL        SELECT
-result     MISS Ada      HIT Ada
------------+-------------+-------------> s
-           0             1
+time      your code                     @cache                 database
+              |                           |                       |
+0 s           |------- get_user(1) ------>|------- SELECT ------->|
+              |<---------- Ada -----------|<-------- Ada ---------|
+              |                           |                       |
+1 s           |------- get_user(1) ------>|                       |
+              |<---------- Ada -----------|                       |
 ```
 
-Time goes to the right. Go down a column, and you read what one request met: an empty cell wasn't asked. Requests at
-once have a row each, as long as they took. The distances aren't to scale, and the numbers are.
+Time goes down. `--->` asks and `<---` answers, with the values of the code beside it. A line that stops at `@cache` asked
+no database. `...>` runs in the background: nobody waits for it. `====` is the moment after which the answer changes.
 
 - The **source** is what your function asks: a database, an API, a slow computation.
 - A **cached function** is yours, under [`@cache(...)`](concepts/cache/cached.md). You call it as before.
@@ -81,15 +82,11 @@ result answer a while longer, each window in its own case. With
 `@cache(ttl=60, stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600)))`, one call of a result stored at
 0 s gets:
 
-```text title="Timeline"
-cache      fresh         stale         stale         stale
-SQL                      SELECT        SELECT        SELECT
-                         (background)                fails
-result     HIT           STALE         MISS          STALE
-                         at once       waits for it  no error
------------+-------------+-------------+-------------+-------------> s
-           10            70            120           120
-```
+| 0 - 60 s | 60 - 90 s | 90 - 660 s | after 660 s |
+| --- | --- | --- | --- |
+| `ttl=60` | `while_revalidate=30` | `stale_for=600` | |
+| The result is fresh, and answers. | It is stale, and answers at once. | The call waits for a load. If it fails, the stale result answers. | The call waits for a load. If it fails, the call raises. |
+| No query. | A query in the background. | A query before the answer. | A query before the answer. |
 
 ### Every answer a call can get
 
@@ -182,10 +179,10 @@ Without a stale window, its error reaches the caller. With `Stale(if_error=...)`
 ### The backend fails
 
 A call of a cached function never fails because of the cache. It runs the function, and the error goes to the
-[hooks](concepts/hook.md). So give every cache a hook, or nobody notices.
+[hooks](concepts/hooks/index.md). So give every cache a hook, or nobody notices.
 
 But then every call reaches the source. A [`Fallback`](concepts/cache/fallback.md) keeps results in memory meanwhile,
-and a [`CircuitBreaker`](concepts/backends/circuit-breaker.md) stops waiting for a backend that's down.
+and a [`CircuitBreaker`](concepts/backends/circuit-breaker/index.md) stops waiting for a backend that's down.
 
 What you do by hand is different: `set`, `delete` and `invalidate_tags` raise `BackendError`, as you have to know.
 

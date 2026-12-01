@@ -54,16 +54,40 @@ Often a price a few seconds old is better than a wait. Give the function a windo
 A call 70 seconds later gets the old price at once, and one caller asks the database behind it. The next call has the
 new price:
 
-```text title="Timeline"
-without
-request    [ SELECT ====]        MISS 45: waits for the query
+```text title="without"
+time      your code                     @cache                 database
+              |                           |                       |
+0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
+              |<----------- 40 -----------|<--------- 40 ---------|
+              |                           |                       |
+              |------------- set_price("Kettle", 45) ------------>|
+              |                           |                       |
+60 s      ======================== ttl=60 ends ========================
+              |                           |                       |
+70 s          |--- get_price("Kettle") -->|------- SELECT ------->|
+              |                           |                       |
+71 s          |<----------- 45 -----------|<--------- 45 ---------|
+              |                           |                       |
+72 s          |--- get_price("Kettle") -->|                       |
+              |<----------- 45 -----------|                       |
+```
 
-with while_revalidate=30
-request    []                    STALE 40: at once
-SQL        [ SELECT ====]        in the background
-request                     []   HIT 45
------------+----------------+------------> s
-           70               71
+```text title="with while_revalidate=30"
+time      your code                     @cache                 database
+              |                           |                       |
+0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
+              |<----------- 40 -----------|<--------- 40 ---------|
+              |                           |                       |
+              |------------- set_price("Kettle", 45) ------------>|
+              |                           |                       |
+60 s      ======================== ttl=60 ends ========================
+              |                           |                       |
+70 s          |--- get_price("Kettle") -->|                       |
+              |<----------- 40 -----------|....... SELECT .......>|
+71 s          |                           |<......... 45 .........|
+              |                           |                       |
+72 s          |--- get_price("Kettle") -->|                       |
+              |<----------- 45 -----------|                       |
 ```
 
 ??? example "The whole example"
@@ -124,14 +148,38 @@ names gets the old result instead, and the error goes to `on_error`.
     --8<-- "staleness/if_error_async.use"
     ```
 
-```text title="Timeline"
-who        request 1         request 2         request 3
-cache      empty             0.92, stale       ended
-HTTP       GET               fails             fails
-without    MISS 0.92         ConnectionError   ConnectionError
-with it    MISS 0.92         STALE 0.92        ConnectionError
------------+-----------------+-----------------+-----------------> s
-           0                 120               720
+```text title="without"
+time      your code                     @cache                     partner
+              |                           |                           |
+0 s           |----- get_rate("EUR") ---->|----------- GET ---------->|
+              |<---------- 0.92 ----------|<---------- 0.92 ----------|
+              |                           |                           |
+60 s      ========================== ttl=60 ends ==========================
+              |                           |                           |
+120 s         |----- get_rate("EUR") ---->|----------- GET ---------->|
+              |<---- ConnectionError -----|<---- ConnectionError -----|
+              |                           |                           |
+660 s         |                           |                           |
+              |                           |                           |
+720 s         |----- get_rate("EUR") ---->|----------- GET ---------->|
+              |<---- ConnectionError -----|<---- ConnectionError -----|
+```
+
+```text title="with IfError(stale_for=600)"
+time      your code                     @cache                     partner
+              |                           |                           |
+0 s           |----- get_rate("EUR") ---->|----------- GET ---------->|
+              |<---------- 0.92 ----------|<---------- 0.92 ----------|
+              |                           |                           |
+60 s      ========================== ttl=60 ends ==========================
+              |                           |                           |
+120 s         |----- get_rate("EUR") ---->|----------- GET ---------->|
+              |<---------- 0.92 ----------|<---- ConnectionError -----|
+              |                           |                           |
+660 s     ====================== stale_for=600 ends =======================
+              |                           |                           |
+720 s         |----- get_rate("EUR") ---->|----------- GET ---------->|
+              |<---- ConnectionError -----|<---- ConnectionError -----|
 ```
 
 Any other error reaches the caller.
@@ -167,15 +215,36 @@ The load goes on in the background for the calls after it.
     --8<-- "staleness/if_slow_async.use"
     ```
 
-```text title="Timeline"
-without
-request    [ SELECT ================]   MISS 40: after 0.25 s
+```text title="without"
+time      your code                     @cache                 database
+              |                           |                       |
+0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
+              |<----------- 40 -----------|<--------- 40 ---------|
+              |                           |                       |
+60 s      ======================== ttl=60 ends ========================
+              |                           |                       |
+70 s          |--- get_price("Kettle") -->|------- SELECT ------->|
+70.1 s        |                           |                       |
+70.25 s       |<----------- 40 -----------|<--------- 40 ---------|
+              |                           |                       |
+71 s          |--- get_price("Kettle") -->|                       |
+              |<----------- 40 -----------|                       |
+```
 
-with IfSlow(after=0.1)
-request    [ waits ..]                  STALE 40: after 0.1 s
-SQL        [ SELECT ================]   ends in the background
------------+---------+--------------+-----------> s
-           70        70.1           70.25
+```text title="with IfSlow(stale_for=300, after=0.1)"
+time      your code                     @cache                 database
+              |                           |                       |
+0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
+              |<----------- 40 -----------|<--------- 40 ---------|
+              |                           |                       |
+60 s      ======================== ttl=60 ends ========================
+              |                           |                       |
+70 s          |--- get_price("Kettle") -->|------- SELECT ------->|
+70.1 s        |<----------- 40 -----------|                       :
+70.25 s       |                           |<......... 40 .........|
+              |                           |                       |
+71 s          |--- get_price("Kettle") -->|                       |
+              |<----------- 40 -----------|                       |
 ```
 
 ### `IfSlow`
@@ -252,11 +321,3 @@ A batch waits for its load and never loads in the background. So it refuses `whi
 
 Decorate the function with a breaker from another library, under the cache. While the breaker
 is open, the call gets the stale result for its error, without waiting for the source.
-
-## Which window to take
-
-| A call gets the stale result | Window | Who loads |
-| --- | --- | --- |
-| at once, while the result is refreshed | [`while_revalidate`](#while_revalidate) | one caller, in the background |
-| when the source fails | [`if_error`](#if_error) | the call, which then gets the stale result |
-| when the source is slow | [`if_slow`](#if_slow) | the call, which stops waiting `after` a while |

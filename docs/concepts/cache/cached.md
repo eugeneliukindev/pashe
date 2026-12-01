@@ -246,6 +246,48 @@ One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes
 
 One write makes several results wrong? [Tags](tags.md#basic-usage) find them all.
 
+## Delete or invalidate
+
+**`delete` removes an entry. `invalidate` declares entries old.**
+
+`delete` needs to know the key, and takes one call for one entry. `invalidate` needs a tag alone:
+it changes one version, however many entries carry the tag. An entry stored with the old one
+answers no more, and stays in the backend until its TTL ends.
+
+## Races
+
+A load that started before your `set` or `delete` read the old data:
+
+1. In the same process pashe knows of your write, and that load stores nothing.
+2. In another process it doesn't know, and stores the old result over yours, until its TTL ends.
+3. A tag has no such gap: a load stores its result under the versions of the tags it read first, so
+   one that started before `invalidate_tags` is a miss in every process.
+
+With more than one process, invalidate after a write to the source:
+
+```text title="Timeline"
+          reader                      @cache           database                     writer
+            |                           |                 |                           |
+            |--- get_price("Kettle") -->|---- SELECT ---->|                           |
+            |                           |<------ 40 ------|                           |
+            |                           |                 |<------- UPDATE: 45 -------|
+            |                           |<-------- invalidate_tags("Kettle") ---------|
+            |<----------- 40 -----------|                 |                           |
+            |                           |                 |                           |
+            |--- get_price("Kettle") -->|---- SELECT ---->|                           |
+            |<----------- 45 -----------|<------ 45 ------|                           |
+```
+
+## Methods of a class
+
+You can cache a method too.
+
+!!! warning "Cached methods share one entry across instances"
+
+    The default key leaves out `self` and `cls`, so all instances share one entry for the same
+    arguments. If the result depends on the instance, put it in the template, such as
+    `key="user:{self.id}"`.
+
 ## Which method to take
 
 !!! tip "Not sure? Invalidate by tag"
@@ -269,32 +311,3 @@ SQL                      SELECT
 | every result of a function is wrong | [`get_user.invalidate_all()`](tags.md#invalidate_all) | stays, and answers no more | a load |
 | everything in the cache is wrong | [`cache.invalidate_all()`](tags.md#invalidate_all) | stays, and answers no more | a load |
 | you need the space back | [`cache.delete_all()`](tags.md#delete_all) | **every one removed** | a load |
-
-## Delete or invalidate
-
-**`delete` removes an entry. `invalidate` declares entries old.**
-
-`delete` needs to know the key, and takes one call for one entry. `invalidate` needs a tag alone:
-it changes one version, however many entries carry the tag. An entry stored with the old one
-answers no more, and stays in the backend until its TTL ends.
-
-## Races
-
-A load that started before your `set` or `delete` read the old data:
-
-1. In the same process pashe knows of your write, and that load stores nothing.
-2. In another process it doesn't know, and stores the old result over yours, until its TTL ends.
-3. A tag has no such gap: a load stores its result under the versions of the tags it read first, so
-   one that started before `invalidate_tags` is a miss in every process.
-
-With more than one process, invalidate after a write to the source.
-
-## Methods of a class
-
-You can cache a method too.
-
-!!! warning "Cached methods share one entry across instances"
-
-    The default key leaves out `self` and `cls`, so all instances share one entry for the same
-    arguments. If the result depends on the instance, put it in the template, such as
-    `key="user:{self.id}"`.

@@ -48,10 +48,17 @@ Now two processes call it at the same time. The first takes the lock and builds 
 `with`, and goes on once the block of the first ends:
 
 ```text title="Timeline"
-process 1  [ builds ========]                        takes the lock
-process 2    [ waits .......][ builds ========]      then does it too
------------+-----------------+-----------------+---------> s
-           0                 0.5               1
+time      process 1           process 2                      lock
+              |                   |                           |
+0 s           |--------------- lock("report") --------------->|
+            builds                |                           |
+0.1 s         |                   |----- lock("report") ----->|
+              |                 waits                         |
+              |                   |                           |
+0.5 s         |------------------ releases ------------------>|
+              |                 builds                        |
+              |                   |                           |
+1 s           |                   |-------- releases -------->|
 ```
 
 ??? example "The whole example"
@@ -81,9 +88,6 @@ backend belongs to whoever made it.
 | --- | --- |
 | [`backend`](#where-it-works) | where the locks live |
 | `prefix`, `hooks`, `key_secret` | as of [`Cache`](cache/index.md#parameters) |
-| [`ttl`](#ttl) | how long a lock outlives a process that died |
-| [`timeout`](#timeout) | the longest wait for it |
-| [`max_holders`](#max_holders) | how many hold it at once |
 
 ## Methods
 
@@ -97,6 +101,81 @@ backend belongs to whoever made it.
 
 [`lock`][pashe.Locks.lock] gives a [`Lock`][pashe.locks.Lock] for a `with` block: entering it takes the lock, leaving it
 releases it, as in [Basic usage](#basic-usage).
+
+| Name | What it is |
+| --- | --- |
+| [`key`][pashe.Locks.lock(key)] | names the lock |
+| [`ttl`](#ttl) | how long a lock outlives a process that died |
+| [`timeout`](#timeout) | the longest wait for it |
+| [`max_holders`](#max_holders) | how many hold it at once |
+
+### `ttl`
+
+While the block runs, its lock is extended to `ttl` again, every third of it. So the block can run longer than `ttl`.
+When a process dies, nobody extends its lock, and it frees itself within `ttl`.
+
+```text title="Timeline"
+time      process 1           process 2                      lock
+              |                   |                           |
+0 s           |----------- lock("report", ttl=30) ----------->|
+              |                   |----- lock("report") ----->|
+              |                 waits                         |
+              |                   |                           |
+10 s          |--------------- extends to 40 s -------------->|
+15 s         dies                 |                           |
+              |                   |                           |
+40 s      ====================== ttl=30 ends ======================
+              |                   |                           |
+              |                 builds                        |
+```
+
+### `timeout`
+
+By default, entering a lock waits as long as someone else holds it, with no limit. Set `timeout` to cap the wait: when
+it runs out, you get [`LockTimeoutError`][pashe.errors.LockTimeoutError].
+
+=== "Sync"
+
+    ```python hl_lines="34"
+    --8<-- "locks_and_rate_limits/timeout_sync.py"
+
+    --8<-- "locks_and_rate_limits/timeout_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="37"
+    --8<-- "locks_and_rate_limits/timeout_async.py"
+
+    --8<-- "locks_and_rate_limits/timeout_async.use"
+    ```
+
+### `max_holders`
+
+Sometimes a few at once is fine, but not more. With `max_holders=3` a lock is a semaphore across processes: a fourth
+waits while three hold it. Each holder is extended and released on its own.
+
+=== "Sync"
+
+    ```python hl_lines="31 39"
+    --8<-- "locks_and_rate_limits/holders_sync.py"
+
+    --8<-- "locks_and_rate_limits/holders_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="34 42"
+    --8<-- "locks_and_rate_limits/holders_async.py"
+
+    --8<-- "locks_and_rate_limits/holders_async.use"
+    ```
+
+!!! warning "One number of holders for a key"
+
+    Use the same `max_holders` everywhere you lock a key. Each holder takes one of that many keys in
+    the backend, and the first one is the key itself. A lock on the key with fewer holders checks
+    fewer of them, and lets in more than either number says.
 
 ## `try_lock`
 
@@ -123,7 +202,7 @@ only if it's free right now, and gives you `None` when someone holds it. It neve
 
 `@locks.locked` runs every call of a function under a lock, as if you put `with locks.lock(...)` around it. Its
 [`key`][pashe.Locks.locked(key)] is a template over the arguments, the same as for `@cache`. Without a key, all calls
-of the function share one lock.
+of the function share one lock. It takes `ttl`, `timeout` and `max_holders` as `lock` does.
 
 === "Sync"
 
@@ -146,66 +225,6 @@ of the function share one lock.
     Here each waiter runs the function itself once the lock is free. Want one load for the whole service, with the
     waiters getting its result? Give the cached function `Stampede(lock_for=...)`: see
     [`lock_for`](cache/options/stampede.md#lock_for).
-
-## `ttl`
-
-While the block runs, its lock is extended to `ttl` again, every third of it. So the block can run longer than `ttl`.
-When a process dies, nobody extends its lock, and it frees itself within `ttl`.
-
-```text title="Timeline"
-process 1  [ builds =====x                           dies
-process 2    [ waits .............][ builds ====]    the ttl of process 1 ended
------------+-------------+---------+--------------------> s
-           0             10        40
-```
-
-## `timeout`
-
-By default, entering a lock waits as long as someone else holds it, with no limit. Set `timeout` to cap the wait: when
-it runs out, you get [`LockTimeoutError`][pashe.errors.LockTimeoutError].
-
-=== "Sync"
-
-    ```python hl_lines="34"
-    --8<-- "locks_and_rate_limits/timeout_sync.py"
-
-    --8<-- "locks_and_rate_limits/timeout_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="37"
-    --8<-- "locks_and_rate_limits/timeout_async.py"
-
-    --8<-- "locks_and_rate_limits/timeout_async.use"
-    ```
-
-## `max_holders`
-
-Sometimes a few at once is fine, but not more. With `max_holders=3` a lock is a semaphore across processes: a fourth
-waits while three hold it. Each holder is extended and released on its own.
-
-=== "Sync"
-
-    ```python hl_lines="31 39"
-    --8<-- "locks_and_rate_limits/holders_sync.py"
-
-    --8<-- "locks_and_rate_limits/holders_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="34 42"
-    --8<-- "locks_and_rate_limits/holders_async.py"
-
-    --8<-- "locks_and_rate_limits/holders_async.use"
-    ```
-
-!!! warning "One number of holders for a key"
-
-    Use the same `max_holders` everywhere you lock a key. Each holder takes one of that many keys in
-    the backend, and the first one is the key itself. A lock on the key with fewer holders checks
-    fewer of them, and lets in more than either number says.
 
 ## Lost locks
 

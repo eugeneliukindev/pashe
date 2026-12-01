@@ -4,6 +4,11 @@ You meet these while you write code: pashe checks a function when you decorate i
 mistake fails at import and not in production. Each heading is a text of an error. The comment in the code says what
 works.
 
+## InvalidOptionsError
+
+[`InvalidOptionsError`][pashe.errors.InvalidOptionsError] is what an option that can't work
+raises, and a `ValueError` too. Its text names the option, what you gave and what it takes.
+
 ## argument 'filters' is a dict: pass key= with a template
 
 Without a template, the key is the function's name and the `repr` of its arguments. That

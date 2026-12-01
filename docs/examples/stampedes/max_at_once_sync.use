@@ -1,3 +1,3 @@
 # at once
-get_report("done")
-get_report("pending")  # one after the other
+assert get_report("done") == 1     # MISS: asks the database, keeps it for 60 s
+assert get_report("pending") == 1  # MISS: waits for the other one, then asks the database

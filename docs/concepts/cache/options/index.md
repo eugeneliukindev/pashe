@@ -1,4 +1,4 @@
-# pashe.options
+# Options
 
 ```python
 from pashe.options import Fallback, Load, Negative, Stale, Stampede, Store
@@ -63,6 +63,15 @@ options that can't work together. So a mistake fails at import, not at the first
 
 To drop results when the data changes, see
 [Writing and dropping a result](../cached.md#which-method-to-take).
+
+### Which refresh to take
+
+| Option | When it acts | What a call gets |
+| --- | --- | --- |
+| `Stampede(refresh_early=10)` | in the last 10 seconds of the `ttl` | a fresh result, and a refresh runs |
+| `Stampede(refresh_early=XFetch())` | before the end of the `ttl`, by chance | a fresh result, and one call refreshes |
+| [`Stale(while_revalidate=30)`](stale.md#while_revalidate) | in the 30 seconds after the `ttl` | a stale result, and a refresh runs |
+| `Stampede(jitter=0.1)` | when the entry is stored | nothing different: its `ttl` is up to 10% shorter or longer |
 
 ### Protect the source
 

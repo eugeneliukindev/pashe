@@ -37,9 +37,21 @@ nav = [
             ] },
             { "Codecs" = [
                 "concepts/cache/codecs/index.md",
+                { "JsonCodec" = "concepts/cache/codecs/json.md" },
+                { "MsgspecMsgpackCodec" = "concepts/cache/codecs/msgspec-msgpack.md" },
+                { "MsgspecJsonCodec" = "concepts/cache/codecs/msgspec-json.md" },
+                { "PydanticCodec" = "concepts/cache/codecs/pydantic.md" },
+                { "OrjsonCodec" = "concepts/cache/codecs/orjson.md" },
+                { "PickleCodec" = "concepts/cache/codecs/pickle.md" },
                 { "Types" = "concepts/cache/codecs/types.md" },
+                { "Codec" = "concepts/cache/codecs/codec.md" },
             ] },
-            { "Compressors" = "concepts/cache/compressors.md" },
+            { "Compressors" = [
+                "concepts/cache/compressors/index.md",
+                { "ZstdCompressor" = "concepts/cache/compressors/zstd.md" },
+                { "GzipCompressor" = "concepts/cache/compressors/gzip.md" },
+                { "Compressor" = "concepts/cache/compressors/compressor.md" },
+            ] },
             { "Fallback" = "concepts/cache/fallback.md" },
         ] },
         { "Backends" = [
@@ -51,15 +63,30 @@ nav = [
             { "NearCacheBackend" = [
                 "concepts/backends/near-cache-backend/index.md",
                 { "RedisPubSubBus" = "concepts/backends/near-cache-backend/redis-pubsub-bus.md" },
-                { "Custom bus" = "concepts/backends/near-cache-backend/custom-bus.md" },
+                { "InvalidationBus" = "concepts/backends/near-cache-backend/invalidation-bus.md" },
             ] },
-            { "CircuitBreaker" = "concepts/backends/circuit-breaker.md" },
-            { "Custom backend" = "concepts/backends/custom-backend.md" },
+            { "CircuitBreaker" = [
+                "concepts/backends/circuit-breaker/index.md",
+                { "Breaker" = "concepts/backends/circuit-breaker/breaker.md" },
+            ] },
+            { "Backend" = "concepts/backends/backend.md" },
         ] },
         { "Locks" = "concepts/locks.md" },
-        { "RateLimiter" = "concepts/rate-limiter.md" },
+        { "RateLimiter" = [
+            "concepts/rate-limiter/index.md",
+            { "SlidingWindow" = "concepts/rate-limiter/sliding-window.md" },
+            { "FixedWindow" = "concepts/rate-limiter/fixed-window.md" },
+        ] },
         { "memo and no_cache" = "concepts/memo.md" },
-        { "Hook" = "concepts/hook.md" },
+        { "Hooks" = [
+            "concepts/hooks/index.md",
+            { "LoggingHook" = "concepts/hooks/logging.md" },
+            { "StatsHook" = "concepts/hooks/stats.md" },
+            { "PrometheusMetricsHook" = "concepts/hooks/prometheus.md" },
+            { "OtelMetricsHook" = "concepts/hooks/otel-metrics.md" },
+            { "OtelSpanEventsHook" = "concepts/hooks/otel-span-events.md" },
+            { "SentryHook" = "concepts/hooks/sentry.md" },
+        ] },
         { "Operations" = [
             { "Performance" = "concepts/performance.md" },
             { "Recommended setup" = "concepts/recommended.md" },
@@ -67,34 +94,28 @@ nav = [
         ] },
     ] },
     { "Integrations" = [
-        { "Web" = [
-            { "FastAPI" = "integrations/fastapi.md" },
-            { "Starlette" = "integrations/starlette.md" },
-            { "Litestar" = "integrations/litestar.md" },
-            { "Django" = "integrations/django.md" },
-            { "Flask" = "integrations/flask.md" },
-            { "ASGI and WSGI" = "integrations/asgi-and-wsgi.md" },
+        { "pashe.asgi" = [
+            "integrations/asgi/index.md",
+            { "CacheHeadersMiddleware" = [
+                "integrations/asgi/cache-headers/index.md",
+                { "CDN" = [
+                    "integrations/asgi/cache-headers/cdn/index.md",
+                    { "CloudflareZone" = "integrations/asgi/cache-headers/cdn/cloudflare.md" },
+                    { "FastlyService" = "integrations/asgi/cache-headers/cdn/fastly.md" },
+                ] },
+            ] },
+            { "RateLimitMiddleware" = "integrations/asgi/rate-limit.md" },
+            { "Cached endpoints" = "integrations/asgi/endpoints.md" },
+            { "Starlette" = "integrations/asgi/starlette.md" },
+            { "Litestar" = "integrations/asgi/litestar.md" },
+            { "FastAPI" = "integrations/asgi/fastapi.md" },
         ] },
-        { "pashe.asgi and pashe.wsgi" = [
-            { "CacheHeadersMiddleware" = "integrations/cache-headers.md" },
-            { "CDN" = "integrations/cdn.md" },
-            { "RateLimitMiddleware" = "integrations/rate-limit.md" },
-            { "Cached endpoints" = "integrations/endpoints.md" },
+        { "pashe.wsgi" = [
+            "integrations/wsgi/index.md",
+            { "Flask" = "integrations/wsgi/flask.md" },
+            { "Django" = "integrations/wsgi/django.md" },
         ] },
-        { "Databases" = [
-            { "SQLAlchemy" = "integrations/sqlalchemy.md" },
-        ] },
-        { "Codecs" = [
-            { "PydanticCodec" = "integrations/pydantic.md" },
-            { "msgspec" = "integrations/msgspec.md" },
-            { "OrjsonCodec" = "integrations/orjson.md" },
-        ] },
-        { "Hooks" = [
-            { "LoggingHook" = "integrations/logging.md" },
-            { "PrometheusMetricsHook" = "integrations/prometheus.md" },
-            { "OpenTelemetry" = "integrations/opentelemetry.md" },
-            { "SentryHook" = "integrations/sentry.md" },
-        ] },
+        { "SQLAlchemy" = "integrations/sqlalchemy.md" },
     ] },
     { "Recipes" = [
         "recipes/index.md",
@@ -106,7 +127,6 @@ nav = [
         { "Cache data of one user" = "recipes/per-user.md" },
         { "Warm up after a deploy" = "recipes/warm-up.md" },
         { "Survive a Redis outage" = "recipes/outage.md" },
-        { "Invalidate after a commit" = "recipes/after-commit.md" },
         { "Run a job once" = "recipes/cron-job.md" },
         { "Limit logins" = "recipes/login-limit.md" },
         { "Serve cached pages" = "recipes/web-service.md" },
@@ -312,7 +332,7 @@ markdown_description = "pashe caches the results of Python functions in Redis, V
     "migration.md"
 ]
 "Concepts" = ["concepts/*.md", "concepts/*/*.md", "concepts/*/*/*.md"]
-"Integrations" = ["integrations/*.md"]
+"Integrations" = ["integrations/*.md", "integrations/*/*.md", "integrations/*/*/*.md", "integrations/*/*/*/*.md"]
 "Errors" = ["errors/*.md"]
 "Recipes" = ["recipes/*.md"]
 "API reference" = ["reference/*.md", "reference/*/*.md"]

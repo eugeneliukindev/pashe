@@ -27,15 +27,6 @@ backend, and over Redis that's a round trip each time. Wrap the request in `pash
     --8<-- "caching_functions/memo_async.use"
     ```
 
-```text title="Timeline"
-who        request 1     request 1     request 2     request 2
-memo       empty         Ada           empty         Ada
-Redis      empty                       Ada
-SQL        SELECT
-result     MISS Ada      HIT Ada       HIT Ada       HIT Ada
------------+-------------+-------------+-------------+-------------> time
-```
-
 The first call of a key reads the backend. The other calls of that key in the block take its
 answer from memory: `can_edit` gets the user without a round trip.
 
@@ -67,7 +58,7 @@ when keys change. `memo` keeps them for one request, so it needs no bus. You can
 
 [`no_cache`][pashe.no_cache] makes the calls of a block load.
 Inside `with pashe.no_cache()`, every cached call loads, and stores what it loaded for
-the calls after the block. [`honor_no_cache`](../integrations/cache-headers.md#honor_no_cache) does this for a
+the calls after the block. [`honor_no_cache`](../integrations/asgi/cache-headers/index.md#honor_no_cache) does this for a
 request that asks for fresh data.
 
 === "Sync"

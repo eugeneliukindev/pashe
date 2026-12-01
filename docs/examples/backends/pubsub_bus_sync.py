@@ -48,4 +48,4 @@ def get_price(product: str) -> int:
 
 def set_price(product: str, price: int) -> None:
     execute("UPDATE products SET price = ? WHERE name = ?", price, product)
-    get_price.delete(product)
+    get_price.set(price, product)

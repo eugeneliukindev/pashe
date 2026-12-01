@@ -30,17 +30,6 @@ instead.
     --8<-- "staleness/not_found_async.use"
     ```
 
-```text title="Timeline"
-who        request 1       request 2       request 3
-cache      empty           no such user    empty
-SQL        SELECT                          SELECT
-           no rows                         no rows
-result     MISS            NOT_FOUND       MISS
-           NotFoundError   NotFoundError   NotFoundError
------------+---------------+---------------+---------------> s
-           0               1               31
-```
-
 1. The function returns a user: it's stored for 300 seconds.
 2. It raises `UserNotFoundError`: the call raises `NotFoundError`, and that answer is kept for 30 seconds.
 3. It raises another error: the call raises it, and nothing is kept.

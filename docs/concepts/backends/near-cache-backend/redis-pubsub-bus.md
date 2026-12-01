@@ -24,9 +24,10 @@ Pass it to the near cache as its [`bus`][pashe.backends.NearCacheBackend(bus)]:
 
 1. A process writes a key, and its near cache publishes the key on the bus.
 2. Redis passes the message to every process that listens.
-3. Each drops its copy of that key, and its next read goes to Redis.
+3. Each drops its copy of that key, and its next read takes the value from Redis.
 
-Another process changes a price that you have a copy of:
+Process 2 changes a price that process 1 has a copy of. The message carries the key alone: it drops the copy and leaves
+Redis as it is. The next call takes the new price from there:
 
 === "With RedisPubSubBus"
 
@@ -49,13 +50,25 @@ Another process changes a price that you have a copy of:
         ```
 
     ```text title="Timeline"
-    who        process 1     process 2     bus           process 1
-    call       get_price     set_price                   get_price
-    copy of 1  40                          drops 40      empty
-    Redis                    drops 40                    empty
-    SQL                      UPDATE                      SELECT
-    result     HIT 40                                    MISS 45
-    -----------+-------------+-------------+-------------+-------------> time
+    time        process 1                     Redis                       process 2
+                    |                           |                             |
+    0 s          copy: 40                       40                            |
+                    |                           |                             |
+    1 s             |                           |                  set_price("Kettle", 45)
+                    |                           |<----- SET price:Kettle -----|
+                 copy: 40                       45                            |
+                    |<... bus: price:Kettle ....|<.... bus: price:Kettle .....|
+                 no copy                        45                            |
+                    |                           |                             |
+    2 s             |---- GET price:Kettle ---->|                             |
+                    |<----------- 45 -----------|                             |
+                 copy: 45                       45                            |
+                    |                           |                             |
+    5 s             |                           |                             |
+                    |                           |                             |
+    6 s         answers 45                      |                             |
+                    |                           |                             |
+                 copy: 45                       45                            |
     ```
 
 === "Without a bus"
@@ -79,14 +92,31 @@ Another process changes a price that you have a copy of:
         ```
 
     ```text title="Timeline"
-    who        process 1     process 2     process 1     process 1
-    call       get_price     set_price     get_price     get_price
-    copy of 1  40                          40            ended
-    Redis                    drops 40                    empty
-    SQL                      UPDATE                      SELECT
-    result     HIT 40                      HIT 40, old   MISS 45
-    -----------+-------------+-------------+-------------+-------------> time
+    time        process 1                     Redis                       process 2
+                    |                           |                             |
+    0 s          copy: 40                       40                            |
+                    |                           |                             |
+    1 s             |                           |                  set_price("Kettle", 45)
+                    |                           |<----- SET price:Kettle -----|
+                 copy: 40                       45                            |
+                    |                           |                             |
+                    |                           |                             |
+                    |                           |                             |
+    2 s         answers 40                      |                             |
+                    |                           |                             |
+                    |                           |                             |
+                    |                           |                             |
+    5 s         ======================== local_ttl=5 ends =========================
+                    |                           |                             |
+    6 s             |---- GET price:Kettle ---->|                             |
+                    |<----------- 45 -----------|                             |
+                 copy: 45                       45                            |
     ```
+
+!!! tip "`delete` or a tag, when processes write at once"
+
+    A [`set`](../../cache/cached.md#set) may lose to a load of another process that read the old row: see
+    [Races](../../cache/cached.md#races). After a `delete` Redis has nothing, so the next call asks the database.
 
 ## Parameters
 
@@ -151,7 +181,7 @@ bus = RedisPubSubBus(client, reconnect=Backoff(first=0.5, longest=10))
 ## `breaker`
 
 Give the bus the [`breaker`][pashe.contrib.redis.RedisPubSubBus(breaker)] of the backend over the same Redis, so both
-skip it together: see [CircuitBreaker](../circuit-breaker.md).
+skip it together: see [CircuitBreaker](../circuit-breaker/index.md).
 
 === "Sync"
 
@@ -208,4 +238,4 @@ other processes then drop their copies within `local_ttl` at the latest.
 | --- | --- |
 | [`RedisPubSubBus`](redis-pubsub-bus.md) | several processes keep copies of what Redis has |
 | [`NoOpBus`](#noopbus), the default | there's one process, or copies may live out their `local_ttl` |
-| [your own](custom-bus.md) | your messages go over another transport, such as NATS |
+| [your own](invalidation-bus.md) | your messages go over another transport, such as NATS |

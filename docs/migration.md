@@ -20,8 +20,8 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `@cache.locked(...)` | [`Locks.lock`][pashe.Locks.lock] | [Locks](concepts/locks.md) |
 | `tags=[...]` and `cache.delete_tags(...)` | [`tags`][pashe.Cache.__call__(tags)] and [`invalidate_tags`][pashe.Cache.invalidate_tags] | [tags](concepts/cache/tags.md#basic-usage) |
 | `@cache.delete("key template")` | [`@cache.invalidates(tags=[...])`][pashe.Cache.invalidates]: it drops tags, not keys | [invalidates](concepts/cache/tags.md#invalidates) |
-| `@cache.rate_limit(limit, period, ttl)` | [`RateLimiter`][pashe.RateLimiter] with a [`FixedWindow`][pashe.ratelimit.FixedWindow]; cashews' `ttl` ban is `ban_for` | [`FixedWindow`](concepts/rate-limiter.md#fixedwindow) |
-| `@cache.slice_rate_limit(limit, period)` | [`SlidingWindow`][pashe.ratelimit.SlidingWindow] | [`SlidingWindow`](concepts/rate-limiter.md#slidingwindow) |
+| `@cache.rate_limit(limit, period, ttl)` | [`RateLimiter`][pashe.RateLimiter] with a [`FixedWindow`][pashe.ratelimit.FixedWindow]; cashews' `ttl` ban is `ban_for` | [`FixedWindow`](concepts/rate-limiter/fixed-window.md) |
+| `@cache.slice_rate_limit(limit, period)` | [`SlidingWindow`][pashe.ratelimit.SlidingWindow] | [`SlidingWindow`](concepts/rate-limiter/sliding-window.md) |
 | `condition=` | [`when`][pashe.options.Store(when)] | [Storing only some results](concepts/cache/options/store.md) |
 | `time_condition=` | [`slower_than`][pashe.options.Store(slower_than)] | [`slower_than`](concepts/cache/options/store.md#slower_than) |
 | `pickle_type=` | a [`codec`][pashe.Cache(codec)], such as [`PickleCodec`][pashe.codecs.PickleCodec] | [Codecs](concepts/cache/codecs/index.md) |
@@ -54,7 +54,7 @@ shows.
 aiocache has no tags, stale results, near cache or rate limits. pashe adds them when you need
 them: [tags](concepts/cache/tags.md#basic-usage), [Stale results](concepts/cache/options/stale.md),
 [NearCacheBackend](concepts/backends/near-cache-backend/index.md),
-[RateLimiter](concepts/rate-limiter.md).
+[RateLimiter](concepts/rate-limiter/index.md).
 
 ## What works differently
 

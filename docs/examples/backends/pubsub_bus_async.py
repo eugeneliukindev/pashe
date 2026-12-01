@@ -50,4 +50,4 @@ async def get_price(product: str) -> int:
 
 async def set_price(product: str, price: int) -> None:
     await execute("UPDATE products SET price = ? WHERE name = ?", price, product)
-    await get_price.delete(product)
+    await get_price.set(price, product)

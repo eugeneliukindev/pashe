@@ -26,6 +26,7 @@ Use it for tests, for a single process, as a fallback, and as the local side of 
 | --- | --- |
 | [`max_entries`](#max_entries) | how many entries it holds |
 | [`max_bytes`](#max_bytes) | how many bytes they take |
+| `clock` | the time, for tests: see [Testing](../testing.md#clock) |
 
 ## `max_entries`
 

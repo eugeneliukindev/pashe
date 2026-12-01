@@ -84,8 +84,9 @@ Every other option has a default, so you only pass the ones you need. Here they 
 | [`codec`](codecs/index.md) | turns a result into bytes and back |
 | [`hooks`](#hooks) | hear of calls and errors |
 | [`fallback`](fallback.md) | keeps results while the backend fails |
-| [`compressor`](compressors.md) | shrinks the bytes |
+| [`compressor`](compressors/index.md) | shrinks the bytes |
 | [`key_secret`](#key_secret) | signs private parts of keys |
+| `clock` | the time, for tests: see [Testing](../testing.md#clock) |
 
 ## Methods
 
@@ -110,7 +111,7 @@ meeting.
 ## `hooks`
 
 Without a hook, nobody sees a backend that's down: the calls are answered all the same. Give a cache at least a
-`LoggingHook`: see [Hook](../hook.md).
+`LoggingHook`: see [Hooks](../hooks/index.md).
 
 ## `key_secret`
 

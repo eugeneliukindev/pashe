@@ -12,7 +12,6 @@ Each recipe solves one problem with a program you can copy and run.
 | [Cache data of one user](per-user.md) | orders of a customer are cached, and nobody should read an email in your Redis. |
 | [Warm up after a deploy](warm-up.md) | the first visitors after a deploy find an empty cache, and wait. |
 | [Survive a Redis outage](outage.md) | Redis goes down, and your service must neither stop nor flood the database. |
-| [Invalidate after a commit](after-commit.md) | one function writes, and another commits: a dependency that opens the session for every route. |
 | [Run a job once](cron-job.md) | every process starts the nightly job, and only one should run it. |
 | [Limit logins](login-limit.md) | someone guesses passwords, and you want to stop them after three attempts. |
 | [Serve cached pages](web-service.md) | an endpoint answers from the cache, and browsers should know how long the page is fresh. |

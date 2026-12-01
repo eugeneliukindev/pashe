@@ -34,7 +34,7 @@ def execute(sql, *args):
 backend = NearCacheBackend(
     MemoryBackend(max_entries=1000),
     RedisBackend(Redis.from_url("redis://localhost:6379")),
-    local_ttl=1,  # a copy lives a second: the most a write of another process goes unseen
+    local_ttl=5,  # a copy lives 5 s: the most a write of another process goes unseen
 )
 cache = Cache(backend)
 
@@ -47,4 +47,4 @@ def get_price(product: str) -> int:
 
 def set_price(product: str, price: int) -> None:
     execute("UPDATE products SET price = ? WHERE name = ?", price, product)
-    get_price.delete(product)
+    get_price.set(price, product)

@@ -29,11 +29,28 @@ keys, such as a database with a pool of ten connections. Say how many may run at
     --8<-- "stampedes/max_at_once_async.use"
     ```
 
-```text title="Timeline"
-request 1  [ SELECT ========]                     MISS
-request 2  [ waits .........][ SELECT ========]   MISS: one query at a time
------------+----------------+-----------------+-----------> s
-           0                0.2               0.4
+```text title="without"
+time      call 1          call 2                      @cache             database
+            |               |                           |                   |
+0 s         |----------- get_report("done") ----------->|----- SELECT ----->|
+            |               |-- get_report("pending") ->|----- SELECT ----->|
+            |               |                           |                   |
+            |               |                           |                   |
+0.2 s       |<------------------- 1 --------------------|<------- 1 --------|
+            |               |<----------- 1 ------------|<------- 1 --------|
+0.4 s       |               |                           |                   |
+```
+
+```text title="with max_at_once=1"
+time      call 1          call 2                      @cache             database
+            |               |                           |                   |
+0 s         |----------- get_report("done") ----------->|----- SELECT ----->|
+            |               |-- get_report("pending") ->|                   |
+            |             waits                         |                   |
+            |               |                           |                   |
+0.2 s       |<------------------- 1 --------------------|<------- 1 --------|
+            |               |                           |----- SELECT ----->|
+0.4 s       |               |<----------- 1 ------------|<------- 1 --------|
 ```
 
 ## Parameters

@@ -15,7 +15,6 @@ query for what's missing.
         ```python hl_lines="38"
         --8<-- "performance/loop_sync.py"
 
-
         --8<-- "performance/loop_sync.use"
         ```
 
@@ -23,7 +22,6 @@ query for what's missing.
 
         ```python hl_lines="42"
         --8<-- "performance/loop_async.py"
-
 
         --8<-- "performance/loop_async.use"
         ```
@@ -35,7 +33,6 @@ query for what's missing.
         ```python hl_lines="25"
         --8<-- "performance/batch_sync.py"
 
-
         --8<-- "performance/batch_sync.use"
         ```
 
@@ -44,29 +41,12 @@ query for what's missing.
         ```python hl_lines="28"
         --8<-- "performance/batch_async.py"
 
-
         --8<-- "performance/batch_async.use"
         ```
 
 ## Read a key once in a request
 
 The view, a permission check and a template ask for the same user: three round trips. Inside [`memo`](memo.md) it's one.
-
-=== "Sync"
-
-    ```python hl_lines="33 43"
-    --8<-- "caching_functions/memo_sync.py"
-
-    --8<-- "caching_functions/memo_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="37 47"
-    --8<-- "caching_functions/memo_async.py"
-
-    --8<-- "caching_functions/memo_async.use"
-    ```
 
 ## Take a fast codec
 
@@ -78,13 +58,13 @@ The default codec needs nothing installed, and it's not the fastest. 100 product
 | `MsgspecMsgpackCodec` | 8 693 | 18 us | 41 us |
 | `OrjsonCodec` | 11 715 | 11 us | 38 us |
 
-msgspec gives you your types back too: see [msgspec](../integrations/msgspec.md).
+msgspec gives you your types back too: see [msgspec](cache/codecs/msgspec-msgpack.md).
 
 ## Compress what is large
 
 A value of kilobytes takes memory in Redis and time on the network. 100 products as MessagePack are 8 693 bytes, and 631
 with zstd, for 16 us to compress and 6.5 us to restore. Small values stay as they are: see
-[Compressors](cache/compressors.md#min_bytes).
+[Compressors](cache/compressors/index.md#min_bytes).
 
 ## Keep hot keys near
 
@@ -109,4 +89,4 @@ is read together with the entry, in the same round trip: see [tags](cache/tags.m
 ## Don't wait for what is down
 
 redis-py tries a failed command again for seconds, and each call waits. Turn its retries off, shorten `socket_timeout`,
-and give the backend a breaker: see [RedisBackend](backends/redis-backend.md#retries) and [CircuitBreaker](backends/circuit-breaker.md).
+and give the backend a breaker: see [RedisBackend](backends/redis-backend.md#retries) and [CircuitBreaker](backends/circuit-breaker/index.md).

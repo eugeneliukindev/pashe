@@ -29,15 +29,6 @@ status changes. `when` stores only the results it returns true for:
     --8<-- "caching_functions/store_when_async.use"
     ```
 
-```text title="Timeline"
-call       order 1       order 1       order 2       order 2
-cache      empty         done          empty         empty
-SQL        SELECT                      SELECT        SELECT
-result     MISS          HIT           MISS          MISS
-           stored                      not stored    not stored
------------+-------------+-------------+-------------+-------------> time
-```
-
 ## Parameters
 
 | Name | What it is |
@@ -72,15 +63,6 @@ took at least that long.
 
     --8<-- "caching_functions/store_slower_than_async.use"
     ```
-
-```text title="Timeline"
-call       done          done          pending       pending
-cache      empty         1             empty         empty
-SQL        SELECT                      SELECT        SELECT
-result     MISS          HIT           MISS          MISS
-           stored                      not stored    not stored
------------+-------------+-------------+-------------+-------------> time
-```
 
 ## `max_bytes`
 

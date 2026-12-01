@@ -26,6 +26,7 @@ workers on one machine, a CLI from one run to the next, or a desktop app.
 | --- | --- |
 | [`path`](#path) | the file |
 | [`busy_timeout`](#busy_timeout) | the longest wait for the write of another process |
+| `clock` | the time, for tests: see [Testing](../testing.md#clock) |
 
 ## `path`
 

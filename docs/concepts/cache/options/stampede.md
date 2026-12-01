@@ -13,18 +13,28 @@ Needs: a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) 
 When a popular key expires, every caller misses at the same moment, and they all ask the source. That's a stampede.
 In one process pashe makes it one load, with nothing to set: the first call loads, and the others wait for its result:
 
-```text title="Timeline"
-share_loads=False
-request 1  [ SELECT ========]       MISS 40
-request 2    [ SELECT ========]     MISS 40
-request 3      [ SELECT ========]   MISS 40: 3 queries
+```text title="share_loads=False"
+time      call 1          call 2                      @cache             database
+            |               |                           |                   |
+0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
+0.1 s       |               |--- get_price("Kettle") -->|----- SELECT ----->|
+            |               |                           |                   |
+            |               |                           |                   |
+0.2 s       |<------------------- 40 -------------------|<------- 40 -------|
+            |               |                           |                   |
+0.3 s       |               |<----------- 40 -----------|<------- 40 -------|
+```
 
-share_loads=True, the default
-request 1  [ SELECT ========]       MISS 40
-request 2    [ waits .......]       40 of request 1
-request 3      [ waits .....]       40 of request 1: 1 query
------------+----------------+---------------> s
-           0                0.2
+```text title="share_loads=True, the default"
+time      call 1          call 2                      @cache             database
+            |               |                           |                   |
+0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
+0.1 s       |               |--- get_price("Kettle") -->|                   |
+            |             waits                         |                   |
+            |               |                           |                   |
+0.2 s       |<------------------- 40 -------------------|<------- 40 -------|
+            |               |<----------- 40 -----------|                   |
+0.3 s       |               |                           |                   |
 ```
 
 Ten processes are still ten loads. Give the function `lock_for`, and the processes share a load too:
@@ -47,16 +57,28 @@ Ten processes are still ten loads. Give the function `lock_for`, and the process
         return row["price"]
     ```
 
-```text title="Timeline"
-without lock_for
-process 1  [ SELECT ============]     MISS 40
-process 2    [ SELECT ============]   MISS 40: 2 queries
+```text title="without"
+time    process 1       process 2                     @cache             database
+            |               |                           |                   |
+0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
+0.1 s       |               |--- get_price("Kettle") -->|----- SELECT ----->|
+            |               |                           |                   |
+            |               |                           |                   |
+0.5 s       |<------------------- 40 -------------------|<------- 40 -------|
+            |               |                           |                   |
+0.6 s       |               |<----------- 40 -----------|<------- 40 -------|
+```
 
-with lock_for=5
-process 1  [ SELECT ============]     MISS 40: holds the lock
-process 2    [ waits ...........]     HIT 40: 1 query
------------+--------------------+-------------> s
-           0                    0.5
+```text title="with lock_for=5"
+time    process 1       process 2                     @cache             database
+            |               |                           |                   |
+0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
+0.1 s       |               |--- get_price("Kettle") -->|                   |
+            |             waits                         |                   |
+            |               |                           |                   |
+0.5 s       |<------------------- 40 -------------------|<------- 40 -------|
+            |               |<----------- 40 -----------|                   |
+0.6 s       |               |                           |                   |
 ```
 
 ??? example "The whole example"
@@ -147,19 +169,40 @@ one caller refreshes it in the background.
     --8<-- "stampedes/refresh_early_async.use"
     ```
 
-```text title="Timeline"
-without    request 1     request 2     request 3
-cache      empty         40            ended
-SQL        SELECT                      SELECT
-result     MISS 40       HIT 40        MISS 40
+```text title="without"
+time      your code                     @cache                 database
+              |                           |                       |
+0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
+              |<----------- 40 -----------|<--------- 40 ---------|
+              |                           |                       |
+50 s          |                           |                       |
+              |                           |                       |
+55 s          |--- get_price("Kettle") -->|                       |
+              |<----------- 40 -----------|                       |
+              |                           |                       |
+              |                           |                       |
+60 s      ======================== ttl=60 ends ========================
+              |                           |                       |
+61 s          |--- get_price("Kettle") -->|------- SELECT ------->|
+              |<----------- 40 -----------|<--------- 40 ---------|
+```
 
-with it    request 1     request 2     request 3
-cache      empty         40            40, new
-SQL        SELECT        SELECT
-                         (background)
-result     MISS 40       HIT 40        HIT 40
------------+-------------+-------------+-------------> s
-           0             55            61
+```text title="with refresh_early=10"
+time      your code                     @cache                 database
+              |                           |                       |
+0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
+              |<----------- 40 -----------|<--------- 40 ---------|
+              |                           |                       |
+50 s      ================== refresh_early=10 begins ==================
+              |                           |                       |
+55 s          |--- get_price("Kettle") -->|                       |
+              |<----------- 40 -----------|....... SELECT .......>|
+              |                           |<......... 40 .........|
+              |                           |                       |
+60 s      ======================== ttl=60 ends ========================
+              |                           |                       |
+61 s          |--- get_price("Kettle") -->|                       |
+              |<----------- 40 -----------|                       |
 ```
 
 ### Failures
@@ -240,12 +283,3 @@ A [batch](../batch.md) takes `jitter`, but it refuses `lock_for` and
 Some options work in the memory of one process. Others hold a lock in the backend, so they cover
 every process that uses it: see [Where each feature works](../../../choosing.md#where-each-feature-works). How
 many loads run at once, and for how long, is [Load](load.md).
-
-## Which refresh to take
-
-| Option | When it acts | What a call gets |
-| --- | --- | --- |
-| `Stampede(refresh_early=10)` | in the last 10 seconds of the `ttl` | a fresh result, and a refresh runs |
-| `Stampede(refresh_early=XFetch())` | before the end of the `ttl`, by chance | a fresh result, and one call refreshes |
-| [`Stale(while_revalidate=30)`](stale.md#while_revalidate) | in the 30 seconds after the `ttl` | a stale result, and a refresh runs |
-| `Stampede(jitter=0.1)` | when the entry is stored | nothing different: its `ttl` is up to 10% shorter or longer |

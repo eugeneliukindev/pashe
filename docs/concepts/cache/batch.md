@@ -35,13 +35,16 @@ Put `@cache.batch(ttl=300, key="name:{}")` on it: the `key` is a template for on
 at once, then calls your function with only the missing ones:
 
 ```text title="Timeline"
-who        process 1     process 2     process 2
-call       [1]           [1, 2]        [1, 2]
-cache      empty         1             1, 2
-SQL        SELECT 1      SELECT 2
-result     MISS 1        HIT 1         HIT 1
-                         MISS 2        HIT 2
------------+-------------+-------------+-------------> time
+        process 1           process 2                     @cache             database
+            |                   |                           |                   |
+            |--------------- get_names([1]) --------------->|---- SELECT 1 ---->|
+            |<----------------- {1: "Ada"} -----------------|<------ Ada -------|
+            |                   |                           |                   |
+            |                   |---- get_names([1, 2]) --->|---- SELECT 2 ---->|
+            |                   |<-- {1: "Ada", 2: "Bob"} --|<------ Bob -------|
+            |                   |                           |                   |
+            |                   |---- get_names([1, 2]) --->|                   |
+            |                   |<-- {1: "Ada", 2: "Bob"} --|                   |
 ```
 
 ??? example "The whole example"

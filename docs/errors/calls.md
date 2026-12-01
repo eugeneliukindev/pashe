@@ -27,7 +27,7 @@ see [`timeout`](../concepts/cache/options/load.md#timeout).
 ## RateLimitedError
 
 The call is over its limit. Its `retry_after_seconds` is what you put in a `Retry-After` header. See
-[RateLimiter](../concepts/rate-limiter.md).
+[RateLimiter](../concepts/rate-limiter/index.md).
 
 ```python
 --8<-- "errors/rate_limited.py"
@@ -47,7 +47,9 @@ The lock expired while its block was running, so someone else may hold it now. p
 a lock every third of its `ttl`, so you lose it only when Redis was unreachable for longer than
 that. Give the lock a longer `ttl`, and make the block's work safe to run twice.
 
-Its [`reason`][pashe.errors.LockLostError] tells why: `LockLoss.EXPIRED`, the backend no
+### LockLoss
+
+A [`LockLoss`][pashe.errors.LockLoss] is its [`reason`][pashe.errors.LockLostError]: `LockLoss.EXPIRED`, the backend no
 longer had the lock, or `LockLoss.NOT_EXTENDED`, the backend failed to extend it, with its
 error as the `__cause__`.
 

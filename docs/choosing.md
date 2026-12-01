@@ -14,13 +14,13 @@ has a table that tells which option to take.
 | do I need a near cache, and which bus? | [NearCacheBackend](concepts/backends/near-cache-backend/index.md#whether-to-take-one) |
 | what if Redis goes down? | [Fallback and breaker](concepts/cache/fallback.md#which-one-to-take) |
 | which codec? | [Codecs](concepts/cache/codecs/index.md#which-codec-to-take) |
-| which compressor, if any? | [Compressors](concepts/cache/compressors.md#which-compressor-to-take) |
+| which compressor, if any? | [Compressors](concepts/cache/compressors/index.md#which-compressor-to-take) |
 | may a result be old, and how old? | [Allow old results](concepts/cache/options/index.md#allow-old-results) |
 | how do I spare the source? | [Protect the source](concepts/cache/options/index.md#protect-the-source) |
-| which refresh is which? | [Stampede](concepts/cache/options/stampede.md#which-refresh-to-take) |
+| which refresh is which? | [Stampede](concepts/cache/options/index.md#which-refresh-to-take) |
 | which lock? | [Locks](concepts/locks.md#which-lock-to-take) |
-| which rate limit? | [RateLimiter](concepts/rate-limiter.md#which-limit-to-take) |
-| logs, metrics or traces? | [How hooks work](concepts/hook.md#which-hook-to-take) |
+| which rate limit? | [RateLimiter](concepts/rate-limiter/index.md#which-limit-to-take) |
+| logs, metrics or traces? | [How hooks work](concepts/hooks/index.md#which-hook-to-take) |
 
 ## A whole setup
 

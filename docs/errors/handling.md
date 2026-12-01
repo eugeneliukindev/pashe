@@ -23,6 +23,8 @@ answers. Everything else is worked around, and told to the hooks.
     --8<-- "errors/handling_async.use"
     ```
 
+### PasheError
+
 [`PasheError`][pashe.errors.PasheError] is the base of every error pashe raises. An error of your function stays as it
 is.
 
@@ -60,5 +62,5 @@ imported, so it fails in your tests and not at the first call.
 
 ## Give every cache a hook
 
-Without one, nobody sees an error that was worked around. [Logging](../integrations/logging.md) is the least, and
-[Hook](../concepts/hook.md#failure) tells what an error names.
+Without one, nobody sees an error that was worked around. [Logging](../concepts/hooks/logging.md) is the least, and
+[Hooks](../concepts/hooks/index.md#failure) tells what an error names.

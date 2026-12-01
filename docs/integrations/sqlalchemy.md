@@ -42,6 +42,14 @@ tags to drop.
 The same goes wherever the caller commits: a repository or a service that writes in the
 transaction of its caller, several writes in one unit of work, a write inside `begin_nested()`.
 
+### Parameters
+
+| Name | What it is |
+| --- | --- |
+| [`session`][pashe.contrib.sqlalchemy.after_commit(session)] | whose commit it waits for |
+| [`callback`][pashe.contrib.sqlalchemy.after_commit(callback)] | what runs then |
+| `*args` | what it is called with |
+
 ## When the callback runs
 
 | What happens | What `after_commit` does |

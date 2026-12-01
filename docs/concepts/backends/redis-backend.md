@@ -96,19 +96,4 @@ When Redis is down, a cached call loads from the source, and the error goes to `
 
 Every call waits for the timeout meanwhile. [`breaker`][pashe.contrib.redis.RedisBackend(breaker)] skips Redis for a
 while after it failed several times in a row, so calls don't wait for its timeout:
-
-=== "Sync"
-
-    ```python hl_lines="39 45"
-    --8<-- "breakers/circuit_breaker_sync.py"
-
-    --8<-- "breakers/circuit_breaker_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="41 47"
-    --8<-- "breakers/circuit_breaker_async.py"
-
-    --8<-- "breakers/circuit_breaker_async.use"
-    ```
+see [CircuitBreaker](circuit-breaker/index.md).

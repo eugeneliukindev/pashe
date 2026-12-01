@@ -75,18 +75,28 @@ Learn more: [`if_error`](concepts/cache/options/stale.md#if_error).
 Callers of a key that just ended share one load in their process, with nothing to set. `lock_for` shares it between
 processes.
 
-```text title="Timeline"
-share_loads=False
-request 1  [ SELECT ========]       MISS 40
-request 2    [ SELECT ========]     MISS 40
-request 3      [ SELECT ========]   MISS 40: 3 queries
+```text title="share_loads=False"
+time      call 1          call 2                      @cache             database
+            |               |                           |                   |
+0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
+0.1 s       |               |--- get_price("Kettle") -->|----- SELECT ----->|
+            |               |                           |                   |
+            |               |                           |                   |
+0.2 s       |<------------------- 40 -------------------|<------- 40 -------|
+            |               |                           |                   |
+0.3 s       |               |<----------- 40 -----------|<------- 40 -------|
+```
 
-share_loads=True, the default
-request 1  [ SELECT ========]       MISS 40
-request 2    [ waits .......]       40 of request 1
-request 3      [ waits .....]       40 of request 1: 1 query
------------+----------------+---------------> s
-           0                0.2
+```text title="share_loads=True, the default"
+time      call 1          call 2                      @cache             database
+            |               |                           |                   |
+0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
+0.1 s       |               |--- get_price("Kettle") -->|                   |
+            |             waits                         |                   |
+            |               |                           |                   |
+0.2 s       |<------------------- 40 -------------------|<------- 40 -------|
+            |               |<----------- 40 -----------|                   |
+0.3 s       |               |                           |                   |
 ```
 
 Learn more: [Stampede](concepts/cache/options/stampede.md).
@@ -134,7 +144,7 @@ Your functions run, a fallback in memory keeps the source from drowning, and a b
     --8<-- "staleness/fallback_async.use"
     ```
 
-Learn more: [Fallback](concepts/cache/fallback.md) and [CircuitBreaker](concepts/backends/circuit-breaker.md).
+Learn more: [Fallback](concepts/cache/fallback.md) and [CircuitBreaker](concepts/backends/circuit-breaker/index.md).
 
 ## Sync and async are one API
 
@@ -151,8 +161,8 @@ Learn more: [Backends](concepts/backends/index.md#which-processes-share-it).
 
 ## More than results
 
-The same backend gives you [locks](concepts/locks.md) and [rate limits](concepts/rate-limiter.md) across processes, a
-[near cache](concepts/backends/near-cache-backend/index.md) of hot keys, and [HTTP caching headers](integrations/cache-headers.md) with the
+The same backend gives you [locks](concepts/locks.md) and [rate limits](concepts/rate-limiter/index.md) across processes, a
+[near cache](concepts/backends/near-cache-backend/index.md) of hot keys, and [HTTP caching headers](integrations/asgi/cache-headers/index.md) with the
 purge of a CDN.
 
 Learn more: [What to choose](choosing.md).
@@ -161,7 +171,7 @@ Learn more: [What to choose](choosing.md).
 
 Every call tells the hooks how it was answered, and every error that was worked around.
 
-Learn more: [Hook](concepts/hook.md), [Prometheus](integrations/prometheus.md), [OpenTelemetry](integrations/opentelemetry.md).
+Learn more: [Hooks](concepts/hooks/index.md), [PrometheusMetricsHook](concepts/hooks/prometheus.md), [OtelMetricsHook](concepts/hooks/otel-metrics.md).
 
 ## Mistakes fail at import
 

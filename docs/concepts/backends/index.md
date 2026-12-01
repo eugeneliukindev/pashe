@@ -1,4 +1,4 @@
-# pashe.backends
+# Backends
 
 ```python
 from pashe.backends import MemcachedBackend, MemoryBackend, NearCacheBackend, SQLiteBackend
@@ -13,13 +13,14 @@ locks and rate limits, under `prefix + "__"`.
 
 | You have | Take |
 | --- | --- |
-| one process, or tests | [`MemoryBackend`][pashe.backends.MemoryBackend] |
+| one process, or tests | [`MemoryBackend`](memory-backend.md) |
 | several processes on one machine and no Redis, or entries that outlive a restart | [`SQLiteBackend`](sqlite-backend.md) |
-| several processes or machines | [`RedisBackend`][pashe.contrib.redis.RedisBackend], with `fallback=Fallback(MemoryBackend())`, so a failing Redis doesn't send every call to the source |
+| several processes or machines | [`RedisBackend`](redis-backend.md), with `fallback=Fallback(MemoryBackend())`, so a failing Redis doesn't send every call to the source |
 | several processes or machines, and a memcached already running | [`MemcachedBackend`](memcached-backend.md), with the same fallback; keep locks and rate limits on Redis if memcached runs full |
-| hot keys read by every request | [`NearCacheBackend`][pashe.backends.NearCacheBackend] in front of Redis |
-| a near cache | [`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus]; a service that writes past pashe publishes what it wrote |
+| hot keys read by every request | [`NearCacheBackend`](near-cache-backend/index.md) in front of Redis |
+| a near cache | [`RedisPubSubBus`](near-cache-backend/redis-pubsub-bus.md); a service that writes past pashe publishes what it wrote |
 | sync code and Redis 6 or later | the client-side cache of redis-py, see [`RedisBackend`](redis-backend.md) |
+| a store none of these speaks to | [your own](backend.md) |
 
 ## Which processes share it
 

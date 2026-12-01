@@ -33,13 +33,24 @@ A few hot keys can send most of your reads to one Redis node. Put a small memory
 Functions are cached as over any backend. A call that finds a copy never leaves the process:
 
 ```text title="Timeline"
-who        request 1     request 2     request 3     request 4
-copy       empty         empty         40            ended
-Redis      empty         40                          40
-SQL        SELECT
-result     MISS 40       HIT 40        HIT 40        HIT 40
------------+-------------+-------------+-------------+-------------> s
-           0             1             2             8
+time    your code                     @cache            Redis              database
+            |                           |                 |                   |
+0 s         |--- get_price("Kettle") -->|------ GET ----->|                   |
+            |                           |<--- nothing ----|                   |
+            |                           |-------------- SELECT -------------->|
+            |<----------- 40 -----------|<---------------- 40 ----------------|
+            |                           |                 |                   |
+1 s         |--- get_price("Kettle") -->|------ GET ----->|                   |
+            |<----------- 40 -----------|<------ 40 ------|                   |
+            |                      a copy of 40           |                   |
+            |                           |                 |                   |
+2 s         |--- get_price("Kettle") -->|                 |                   |
+            |<----------- 40 -----------|                 |                   |
+            |                           |                 |                   |
+6 s     ============================ local_ttl=5 ends =============================
+            |                           |                 |                   |
+8 s         |--- get_price("Kettle") -->|------ GET ----->|                   |
+            |<----------- 40 -----------|<------ 40 ------|                   |
 ```
 
 ??? example "The whole example"
@@ -70,7 +81,7 @@ Hot keys stop loading one Redis node, and reads keep working for a while when Re
 | [`shared`](#local-and-shared) | the entries of every process: any other backend |
 | [`local_ttl`](#local_ttl) | how long a copy answers |
 | [`bus`](#bus) | tells other processes what changed |
-| [`hooks`](../../hook.md#of-a-near-cache) | hear of reads and flushes |
+| [`hooks`](#hooks) | hear of reads and flushes |
 
 ## `local` and `shared`
 
@@ -98,7 +109,42 @@ bus on its first read. When a process hears about a key, it drops its copy, so i
 to the shared backend.
 
 Without one, a copy answers for up to `local_ttl` after another process changed it. Over Redis take
-[`RedisPubSubBus`](redis-pubsub-bus.md); for another transport, write [a bus of your own](custom-bus.md).
+[`RedisPubSubBus`](redis-pubsub-bus.md); for another transport, write [a bus of your own](invalidation-bus.md).
+
+## `hooks`
+
+[`NearCacheBackend`][pashe.backends.NearCacheBackend(hooks)] tells its hooks of its reads.
+A near cache answers some reads from memory and sends the rest to the shared backend. Its hooks
+tell you how many went each way.
+
+=== "Sync"
+
+    ```python hl_lines="14 16"
+    --8<-- "backends/near_cache_hooks_sync.py"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="14 16"
+    --8<-- "backends/near_cache_hooks_async.py"
+    ```
+
+Pass the cache's hooks to [`hooks`][pashe.backends.NearCacheBackend(hooks)], such as the metrics
+from `pashe.contrib.opentelemetry`. A near cache with no hooks tells you nothing.
+
+### `on_near_flush`
+
+A near cache drops every copy when it starts listening to its bus, and again whenever bus messages
+may have been lost. Each time, it calls [`on_near_flush`][pashe.hooks.Hook.on_near_flush].
+
+### `Operation.LISTEN`
+
+If an error other than a lost connection happens while the near cache follows its bus, such as a
+`NOPERM` of Redis or a bug of your own bus, the near cache calls `on_error` with
+[`Operation.LISTEN`][pashe.hooks.Operation], drops every copy, as one may be stale, and calls `on_near_flush`. A lost
+connection is the bus's own: it reconnects and drops every copy. A hook that raises while the
+near cache drops its copies is a bug of the hook: following the bus stops, and closing the near
+cache raises the error.
 
 ## Whether to take one
 

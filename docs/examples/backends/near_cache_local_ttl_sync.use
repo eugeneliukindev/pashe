@@ -4,10 +4,10 @@ assert get_price("Kettle") == 40  # HIT: from the cache
 assert get_price("Kettle") == 40  # HIT: from the copy in this process
 
 # process 2
-set_price("Kettle", 45)           # changes the database, deletes it
+set_price("Kettle", 45)           # changes the database and Redis
 
 # process 1
 assert get_price("Kettle") == 40  # HIT: from the copy in this process
 
-# 2 seconds later
-assert get_price("Kettle") == 45  # MISS: asks the database, keeps it for 300 s
+# 4 seconds later
+assert get_price("Kettle") == 45  # HIT: from Redis

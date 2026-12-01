@@ -39,17 +39,14 @@ filled in.
     --8<-- "invalidation/tags_async.use"
     ```
 
-```text title="Timeline"
-who        process 1    process 1    process 2    process 1    process 1
-call       get_name(1)  get_name(2)  rename(1)    get_name(1)  get_name(2)
-cache      empty        empty        drops 1      empty        Bob
-SQL        SELECT       SELECT       UPDATE       SELECT
-result     MISS Ada     MISS Bob                  MISS Grace   HIT Bob
------------+------------+------------+------------+------------+------------> time
-```
-
 Want to drop a single result? `get_user.delete(1)` deletes it by its arguments: see
 [`@cache`](cached.md#methods).
+
+## Parameters
+
+| Name | What it is |
+| --- | --- |
+| [`tags`][pashe.Cache.__call__(tags)] | of `@cache`: templates over the arguments, as `key` is |
 
 ## Methods
 
@@ -94,15 +91,6 @@ way as [`tags=`][pashe.Cache.invalidates(tags)]. So writing user 1 drops only th
     --8<-- "caching_functions/invalidates_async.use"
     ```
 
-```text title="Timeline"
-who        process 1     process 2     process 1
-call       get_user      rename        get_user
-cache      empty         drops Ada     empty
-SQL        SELECT        UPDATE        SELECT
-result     MISS Ada                    MISS Grace
------------+-------------+-------------+-------------> time
-```
-
 !!! warning "`invalidates` alone invalidates nothing"
 
     `cache.invalidates(tags=["user:1"])` with no function under it only makes a decorator. To
@@ -120,21 +108,7 @@ Invalidate after the commit, not before it. Otherwise a read between the invalid
 commit loads the old row, since the write isn't committed yet, and stores it again. Then callers
 get the old data until its TTL ends.
 
-=== "Sync"
-
-    ```python hl_lines="32 38 46 47"
-    --8<-- "shop/data_changes_sync.py"
-
-    --8<-- "shop/data_changes_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="36 42 50 51"
-    --8<-- "shop/data_changes_async.py"
-
-    --8<-- "shop/data_changes_async.use"
-    ```
+[Show a change at once](../../recipes/show-changes.md) is a whole program.
 
 #### Where it commits
 
@@ -147,7 +121,7 @@ calls several writes in one transaction. Then wait for that commit:
 | Where the transaction commits | What to use |
 | --- | --- |
 | in the function that writes | `@cache.invalidates(tags=[...])` |
-| in a caller, with Django | `transaction.on_commit(functools.partial(cache.invalidate_tags, ...), robust=True)` in the function that writes, see [Django](../../integrations/django.md#invalidation) |
+| in a caller, with Django | `transaction.on_commit(functools.partial(cache.invalidate_tags, ...), robust=True)` in the function that writes, see [Django](../../integrations/wsgi/django.md#invalidation) |
 | in a caller, with SQLAlchemy | `after_commit(session, cache.invalidate_tags, ...)` in the function that writes, see [SQLAlchemy](../../integrations/sqlalchemy.md) |
 
 Both run the invalidation after the commit of the outermost transaction, and not at all after a
@@ -176,14 +150,6 @@ Need the space back? See [`delete_all`](#delete_all).
 
     --8<-- "invalidation/all_async.use"
     ```
-
-```text title="Timeline"
-call       get_report       invalidate_all   get_report
-cache      empty            drops them all   empty
-SQL        SELECT                            SELECT
-result     MISS 40                           MISS 40
------------+----------------+----------------+----------------> time
-```
 
 ### What it drops
 

@@ -185,14 +185,6 @@ load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get
     --8<-- "caching_functions/values_load_async.use"
     ```
 
-```text title="Timeline"
-call       get_or_load   get_or_load   invalidate    get_or_load
-cache      empty         Ada           drops Ada     empty
-SQL        SELECT                                    SELECT
-result     MISS Ada      HIT Ada                     MISS Ada
------------+-------------+-------------+-------------+-------------> time
-```
-
 It does what a call of a cached function does: it answers from the cache, or calls the load and
 stores what it returns. It takes the same options: `stale`, `stampede`, `load`, `store` and
 `negative`, next to `ttl`. Why make the object once, and not per call? The calls of one `Values`

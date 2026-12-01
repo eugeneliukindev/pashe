@@ -36,7 +36,7 @@ async def execute(sql, *args):
 backend = AsyncNearCacheBackend(
     AsyncMemoryBackend(max_entries=1000),
     AsyncRedisBackend(redis.asyncio.Redis.from_url("redis://localhost:6379")),
-    local_ttl=1,  # a copy lives a second: the most a write of another process goes unseen
+    local_ttl=5,  # a copy lives 5 s: the most a write of another process goes unseen
 )
 cache = AsyncCache(backend)
 
@@ -49,4 +49,4 @@ async def get_price(product: str) -> int:
 
 async def set_price(product: str, price: int) -> None:
     await execute("UPDATE products SET price = ? WHERE name = ?", price, product)
-    await get_price.delete(product)
+    await get_price.set(price, product)

@@ -14,7 +14,7 @@ What you do by hand raises it. The error of the client is its `__cause__`.
 ## CircuitOpenError
 
 The breaker of the backend is open after failures in a row, so the call skipped the server. It is a `BackendError`.
-See [CircuitBreaker](../concepts/backends/circuit-breaker.md).
+See [CircuitBreaker](../concepts/backends/circuit-breaker/index.md).
 
 ```python
 --8<-- "errors/circuit_open.py"

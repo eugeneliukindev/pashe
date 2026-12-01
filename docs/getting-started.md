@@ -22,14 +22,6 @@ Save this as `users.py`. The cache keeps its results in memory for now:
     --8<-- "getting_started/function_async.use"
     ```
 
-```text title="Timeline"
-who        request 1     request 2
-cache      empty         Ada
-SQL        SELECT
-result     MISS Ada      HIT Ada
------------+-------------+-------------> time
-```
-
 The imports and the database are folded: the plus opens them, and the copy button takes the whole file. Run it, for
 async code in `python -m asyncio` after `pip install aiosqlite`.
 
@@ -60,14 +52,6 @@ Your data changes, and the cache doesn't know. Tag the results, and invalidate t
 
     --8<-- "getting_started/fresh_async.use"
     ```
-
-```text title="Timeline"
-call       get_user      rename        get_user      get_user
-cache      empty         drops Ada     empty         Grace
-SQL        SELECT        UPDATE        SELECT
-result     MISS Ada                    MISS Grace    HIT Grace
------------+-------------+-------------+-------------+-------------> time
-```
 
 `invalidate_tags` makes every result with the tag a miss, so the next call loads the new name.
 
@@ -128,6 +112,6 @@ the [tutorial](tutorial.md). After that the guides go in the order you'll work:
 2. [When the source is slow or fails](concepts/cache/options/index.md): stale results, stampedes, limits of
    loads.
 3. [Where entries live](concepts/cache/index.md): backends, codecs, a near cache, a fallback.
-4. [Locks and rate limits](concepts/locks.md), [the web](integrations/cache-headers.md) and
-   [frameworks](integrations/django.md).
+4. [Locks and rate limits](concepts/locks.md), [the web](integrations/asgi/cache-headers/index.md) and
+   [frameworks](integrations/wsgi/django.md).
 5. [In production](choosing.md): what to choose, what to watch, how to test.

@@ -30,14 +30,46 @@ process instead:
     --8<-- "staleness/fallback_async.use"
     ```
 
-```text title="Timeline"
-who        request 1     request 2     request 3
-Redis      down          down          down
-memory     empty         Ada           empty
-SQL        SELECT                      SELECT
-result     MISS Ada      FALLBACK Ada  MISS Ada
------------+-------------+-------------+-------------> s
-           0             1             31
+```text title="without"
+time    your code                 @cache            Redis              database
+            |                       |                 |                   |
+0 s         |----- get_user(1) ---->|------ GET ----->|                   |
+            |                       |<---- fails -----|                   |
+            |                       |-------------- SELECT -------------->|
+            |<-------- Ada ---------|<--------------- Ada ----------------|
+            |                       |                 |                   |
+1 s         |----- get_user(1) ---->|------ GET ----->|                   |
+            |                       |<---- fails -----|                   |
+            |                       |-------------- SELECT -------------->|
+            |<-------- Ada ---------|<--------------- Ada ----------------|
+            |                       |                 |                   |
+30 s        |                       |                 |                   |
+            |                       |                 |                   |
+31 s        |----- get_user(1) ---->|------ GET ----->|                   |
+            |                       |<---- fails -----|                   |
+            |                       |-------------- SELECT -------------->|
+            |<-------- Ada ---------|<--------------- Ada ----------------|
+```
+
+```text title="with Fallback(MemoryBackend())"
+time    your code                 @cache            Redis              database
+            |                       |                 |                   |
+0 s         |----- get_user(1) ---->|------ GET ----->|                   |
+            |                       |<---- fails -----|                   |
+            |                       |-------------- SELECT -------------->|
+            |<-------- Ada ---------|<--------------- Ada ----------------|
+            |                       |                 |                   |
+1 s         |----- get_user(1) ---->|------ GET ----->|                   |
+            |<-------- Ada ---------|<---- fails -----|                   |
+            |                       |                 |                   |
+            |                       |                 |                   |
+            |                       |                 |                   |
+30 s    ======================== Fallback.ttl=30 ends =========================
+            |                       |                 |                   |
+31 s        |----- get_user(1) ---->|------ GET ----->|                   |
+            |                       |<---- fails -----|                   |
+            |                       |-------------- SELECT -------------->|
+            |<-------- Ada ---------|<--------------- Ada ----------------|
 ```
 
 1. While Redis answers, calls use it, and the fallback is left alone.
@@ -75,6 +107,6 @@ It serves [values](values.md#failures) too.
 
 | You have | Take | See |
 | --- | --- | --- |
-| a Redis outage shouldn't send every call to the source | `fallback=Fallback(MemoryBackend())` | [`Fallback`](fallback.md) |
-| a Redis that's down makes every call wait for its timeout | `CircuitBreaker` given to `RedisBackend` | [Skip a failing backend](../backends/circuit-breaker.md) |
+| a Redis outage shouldn't send every call to the source | `fallback=Fallback(MemoryBackend())` | [Basic usage](#basic-usage) |
+| a Redis that's down makes every call wait for its timeout | `CircuitBreaker` given to `RedisBackend` | [CircuitBreaker](../backends/circuit-breaker/index.md) |
 | no Redis outage worth planning for, as with memory or SQLite | neither | |
