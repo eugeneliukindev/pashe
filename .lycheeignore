@@ -5,3 +5,5 @@ llms(-full)?\.txt$
 ^http://localhost:8000/
 ^https://api\.cloudflare\.com/
 ^https://api\.fastly\.com/
+# A Varnish of the reader, in the example of a PurgeAPI of their own.
+^http://varnish/

@@ -9,13 +9,13 @@ hook, or your own `on_error`.
 
 === "Sync"
 
-    ```python hl_lines="7-8"
+    ```python hl_lines="5 7-8 10"
     --8<-- "observability/logging_hook_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="7-8"
+    ```python hl_lines="5 7-8"
     --8<-- "observability/logging_hook_async.py"
     ```
 

@@ -6,7 +6,6 @@ from fastapi import FastAPI
 
 from pashe import AsyncCache
 from pashe.asgi import CacheHeadersMiddleware
-from pashe.web import CacheHeadersHook
 from pashe.backends import AsyncMemoryBackend
 
 db = sqlite3.connect("shop.db", autocommit=True)
@@ -30,10 +29,9 @@ async def fetch_one(sql, *args):
 
 # endregion
 
-headers = CacheHeadersHook()
-cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers])
+cache = AsyncCache(AsyncMemoryBackend())
 app = FastAPI()
-app.add_middleware(CacheHeadersMiddleware, hook=headers)
+app.add_middleware(CacheHeadersMiddleware)
 
 
 @cache(ttl=60, key="product:{product_id}")

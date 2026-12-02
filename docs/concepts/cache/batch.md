@@ -4,11 +4,14 @@
 
 ## Basic usage
 
-Some functions take many items and return a result for each:
+Some functions take many items and return a result for each. Plain `@cache(...)` would store one entry per list, so
+`[1, 2]` and `[2, 3]` share nothing. Put `@cache.batch(...)` on it instead: it stores one entry per item, and `key` is a
+template for one item:
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="1"
+    @cache.batch(ttl=300, key="name:{}")
     def get_names(user_ids: list[int]) -> dict[int, str]:
         marks = ", ".join("?" * len(user_ids))
         users = fetch(f"SELECT id, name FROM users WHERE id IN ({marks})", *user_ids)
@@ -17,16 +20,15 @@ Some functions take many items and return a result for each:
 
 === "Async"
 
-    ```python
+    ```python hl_lines="1"
+    @cache.batch(ttl=300, key="name:{}")
     async def get_names(user_ids: list[int]) -> dict[int, str]:
         marks = ", ".join("?" * len(user_ids))
         users = await fetch(f"SELECT id, name FROM users WHERE id IN ({marks})", *user_ids)
         return {user["id"]: user["name"] for user in users}
     ```
 
-Plain `@cache(...)` would store one entry per list, so `[1, 2]` and `[2, 3]` share nothing. A batch stores one per item.
-Put `@cache.batch(ttl=300, key="name:{}")` on it: the `key` is a template for one item. A call reads all the items
-at once, then calls your function with only the missing ones:
+A call reads all the items at once, then calls your function with only the missing ones:
 
 ```text title="Timeline"
         process 1           process 2                     @cache             database

@@ -7,7 +7,6 @@ from wsgiref.types import StartResponse, WSGIEnvironment
 from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.wsgi import CacheHeadersMiddleware
-from pashe.web import CacheHeadersHook
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row
@@ -29,8 +28,7 @@ def fetch_one(sql, *args):
 
 # endregion
 
-headers = CacheHeadersHook()  # records the cached calls of each request
-cache = Cache(MemoryBackend(), hooks=[headers])  # every cache the application calls gets it
+cache = Cache(MemoryBackend())  # every cache the application calls gets it
 
 
 @cache(ttl=60, key="product:{product_id}")
@@ -45,4 +43,4 @@ def app(_environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[by
     return [body]
 
 
-application = CacheHeadersMiddleware(app, hook=headers)
+application = CacheHeadersMiddleware(app)

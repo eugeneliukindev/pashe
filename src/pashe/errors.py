@@ -478,11 +478,11 @@ class LoadLimitError(PasheError):
         >>> import asyncio
         >>> from pashe import AsyncCache
         >>> from pashe.backends import AsyncMemoryBackend
-        >>> from pashe.hooks import Failure, Hook
+        >>> from pashe.hooks import ErrorEvent, Hook
         >>> from pashe.options import IfError, Load, Stale
         >>> class PrintErrors(Hook):
-        ...     def on_error(self, failure: Failure, /) -> None:
-        ...         print(type(failure.error).__name__)
+        ...     def on_error(self, event: ErrorEvent, /) -> None:
+        ...         print(type(event.error).__name__)
         >>> now = 0.0
         >>> cache = AsyncCache(AsyncMemoryBackend(clock=lambda: now), hooks=[PrintErrors()], clock=lambda: now)
         >>> stale = Stale(if_error=IfError(stale_for=600))

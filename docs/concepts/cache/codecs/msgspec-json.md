@@ -11,7 +11,7 @@ too, or you do with `redis-cli`. It rebuilds the types [`MsgspecMsgpackCodec`](m
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="7 29"
     --8<-- "codecs/msgspec_json_sync.py"
 
     --8<-- "codecs/msgspec_json_sync.use"
@@ -19,7 +19,7 @@ too, or you do with `redis-cli`. It rebuilds the types [`MsgspecMsgpackCodec`](m
 
 === "Async"
 
-    ```python
+    ```python hl_lines="9 32"
     --8<-- "codecs/msgspec_json_async.py"
 
     --8<-- "codecs/msgspec_json_async.use"

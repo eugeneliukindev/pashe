@@ -8,7 +8,6 @@ from fastapi import FastAPI
 
 from pashe import AsyncCache
 from pashe.asgi import CacheHeadersMiddleware
-from pashe.web import CacheHeadersHook
 from pashe.backends import AsyncMemoryBackend
 
 db = sqlite3.connect("shop.db", autocommit=True)
@@ -32,8 +31,7 @@ async def fetch_one(sql, *args):
 
 # endregion
 
-headers = CacheHeadersHook()
-cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers])
+cache = AsyncCache(AsyncMemoryBackend())
 app = FastAPI()
 
 
@@ -41,7 +39,7 @@ def is_staff(scope: MutableMapping[str, Any]) -> bool:
     return (b"x-role", b"staff") in scope["headers"]  # as your authentication says
 
 
-app.add_middleware(CacheHeadersMiddleware, hook=headers, bypass_when=is_staff)
+app.add_middleware(CacheHeadersMiddleware, bypass_when=is_staff)
 
 
 @cache(ttl=60, key="product:{product_id}")

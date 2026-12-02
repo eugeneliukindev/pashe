@@ -6,7 +6,7 @@ from fastapi import FastAPI
 
 from pashe import AsyncCache
 from pashe.asgi import CacheHeadersMiddleware
-from pashe.web import CacheHeadersHook, Sharing, TagHeader
+from pashe.web import Sharing, TagHeader
 from pashe.backends import AsyncMemoryBackend
 from pashe.options import Stale
 
@@ -31,10 +31,9 @@ async def fetch_one(sql, *args):
 
 # endregion
 
-headers = CacheHeadersHook()
-cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers])
+cache = AsyncCache(AsyncMemoryBackend())
 app = FastAPI()
-app.add_middleware(CacheHeadersMiddleware, hook=headers, sharing=Sharing.CDN, tag_header=TagHeader.CACHE_TAG)
+app.add_middleware(CacheHeadersMiddleware, sharing=Sharing.CDN, tag_header=TagHeader.CACHE_TAG)
 
 
 @cache(ttl=60, key="product:{product_id}", tags=["products", "product:{product_id}"], stale=Stale(while_revalidate=30))

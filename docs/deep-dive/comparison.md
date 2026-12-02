@@ -9,7 +9,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 | | pashe | cachetools | aiocache | cashews | dogpile.cache |
 | --- | --- | --- | --- | --- | --- |
 | Sync and async | both, one API | sync | async | async | sync |
-| Shared by processes | Redis, Redis Cluster, Postgres, Memcached, SQLite | no, the process's memory | Redis, Memcached | Redis, Redis Cluster, a disk cache | Redis, Redis Cluster, Valkey, Memcached, DBM files |
+| Shared by processes | Redis, Valkey, Dragonfly, KeyDB and Garnet, on one node or a cluster; Postgres, Memcached, SQLite | no, the process's memory | Redis, Memcached | Redis, Redis Cluster, a disk cache | Redis, Redis Cluster, Valkey, Memcached, DBM files |
 | Keys from templates | `"user:{user.id}"`, with digests | a key function | a key function | `"user:{user.id}"` | a key function |
 | Values by keys of yours | `cache.values(...)`, with the options of a cached function | `cache[key]` | `get`, `set`, `delete` | `get`, `set`, `delete` | `get_or_create` of a region |
 | Dropping everything | `invalidate_all`, with no scan; `delete_all`, by a scan | `clear()` | `clear()` of a namespace | `clear()`, `delete_match` | `invalidate()` of a region |

@@ -17,7 +17,7 @@ from pashe.errors import InvalidOptionsError
 from tests.harness.helpers import RecordingHook, call
 
 if TYPE_CHECKING:
-    from pashe.hooks import Outcome
+    from pashe.hooks import CallEvent
     from tests.harness.helpers import NewCache, Side
 
 _SECRET = "a secret of sixteen bytes or more"
@@ -25,8 +25,8 @@ _DIGEST_HEX = 32  # 128 bits
 
 
 async def test_equal_values_give_equal_digests(side: Side, new_process_cache: NewCache) -> None:
-    outcomes: list[Outcome] = []
-    cache = new_process_cache(hooks=[RecordingHook(outcomes=outcomes)])
+    events: list[CallEvent] = []
+    cache = new_process_cache(hooks=[RecordingHook(events=events)])
     loads: list[object] = []
 
     def search(filters: dict[str, object]) -> int:
@@ -37,7 +37,7 @@ async def test_equal_values_give_equal_digests(side: Side, new_process_cache: Ne
     assert await call(cached, {"color": "red", "size": 3}) == 1
     assert await call(cached, {"size": 3, "color": "red"}) == 1
     assert await call(cached, {"size": 4, "color": "red"}) == 2
-    prefix, digest = outcomes[0].key.split(":")
+    prefix, digest = events[0].key.split(":")
     assert prefix == "search"
     assert len(digest) == _DIGEST_HEX
     assert int(digest, 16) >= 0
@@ -110,15 +110,15 @@ async def test_a_hashed_tag_is_made_by_cache_key(side: Side, new_process_cache: 
 
 
 def test_a_batch_hashes_its_items() -> None:
-    outcomes: list[Outcome] = []
-    cache = Cache(MemoryBackend(), hooks=[RecordingHook(outcomes=outcomes)])
+    events: list[CallEvent] = []
+    cache = Cache(MemoryBackend(), hooks=[RecordingHook(events=events)])
 
     @cache.batch(ttl=60, key="query:{:blake2b}")
     def run(queries: list[str]) -> dict[str, int]:
         return {query: len(query) for query in queries}
 
     assert run(["coffee", "tea"]) == {"coffee": 6, "tea": 3}
-    assert all(len(key.removeprefix("query:")) == _DIGEST_HEX for key in _keys(outcomes))
+    assert all(len(key.removeprefix("query:")) == _DIGEST_HEX for key in _keys(events))
 
 
 def test_the_canonical_form_of_standard_types() -> None:
@@ -172,17 +172,15 @@ def test_a_plain_field_takes_only_stable_text() -> None:
 
 
 def test_the_default_key_takes_dates_and_ids() -> None:
-    outcomes: list[Outcome] = []
-    cache = Cache(MemoryBackend(), hooks=[RecordingHook(outcomes=outcomes)])
+    events: list[CallEvent] = []
+    cache = Cache(MemoryBackend(), hooks=[RecordingHook(events=events)])
 
     @cache(ttl=60)
     def report(day: dt.date, owner: uuid.UUID) -> str:
         return f"{owner.int}:{day.day}"
 
     assert report(dt.date(2026, 11, 22), uuid.UUID(int=1)) == "1:22"
-    assert outcomes[0].key.endswith(
-        ":day=datetime.date(2026, 11, 22):owner=UUID('00000000-0000-0000-0000-000000000001')"
-    )
+    assert events[0].key.endswith(":day=datetime.date(2026, 11, 22):owner=UUID('00000000-0000-0000-0000-000000000001')")
 
 
 @pytest.mark.parametrize(
@@ -223,8 +221,8 @@ def test_a_template_that_mixes_numbered_and_bare_fields_is_refused_as_str_format
 
 async def test_the_keys_and_tags_are_the_format_in_backends(side: Side) -> None:
     """After the release these keys lie in backends: a change of one makes every result under it a miss."""
-    outcomes: list[Outcome] = []
-    cache = side.new_cache(hooks=[RecordingHook(outcomes=outcomes)])
+    events: list[CallEvent] = []
+    cache = side.new_cache(hooks=[RecordingHook(events=events)])
 
     def by_default(user_id: int, name: str, color: _Color) -> str:
         return f"{user_id} {name} {color}"
@@ -239,7 +237,7 @@ async def test_the_keys_and_tags_are_the_format_in_backends(side: Side) -> None:
     await call(cache(ttl=60, key="s:{filters:blake2b}", tags=["u:{user_id}"])(side.function(by_digest)), 1, {"a": 1})
     await call(users.get, "1")
 
-    assert [(outcome.key, outcome.tags) for outcome in outcomes] == [
+    assert [(event.key, event.tags) for event in events] == [
         (f"{__name__}.get_user:user_id=1:name='Ann':color=_Color.RED", ()),
         ("s:2c6b113b8dd15ffbded9860b43eb0c6c", ("u:1",)),
         ("users:1", ()),
@@ -256,5 +254,5 @@ class _Filters:
     since: dt.date
 
 
-def _keys(cache_outcomes: list[Outcome]) -> list[str]:
-    return [outcome.key for outcome in cache_outcomes]
+def _keys(cache_outcomes: list[CallEvent]) -> list[str]:
+    return [event.key for event in cache_outcomes]

@@ -17,7 +17,6 @@ from pashe import AsyncCache, AsyncRateLimiter
 from pashe.asgi import CacheHeadersMiddleware, RateLimitMiddleware
 from pashe.backends import AsyncMemoryBackend
 from pashe.limits import FixedWindow
-from pashe.web import CacheHeadersHook
 from tests.harness.helpers import AsyncFailingMemoryBackend
 
 if TYPE_CHECKING:
@@ -76,8 +75,7 @@ async def test_a_route_of_litestar_takes_the_rate_limit() -> None:
 
 
 async def test_litestar_takes_the_cache_headers_middleware() -> None:
-    headers = CacheHeadersHook()
-    cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers])
+    cache = AsyncCache(AsyncMemoryBackend())
 
     @cache(ttl=60, key="report")
     async def get_report() -> str:
@@ -87,7 +85,7 @@ async def test_litestar_takes_the_cache_headers_middleware() -> None:
     async def report() -> str:
         return await get_report()
 
-    told = DefineMiddleware(CacheHeadersMiddleware, hook=headers)  # type: ignore[arg-type]  # Litestar types ASGI with TypedDicts, Starlette and pashe with mappings
+    told = DefineMiddleware(CacheHeadersMiddleware)  # type: ignore[arg-type]  # Litestar types ASGI with TypedDicts, Starlette and pashe with mappings
     app = Litestar(route_handlers=[report], middleware=[told])
     transport = httpx.ASGITransport(app=app)  # type: ignore[arg-type]  # as above: httpx types ASGI as Starlette does
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:

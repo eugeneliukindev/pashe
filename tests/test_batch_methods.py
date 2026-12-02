@@ -13,7 +13,7 @@ from pashe.options import Fallback, IfError, Stale, Store
 from tests.harness.helpers import RecordingHook, batch_function, call
 
 if TYPE_CHECKING:
-    from pashe.hooks import Outcome
+    from pashe.hooks import CallEvent
     from tests.harness.helpers import Clock, NewCache, Side
 
 
@@ -39,14 +39,14 @@ async def test_get_leaves_out_a_result_past_its_ttl(new_process_cache: NewCache,
 
 
 async def test_get_tells_the_hooks_of_each_item(side: Side) -> None:
-    outcomes: list[Outcome] = []
-    get_items = batch_function(side.new_cache(hooks=[RecordingHook(outcomes=outcomes)]), [])
+    events: list[CallEvent] = []
+    get_items = batch_function(side.new_cache(hooks=[RecordingHook(events=events)]), [])
     await call(get_items, [1])
-    outcomes.clear()
+    events.clear()
 
     await call(get_items.get, [1, 2])
 
-    assert [(outcome.key, outcome.status) for outcome in outcomes] == [
+    assert [(event.key, event.status) for event in events] == [
         ("item:1", CacheStatus.HIT),
         ("item:2", CacheStatus.MISS),
     ]

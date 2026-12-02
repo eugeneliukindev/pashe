@@ -69,7 +69,7 @@ has a count of their own:
 
     === "Sync"
 
-        ```python hl_lines="31"
+        ```python hl_lines="4 31"
         --8<-- "locks_and_rate_limits/limited_sync.py"
 
         --8<-- "locks_and_rate_limits/limited_sync.use"
@@ -77,7 +77,7 @@ has a count of their own:
 
     === "Async"
 
-        ```python hl_lines="34"
+        ```python hl_lines="6 34"
         --8<-- "locks_and_rate_limits/limited_async.py"
 
         --8<-- "locks_and_rate_limits/limited_async.use"
@@ -116,7 +116,7 @@ It tells the time. A test gives a clock of its own: see [Testing](../testing.md#
 
 === "Sync"
 
-    ```python hl_lines="35 42"
+    ```python hl_lines="6 35 42"
     --8<-- "locks_and_rate_limits/rate_limit_sync.py"
 
     --8<-- "locks_and_rate_limits/rate_limit_sync.use"
@@ -124,7 +124,7 @@ It tells the time. A test gives a clock of its own: see [Testing](../testing.md#
 
 === "Async"
 
-    ```python hl_lines="39 46"
+    ```python hl_lines="7 39 46"
     --8<-- "locks_and_rate_limits/rate_limit_async.py"
 
     --8<-- "locks_and_rate_limits/rate_limit_async.use"
@@ -150,7 +150,7 @@ When every call of a function is heavy, give the [`cost`][pashe.RateLimiter.limi
 
 === "Sync"
 
-    ```python hl_lines="32 36"
+    ```python hl_lines="6 32 36"
     --8<-- "locks_and_rate_limits/cost_sync.py"
 
     --8<-- "locks_and_rate_limits/cost_sync.use"
@@ -158,7 +158,7 @@ When every call of a function is heavy, give the [`cost`][pashe.RateLimiter.limi
 
 === "Async"
 
-    ```python hl_lines="36 40"
+    ```python hl_lines="7 36 40"
     --8<-- "locks_and_rate_limits/cost_async.py"
 
     --8<-- "locks_and_rate_limits/cost_async.use"
@@ -180,7 +180,7 @@ closed. Turn [`fail_open`][pashe.RateLimiter.count(fail_open)] off, and a failin
 
 === "Sync"
 
-    ```python hl_lines="39 43 49"
+    ```python hl_lines="8 39 43 49"
     --8<-- "locks_and_rate_limits/fail_open_sync.py"
 
     --8<-- "locks_and_rate_limits/fail_open_sync.use"
@@ -188,7 +188,7 @@ closed. Turn [`fail_open`][pashe.RateLimiter.count(fail_open)] off, and a failin
 
 === "Async"
 
-    ```python hl_lines="41 45 51"
+    ```python hl_lines="9 41 45 51"
     --8<-- "locks_and_rate_limits/fail_open_async.py"
 
     --8<-- "locks_and_rate_limits/fail_open_async.use"
@@ -257,8 +257,8 @@ and over memory one process. See [Where each feature works](../../choosing.md#wh
 
 ## HTTP requests
 
-[`RateLimitMiddleware`](../../integrations/asgi/rate-limit.md) limits an application or a route, and
-[`rate_limit`](../../integrations/asgi/fastapi.md) a route of FastAPI.
+[`RateLimitMiddleware`](../../integrations/rate-limit.md) limits an application or a route, and
+[`rate_limit`](../../integrations/frameworks/fastapi.md) a route of FastAPI.
 
 ## Choosing a limit
 
@@ -266,5 +266,5 @@ and over memory one process. See [Where each feature works](../../choosing.md#wh
 | --- | --- | --- |
 | a limit such as "100 a minute", even across window edges | `SlidingWindow`, such as `SlidingWindow.per_minute(100)` | [`SlidingWindow`](sliding-window.md) |
 | a limit that bans for a while once someone goes over it, such as logins | `FixedWindow(..., ban_for=...)` | [`FixedWindow`](fixed-window.md) |
-| a limit for a whole ASGI application | `RateLimitMiddleware` from `pashe.asgi` | [`RateLimitMiddleware`](../../integrations/asgi/rate-limit.md) |
-| a limit for a FastAPI route, per current user | `rate_limit` from `pashe.contrib.fastapi` | [FastAPI](../../integrations/asgi/fastapi.md) |
+| a limit for a whole ASGI application | `RateLimitMiddleware` from `pashe.asgi` | [`RateLimitMiddleware`](../../integrations/rate-limit.md) |
+| a limit for a FastAPI route, per current user | `rate_limit` from `pashe.contrib.fastapi` | [FastAPI](../../integrations/frameworks/fastapi.md) |

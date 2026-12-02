@@ -3,7 +3,7 @@
 The pashe cache is built in code, and the settings of Django name it::
 
     # shop/caching.py
-    cache = Cache(backend, prefix="shop:", hooks=[headers])  # the cached functions
+    cache = Cache(backend, prefix="shop:")  # the cached functions
     django_cache = Cache(backend, prefix="django:", codec=PickleCodec(secret=secret))  # Django keeps any object
 
     # settings.py
@@ -48,8 +48,8 @@ class PasheCache(BaseCache):
     OPTIONS take ``CACHE``, a pashe Cache or its dotted path, and ``VALUES_NAME``, the name of the
     values of the cache it keeps: what the hooks name them by and what ``clear()`` makes misses,
     ``"django"`` by default. Give Django a cache of its
-    own: one with CacheHeadersHook would make a page that reads a session cacheable, and Django
-    keeps objects that only a PickleCodec takes. A timeout of None keeps a value for a year.
+    own: Django keeps objects that only a PickleCodec takes, and its reads are no cached calls, so
+    the headers of a response leave them out. A timeout of None keeps a value for a year.
     ``close()``, which Django calls after every request, leaves the pashe cache open. ``incr`` and
     ``decr`` are those of Django, a read and a write: two processes may lose an increment, so count
     rate limits with RateLimiter.

@@ -10,3 +10,6 @@ coverage/
 .unasyncd_cache/
 site/
 .nox/
+
+# what just bench measured, made again on each run
+benchmarks/results.json

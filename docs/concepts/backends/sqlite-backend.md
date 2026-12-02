@@ -7,13 +7,13 @@ from the standard library, so you need no server and no extra.
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="5 7"
     --8<-- "backends/sqlite_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="5 7"
     --8<-- "backends/sqlite_async.py"
     ```
 

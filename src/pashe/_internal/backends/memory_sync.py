@@ -182,12 +182,10 @@ class MemoryBackend(ScanningBackend):
             return True
 
     @override
-    def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
+    def delete_all(self, start: str = "", /, *, but: str = "") -> int:
         with self._lock:
-            matching = [key for key in self._entries if key.startswith(prefix)]
-            live = [
-                key for key in matching if not (sparing and key.startswith(sparing)) and self._live(key) is not None
-            ]
+            matching = [key for key in self._entries if key.startswith(start)]
+            live = [key for key in matching if not (but and key.startswith(but)) and self._live(key) is not None]
             for key in live:
                 self._delete(key)
             return len(live)

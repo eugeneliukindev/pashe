@@ -49,7 +49,7 @@ async def backend(
 
 @pytest.fixture(params=[name for name in STORE_PARAMS if getattr(name, "values", (name,))[0] != "memcached"])
 async def scanning_backend(request: pytest.FixtureRequest, side: Side) -> AsyncIterator[AsyncScanningBackend]:
-    """An empty backend of every store that finds its keys, unprefixed: delete_starting_with is under test."""
+    """An empty backend of every store that finds its keys, unprefixed: delete_all is under test."""
     created = STORES[request.param](request, side)()
     driven = _awaited(created) if isinstance(created, Backend) else created
 
@@ -57,12 +57,12 @@ async def scanning_backend(request: pytest.FixtureRequest, side: Side) -> AsyncI
     await driven.aclose()
 
 
-async def test_delete_starting_with(scanning_backend: AsyncScanningBackend, key_prefix: str) -> None:
+async def test_delete_all(scanning_backend: AsyncScanningBackend, key_prefix: str) -> None:
     keys = [f"{key_prefix}a", f"{key_prefix}*b", f"{key_prefix}__lock"]
     await scanning_backend.set_many(dict.fromkeys(keys, b"1"))
 
-    starred = await scanning_backend.delete_starting_with(f"{key_prefix}*")
-    spared = await scanning_backend.delete_starting_with(key_prefix, sparing=f"{key_prefix}__")
+    starred = await scanning_backend.delete_all(f"{key_prefix}*")
+    spared = await scanning_backend.delete_all(key_prefix, but=f"{key_prefix}__")
 
     assert (starred, spared) == (1, 1)
     assert await scanning_backend.get_many(keys) == [None, None, b"1"]

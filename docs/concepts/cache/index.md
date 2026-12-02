@@ -6,6 +6,24 @@
 
     What it stores is shared by every process over its backend.
 
+!!! tip "The options of the cache are the defaults of its functions"
+
+    `ttl`, `stale`, `stampede`, `load`, `store`, `not_found`, `codec`, `compressor` and `cipher` given to `Cache(...)`
+    are those of every function that gives none. `@cache(...)`, `@cache.batch(...)` and `cache.values(...)` replace
+    each one they give, and a group as a whole:
+
+    ```python
+    cache = Cache(backend, ttl=300, stale=Stale(while_revalidate=60))  # every function, by default
+
+    @cache(key="user:{user_id}")  # 300 s, and the stale window of the cache
+    def get_user(user_id: int) -> User: ...
+
+    @cache(ttl=60, stale=Stale(if_error=IfError(stale_for=600)))  # its own ttl, and its own Stale, whole
+    def get_rate(currency: str) -> float: ...
+    ```
+
+    [Options](options/index.md#where-each-option-goes) shows where each option goes.
+
 ## Basic usage
 
 A cache needs a backend, the place where results live:
@@ -51,7 +69,7 @@ Every other option has a default, so you only pass the ones you need. Here they 
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="4 12"
     --8<-- "setup/cache_options_sync.py"
     ```
 
@@ -67,7 +85,7 @@ Every other option has a default, so you only pass the ones you need. Here they 
 
 === "Async"
 
-    ```python
+    ```python hl_lines="4 12"
     --8<-- "setup/cache_options_async.py"
     ```
 

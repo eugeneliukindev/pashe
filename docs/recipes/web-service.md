@@ -6,13 +6,13 @@ An endpoint answers from the cache, and browsers should know how long the page i
 
 === "Sync"
 
-    ```python hl_lines="8 20 45"
+    ```python hl_lines="41 52 67"
     --8<-- "shop/web_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="8 20 45"
+    ```python hl_lines="43 54 69"
     --8<-- "shop/web_async.py"
     ```
 
@@ -38,4 +38,4 @@ cache-control: private, max-age=299
 cache-status: pashe; hit; ttl=299
 ```
 
-See [CacheHeadersMiddleware](../integrations/asgi/cache-headers/index.md).
+See [CacheHeadersMiddleware](../integrations/http-caching/cache-headers.md).

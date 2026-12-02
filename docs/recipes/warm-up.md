@@ -16,7 +16,7 @@ Call `warm_up` when your application starts. A price another process has stored 
 
 === "Async"
 
-    ```python hl_lines="35 44"
+    ```python hl_lines="35 43-44"
     --8<-- "recipes/warm_up_async.py"
 
     --8<-- "recipes/warm_up_async.use"

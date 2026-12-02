@@ -107,10 +107,16 @@ dev = [
     "pashe[all]",
     "prek>=0.5.11,<0.6",
     "unasyncd[ruff]>=0.10.1,<0.11",
+    { include-group = "bench" },
     { include-group = "fmt" },
     { include-group = "lint" },
     { include-group = "test" },
     { include-group = "typing" },
+]
+bench = [  # just bench: pashe, and the same call with cashews and aiocache
+    "aiocache[redis]>=0.12.3,<0.13",  # its last release, of September 2024
+    "cashews>=7.4.1,<8",
+    "pyperf>=2.9.0,<3",
 ]
 docs = [
     "griffe-inherited-docstrings>=1.1.4,<2",
@@ -139,6 +145,7 @@ lint = [
 test = [
     "aiosqlite>=0.22.1,<0.23",
     "covdefaults>=2.3.0,<3",
+    "flask>=3.1.1,<4",  # the WSGI framework of the examples of the docs
     "httpx>=0.28.1,<0.29",
     "hypothesis>=6.170.17,<7",
     "litestar>=2.25.0,<3",
@@ -148,7 +155,6 @@ test = [
     "pyleak>=0.2.0,<0.3",
     "pytest>=9.1.1,<9.2",  # 9.2 silently breaks --dist=loadgroup of xdist 3.8.0: pytest-dev/pytest-xdist#1386
     "pytest-asyncio>=1.5.0,<2",
-    "pytest-benchmark>=5.3.1,<6",
     "pytest-cov>=7.1.0,<8",
     "pytest-deadfixtures>=4.0.0,<5",
     "pytest-flakefinder>=1.1.0,<2",
@@ -232,6 +238,7 @@ per-file-ignores = [
     "src/pashe/_internal/backends/memcached/connections_async.py: WPS220",
     "src/pashe/_internal/backends/memcached/connections_sync.py: WPS231",
     "src/pashe/errors.py: WPS202",
+    "src/pashe/hooks.py: WPS202",  # an event for each method of a hook, beside the hooks themselves
     "src/pashe/_internal/checks.py: WPS202",
     "src/pashe/options.py: WPS204",
     "src/pashe/_internal/backends/sqlite.py: WPS201",
@@ -646,6 +653,10 @@ enable_error_code = [
 ]
 
 [[tool.mypy.overrides]]
+module = ["aiocache", "aiocache.*", "pyperf"]  # the libraries of just bench ship no types
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = ["backports.*"]  # backports.zstd installs only before Python 3.14
 ignore_missing_imports = true
 
@@ -678,8 +689,7 @@ addopts = [
     "--dist=loadgroup",
     "-ra",
     "--durations=5",
-    "--benchmark-disable"
-]  # a benchmark runs once as a test; just bench measures
+]
 doctest_optionflags = ["ELLIPSIS"]
 filterwarnings = ["error"]  # a warning is a bug the tests found; tests/conftest.py lets OneProcessWarning by
 markers = [
@@ -692,7 +702,7 @@ markers = [
 ]
 pythonpath = [".", "docs"]
 strict = true
-testpaths = ["benchmarks", "tests"]
+testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 timeout = "20"  # a hung test fails instead of holding the run
@@ -735,8 +745,8 @@ typing-extensions = false
 "src/pashe/_internal/buses/bus_sync.py" = ["UP028"]
 # The helpers of tests drive both sides of one call, so they take and return Any.
 "tests/**" = ["ANN401", "PLR0917", "PLR2004", "S101", "S105", "S106"]
-# The benchmarks, which run once as tests: they check what they measured.
-"benchmarks/**" = ["PLR0917", "S101", "S106"]
+# The benchmarks: scripts of pyperf that print their tables.
+"benchmarks/**" = ["PLR0917", "S106", "T201"]
 
 [tool.ruff.lint.flake8-bugbear]
 # The groups of options are frozen: one made as a default is safe to share.

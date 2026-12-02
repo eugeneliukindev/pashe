@@ -4,6 +4,7 @@ import contextlib
 import uuid
 from typing import TYPE_CHECKING
 
+import hypothesis
 import pytest
 
 from tests.harness.helpers import SIDES, Clock, call, close
@@ -26,6 +27,10 @@ if TYPE_CHECKING:
 # A memory backend stands for the shared server in most tests, as testing.md shows users, so
 # OneProcessWarning is let by; the tests of it catch it with pytest.warns. A mark, not an entry of
 # filterwarnings in pyproject.toml: that one imports pashe before coverage starts.
+# no deadline: under the load of every worker of xdist an example of a property may take longer than one alone does
+hypothesis.settings.register_profile("pashe", deadline=None)
+hypothesis.settings.load_profile("pashe")
+
 _ONE_PROCESS = pytest.mark.filterwarnings("ignore::pashe.errors.OneProcessWarning")
 
 

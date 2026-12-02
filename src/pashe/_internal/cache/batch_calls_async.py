@@ -9,7 +9,7 @@ from pashe._internal.cache.entry import OnError
 from pashe._internal.cache.loads_async import AsyncLoadLimit
 from pashe._internal.cache.loads_base import Stopwatch, WhenFull
 from pashe.errors import InvalidOptionsError
-from pashe.hooks import Failure, Operation
+from pashe.hooks import ErrorEvent, Operation
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Hashable, Mapping
@@ -153,7 +153,7 @@ class AsyncBatchCalls[K: Hashable, R]:
             stale = self._stale_answers(missing, error, load_seconds=stopwatch.seconds)
             if stale is None:
                 raise
-            self._hooks.on_error(Failure(Operation.LOAD, "", error))
+            self._hooks.on_error(ErrorEvent(Operation.LOAD, "", error))
             return stale
 
         returned = [item for item in missing if item in loaded]

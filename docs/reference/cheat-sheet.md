@@ -25,5 +25,5 @@ One line for each task. The links lead to the page that explains it.
 | [read each key once in one request](../concepts/memo.md) | `with pashe.memo():` |
 | [see every error the cache works around](../concepts/hooks/logging.md) | `Cache(backend, hooks=[LoggingHook()])` |
 | [hash personal data in a key](../concepts/cache/key.md#hmac_key) | `key="user:{email:hmac}"` |
-| [tell browsers and CDNs how long a page is fresh](../integrations/asgi/cache-headers/index.md) | `app.add_middleware(CacheHeadersMiddleware, hook=headers)` |
-| [purge a CDN after a write](../integrations/asgi/cache-headers/cdn/purger.md) | `@purger.purges(tags=["product:{product_id}"])` |
+| [tell browsers and CDNs how long a page is fresh](../integrations/http-caching/cache-headers.md) | `app.add_middleware(CacheHeadersMiddleware)` |
+| [purge a CDN after a write](../integrations/http-caching/cdn/purger.md) | `@purger.purges(tags=["product:{product_id}"])` |

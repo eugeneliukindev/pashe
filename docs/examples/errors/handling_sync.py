@@ -4,7 +4,7 @@ import sqlite3
 from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.errors import NotFoundError
-from pashe.hooks import Failure, Hook
+from pashe.hooks import ErrorEvent, Hook
 from pashe.options import NotFound
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
@@ -24,8 +24,8 @@ def fetch(sql, *args):
 
 
 class Errors(Hook):
-    def on_error(self, failure: Failure) -> None:
-        print(failure.operation.value, failure.error)  # your logs and metrics
+    def on_error(self, event: ErrorEvent) -> None:
+        print(event.operation.value, event.error)  # your logs and metrics
 
 
 cache = Cache(MemoryBackend(), hooks=[Errors()])  # hears of every error that is worked around

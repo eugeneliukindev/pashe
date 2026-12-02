@@ -6,13 +6,13 @@
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="1 3"
     --8<-- "backends/memory_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="1 3"
     --8<-- "backends/memory_async.py"
     ```
 

@@ -6,7 +6,7 @@ import aiosqlite
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 from pashe.errors import NotFoundError
-from pashe.hooks import Failure, Hook
+from pashe.hooks import ErrorEvent, Hook
 from pashe.options import NotFound
 
 db = sqlite3.connect("shop.db", autocommit=True)
@@ -27,8 +27,8 @@ async def fetch(sql, *args):
 
 
 class Errors(Hook):
-    def on_error(self, failure: Failure) -> None:
-        print(failure.operation.value, failure.error)  # your logs and metrics
+    def on_error(self, event: ErrorEvent) -> None:
+        print(event.operation.value, event.error)  # your logs and metrics
 
 
 cache = AsyncCache(AsyncMemoryBackend(), hooks=[Errors()])  # hears of every error that is worked around

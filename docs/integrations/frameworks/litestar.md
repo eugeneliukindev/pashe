@@ -8,15 +8,15 @@ It takes a middleware in `DefineMiddleware(...)`, for the application or for a r
 
 ## Application
 
-[`CacheHeadersMiddleware`](cache-headers/index.md) goes on the application:
+[`CacheHeadersMiddleware`](../http-caching/cache-headers.md) goes on the application:
 
-```python
+```python hl_lines="9 43"
 --8<-- "web/headers_litestar.py"
 ```
 
 ## Route
 
-[`RateLimitMiddleware`](rate-limit.md) limits a route:
+[`RateLimitMiddleware`](../rate-limit.md) limits a route:
 
 ```python hl_lines="16 24 32"
 --8<-- "web/rate_limit_litestar.py"

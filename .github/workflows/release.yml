@@ -20,12 +20,15 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           version: '0.13.7'
-      - name: Install just
-        run: uv tool install rust-just==1.59.0
       - name: Compare the tag with pyproject.toml
         env:
           TAG: ${{ github.event.release.tag_name }}  # through the environment: a tag is text anyone may push
-        run: just version-matches "$TAG"
+        run: |
+          version="$(uv version --short)"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::the tag is $TAG, pyproject.toml has version $version: publish v$version, or set the version first"
+            exit 1
+          fi
 
   tests:
     name: Every check

@@ -16,7 +16,6 @@ from pashe.backends import AsyncMemoryBackend, MemoryBackend
 from pashe.contrib.fastapi import rate_limit
 from pashe.errors import InvalidOptionsError, LoadLimitError, RateLimitedError
 from pashe.limits import FixedWindow
-from pashe.web import CacheHeadersHook
 from tests.harness.helpers import Source
 
 if TYPE_CHECKING:
@@ -120,7 +119,7 @@ async def test_the_response_goes_before_the_work_after_it() -> None:
         sent.append(message["type"])
 
     scope = {"type": "http", "method": "GET", "headers": []}
-    await CacheHeadersMiddleware(app, hook=CacheHeadersHook())(scope, _nothing, send)
+    await CacheHeadersMiddleware(app)(scope, _nothing, send)
     assert sent == ["http.response.start", "http.response.body", "background task"]
 
 
@@ -179,12 +178,11 @@ async def test_no_cache_in_one_of_two_lines_of_cache_control_counts(clock: Clock
 
 
 def _app(clock: Clock) -> FastAPI:  # noqa: C901 - one endpoint per case under test
-    headers = CacheHeadersHook()
-    cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers], clock=clock)
-    sync_cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
+    cache = AsyncCache(AsyncMemoryBackend(), clock=clock)
+    sync_cache = Cache(MemoryBackend(), clock=clock)
     limiter = AsyncRateLimiter(AsyncMemoryBackend(), clock=clock)
     app = FastAPI()
-    app.add_middleware(CacheHeadersMiddleware, hook=headers)
+    app.add_middleware(CacheHeadersMiddleware)
 
     @app.exception_handler(RateLimitedError)
     async def rate_limited(_: Request, error: RateLimitedError) -> JSONResponse:
@@ -263,15 +261,14 @@ def _refreshing_app(
     *,
     allow: Callable[[Scope], bool] | None,
 ) -> FastAPI:
-    headers = CacheHeadersHook()
-    cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers], clock=clock)
+    cache = AsyncCache(AsyncMemoryBackend(), clock=clock)
 
     @cache(ttl=60, key="user:{user_id}")
     async def get_user(user_id: int) -> dict[str, int]:
         return source(user_id)
 
     app = FastAPI()
-    app.add_middleware(CacheHeadersMiddleware, hook=headers, bypass_when=allow)
+    app.add_middleware(CacheHeadersMiddleware, bypass_when=allow)
 
     @app.get("/users/{user_id}")
     async def user(user_id: int) -> dict[str, int]:

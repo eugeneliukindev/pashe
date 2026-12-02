@@ -11,7 +11,7 @@ CDN, such as [`Cloudflare`](cloudflare.md) or [`Fastly`](fastly.md), and sends i
 
 === "Sync"
 
-    ```python hl_lines="30 38 49"
+    ```python hl_lines="1 7 32 40"
     from pashe.cdn import Purger
 
     --8<-- "web/cdn_purge_sync.py"
@@ -19,13 +19,19 @@ CDN, such as [`Cloudflare`](cloudflare.md) or [`Fastly`](fastly.md), and sends i
 
 === "Async"
 
-    ```python hl_lines="32 40 51"
+    ```python hl_lines="5 32 40 51"
     --8<-- "web/cdn_purge_async.py"
     ```
 
 [`AsyncPurger`][pashe.cdn.AsyncPurger] takes an `async def` of `send`.
 
 ## Parameters
+
+| Parameter | Default | Change it when |
+| --- | --- | --- |
+| [`send`](#send) | required | |
+| [`api`](#api) | required | |
+| [`hmac_key`](#hmac_key) | none | the tags have `{name:hmac}` |
 
 ### `send`
 

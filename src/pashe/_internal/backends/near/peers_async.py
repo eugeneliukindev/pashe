@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, final
 
 from pashe._internal.backends.near.subscription_async import AsyncSubscription
 from pashe.errors import BackendError
-from pashe.hooks import Failure, Operation
+from pashe.hooks import ErrorEvent, Operation
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
@@ -76,7 +76,7 @@ class AsyncPeers:
         except BackendError as error:
             # until a publish goes through, the others keep their copies up to their TTL
             self._missed = True
-            self._hooks.on_error(Failure(Operation.PUBLISH, keys[0] if len(keys) == 1 else "", error))
+            self._hooks.on_error(ErrorEvent(Operation.PUBLISH, keys[0] if len(keys) == 1 else "", error))
 
     async def aclose(self) -> None:
         with self._lock:
@@ -111,7 +111,7 @@ class AsyncPeers:
 
     async def _on_failure(self, error: Exception) -> None:
         self._subscribed = False
-        self._hooks.on_error(Failure(Operation.SUBSCRIBE, "", error))
+        self._hooks.on_error(ErrorEvent(Operation.SUBSCRIBE, "", error))
 
 
 @final

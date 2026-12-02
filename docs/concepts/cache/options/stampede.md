@@ -2,6 +2,9 @@
 
 [`Stampede`][pashe.options.Stampede] keeps your source from getting the same load many times at once.
 
+Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for one: see
+[where each option goes](index.md#where-each-option-goes).
+
 !!! note ""
 
     `share_loads` works in one process; `lock_ttl`, `refresh_early` and `jitter` in every process over the backend.
@@ -87,7 +90,7 @@ time    process 1       process 2                     @cache             databas
 
     === "Sync"
 
-        ```python hl_lines="34"
+        ```python hl_lines="9 34"
         --8<-- "stampedes/lock_for_sync.py"
 
         --8<-- "stampedes/lock_for_sync.use"
@@ -95,7 +98,7 @@ time    process 1       process 2                     @cache             databas
 
     === "Async"
 
-        ```python hl_lines="38"
+        ```python hl_lines="10 38"
         --8<-- "stampedes/lock_for_async.py"
 
         --8<-- "stampedes/lock_for_async.use"
@@ -118,7 +121,7 @@ first call loads, and the others wait for it and get its result. This is on by d
 
 === "Sync"
 
-    ```python hl_lines="32 39"
+    ```python hl_lines="7 32 39"
     --8<-- "stampedes/share_loads_sync.py"
 
     --8<-- "stampedes/share_loads_sync.use"
@@ -126,7 +129,7 @@ first call loads, and the others wait for it and get its result. This is on by d
 
 === "Async"
 
-    ```python hl_lines="35 42"
+    ```python hl_lines="9 35 42"
     --8<-- "stampedes/share_loads_async.py"
 
     --8<-- "stampedes/share_loads_async.use"
@@ -157,7 +160,7 @@ one caller refreshes it in the background.
 
 === "Sync"
 
-    ```python hl_lines="31"
+    ```python hl_lines="6 31"
     --8<-- "stampedes/refresh_early_sync.py"
 
     --8<-- "stampedes/refresh_early_sync.use"
@@ -165,7 +168,7 @@ one caller refreshes it in the background.
 
 === "Async"
 
-    ```python hl_lines="34"
+    ```python hl_lines="8 34"
     --8<-- "stampedes/refresh_early_async.py"
 
     --8<-- "stampedes/refresh_early_async.use"
@@ -236,7 +239,7 @@ load, so it refreshes at the TTL.
 
 === "Sync"
 
-    ```python hl_lines="31"
+    ```python hl_lines="6 31"
     --8<-- "stampedes/xfetch_sync.py"
 
     --8<-- "stampedes/xfetch_sync.use"
@@ -244,7 +247,7 @@ load, so it refreshes at the TTL.
 
 === "Async"
 
-    ```python hl_lines="34"
+    ```python hl_lines="8 34"
     --8<-- "stampedes/xfetch_async.py"
 
     --8<-- "stampedes/xfetch_async.use"
@@ -261,7 +264,7 @@ now refresh over 12 seconds instead of all in the same moment.
 
 === "Sync"
 
-    ```python hl_lines="31"
+    ```python hl_lines="6 31"
     --8<-- "stampedes/jitter_sync.py"
 
     --8<-- "stampedes/jitter_sync.use"
@@ -269,7 +272,7 @@ now refresh over 12 seconds instead of all in the same moment.
 
 === "Async"
 
-    ```python hl_lines="34"
+    ```python hl_lines="8 34"
     --8<-- "stampedes/jitter_async.py"
 
     --8<-- "stampedes/jitter_async.use"

@@ -14,13 +14,13 @@ from pashe import Cache
 from pashe.breakers import CircuitBreaker
 from pashe.contrib.redis import AsyncRedisBackend, RedisBackend
 from pashe.errors import BackendError, CircuitOpenError, EntryTypeError, InvalidOptionsError
-from pashe.hooks import CircuitChange, Hook, LoggingHook
+from pashe.hooks import CircuitEvent, Hook, LoggingHook
 from tests.harness.helpers import Clock, RecordingHook, Source, cached_function
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-    from pashe.hooks import Failure
+    from pashe.hooks import ErrorEvent
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ def test_failures_in_a_row_open_it_and_then_no_call_reaches_redis(
         backend.get("k")
 
     assert len(reached) == 3
-    assert told.circuits == [CircuitChange(open=True, failures=3)]
+    assert told.circuits == [CircuitEvent(open=True, failures=3)]
 
 
 @pytest.mark.redis
@@ -62,7 +62,7 @@ def test_a_call_after_open_for_tries_redis_and_closes_it_if_redis_answers(
 
     backend.get("k")
 
-    assert told.circuits == [CircuitChange(open=True, failures=1), CircuitChange(open=False, failures=0)]
+    assert told.circuits == [CircuitEvent(open=True, failures=1), CircuitEvent(open=False, failures=0)]
     backend.get("k")
 
 
@@ -97,11 +97,11 @@ def test_an_error_redis_answers_tells_it_is_up(client: Redis, monkeypatch: pytes
 
 @pytest.mark.redis
 def test_a_cached_call_answers_from_the_source_while_it_is_open(client: Redis, monkeypatch: pytest.MonkeyPatch) -> None:
-    failures: list[Failure] = []
+    errors: list[ErrorEvent] = []
     # before the backend, which keeps the mget of client
     _down(monkeypatch, client, redis.ConnectionError("down"))
     backend = RedisBackend(client, breaker=CircuitBreaker(max_failures=1, open_for=10, clock=Clock()))
-    cache = Cache(backend, hooks=[RecordingHook(failures=failures)])
+    cache = Cache(backend, hooks=[RecordingHook(errors=errors)])
     source = Source()
     get_user = cached_function(cache, source, ttl=60)
     get_user(1)
@@ -109,7 +109,7 @@ def test_a_cached_call_answers_from_the_source_while_it_is_open(client: Redis, m
     user = get_user(1)
 
     assert user == {"id": 1, "version": 1}
-    assert isinstance(failures[-1].error, CircuitOpenError)
+    assert isinstance(errors[-1].error, CircuitOpenError)
 
 
 @pytest.mark.parametrize(
@@ -146,8 +146,8 @@ def test_the_logging_hook_logs_when_it_opens_and_closes(caplog: pytest.LogCaptur
     hook = LoggingHook()
 
     with caplog.at_level(logging.INFO, logger="pashe"):
-        hook.on_circuit(CircuitChange(open=True, failures=5))
-        hook.on_circuit(CircuitChange(open=False, failures=0))
+        hook.on_circuit(CircuitEvent(open=True, failures=5))
+        hook.on_circuit(CircuitEvent(open=False, failures=0))
 
     assert [record.levelno for record in caplog.records] == [logging.WARNING, logging.INFO]
     assert "5 times in a row" in caplog.records[0].getMessage()
@@ -168,7 +168,7 @@ def test_a_breaker_knows_no_backend_only_how_calls_ended() -> None:
     breaker.before_call()
     with pytest.raises(CircuitOpenError):
         breaker.before_call()
-    assert told.circuits == [CircuitChange(open=True, failures=2)]
+    assert told.circuits == [CircuitEvent(open=True, failures=2)]
 
 
 def test_a_probe_answered_with_an_error_of_the_server_closes_it(clock: Clock) -> None:
@@ -196,11 +196,11 @@ class _Circuits(Hook):
     """A hook that keeps what a breaker tells it."""
 
     def __init__(self) -> None:
-        self.circuits: list[CircuitChange] = []
+        self.circuits: list[CircuitEvent] = []
 
     @override
-    def on_circuit(self, change: CircuitChange, /) -> None:
-        self.circuits.append(change)
+    def on_circuit(self, event: CircuitEvent, /) -> None:
+        self.circuits.append(event)
 
 
 def _down(

@@ -16,7 +16,7 @@ compressor compresses every value, small ones too.
 
 === "Sync"
 
-    ```python hl_lines="40"
+    ```python hl_lines="8 28 40"
     --8<-- "codecs/custom_compressor_sync.py"
 
     --8<-- "codecs/custom_compressor_sync.use"
@@ -24,7 +24,7 @@ compressor compresses every value, small ones too.
 
 === "Async"
 
-    ```python hl_lines="43"
+    ```python hl_lines="10 31 43"
     --8<-- "codecs/custom_compressor_async.py"
 
     --8<-- "codecs/custom_compressor_async.use"

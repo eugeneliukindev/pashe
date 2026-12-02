@@ -65,7 +65,7 @@ time      process 1           process 2                      lock
 
     === "Sync"
 
-        ```python hl_lines="32"
+        ```python hl_lines="5 28 32"
         --8<-- "locks_and_rate_limits/lock_sync.py"
 
         --8<-- "locks_and_rate_limits/lock_sync.use"
@@ -73,7 +73,7 @@ time      process 1           process 2                      lock
 
     === "Async"
 
-        ```python hl_lines="35"
+        ```python hl_lines="7 35"
         --8<-- "locks_and_rate_limits/lock_async.py"
 
         --8<-- "locks_and_rate_limits/lock_async.use"
@@ -138,7 +138,7 @@ it runs out, you get [`LockTimeoutError`][pashe.errors.LockTimeoutError].
 
 === "Sync"
 
-    ```python hl_lines="34"
+    ```python hl_lines="5 29 34"
     --8<-- "locks_and_rate_limits/timeout_sync.py"
 
     --8<-- "locks_and_rate_limits/timeout_sync.use"
@@ -146,7 +146,7 @@ it runs out, you get [`LockTimeoutError`][pashe.errors.LockTimeoutError].
 
 === "Async"
 
-    ```python hl_lines="37"
+    ```python hl_lines="7 37"
     --8<-- "locks_and_rate_limits/timeout_async.py"
 
     --8<-- "locks_and_rate_limits/timeout_async.use"
@@ -173,7 +173,7 @@ waits while three hold it. Each holder is extended and released on its own.
 
 === "Sync"
 
-    ```python hl_lines="31 39"
+    ```python hl_lines="5 28 31 39"
     --8<-- "locks_and_rate_limits/holders_sync.py"
 
     --8<-- "locks_and_rate_limits/holders_sync.use"
@@ -181,7 +181,7 @@ waits while three hold it. Each holder is extended and released on its own.
 
 === "Async"
 
-    ```python hl_lines="34 42"
+    ```python hl_lines="7 34 42"
     --8<-- "locks_and_rate_limits/holders_async.py"
 
     --8<-- "locks_and_rate_limits/holders_async.use"
@@ -215,7 +215,7 @@ only if it's free right now, and gives you `None` when someone holds it. It neve
 
 === "Sync"
 
-    ```python hl_lines="32"
+    ```python hl_lines="5 28 32"
     --8<-- "locks_and_rate_limits/try_lock_sync.py"
 
     --8<-- "locks_and_rate_limits/try_lock_sync.use"
@@ -223,7 +223,7 @@ only if it's free right now, and gives you `None` when someone holds it. It neve
 
 === "Async"
 
-    ```python hl_lines="35"
+    ```python hl_lines="7 35"
     --8<-- "locks_and_rate_limits/try_lock_async.py"
 
     --8<-- "locks_and_rate_limits/try_lock_async.use"
@@ -259,7 +259,7 @@ of the function share one lock. It takes `ttl`, `timeout` and `max_holders` as `
 
 === "Sync"
 
-    ```python hl_lines="31"
+    ```python hl_lines="5 28 31"
     --8<-- "locks_and_rate_limits/locked_sync.py"
 
     --8<-- "locks_and_rate_limits/locked_sync.use"
@@ -267,7 +267,7 @@ of the function share one lock. It takes `ttl`, `timeout` and `max_holders` as `
 
 === "Async"
 
-    ```python hl_lines="34"
+    ```python hl_lines="7 34"
     --8<-- "locks_and_rate_limits/locked_async.py"
 
     --8<-- "locks_and_rate_limits/locked_async.use"

@@ -10,13 +10,13 @@
 
 === "Sync"
 
-    ```python hl_lines="8 10-11"
+    ```python hl_lines="5 8 10-11"
     --8<-- "observability/opentelemetry_metrics_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="8 10-11"
+    ```python hl_lines="5 8 10-11"
     --8<-- "observability/opentelemetry_metrics_async.py"
     ```
 

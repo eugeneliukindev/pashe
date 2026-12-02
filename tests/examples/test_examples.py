@@ -29,6 +29,10 @@ _WITH_OPTION: Final = re.compile(r'^```text title="with (.+)"\n((?:.*\n)+?)```$'
 _WITH_TIMELINES: Final = sorted(
     page for page in _ROOT.glob("concepts/**/*.md") if _WITH_OPTION.search(page.read_text())
 )
+_HIGHLIGHTED: Final = re.compile(
+    r'^([ \t]*)```python[^\n]*hl_lines="([^"]+)"[^\n]*\n(.*?)^\1```', re.MULTILINE | re.DOTALL
+)
+_WITH_HIGHLIGHTS: Final = sorted(page for page in _ROOT.rglob("*.md") if _HIGHLIGHTED.search(page.read_text()))
 _PAIR: Final = re.compile(
     r'^```text title="without"\n((?:.*\n)+?)```\n\n```text title="with .+"\n((?:.*\n)+?)```$', re.MULTILINE
 )
@@ -41,7 +45,7 @@ _RAISES: Final = re.compile(r"# +raises (\w+)")
 _NOT_RUN_FROM: Final = re.compile(r"^# (?:.*(?:later|at once)|process [2-9])$", re.MULTILINE)
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def servers(redis_url: str, memcached_address: tuple[str, int], monkeypatch: pytest.MonkeyPatch) -> None:
     host, port = memcached_address
     monkeypatch.setenv("REDIS_URL", f"{redis_url}?socket_timeout=1")
@@ -65,6 +69,7 @@ def _to_test_redis[C](from_url: Callable[..., C], redis_url: str) -> Callable[..
 
 @pytest.mark.redis
 @pytest.mark.memcached
+@pytest.mark.usefixtures("servers")
 @pytest.mark.parametrize("path", _EXAMPLES, ids=lambda path: f"{path.parent.name}/{path.stem}")
 async def test_an_example_runs(path: Path) -> None:
     if path.stem.startswith("orjson") and not _HAS_ORJSON:
@@ -106,6 +111,38 @@ def test_timelines_without_and_with_an_option_have_the_same_moments(page: Path) 
     assert pairs
     for without, with_option in pairs:
         assert _MOMENT.findall(without) == _MOMENT.findall(with_option)
+
+
+@pytest.mark.parametrize("page", _WITH_HIGHLIGHTS, ids=lambda page: str(page.relative_to(_ROOT)))
+def test_a_highlighted_line_is_one_a_reader_sees(page: Path) -> None:
+    """hl_lines counts the lines of the files an example includes: one edit of a file moves them."""
+    for found in _HIGHLIGHTED.finditer(page.read_text()):
+        indent, numbers, body = found.groups()
+        lines = _included_lines(body, indent)
+        folded = next((index for index, line in enumerate(lines) if line.strip() == "# endregion"), -1)
+        for part in numbers.split():
+            first, _, last = part.partition("-")
+            for number in range(int(first), int(last or first) + 1):
+                line = lines[number - 1] if number <= len(lines) else ""
+                # fold.js keeps an import of pashe in sight above the fold; the rest of the region is folded
+                seen = number > folded + 1 or "pashe" in line
+                assert line.strip(), f"{page.name}: line {number} of hl_lines is empty"
+                assert seen, f"{page.name}: line {number} of hl_lines is folded: {line!r}"
+
+
+def _included_lines(body: str, indent: str) -> list[str]:
+    """The lines of a block as the page shows them, each --8<-- replaced by the file it names."""
+    lines: list[str] = []
+    for raw in body.splitlines():
+        line = raw.removeprefix(indent)
+        included = re.fullmatch(r'--8<-- "([^"]+)"', line.strip())
+        if included is None:
+            lines.append(line)
+            continue
+        name = included[1]
+        path = _ROOT / "examples" / name if (_ROOT / "examples" / name).exists() else _ROOT.parent / name
+        lines += path.read_text().rstrip("\n").splitlines()
+    return lines
 
 
 async def _run_shown_lines(name: str, text: str, namespace: dict[str, Any]) -> None:

@@ -10,13 +10,13 @@ in memory. You don't need Redis, and no entries leak from one test into the next
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="2 17"
     --8<-- "testing/loaded_once_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="2 17"
     --8<-- "testing/loaded_once_async.py"
     ```
 
@@ -40,13 +40,13 @@ expire. In a test, you move both clocks forward instead of sleeping:
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="19 28 38"
     --8<-- "testing/stale_clock_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="19 28 38 40"
     --8<-- "testing/stale_clock_async.py"
     ```
 
@@ -63,12 +63,12 @@ the test session:
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="19"
     --8<-- "testing/redis_container_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="19"
     --8<-- "testing/redis_container_async.py"
     ```

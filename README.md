@@ -17,6 +17,15 @@
   <a href="https://opensource.org/license/mit"><img src="https://img.shields.io/badge/license-MIT-f7b500" alt="License: MIT"></a>
 </p>
 
+## TL;DR
+
+- Put `@cache(ttl=300)` on a function: its results live in Redis, Postgres, memcached, SQLite or memory, and every
+  process shares them.
+- A slow or failing source answers with a stale result, callers of one key share one load, and a fallback works while
+  Redis is down.
+- Tags invalidate groups of results at once; locks, rate limits and a near cache come in the box.
+- Sync and async with one API, typed to the end, tested against real servers.
+
 pashe caches your functions' results in Redis, Postgres, Memcached, SQLite or memory. Redis here also means the
 servers that speak its protocol: Valkey, Dragonfly, KeyDB, Garnet and Redis Cluster. Every process
 of your service shares the entries, tags, locks and rate limits.
@@ -81,8 +90,9 @@ For `def` code, use `Cache`: it has the same methods, without `await`.
 - **Typed to the end.** A cached function keeps your function's signature, and its result decodes
   as its return annotation. pashe ships `py.typed`, and mypy and pyright check it in
   strict mode.
-- **Tested against real servers.** Every scenario runs over memory, SQLite, Redis, Valkey,
-  Dragonfly, a Redis Cluster and Memcached, sync and async. Every docs example runs too.
+- **Tested against real servers.** Every scenario runs over memory, SQLite, Redis 6.2 to 8, Valkey,
+  Dragonfly, KeyDB, Garnet and a cluster of each, Postgres and Memcached, sync and async. Every docs
+  example runs too.
 
 ## Documentation
 

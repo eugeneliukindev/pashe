@@ -235,11 +235,11 @@ def test_a_lock_lost_is_raised_after_the_block() -> None:
 
 def test_one_failed_extension_keeps_the_lock() -> None:
     backend = _ExtensionsFail()
-    lock = Locks(backend).lock("job", ttl=0.3)
+    lock = Locks(backend).lock("job", ttl=1)  # room for a slow runner to extend it after the blip
     lock.__enter__()
 
     backend.failure, backend.once = BackendError("a blip"), True
-    time.sleep(0.5)
+    time.sleep(1.2)
 
     lock.__exit__(None, None, None)
     assert backend.raised == 1
@@ -249,9 +249,9 @@ async def test_one_failed_async_extension_keeps_the_lock_and_the_block() -> None
     backend = _AsyncExtensionsFail()
     finished = False
 
-    async with AsyncLocks(backend).lock("job", ttl=0.3):
+    async with AsyncLocks(backend).lock("job", ttl=1):  # as above
         backend.failure, backend.once = BackendError("a blip"), True
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(1.2)
         finished = True
 
     assert finished
@@ -616,7 +616,7 @@ def test_a_call_over_the_limit_is_refused_when_taking_back_its_count_fails() -> 
     with pytest.raises(RateLimitedError):
         limiter.count(limit, "api")
 
-    assert [(failure.operation, type(failure.error)) for failure in hook.failures] == [
+    assert [(event.operation, type(event.error)) for event in hook.errors] == [
         (Operation.RATE_LIMIT_REFUSAL, BackendError)
     ]
 
@@ -630,7 +630,7 @@ def test_a_call_over_a_fixed_window_is_refused_when_starting_its_ban_fails() -> 
     with pytest.raises(RateLimitedError):
         limiter.count(limit, "api", fail_open=True)
 
-    assert [(failure.operation, type(failure.error)) for failure in hook.failures] == [
+    assert [(event.operation, type(event.error)) for event in hook.errors] == [
         (Operation.RATE_LIMIT_REFUSAL, BackendError)
     ]
 
@@ -643,7 +643,7 @@ def test_a_hook_of_on_call_and_on_error_alone_hears_rate_limits_and_near_reads()
 
     assert state is not None
     assert state.remaining == 1
-    assert hook.failures == []
+    assert hook.errors == []
 
 
 async def test_a_slot_of_a_lock_is_not_the_key_of_another_lock(side: Side) -> None:

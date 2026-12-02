@@ -9,7 +9,7 @@ Your cached functions read rows through SQLAlchemy, and you want their results d
 changes, right after the commit.
 
 When the function that writes commits too, you need nothing from this page: put
-[`@cache.invalidates`](../concepts/cache/tags.md#invalidates) on it, and the tags go once it returns, after
+[`@cache.invalidates`](../../concepts/cache/tags.md#invalidates) on it, and the tags go once it returns, after
 its commit. This page is for the other case: one place writes, and another one commits. Such as a
 FastAPI dependency that opens the session for every route, and commits after the route returns.
 
@@ -31,7 +31,7 @@ a write, and two routes.
 `get_session` commits after the route, so `rename` can't invalidate when it returns: the change
 isn't committed yet. A read between the invalidation and the commit would load the old name and
 store it again, for its whole TTL. And `get_session` serves every route, so it doesn't know which
-tags to drop. [Transactions](../concepts/cache/tags.md#transactions) shows both moments side by side.
+tags to drop. [Transactions](../../concepts/cache/tags.md#transactions) shows both moments side by side.
 
 ## `after_commit`
 

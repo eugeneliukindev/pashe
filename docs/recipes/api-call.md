@@ -9,7 +9,7 @@ there is no such thing is stored too, so it isn't asked for again:
 
 === "Sync"
 
-    ```python hl_lines="27 30 31"
+    ```python hl_lines="27 30-31"
     --8<-- "shop/partner_sync.py"
 
     --8<-- "shop/partner_sync.use"
@@ -17,7 +17,7 @@ there is no such thing is stored too, so it isn't asked for again:
 
 === "Async"
 
-    ```python hl_lines="27 30 31"
+    ```python hl_lines="27 30-31"
     --8<-- "shop/partner_async.py"
 
     --8<-- "shop/partner_async.use"

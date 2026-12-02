@@ -214,9 +214,9 @@ class SQLiteBackend(ScanningBackend):
         return deleted
 
     @override
-    def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
+    def delete_all(self, start: str = "", /, *, but: str = "") -> int:
         with self._lock, _translated_errors():
-            arguments = (len(prefix), prefix, sparing, len(sparing), sparing, self._clock())
+            arguments = (len(start), start, but, len(but), but, self._clock())
             return self._connection.execute(_DELETE_STARTING_WITH, arguments).rowcount
 
     @override
@@ -373,8 +373,8 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
         return await asyncio.to_thread(self._sync.delete_many, keys)
 
     @override
-    async def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
-        return await asyncio.to_thread(self._sync.delete_starting_with, prefix, sparing=sparing)
+    async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        return await asyncio.to_thread(self._sync.delete_all, start, but=but)
 
     @override
     async def incr(

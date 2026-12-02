@@ -54,7 +54,7 @@ Another reads it. A miss is `None`, and nothing loads:
 
     === "Sync"
 
-        ```python hl_lines="8 19"
+        ```python hl_lines="8 12 16 19"
         --8<-- "caching_functions/values_sync.py"
 
         --8<-- "caching_functions/values_sync.use"
@@ -188,7 +188,7 @@ load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get
 
 === "Sync"
 
-    ```python hl_lines="37"
+    ```python hl_lines="30 37 41"
     --8<-- "caching_functions/values_load_sync.py"
 
     --8<-- "caching_functions/values_load_sync.use"
@@ -228,7 +228,7 @@ processes that add one key, one stores. To run a job in one process at a time, t
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="7-8"
     --8<-- "values/add_sync.py"
 
     --8<-- "values/add_sync.use"
@@ -236,7 +236,7 @@ processes that add one key, one stores. To run a job in one process at a time, t
 
 === "Async"
 
-    ```python
+    ```python hl_lines="7-8"
     --8<-- "values/add_async.py"
 
     --8<-- "values/add_async.use"
@@ -250,7 +250,7 @@ is `False` when there is none.
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="8-9"
     --8<-- "values/touch_sync.py"
 
     --8<-- "values/touch_sync.use"
@@ -258,7 +258,7 @@ is `False` when there is none.
 
 === "Async"
 
-    ```python
+    ```python hl_lines="8-9"
     --8<-- "values/touch_async.py"
 
     --8<-- "values/touch_async.use"
@@ -274,7 +274,7 @@ is `False` when there is none.
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="8"
     --8<-- "values/delete_many_sync.py"
 
     --8<-- "values/delete_many_sync.use"
@@ -282,7 +282,7 @@ is `False` when there is none.
 
 === "Async"
 
-    ```python
+    ```python hl_lines="8"
     --8<-- "values/delete_many_async.py"
 
     --8<-- "values/delete_many_async.use"

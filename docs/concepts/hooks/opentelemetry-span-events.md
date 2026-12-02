@@ -11,13 +11,13 @@ current span.
 
 === "Sync"
 
-    ```python hl_lines="8"
+    ```python hl_lines="4 8"
     --8<-- "observability/opentelemetry_span_events_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="8"
+    ```python hl_lines="4 8"
     --8<-- "observability/opentelemetry_span_events_async.py"
     ```
 

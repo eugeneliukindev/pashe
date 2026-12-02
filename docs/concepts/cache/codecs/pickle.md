@@ -14,7 +14,7 @@ bytes someone tampered with.
 
 === "Sync"
 
-    ```python hl_lines="29 38"
+    ```python hl_lines="7 29 38"
     --8<-- "codecs/pickle_sync.py"
 
     --8<-- "codecs/pickle_sync.use"
@@ -22,7 +22,7 @@ bytes someone tampered with.
 
 === "Async"
 
-    ```python hl_lines="43"
+    ```python hl_lines="9 43"
     --8<-- "codecs/pickle_async.py"
 
     --8<-- "codecs/pickle_async.use"
@@ -48,7 +48,7 @@ under the new one, and those of the old one are still read:
 
 === "Sync"
 
-    ```python hl_lines="33"
+    ```python hl_lines="7 33"
     --8<-- "codecs/rotate_sync.py"
 
     --8<-- "codecs/rotate_sync.use"
@@ -56,7 +56,7 @@ under the new one, and those of the old one are still read:
 
 === "Async"
 
-    ```python hl_lines="36"
+    ```python hl_lines="9 36"
     --8<-- "codecs/rotate_async.py"
 
     --8<-- "codecs/rotate_async.use"

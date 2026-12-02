@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from pashe.compressors import Compressor
-    from pashe.hooks import Failure
+    from pashe.hooks import ErrorEvent
 
 _SECRET = "a secret of 16+ bytes"
 _TYPED = [MsgspecJSONCodec(), MsgspecMsgpackCodec(), PydanticCodec(), PickleCodec(secret=_SECRET)]
@@ -140,10 +140,10 @@ def test_json_refuses_a_union_with_a_member_it_reads_back_as_another_type(codec:
     ids=["tuple in a list", "frozenset in a dict", "tuple in a TypedDict", "int keys"],
 )
 def test_json_stores_no_result_it_reads_back_as_another_one(codec: Codec, form: object, result: object) -> None:
-    loads, failures = _calls_twice(codec, form, result)
+    loads, errors = _calls_twice(codec, form, result)
 
     assert loads == 2
-    assert [type(failure.error) for failure in failures] == [CodecError, CodecError]
+    assert [type(event.error) for event in errors] == [CodecError, CodecError]
 
 
 @pytest.mark.parametrize("codec", json_codecs(), ids=lambda codec: type(codec).__name__)
@@ -305,22 +305,22 @@ class _Plain:
 
 @pytest.mark.parametrize("codec", [MsgspecJSONCodec(), MsgspecMsgpackCodec()], ids=lambda it: type(it).__name__)
 def test_msgspec_stores_no_class_it_cannot_write(codec: Codec) -> None:
-    loads, failures = _calls_twice(codec, list[_Plain], [_Plain()])
+    loads, errors = _calls_twice(codec, list[_Plain], [_Plain()])
 
     assert loads == 2
-    assert [type(failure.error) for failure in failures] == [CodecError, CodecError]
+    assert [type(event.error) for event in errors] == [CodecError, CodecError]
 
 
 @pytest.mark.parametrize("codec", [PickleCodec(secret=_SECRET)], ids=lambda it: type(it).__name__)
 def test_an_object_with_no_equality_of_its_own_is_stored(codec: Codec) -> None:
-    loads, failures = _calls_twice(codec, _Plain, _Plain())
+    loads, errors = _calls_twice(codec, _Plain, _Plain())
 
-    assert (loads, failures) == (1, [])
+    assert (loads, errors) == (1, [])
 
 
 def test_a_result_that_tells_nothing_is_checked_by_the_next_one() -> None:
-    failures: list[Failure] = []
-    cache = Cache(MemoryBackend(), hooks=[RecordingHook(failures=failures)])
+    errors: list[ErrorEvent] = []
+    cache = Cache(MemoryBackend(), hooks=[RecordingHook(errors=errors)])
     results = {1: [], 2: [(1, 2)]}
 
     @cache(ttl=60, key="pairs:{number}")
@@ -330,7 +330,7 @@ def test_a_result_that_tells_nothing_is_checked_by_the_next_one() -> None:
     get_pairs(1)
     get_pairs(2)
 
-    assert [type(failure.error) for failure in failures] == [CodecError]
+    assert [type(event.error) for event in errors] == [CodecError]
 
 
 def test_a_codec_reads_back_no_result_once_one_came_back_as_it_went() -> None:
@@ -367,10 +367,10 @@ def _calls_twice(
     codec: Codec,
     form: object,
     result: object,
-) -> tuple[int, list[Failure]]:
+) -> tuple[int, list[ErrorEvent]]:
     """How many times a function cached under codec loads in two calls, and what the hooks heard."""
-    failures: list[Failure] = []
-    cache = Cache(MemoryBackend(), codec=codec, hooks=[RecordingHook(failures=failures)])
+    errors: list[ErrorEvent] = []
+    cache = Cache(MemoryBackend(), codec=codec, hooks=[RecordingHook(errors=errors)])
     loads = 0
 
     def load() -> object:
@@ -382,7 +382,7 @@ def _calls_twice(
     cached = cache(ttl=60, key="one")(load)
     cached()
     cached()
-    return loads, failures
+    return loads, errors
 
 
 @pytest.mark.parametrize("codec_class", [MsgspecJSONCodec, MsgspecMsgpackCodec], ids=lambda it: it.__name__)

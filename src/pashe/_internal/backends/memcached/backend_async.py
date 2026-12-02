@@ -45,7 +45,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         ... )
     """
 
-    __slots__ = ("_breaker", "_clock", "_connections")
+    __slots__ = ("_breaker", "_connections")
 
     def __init__(
         self,
@@ -55,7 +55,6 @@ class AsyncMemcachedBackend(AsyncBackend):
         port: int = 11211,
         timeout: Duration = 1,
         breaker: Breaker | None = None,
-        clock: Callable[[], float] = time.time,
     ) -> None:
         """Create a backend over the memcached at host and port; it connects at the first call.
 
@@ -67,7 +66,6 @@ class AsyncMemcachedBackend(AsyncBackend):
             breaker: decides whether a call may reach memcached, such as a CircuitBreaker that skips
                 it for a while after it failed several times in a row; NoOpBreaker, which skips
                 none, by default.
-            clock: seconds of the Unix time, which a TTL past 30 days is sent as; for tests.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
@@ -78,7 +76,6 @@ class AsyncMemcachedBackend(AsyncBackend):
 
         self._connections = AsyncMemcachedConnections(host, port, seconds)
         self._breaker = NoOpBreaker() if breaker is None else breaker
-        self._clock = clock
 
     @override
     async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
@@ -91,7 +88,7 @@ class AsyncMemcachedBackend(AsyncBackend):
     async def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
         if not values:
             return
-        flags = protocol.ttl_flag(ttl, self._clock())
+        flags = protocol.ttl_flag(ttl, time.time())
         await self._responses([protocol.store(key, value, flags) for key, value in values.items()])
 
     @override
@@ -104,7 +101,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         ttl: float | None = None,
     ) -> bool:
         for _ in range(_TURNS):
-            flags = protocol.ttl_flag(ttl, self._clock())
+            flags = protocol.ttl_flag(ttl, time.time())
             if (await self._response(protocol.store(key, value, b"%b ME" % flags))).code == protocol.DONE:
                 return True
             current = await self._response(protocol.get(key, b"v c"))
@@ -136,7 +133,7 @@ class AsyncMemcachedBackend(AsyncBackend):
     ) -> bool:
         # memcached has no touch under a CAS token: the same value again, with the new TTL
         return await self._if_equals(
-            key, value, lambda cas: protocol.store(key, value, b"%b C%d" % (protocol.ttl_flag(ttl, self._clock()), cas))
+            key, value, lambda cas: protocol.store(key, value, b"%b C%d" % (protocol.ttl_flag(ttl, time.time()), cas))
         )
 
     @override
@@ -161,13 +158,13 @@ class AsyncMemcachedBackend(AsyncBackend):
             current = await self._response(protocol.get(key, b"v c t"))
             if current.code == protocol.MISS:
                 new = by
-                flags = b"%b ME" % protocol.ttl_flag(ttl, self._clock())
+                flags = b"%b ME" % protocol.ttl_flag(ttl, time.time())
             else:
                 new = parse_counter("memcached", current.value or b"") + by
                 validate_int64("memcached.result", new)
                 # the TTL the counter has goes with the new value
                 left = current.seconds_left
-                ttl_left = protocol.ttl_flag(None if math.isinf(left) else left, self._clock())
+                ttl_left = protocol.ttl_flag(None if math.isinf(left) else left, time.time())
                 flags = b"%b C%d" % (ttl_left, current.cas)
             if (await self._response(protocol.store(key, str(new).encode(), flags))).code == protocol.DONE:
                 return new
@@ -175,7 +172,7 @@ class AsyncMemcachedBackend(AsyncBackend):
 
     @override
     async def expire(self, key: str, ttl: float, /) -> bool:
-        return (await self._response(protocol.get(key, protocol.ttl_flag(ttl, self._clock())))).code == protocol.DONE
+        return (await self._response(protocol.get(key, protocol.ttl_flag(ttl, time.time())))).code == protocol.DONE
 
     @override
     async def ttl(self, key: str, /) -> float | None:

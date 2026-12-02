@@ -20,7 +20,7 @@ This one skips Redis while your own flag says so, as during its upgrade:
 
 === "Sync"
 
-    ```python hl_lines="51"
+    ```python hl_lines="7 51"
     --8<-- "breakers/custom_sync.py"
 
     --8<-- "breakers/custom_sync.use"
@@ -28,7 +28,7 @@ This one skips Redis while your own flag says so, as during its upgrade:
 
 === "Async"
 
-    ```python hl_lines="54"
+    ```python hl_lines="9 54"
     --8<-- "breakers/custom_async.py"
 
     --8<-- "breakers/custom_async.use"

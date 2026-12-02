@@ -14,7 +14,7 @@ soon as the span has room.
 
 === "Sync"
 
-    ```python hl_lines="27 32"
+    ```python hl_lines="8 27-28 32"
     --8<-- "locks_and_rate_limits/sliding_window_sync.py"
 
     --8<-- "locks_and_rate_limits/sliding_window_sync.use"
@@ -22,7 +22,7 @@ soon as the span has room.
 
 === "Async"
 
-    ```python hl_lines="31 36"
+    ```python hl_lines="9 31 36"
     --8<-- "locks_and_rate_limits/sliding_window_async.py"
 
     --8<-- "locks_and_rate_limits/sliding_window_async.use"

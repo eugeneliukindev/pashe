@@ -9,7 +9,7 @@ it. The default codec, [`JSONCodec`][pashe.codecs.JSONCodec], gives back what JS
 
 === "Sync"
 
-    ```python hl_lines="36"
+    ```python hl_lines="36-37"
     --8<-- "caching_functions/types_sync.py"
 
     --8<-- "caching_functions/types_sync.use"
@@ -17,7 +17,7 @@ it. The default codec, [`JSONCodec`][pashe.codecs.JSONCodec], gives back what JS
 
 === "Async"
 
-    ```python hl_lines="39"
+    ```python hl_lines="39-40"
     --8<-- "caching_functions/types_async.py"
 
     --8<-- "caching_functions/types_async.use"

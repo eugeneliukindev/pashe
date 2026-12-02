@@ -3,7 +3,7 @@ import sqlite3
 
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.hooks import Failure, Hook, Outcome
+from pashe.hooks import ErrorEvent, Hook, CallEvent
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row
@@ -30,11 +30,11 @@ failures: list[str] = []
 
 
 class Metrics(Hook):
-    def on_call(self, outcome: Outcome) -> None:
-        calls.append(f"{outcome.status.value} {outcome.key}")  # such as a counter by outcome.name and status
+    def on_call(self, event: CallEvent) -> None:
+        calls.append(f"{event.status.value} {event.key}")  # such as a counter by event.name and status
 
-    def on_error(self, failure: Failure) -> None:
-        failures.append(f"{failure.operation.value} {failure.error}")
+    def on_error(self, event: ErrorEvent) -> None:
+        failures.append(f"{event.operation.value} {event.error}")
 
 
 cache = Cache(MemoryBackend(), hooks=[Metrics()])

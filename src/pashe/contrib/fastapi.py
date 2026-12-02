@@ -1,12 +1,11 @@
 """FastAPI: rate limits of routes; the fastapi extra.
 
-The headers of caching come from pashe.asgi, with its CacheHeadersHook::
+The headers of caching come from pashe.asgi::
 
-    headers = CacheHeadersHook()
-    cache = AsyncCache(backend, hooks=[headers])
+    cache = AsyncCache(backend)
     limiter = AsyncRateLimiter(backend)
     app = FastAPI()
-    app.add_middleware(CacheHeadersMiddleware, hook=headers)
+    app.add_middleware(CacheHeadersMiddleware)
 
 
     @app.get("/search", dependencies=[Depends(rate_limit(limiter, SlidingWindow.per_minute(100), key=client_key))])

@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from pashe.asgi import CacheHeadersMiddleware
-from pashe.web import CacheHeadersHook
 
 if TYPE_CHECKING:
     from pashe.asgi import Message, Receive, Scope, Send
@@ -69,5 +68,5 @@ async def _sent(*messages: Message, request_headers: list[tuple[bytes, bytes]] |
         sent.append(message)
 
     scope = _SCOPE | {"headers": request_headers or []}
-    await CacheHeadersMiddleware(application, hook=CacheHeadersHook())(scope, None, send)  # type: ignore[arg-type]  # never received
+    await CacheHeadersMiddleware(application)(scope, None, send)  # type: ignore[arg-type]  # never received
     return sent

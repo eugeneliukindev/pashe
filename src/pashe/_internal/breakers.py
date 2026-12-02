@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, final, override
 from pashe._internal.checks import parse_int, parse_positive_seconds
 from pashe._internal.hooks import Hooks
 from pashe.errors import BackendError, CircuitOpenError
-from pashe.hooks import CircuitChange, Hook
+from pashe.hooks import CircuitEvent, Hook
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -229,7 +229,7 @@ class CircuitBreaker(Breaker):
             self._opened_at = None
             self._trial_running = False
         if closes:
-            self._hooks.on_circuit(CircuitChange(open=False, failures=0))
+            self._hooks.on_circuit(CircuitEvent(open=False, failures=0))
 
     @override
     def on_cancel(self) -> None:
@@ -248,7 +248,7 @@ class CircuitBreaker(Breaker):
                 self._trial_running = False
             consecutive_failures = self._consecutive_failures
         if opens:
-            self._hooks.on_circuit(CircuitChange(open=True, failures=consecutive_failures))
+            self._hooks.on_circuit(CircuitEvent(open=True, failures=consecutive_failures))
 
 
 @final

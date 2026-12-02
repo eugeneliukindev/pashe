@@ -34,7 +34,7 @@ from pashe._internal.locks.leases_sync import Leases
 from pashe._internal.side_sync import validate_load_timeout, validate_sync
 from pashe._internal.types.results import item_result_type, return_type
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
-from pashe.hooks import Failure, Operation
+from pashe.hooks import ErrorEvent, Operation
 from pashe.options import Fallback, Load, NotFound, Stale, Stampede, Store
 
 if TYPE_CHECKING:
@@ -143,10 +143,10 @@ class Cache:
             >>> from pashe.backends import MemoryBackend
             >>> from pashe.options import Fallback
             >>> from pashe.compressors import GzipCompressor
-            >>> from pashe.hooks import Failure, Hook
+            >>> from pashe.hooks import ErrorEvent, Hook
             >>> class PrintErrors(Hook):
-            ...     def on_error(self, failure: Failure, /) -> None:
-            ...         print(failure.operation, failure.error)
+            ...     def on_error(self, event: ErrorEvent, /) -> None:
+            ...         print(event.operation, event.error)
             >>> cache = Cache(
             ...     MemoryBackend(),
             ...     prefix="app:",
@@ -507,7 +507,7 @@ class Cache:
         if starting_with.startswith(OWN):
             msg = f"starting_with is {starting_with!r}: the keys of the cache's own start with {OWN!r}"
             raise InvalidOptionsError(msg)
-        return self._backend.delete_starting_with(starting_with, sparing=OWN)
+        return self._backend.delete_all(starting_with, but=OWN)
 
     def invalidates(
         self,
@@ -741,7 +741,7 @@ class Cache:
             self._local_writes.invalidate_tags(tags)
         except BackendError as error:
             for tag in tags:
-                self._hooks.on_error(Failure(Operation.INVALIDATE, tag, error))
+                self._hooks.on_error(ErrorEvent(Operation.INVALIDATE, tag, error))
 
 
 @final

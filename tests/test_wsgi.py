@@ -15,7 +15,7 @@ from pashe import Cache, RateLimiter
 from pashe.backends import MemoryBackend
 from pashe.limits import FixedWindow
 from pashe.options import IfError, Stale
-from pashe.web import CacheHeadersHook, Sharing, TagHeader
+from pashe.web import Sharing, TagHeader
 from pashe.wsgi import CacheHeadersMiddleware, RateLimitMiddleware
 from tests.harness.helpers import Source
 
@@ -75,16 +75,14 @@ def test_a_stream_closed_before_its_first_chunk_closes_the_application() -> None
         start_response("200 OK", [("Content-Type", "text/plain")])
         return Body()
 
-    body = CacheHeadersMiddleware(application, hook=CacheHeadersHook())(
-        {"REQUEST_METHOD": "GET"}, lambda *_: lambda _: None
-    )
+    body = CacheHeadersMiddleware(application)({"REQUEST_METHOD": "GET"}, lambda *_: lambda _: None)
     body.close()  # type: ignore[attr-defined]  # the server closes a body that has close, as PEP 3333 says
     assert closed == [True]
 
 
 def test_a_request_with_no_cache_it_is_allowed_refreshes_its_results(clock: Clock) -> None:
-    headers, source = CacheHeadersHook(), Source()
-    cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
+    source = Source()
+    cache = Cache(MemoryBackend(), clock=clock)
 
     @cache(ttl=60, key="user")
     def get_user() -> dict[str, int]:
@@ -95,7 +93,7 @@ def test_a_request_with_no_cache_it_is_allowed_refreshes_its_results(clock: Cloc
         start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
         return [body]
 
-    app = CacheHeadersMiddleware(application, hook=headers, bypass_when=lambda environ: "HTTP_X_ROLE" in environ)
+    app = CacheHeadersMiddleware(application, bypass_when=lambda environ: "HTTP_X_ROLE" in environ)
     with httpx.Client(transport=httpx.WSGITransport(app=app), base_url="http://test") as http:
         http.get("/")
 
@@ -106,8 +104,8 @@ def test_a_request_with_no_cache_it_is_allowed_refreshes_its_results(clock: Cloc
 
 
 def test_a_request_that_asked_nothing_is_not_told_it_reloaded_under_an_outer_no_cache(clock: Clock) -> None:
-    headers, source = CacheHeadersHook(), Source()
-    cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
+    source = Source()
+    cache = Cache(MemoryBackend(), clock=clock)
 
     @cache(ttl=60, key="user")
     def get_user() -> dict[str, int]:
@@ -119,7 +117,7 @@ def test_a_request_that_asked_nothing_is_not_told_it_reloaded_under_an_outer_no_
         return [body]
 
     with pashe.no_cache():
-        started, _ = _get(CacheHeadersMiddleware(application, hook=headers))
+        started, _ = _get(CacheHeadersMiddleware(application))
 
     assert "fwd=request" not in dict(started)["cache-status"]
 
@@ -132,7 +130,7 @@ def test_the_headers_it_adds_are_str_as_a_wsgi_server_checks(clock: Clock) -> No
 
 def test_a_body_that_fails_is_closed() -> None:
     body = _FailsAtFirst()
-    middleware = CacheHeadersMiddleware(lambda _environ, _start: body, hook=CacheHeadersHook())
+    middleware = CacheHeadersMiddleware(lambda _environ, _start: body)
 
     with pytest.raises(RuntimeError, match="the body failed"):
         _get(middleware)
@@ -141,8 +139,8 @@ def test_a_body_that_fails_is_closed() -> None:
 
 
 def test_a_streamed_body_loads_past_the_stored_results_to_its_end() -> None:
-    headers, source = CacheHeadersHook(), Source()
-    cache = Cache(MemoryBackend(), hooks=[headers])
+    source = Source()
+    cache = Cache(MemoryBackend())
 
     @cache(ttl=60)
     def get_user(user_id: int) -> dict[str, int]:
@@ -155,7 +153,7 @@ def test_a_streamed_body_loads_past_the_stored_results_to_its_end() -> None:
         for _ in range(2):
             yield json.dumps(get_user(1)).encode()
 
-    _get(CacheHeadersMiddleware(stream, hook=headers, bypass_when=lambda _environ: True), CACHE_CONTROL="no-cache")
+    _get(CacheHeadersMiddleware(stream, bypass_when=lambda _environ: True), CACHE_CONTROL="no-cache")
 
     assert source.calls == 3
 
@@ -229,8 +227,7 @@ class _FailsAtFirst:
 
 
 def _app(clock: Clock) -> CacheHeadersMiddleware:
-    headers = CacheHeadersHook()
-    cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
+    cache = Cache(MemoryBackend(), clock=clock)
 
     @cache(ttl=60, key="user:{user_id}")
     def get_user(user_id: int) -> dict[str, int]:
@@ -248,7 +245,7 @@ def _app(clock: Clock) -> CacheHeadersMiddleware:
         start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
         return [body]
 
-    return CacheHeadersMiddleware(application, hook=headers)
+    return CacheHeadersMiddleware(application)
 
 
 def _get(
@@ -294,8 +291,7 @@ def _tagged_client(
     **options: Any,
 ) -> httpx.Client:
     """A client of an application whose response is one cached call, tagged tag, with stale windows."""
-    headers = CacheHeadersHook()
-    cache = Cache(MemoryBackend(), hooks=[headers], clock=clock)
+    cache = Cache(MemoryBackend(), clock=clock)
 
     @cache(ttl=60, key="user:1", tags=[tag], stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600)))
     def get_user() -> dict[str, int]:
@@ -310,7 +306,7 @@ def _tagged_client(
         return [body]
 
     options.setdefault("sharing", Sharing.PUBLIC)
-    middleware = CacheHeadersMiddleware(application, hook=headers, **options)
+    middleware = CacheHeadersMiddleware(application, **options)
     return httpx.Client(transport=httpx.WSGITransport(app=middleware), base_url="http://test")
 
 

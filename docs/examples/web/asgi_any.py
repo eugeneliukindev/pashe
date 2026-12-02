@@ -2,11 +2,9 @@ import json
 
 from pashe import AsyncCache
 from pashe.asgi import CacheHeadersMiddleware
-from pashe.web import CacheHeadersHook
 from pashe.backends import AsyncMemoryBackend
 
-headers = CacheHeadersHook()  # records the cached calls of each request
-cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers])  # this process alone
+cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
 @cache(ttl=60, key="product:{product_id}")
@@ -20,4 +18,4 @@ async def application(scope, receive, send):  # what a framework gives you
     await send({"type": "http.response.body", "body": body})
 
 
-app = CacheHeadersMiddleware(application, hook=headers)
+app = CacheHeadersMiddleware(application)

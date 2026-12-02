@@ -7,13 +7,13 @@ cache works around as a breadcrumb in Sentry.
 
 === "Sync"
 
-    ```python hl_lines="6"
+    ```python hl_lines="3 6"
     --8<-- "observability/sentry_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="6"
+    ```python hl_lines="3 6"
     --8<-- "observability/sentry_async.py"
     ```
 

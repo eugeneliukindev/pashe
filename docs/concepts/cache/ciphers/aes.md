@@ -10,7 +10,7 @@
 
 === "Sync"
 
-    ```python hl_lines="29"
+    ```python hl_lines="7 29"
     --8<-- "ciphers/aes_sync.py"
 
     --8<-- "ciphers/aes_sync.use"
@@ -18,7 +18,7 @@
 
 === "Async"
 
-    ```python hl_lines="32"
+    ```python hl_lines="9 32"
     --8<-- "ciphers/aes_async.py"
 
     --8<-- "ciphers/aes_async.use"
@@ -41,7 +41,7 @@ are encrypted with the new one, and those of the old one are still read:
 
 === "Sync"
 
-    ```python hl_lines="33"
+    ```python hl_lines="7 33"
     --8<-- "ciphers/rotate_sync.py"
 
     --8<-- "ciphers/rotate_sync.use"
@@ -49,7 +49,7 @@ are encrypted with the new one, and those of the old one are still read:
 
 === "Async"
 
-    ```python hl_lines="36"
+    ```python hl_lines="9 36"
     --8<-- "ciphers/rotate_async.py"
 
     --8<-- "ciphers/rotate_async.use"

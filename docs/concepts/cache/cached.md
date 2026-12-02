@@ -65,7 +65,7 @@ You call it as before. The first call finds nothing and runs the function: a `MI
 
     === "Sync"
 
-        ```python hl_lines="30"
+        ```python hl_lines="30-32"
         --8<-- "caching_functions/decorator_sync.py"
 
         --8<-- "caching_functions/decorator_sync.use"
@@ -73,7 +73,7 @@ You call it as before. The first call finds nothing and runs the function: a `MI
 
     === "Async"
 
-        ```python hl_lines="33"
+        ```python hl_lines="33-35"
         --8<-- "caching_functions/decorator_async.py"
 
         --8<-- "caching_functions/decorator_async.use"
@@ -198,7 +198,7 @@ are and encrypted emails:
 
 === "Sync"
 
-    ```python hl_lines="40 46"
+    ```python hl_lines="35 40 46"
     --8<-- "caching_functions/override_sync.py"
 
     --8<-- "caching_functions/override_sync.use"
@@ -206,7 +206,7 @@ are and encrypted emails:
 
 === "Async"
 
-    ```python hl_lines="43 49"
+    ```python hl_lines="38 43 49"
     --8<-- "caching_functions/override_async.py"
 
     --8<-- "caching_functions/override_async.use"
@@ -243,7 +243,7 @@ result and loads nothing. It's
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="35 37"
     --8<-- "methods/get_sync.py"
 
     --8<-- "methods/get_sync.use"
@@ -251,7 +251,7 @@ result and loads nothing. It's
 
 === "Async"
 
-    ```python
+    ```python hl_lines="38 40"
     --8<-- "methods/get_async.py"
 
     --8<-- "methods/get_async.use"
@@ -264,7 +264,7 @@ under the call those arguments make, fresh for the `ttl` of the function.
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="45"
     --8<-- "methods/set_sync.py"
 
     --8<-- "methods/set_sync.use"
@@ -272,7 +272,7 @@ under the call those arguments make, fresh for the `ttl` of the function.
 
 === "Async"
 
-    ```python
+    ```python hl_lines="48"
     --8<-- "methods/set_async.py"
 
     --8<-- "methods/set_async.use"
@@ -286,7 +286,7 @@ A load in another process may store the old result over yours: see [Races](#race
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="45"
     --8<-- "methods/refresh_sync.py"
 
     --8<-- "methods/refresh_sync.use"
@@ -294,7 +294,7 @@ A load in another process may store the old result over yours: see [Races](#race
 
 === "Async"
 
-    ```python
+    ```python hl_lines="48"
     --8<-- "methods/refresh_async.py"
 
     --8<-- "methods/refresh_async.use"
@@ -308,7 +308,7 @@ One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="45-46"
     --8<-- "methods/delete_sync.py"
 
     --8<-- "methods/delete_sync.use"
@@ -316,7 +316,7 @@ One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes
 
 === "Async"
 
-    ```python
+    ```python hl_lines="48-49"
     --8<-- "methods/delete_async.py"
 
     --8<-- "methods/delete_async.use"

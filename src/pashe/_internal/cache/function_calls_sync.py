@@ -21,7 +21,7 @@ from pashe._internal.cache.loads_base import Stopwatch, WhenFull
 from pashe._internal.cache.loads_sync import LoadLimit, SharedLoads
 from pashe._internal.keys.layout import KeyPrefix
 from pashe.errors import BackendError, LoadLimitError, NotFoundError
-from pashe.hooks import CacheStatus, Failure, Hook, Operation
+from pashe.hooks import CacheStatus, ErrorEvent, Hook, Operation
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -188,7 +188,7 @@ class FunctionCalls[R]:
                 stale_answer = self._policy.stale_answer(stale, error, self._clock(), load_seconds=call.load_seconds)
             if stale_answer is None:
                 raise
-            self._hooks.on_error(Failure(Operation.LOAD, call.entry_key.key, error))
+            self._hooks.on_error(ErrorEvent(Operation.LOAD, call.entry_key.key, error))
             return stale_answer
         if loaded is None:
             return stale.answer(CacheStatus.STALE_IF_SLOW, answered_at=self._clock(), load_seconds=0)
@@ -204,14 +204,14 @@ class FunctionCalls[R]:
             # waits while another load of key holds it: with no timeout, a lease always comes
             lease = self._leases.acquire((KeyPrefix.LOAD_LOCK + key,), self._policy.stampede.lock_ttl, key=key)
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.LOAD_LOCK, key, error))
+            self._hooks.on_error(ErrorEvent(Operation.LOAD_LOCK, key, error))
             return self._load_and_set(call, cached)
         try:  # noqa: WPS229 - the read after the wait and the load hold the lock together
             # what the load this call waited for left: a result is a hit; a backend that fails now leaves cached as it was
             try:  # noqa: WPS505 - the read after the wait, inside the hold of the lock
                 again = self._call_results.get(call.entry_key, on_error=OnError.RAISE)
             except BackendError as error:
-                self._hooks.on_error(Failure(Operation.GET, key, error))
+                self._hooks.on_error(ErrorEvent(Operation.GET, key, error))
                 again = cached
             if isinstance(again.answer, Answer):
                 return dataclasses.replace(again.answer, status=CacheStatus.HIT)

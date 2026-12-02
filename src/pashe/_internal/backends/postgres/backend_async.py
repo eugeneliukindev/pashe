@@ -100,8 +100,8 @@ class AsyncBasePostgresBackend(AsyncScanningBackend):
         return _live(await self._run(backend_base.DELETE_MANY, _encoded(keys)))
 
     @override
-    async def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
-        return _live(await self._run(backend_base.DELETE_STARTING_WITH, prefix.encode(), sparing.encode()))
+    async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        return _live(await self._run(backend_base.DELETE_STARTING_WITH, start.encode(), but.encode()))
 
     @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:

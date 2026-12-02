@@ -185,12 +185,19 @@ test-flaky runs='100' *args:
 nox session='' *args:
     uv run nox ${1:+--session "$1"} -- "${@:2}"
 
-[doc('Measure the codecs, the compressors and a call of a cache over each backend; Redis starts in Docker')]
+[doc('Measure the codecs, the compressors, a cached call, and the same call with cashews and aiocache; Redis starts in Docker')]
 [group('test')]
+[script]
 bench *args:
-    # one process and no coverage, which would be measured too; every other run takes each benchmark once, as a test
-    uv run pytest -n 0 --no-cov -p no:randomly --benchmark-enable --benchmark-columns=median,iqr,rounds \
-        --benchmark-sort=name benchmarks "$@"
+    # a Redis of its own, gone when the run ends; pyperf runs each benchmark in processes of its own
+    container="$(docker run --detach --rm --publish 127.0.0.1::6379 redis:8.10.3-alpine)"
+    trap 'docker stop "$container" >/dev/null' EXIT
+    port="$(docker port "$container" 6379/tcp | head -n 1 | cut -d: -f2)"
+    rm -f benchmarks/results.json  # pyperf adds to a file it finds
+    # a worker of pyperf takes no variable of the environment unless named
+    PYTHONPATH=. PASHE_BENCH_REDIS="redis://127.0.0.1:$port/0" uv run python -m benchmarks.bench \
+        --inherit-environ=PYTHONPATH,PASHE_BENCH_REDIS -o benchmarks/results.json "$@"
+    uv run python -m benchmarks.report benchmarks/results.json
 
 [doc('Serve the documentation with live reload')]
 [group('docs')]
@@ -213,17 +220,6 @@ docs-links:
 api-changes:
     tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null)" || { echo 'no release to compare with yet'; exit 1; }
     uv run griffe check pashe --search src --against "$tag"
-
-[doc('Fail unless the tag, such as v1.2.3, is v and the version of pyproject.toml')]
-[group('release')]
-[arg('tag', pattern='v.+', help='the tag of the release, such as v1.2.3')]
-[script]
-version-matches tag:
-    version="$(uv version --short)"
-    if [ "$1" != "v$version" ]; then  # the tag as an argument, never in the text of the script
-        echo "::error::the tag is $1, pyproject.toml has version $version: publish v$version, or set the version first"
-        exit 1
-    fi
 
 [doc('Build the sdist and the wheel into dist/, check what PyPI reads of them, and import the wheel alone')]
 [group('release')]

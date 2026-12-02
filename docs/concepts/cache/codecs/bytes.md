@@ -12,7 +12,7 @@ A page is text already: JSON would only put it in quotes and escape it.
 
 === "Sync"
 
-    ```python hl_lines="28 32"
+    ```python hl_lines="6 28 32"
     --8<-- "codecs/bytes_sync.py"
 
     --8<-- "codecs/bytes_sync.use"
@@ -20,7 +20,7 @@ A page is text already: JSON would only put it in quotes and escape it.
 
 === "Async"
 
-    ```python hl_lines="31 35"
+    ```python hl_lines="8 31 35"
     --8<-- "codecs/bytes_async.py"
 
     --8<-- "codecs/bytes_async.use"

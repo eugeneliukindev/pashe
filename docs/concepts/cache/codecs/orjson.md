@@ -13,7 +13,7 @@ and decodes them faster.
 
 === "Sync"
 
-    ```python hl_lines="28 31"
+    ```python hl_lines="6 28 31"
     --8<-- "codecs/orjson_sync.py"
 
     --8<-- "codecs/orjson_sync.use"
@@ -21,7 +21,7 @@ and decodes them faster.
 
 === "Async"
 
-    ```python hl_lines="34"
+    ```python hl_lines="8 34"
     --8<-- "codecs/orjson_async.py"
 
     --8<-- "codecs/orjson_async.use"

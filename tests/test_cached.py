@@ -54,7 +54,7 @@ if TYPE_CHECKING:
 
     from pashe import AsyncCachedFunction, CachedFunction
     from pashe.codecs import Codec
-    from pashe.hooks import Failure, Outcome
+    from pashe.hooks import CallEvent, ErrorEvent
     from tests.harness.helpers import Clock, EitherCache, NewCache, Side
 
 
@@ -72,16 +72,16 @@ class User:
     name: str
 
 
-def results(outcomes: list[Outcome]) -> list[CacheStatus]:
-    return [outcome.status for outcome in outcomes]
+def results(events: list[CallEvent]) -> list[CacheStatus]:
+    return [event.status for event in events]
 
 
 # Hits and the TTL
 
 
 async def test_a_second_call_is_answered_from_the_cache(new_process_cache: NewCache) -> None:
-    outcomes: list[Outcome] = []
-    cache = new_process_cache(hooks=[RecordingHook(outcomes=outcomes)])
+    events: list[CallEvent] = []
+    cache = new_process_cache(hooks=[RecordingHook(events=events)])
     source = Source()
     get_user = cached_function(cache, source, ttl=60, key="user:{user_id}")
 
@@ -90,8 +90,8 @@ async def test_a_second_call_is_answered_from_the_cache(new_process_cache: NewCa
 
     assert first == second == {"id": 42, "version": 1}
     assert source.calls == 1
-    assert results(outcomes) == [CacheStatus.MISS, CacheStatus.HIT]
-    assert outcomes[0].key == "user:42"
+    assert results(events) == [CacheStatus.MISS, CacheStatus.HIT]
+    assert events[0].key == "user:42"
 
 
 async def test_other_arguments_load_results_of_their_own(new_process_cache: NewCache) -> None:
@@ -127,9 +127,9 @@ async def test_a_result_answers_until_its_ttl_ends(
 
 @pytest.mark.parametrize("elapsed", range(55, 62))
 async def test_the_seconds_left_agree_with_the_status_as_the_ttl_ends(side: Side, elapsed: float) -> None:
-    outcomes: list[Outcome] = []
+    events: list[CallEvent] = []
     ticking = _TickingClock()
-    cache = side.new_cache(clock=ticking, hooks=[RecordingHook(outcomes=outcomes)])
+    cache = side.new_cache(clock=ticking, hooks=[RecordingHook(events=events)])
     stale = Stale(while_revalidate=600)
     get_user = cached_function(cache, Source(), ttl=60, key="user:{user_id}", stale=stale)
     await call(get_user, 1)
@@ -138,10 +138,10 @@ async def test_the_seconds_left_agree_with_the_status_as_the_ttl_ends(side: Side
     await call(get_user, 1)
     await close(cache)
 
-    left = outcomes[1].fresh_seconds_left
+    left = events[1].fresh_seconds_left
     assert left is not None
-    assert (left > 0) is (outcomes[1].status is CacheStatus.HIT)
-    assert outcomes[0].fresh_seconds_left == pytest.approx(60, abs=10)
+    assert (left > 0) is (events[1].status is CacheStatus.HIT)
+    assert events[0].fresh_seconds_left == pytest.approx(60, abs=10)
 
 
 @pytest.mark.parametrize(("elapsed", "loads"), [(4, 1), (6, 2)])
@@ -163,8 +163,8 @@ async def test_a_ttl_from_the_result(
 
 
 async def test_a_negative_ttl_from_the_result_is_not_stored_and_reported(new_process_cache: NewCache) -> None:
-    failures: list[Failure] = []
-    cache = new_process_cache(hooks=[RecordingHook(failures=failures)])
+    errors: list[ErrorEvent] = []
+    cache = new_process_cache(hooks=[RecordingHook(errors=errors)])
     source = Source()
     get_user = cached_function(cache, source, ttl=lambda _user: -1)
 
@@ -172,22 +172,22 @@ async def test_a_negative_ttl_from_the_result_is_not_stored_and_reported(new_pro
     await call(get_user, 1)
 
     assert source.calls == 2
-    assert [type(failure.error) for failure in failures] == [InvalidOptionsError, InvalidOptionsError]
+    assert [type(event.error) for event in errors] == [InvalidOptionsError, InvalidOptionsError]
 
 
 async def test_a_result_too_large_for_the_backend_answers_and_is_reported(side: Side) -> None:
-    failures: list[Failure] = []
-    cache = side.new_cache(side.memory(max_bytes=110), hooks=[RecordingHook(failures=failures)])
+    errors: list[ErrorEvent] = []
+    cache = side.new_cache(side.memory(max_bytes=110), hooks=[RecordingHook(errors=errors)])
     get_user = cached_function(cache, Source(), ttl=60)
 
     assert await call(get_user, 1) == {"id": 1, "version": 1}
 
-    assert [(failure.operation, type(failure.error)) for failure in failures] == [(Operation.SET, EntryTooLargeError)]
+    assert [(event.operation, type(event.error)) for event in errors] == [(Operation.SET, EntryTooLargeError)]
 
 
 async def test_a_call_answers_when_the_version_of_its_tag_is_too_large_for_the_backend(side: Side) -> None:
-    failures: list[Failure] = []
-    cache = side.new_cache(side.memory(max_bytes=500), hooks=[RecordingHook(failures=failures)])
+    errors: list[ErrorEvent] = []
+    cache = side.new_cache(side.memory(max_bytes=500), hooks=[RecordingHook(errors=errors)])
     source = Source()
     get_user = cached_function(cache, source, ttl=60, tags=["a" * 500])
 
@@ -195,12 +195,12 @@ async def test_a_call_answers_when_the_version_of_its_tag_is_too_large_for_the_b
     assert await call(get_user.refresh, 1) == {"id": 1, "version": 1}
 
     assert source.calls == 2
-    assert {(failure.operation, type(failure.error)) for failure in failures} == {(Operation.GET, EntryTooLargeError)}
+    assert {(event.operation, type(event.error)) for event in errors} == {(Operation.GET, EntryTooLargeError)}
 
 
 async def test_a_batch_answers_when_the_version_of_its_tag_is_too_large_for_the_backend(side: Side) -> None:
-    failures: list[Failure] = []
-    cache = side.new_cache(side.memory(max_bytes=500), hooks=[RecordingHook(failures=failures)])
+    errors: list[ErrorEvent] = []
+    cache = side.new_cache(side.memory(max_bytes=500), hooks=[RecordingHook(errors=errors)])
     asked: list[list[int]] = []
     get_items = batch_function(cache, asked, tags=("a" * 500,))
 
@@ -209,9 +209,7 @@ async def test_a_batch_answers_when_the_version_of_its_tag_is_too_large_for_the_
 
     assert first == again
     assert asked == [[1, 2], [1, 2]]
-    assert {(failure.operation, type(failure.error)) for failure in failures} == {
-        (Operation.GET_MANY, EntryTooLargeError)
-    }
+    assert {(event.operation, type(event.error)) for event in errors} == {(Operation.GET_MANY, EntryTooLargeError)}
 
 
 # set, refresh and delete
@@ -542,14 +540,14 @@ async def test_invalidates_drops_them_after_a_write_that_raised_too(side: Side, 
 
 
 async def test_invalidates_hands_a_failing_backend_to_the_hooks_and_returns(side: Side) -> None:
-    failures: list[Failure] = []
+    errors: list[ErrorEvent] = []
     backend = side.failing_memory()
-    rename = _rename(side.new_cache(backend, hooks=[RecordingHook(failures=failures)]), side)
+    rename = _rename(side.new_cache(backend, hooks=[RecordingHook(errors=errors)]), side)
     backend.down = True
 
     await call(rename, 1)
 
-    assert [(failure.operation, failure.key) for failure in failures] == [(Operation.INVALIDATE, "user:1")]
+    assert [(event.operation, event.key) for event in errors] == [(Operation.INVALIDATE, "user:1")]
 
 
 def test_invalidates_refuses_a_template_of_no_parameter() -> None:
@@ -579,8 +577,8 @@ async def test_get_of_a_cached_function_reads_without_loading(new_process_cache:
 
 
 async def test_negative_caching_keeps_a_not_found(new_process_cache: NewCache) -> None:
-    outcomes: list[Outcome] = []
-    cache = new_process_cache(hooks=[RecordingHook(outcomes=outcomes)])
+    events: list[CallEvent] = []
+    cache = new_process_cache(hooks=[RecordingHook(events=events)])
     source = Source()
     source.error = UserNotFoundError()
     get_user = cached_function(cache, source, ttl=60, not_found=NotFound(ttl=30, on=(UserNotFoundError,)))
@@ -593,7 +591,7 @@ async def test_negative_caching_keeps_a_not_found(new_process_cache: NewCache) -
     assert isinstance(loaded.value.__cause__, UserNotFoundError)
     assert cached.value.__cause__ is None
     assert source.calls == 1
-    assert results(outcomes) == [CacheStatus.MISS, CacheStatus.NOT_FOUND]
+    assert results(events) == [CacheStatus.MISS, CacheStatus.NOT_FOUND]
 
 
 async def test_a_not_found_is_asked_again_after_its_ttl(new_process_cache: NewCache, clock: Clock) -> None:
@@ -629,8 +627,8 @@ async def test_errors_of_the_function_are_not_cached(new_process_cache: NewCache
 
 
 async def test_stale_while_revalidate_answers_at_once_and_refreshes(new_process_cache: NewCache, clock: Clock) -> None:
-    outcomes: list[Outcome] = []
-    cache = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])
+    events: list[CallEvent] = []
+    cache = new_process_cache(clock=clock, hooks=[RecordingHook(events=events)])
     source = Source()
     options: dict[str, object] = {"ttl": 60, "stale": Stale(while_revalidate=600)}
     get_user = cached_function(cache, source, **options)
@@ -641,12 +639,12 @@ async def test_stale_while_revalidate_answers_at_once_and_refreshes(new_process_
     stale = await call(get_user, 1)
     await close(cache)
     # a closed backend takes no calls
-    later = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])
+    later = new_process_cache(clock=clock, hooks=[RecordingHook(events=events)])
     fresh = await call(cached_function(later, source, **options), 1)
 
     assert stale == {"id": 1, "version": 1}
     assert fresh == {"id": 1, "version": 2}
-    assert results(outcomes) == [CacheStatus.MISS, CacheStatus.STALE_WHILE_REVALIDATE, CacheStatus.HIT]
+    assert results(events) == [CacheStatus.MISS, CacheStatus.STALE_WHILE_REVALIDATE, CacheStatus.HIT]
 
 
 @pytest.mark.no_leaks(threads=False, blocking_threshold=LOOP_BLOCK_SECONDS)
@@ -685,7 +683,7 @@ async def test_a_refresh_in_the_background_slower_than_its_window_still_stores(
 async def test_a_refresh_in_the_background_longer_than_refresh_for_is_cancelled_and_reported(
     new_process_cache: NewCache, clock: Clock
 ) -> None:
-    failures: list[Failure] = []
+    errors: list[ErrorEvent] = []
     version = 1
 
     async def load_version() -> int:
@@ -693,7 +691,7 @@ async def test_a_refresh_in_the_background_longer_than_refresh_for_is_cancelled_
             await asyncio.sleep(1)
         return version
 
-    cache = new_process_cache(clock=clock, hooks=[RecordingHook(failures=failures)])
+    cache = new_process_cache(clock=clock, hooks=[RecordingHook(errors=errors)])
     assert isinstance(cache, AsyncCache)
     get_version = cache(ttl=60, stale=Stale(while_revalidate=30, refresh_timeout=0.05))(load_version)
     await get_version()
@@ -703,13 +701,13 @@ async def test_a_refresh_in_the_background_longer_than_refresh_for_is_cancelled_
     assert await get_version() == 1
     await cache.aclose()
 
-    assert [(failure.operation, type(failure.error)) for failure in failures] == [(Operation.REFRESH, TimeoutError)]
+    assert [(event.operation, type(event.error)) for event in errors] == [(Operation.REFRESH, TimeoutError)]
 
 
 async def test_stale_if_error_answers_a_failing_function(new_process_cache: NewCache, clock: Clock) -> None:
-    failures: list[Failure] = []
-    outcomes: list[Outcome] = []
-    cache = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes, failures=failures)])
+    errors: list[ErrorEvent] = []
+    events: list[CallEvent] = []
+    cache = new_process_cache(clock=clock, hooks=[RecordingHook(events=events, errors=errors)])
     source = Source()
     get_user = cached_function(cache, source, ttl=60, stale=Stale(if_error=IfError(stale_for=600, on=(RuntimeError,))))
     await call(get_user, 1)
@@ -719,8 +717,8 @@ async def test_stale_if_error_answers_a_failing_function(new_process_cache: NewC
     user = await call(get_user, 1)
 
     assert user == {"id": 1, "version": 1}
-    assert results(outcomes)[-1] is CacheStatus.STALE_IF_ERROR
-    assert isinstance(failures[-1].error, RuntimeError)
+    assert results(events)[-1] is CacheStatus.STALE_IF_ERROR
+    assert isinstance(errors[-1].error, RuntimeError)
 
 
 @pytest.mark.parametrize("batch", [False, True], ids=["function", "batch"])
@@ -763,9 +761,9 @@ async def test_stale_if_error_lets_other_errors_through(new_process_cache: NewCa
     get_user = cached_function(cache, source, ttl=60, stale=Stale(if_error=IfError(stale_for=600, on=(RuntimeError,))))
     await call(get_user, 1)
     clock.now += 61
-    source.error = ValueError("not a failure it answers")
+    source.error = ValueError("not a event it answers")
 
-    with pytest.raises(ValueError, match="not a failure"):
+    with pytest.raises(ValueError, match="not a event"):
         await call(get_user, 1)
 
 
@@ -789,12 +787,12 @@ async def test_stale_if_error_takes_a_timedelta(clock: Clock) -> None:
 
 
 async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: Clock) -> None:
-    outcomes: list[Outcome] = []
+    events: list[CallEvent] = []
     slow = False
     get_user: CachedFunction[[int], int] | AsyncCachedFunction[[int], int]
     cache: EitherCache
     if side is SYNC:
-        cache = sync_cache = Cache(MemoryBackend(), hooks=[RecordingHook(outcomes=outcomes)], clock=clock)
+        cache = sync_cache = Cache(MemoryBackend(), hooks=[RecordingHook(events=events)], clock=clock)
 
         @sync_cache(ttl=60, stale=Stale(if_slow=IfSlow(stale_for=600, after=0.05)))
         def load_user(user_id: int) -> int:
@@ -804,7 +802,7 @@ async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: C
 
         get_user = load_user
     else:
-        cache = async_cache = AsyncCache(AsyncMemoryBackend(), hooks=[RecordingHook(outcomes=outcomes)], clock=clock)
+        cache = async_cache = AsyncCache(AsyncMemoryBackend(), hooks=[RecordingHook(events=events)], clock=clock)
 
         @async_cache(ttl=60, stale=Stale(if_slow=IfSlow(stale_for=600, after=0.05)))
         async def aload_user(user_id: int) -> int:
@@ -822,7 +820,7 @@ async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: C
     fresh = await call(get_user, 1)
 
     assert (stale, fresh) == (10, 11)
-    assert results(outcomes)[1] is CacheStatus.STALE_IF_SLOW
+    assert results(events)[1] is CacheStatus.STALE_IF_SLOW
 
 
 # Stampedes
@@ -831,8 +829,8 @@ async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: C
 async def test_refresh_early_refreshes_a_fresh_result_in_its_last_seconds(
     new_process_cache: NewCache, clock: Clock
 ) -> None:
-    outcomes: list[Outcome] = []
-    cache = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])
+    events: list[CallEvent] = []
+    cache = new_process_cache(clock=clock, hooks=[RecordingHook(events=events)])
     source = Source()
     options: dict[str, object] = {"ttl": 60, "stampede": Stampede(refresh_early=10)}
     get_user = cached_function(cache, source, **options)
@@ -845,12 +843,12 @@ async def test_refresh_early_refreshes_a_fresh_result_in_its_last_seconds(
     due = await call(get_user, 1)
     await close(cache)
     # a closed backend takes no calls
-    later = new_process_cache(clock=clock, hooks=[RecordingHook(outcomes=outcomes)])
+    later = new_process_cache(clock=clock, hooks=[RecordingHook(events=events)])
     refreshed = await call(cached_function(later, source, **options), 1)
 
     assert (early["version"], due["version"], refreshed["version"]) == (1, 1, 2)
     assert source.calls == 2
-    assert results(outcomes) == [CacheStatus.MISS, CacheStatus.HIT, CacheStatus.HIT, CacheStatus.HIT]
+    assert results(events) == [CacheStatus.MISS, CacheStatus.HIT, CacheStatus.HIT, CacheStatus.HIT]
 
 
 @pytest.mark.parametrize(("beta", "refreshes"), [(1e12, 1), (0, 0)], ids=["xfetch", "off"])
@@ -1280,9 +1278,9 @@ async def test_the_logging_hook_logs_what_a_failing_backend_worked_around(
 
 
 async def test_a_failing_backend_loads_and_reports(side: Side) -> None:
-    failures: list[Failure] = []
+    errors: list[ErrorEvent] = []
     backend = side.failing_memory()
-    cache = side.new_cache(backend, hooks=[RecordingHook(failures=failures)])
+    cache = side.new_cache(backend, hooks=[RecordingHook(errors=errors)])
     source = Source()
     get_user = cached_function(cache, source, ttl=60, key="user:{user_id}")
     backend.down = True
@@ -1291,14 +1289,14 @@ async def test_a_failing_backend_loads_and_reports(side: Side) -> None:
 
     assert users == [{"id": 1, "version": 1}] * 2
     assert source.calls == 2
-    assert all(isinstance(failure.error, BackendError) for failure in failures)
-    assert (failures[0].operation, failures[0].key) == (Operation.GET, "user:1")
+    assert all(isinstance(event.error, BackendError) for event in errors)
+    assert (errors[0].operation, errors[0].key) == (Operation.GET, "user:1")
 
 
 async def test_the_fallback_answers_while_the_backend_fails(side: Side) -> None:
-    outcomes: list[Outcome] = []
+    events: list[CallEvent] = []
     backend = side.failing_memory()
-    cache = side.new_cache(backend, hooks=[RecordingHook(outcomes=outcomes)], fallback=Fallback(side.memory()))
+    cache = side.new_cache(backend, hooks=[RecordingHook(events=events)], fallback=Fallback(side.memory()))
     source = Source()
     get_user = cached_function(cache, source, ttl=60)
     backend.down = True
@@ -1308,13 +1306,13 @@ async def test_the_fallback_answers_while_the_backend_fails(side: Side) -> None:
 
     assert user == {"id": 1, "version": 1}
     assert source.calls == 1
-    assert results(outcomes) == [CacheStatus.MISS, CacheStatus.FALLBACK]
+    assert results(events) == [CacheStatus.MISS, CacheStatus.FALLBACK]
 
 
 async def test_a_load_of_no_cache_over_a_failing_backend_answers_from_the_fallback_after_it(side: Side) -> None:
-    outcomes: list[Outcome] = []
+    events: list[CallEvent] = []
     backend = side.failing_memory()
-    cache = side.new_cache(backend, hooks=[RecordingHook(outcomes=outcomes)], fallback=Fallback(side.memory()))
+    cache = side.new_cache(backend, hooks=[RecordingHook(events=events)], fallback=Fallback(side.memory()))
     source = Source()
     get_user = cached_function(cache, source, ttl=60, tags=["users"])
     backend.down = True
@@ -1325,7 +1323,7 @@ async def test_a_load_of_no_cache_over_a_failing_backend_answers_from_the_fallba
 
     assert user == {"id": 1, "version": 1}
     assert source.calls == 1
-    assert results(outcomes) == [CacheStatus.MISS, CacheStatus.FALLBACK]
+    assert results(events) == [CacheStatus.MISS, CacheStatus.FALLBACK]
 
 
 async def test_an_entry_of_the_fallback_past_its_windows_is_a_miss(side: Side, clock: Clock) -> None:
@@ -1364,9 +1362,9 @@ async def test_a_result_stays_in_the_fallback_for_its_ttl(
 
 
 def test_the_fallback_answers_a_tagged_result_whose_write_failed() -> None:
-    outcomes: list[Outcome] = []
+    events: list[CallEvent] = []
     backend = _WritesFail()
-    cache = Cache(backend, hooks=[RecordingHook(outcomes=outcomes)], fallback=Fallback(MemoryBackend()))
+    cache = Cache(backend, hooks=[RecordingHook(events=events)], fallback=Fallback(MemoryBackend()))
     source = Source()
     get_user = cached_function(cache, source, ttl=60, tags=["users"])
     get_user(1)
@@ -1379,7 +1377,7 @@ def test_the_fallback_answers_a_tagged_result_whose_write_failed() -> None:
 
     assert user == {"id": 1, "version": 1}
     assert source.calls == 2
-    assert results(outcomes)[-1] is CacheStatus.FALLBACK
+    assert results(events)[-1] is CacheStatus.FALLBACK
 
 
 # What is stored, and how
@@ -1677,18 +1675,18 @@ async def test_a_batch_answers_from_the_fallback_while_the_backend_fails(side: S
 
 
 async def test_a_batch_loads_and_reports_while_the_backend_fails(side: Side) -> None:
-    failures: list[Failure] = []
+    errors: list[ErrorEvent] = []
     backend = side.failing_memory()
     asked: list[list[int]] = []
-    get_items = batch_function(side.new_cache(backend, hooks=[RecordingHook(failures=failures)]), asked)
+    get_items = batch_function(side.new_cache(backend, hooks=[RecordingHook(errors=errors)]), asked)
     backend.down = True
 
     items = [await call(get_items, [1]), await call(get_items, [1])]
 
     assert items == [{1: 10}] * 2
     assert asked == [[1], [1]]
-    assert failures
-    assert all(isinstance(failure.error, BackendError) for failure in failures)
+    assert errors
+    assert all(isinstance(event.error, BackendError) for event in errors)
 
 
 def test_a_batch_keeps_in_the_fallback_what_it_could_not_write() -> None:
@@ -1719,10 +1717,10 @@ async def test_a_tag_of_an_item_makes_its_batch_result_a_miss(new_process_cache:
 
 
 async def test_a_batch_answers_stale_results_when_its_load_fails(new_process_cache: NewCache, clock: Clock) -> None:
-    failures: list[Failure] = []
+    error_events: list[ErrorEvent] = []
     errors: list[Exception] = []
     asked: list[list[int]] = []
-    cache = new_process_cache(clock=clock, hooks=[RecordingHook(failures=failures)])
+    cache = new_process_cache(clock=clock, hooks=[RecordingHook(errors=error_events)])
     get_items = batch_function(cache, asked, stale=Stale(if_error=IfError(stale_for=600)), errors=errors)
     await call(get_items, [1, 2])
     clock.now += 61
@@ -1731,7 +1729,7 @@ async def test_a_batch_answers_stale_results_when_its_load_fails(new_process_cac
     items = await call(get_items, [1, 2])
 
     assert items == {1: 10, 2: 20}
-    assert [(failure.operation, type(failure.error)) for failure in failures] == [(Operation.LOAD, ConnectionError)]
+    assert [(event.operation, type(event.error)) for event in error_events] == [(Operation.LOAD, ConnectionError)]
 
 
 async def test_a_batch_raises_when_an_item_it_loads_has_no_stale_result(

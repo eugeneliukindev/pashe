@@ -163,10 +163,10 @@ class RedisBackend(ScanningBackend):
             return bool(self._client.delete(key))
 
     @override
-    def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
-        spared = sparing.encode() if sparing else None
-        # the prefix as it is, not as a pattern
-        escaped = _GLOB_SPECIAL.sub(r"\\\g<0>", prefix)
+    def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        spared = but.encode() if but else None
+        # the start as it is, not as a pattern
+        escaped = _GLOB_SPECIAL.sub(r"\\\g<0>", start)
         match = f"{escaped}*"
         removed = 0
         page: list[bytes] = []

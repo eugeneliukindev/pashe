@@ -35,7 +35,7 @@ Redis as it is. The next call takes the new price from there:
 
     === "Sync"
 
-        ```python hl_lines="39 44 52"
+        ```python hl_lines="9 39 44 52"
         --8<-- "backends/pubsub_bus_sync.py"
 
         --8<-- "backends/pubsub_bus_sync.use"
@@ -43,7 +43,7 @@ Redis as it is. The next call takes the new price from there:
 
     === "Async"
 
-        ```python hl_lines="41 46 54"
+        ```python hl_lines="10 41 46 54"
         --8<-- "backends/pubsub_bus_async.py"
 
         --8<-- "backends/pubsub_bus_async.use"

@@ -22,7 +22,7 @@ async one awaits nothing.
 
 === "Sync"
 
-    ```python hl_lines="35 120"
+    ```python hl_lines="9 35 120"
     --8<-- "backends/custom_sync.py"
 
     --8<-- "backends/custom_sync.use"
@@ -30,7 +30,7 @@ async one awaits nothing.
 
 === "Async"
 
-    ```python hl_lines="37 112"
+    ```python hl_lines="10 37 112"
     --8<-- "backends/custom_async.py"
 
     --8<-- "backends/custom_async.use"
@@ -46,13 +46,13 @@ Some part of a cache uses every method:
   `add`, `delete_if_equals` and `expire_if_equals`;
 - rate limits need `incr`, `expire` and `ttl`.
 
-## `delete_starting_with`
+## `delete_all`
 
 Can your store find its keys by how they start? Subclass
 [`ScanningBackend`][pashe.backends.ScanningBackend] instead, or
 [`AsyncScanningBackend`][pashe.backends.AsyncScanningBackend], and implement
-[`delete_starting_with`][pashe.backends.ScanningBackend.delete_starting_with] too. Its
-`sparing` is the start of keys it leaves, such as those of pashe itself:
+[`delete_all`][pashe.backends.ScanningBackend.delete_all] too. Its
+`but` is the start of keys it leaves, such as those of pashe itself:
 [`cache.delete_all()`](../cache/tags.md#delete_all) needs it.
 
 ## `without_copies`

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, final
 from pashe._internal.cache.answer import Answer, NotFoundAnswer, StaleResult
 from pashe._internal.cache.entry import Entry, EntryKind, NewEntry, Packing
 from pashe.errors import CipherError, CodecError, CompressorError, InvalidOptionsError
-from pashe.hooks import CacheStatus, Failure, Operation
+from pashe.hooks import CacheStatus, ErrorEvent, Operation
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -53,7 +53,7 @@ class EntryCodec[R]:
         try:
             result = self._payload_codec.decode(entry, entry_key.stored_key)
         except (CodecError, CompressorError, CipherError) as error:
-            self._hooks.on_error(Failure(Operation.DECODE, entry_key.key, error))
+            self._hooks.on_error(ErrorEvent(Operation.DECODE, entry_key.key, error))
             return None, None
 
         answer = self._policy.answer_for(result, entry, now, place=stored.place)
@@ -125,7 +125,7 @@ class EntryCodec[R]:
         try:
             fresh_seconds = self._policy.fresh_seconds(result, ttl=ttl)
         except InvalidOptionsError as error:
-            self._hooks.on_error(Failure(Operation.TTL, entry_key.key, error))
+            self._hooks.on_error(ErrorEvent(Operation.TTL, entry_key.key, error))
             return None
         if fresh_seconds is None:
             return None
@@ -133,7 +133,7 @@ class EntryCodec[R]:
         try:
             payload, packing = self._payload_codec.encode(result, entry_key.stored_key)
         except (CodecError, CompressorError, CipherError) as error:
-            self._hooks.on_error(Failure(Operation.ENCODE, entry_key.key, error))
+            self._hooks.on_error(ErrorEvent(Operation.ENCODE, entry_key.key, error))
             return None
         if not self._policy.fits(payload):
             return None

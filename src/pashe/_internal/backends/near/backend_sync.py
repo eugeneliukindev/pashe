@@ -16,7 +16,7 @@ from pashe._internal.buses.bus_sync import InvalidationBus
 from pashe._internal.checks import parse_positive_seconds, validate_type
 from pashe._internal.hooks import Hooks
 from pashe.errors import OneProcessWarning
-from pashe.hooks import Hook, NearRead
+from pashe.hooks import Hook, NearClearEvent, NearReadEvent
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -112,12 +112,12 @@ class NearCacheBackend(Backend):
     def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         # with nobody to tell that a copy is old, none answers and none is stored
         if not self._peers.receives_every_change():
-            self._hooks.on_near_read(NearRead(from_local=0, from_shared=len(keys)))
+            self._hooks.on_near_read(NearReadEvent(from_local=0, from_shared=len(keys)))
             return self._shared.get_many(keys)
 
         values = self._copies.get_many(keys)
         missing = [(index, key) for index, key in enumerate(keys) if values[index] is None]
-        self._hooks.on_near_read(NearRead(from_local=len(keys) - len(missing), from_shared=len(missing)))
+        self._hooks.on_near_read(NearReadEvent(from_local=len(keys) - len(missing), from_shared=len(missing)))
         if not missing:
             return values
 
@@ -233,6 +233,6 @@ class NearCacheBackend(Backend):
     def _on_changed(self, keys: Sequence[str] | None) -> None:
         if keys is None:
             self._copies.clear()
-            self._hooks.on_near_clear()
+            self._hooks.on_near_clear(NearClearEvent())
         else:
             self._copies.drop(keys)

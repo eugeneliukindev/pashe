@@ -2,11 +2,11 @@
 
 FastAPI, Starlette, Litestar, Quart and Django under ASGI all take them::
 
-    app.add_middleware(CacheHeadersMiddleware, hook=headers)  # FastAPI, Starlette
-    Litestar(route_handlers=[...], middleware=[DefineMiddleware(CacheHeadersMiddleware, hook=headers)])
-    application = CacheHeadersMiddleware(application, hook=headers)  # any ASGI application
+    app.add_middleware(CacheHeadersMiddleware)  # FastAPI, Starlette
+    Litestar(route_handlers=[...], middleware=[DefineMiddleware(CacheHeadersMiddleware)])
+    application = CacheHeadersMiddleware(application)  # any ASGI application
 
-where headers is the CacheHeadersHook the caches of the application were given.
+The middleware records the cached calls of each request, of every cache, with pashe.recorded_calls.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from http import HTTPMethod
 from typing import TYPE_CHECKING, Any, Final, final
 
 from pashe import AsyncRateLimiter
+from pashe._internal.cache.answer import recorded_calls
 from pashe._internal.cache.context import no_cache
 from pashe._internal.checks import validate_type
 from pashe._internal.limits.limiter_base import parse_cost
@@ -39,8 +40,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Iterable, MutableMapping, Sequence
 
     from pashe._internal.web.headers import Headers
-    from pashe._internal.web.hook import CacheHeadersHook
-    from pashe.hooks import Outcome
+    from pashe.hooks import CallEvent
     from pashe.limits import Limit
 
 __all__ = ["CacheHeadersMiddleware", "RateLimitMiddleware"]
@@ -81,10 +81,8 @@ class CacheHeadersMiddleware:
         >>> from fastapi import FastAPI
         >>> from pashe import AsyncCache
         >>> from pashe.asgi import CacheHeadersMiddleware
-        >>> from pashe.web import CacheHeadersHook
         >>> from pashe.backends import AsyncMemoryBackend
-        >>> headers = CacheHeadersHook()
-        >>> cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers], clock=lambda: 0.0)  # stopped: exact seconds
+        >>> cache = AsyncCache(AsyncMemoryBackend(), clock=lambda: 0.0)  # stopped: exact seconds
         >>> @cache(ttl=60, key="rate:{currency}")
         ... async def get_rate(currency: str) -> float:
         ...     return 0.92
@@ -92,7 +90,7 @@ class CacheHeadersMiddleware:
         >>> @app.get("/rates/{currency}")
         ... async def rate(currency: str) -> float:
         ...     return await get_rate(currency)
-        >>> app.add_middleware(CacheHeadersMiddleware, hook=headers)
+        >>> app.add_middleware(CacheHeadersMiddleware)
         >>> async def visit_twice() -> tuple[httpx.Response, httpx.Response]:
         ...     async with httpx.AsyncClient(
         ...         transport=httpx.ASGITransport(app=app), base_url="http://shop.example"
@@ -110,13 +108,12 @@ class CacheHeadersMiddleware:
         (<HTTPStatus.NOT_MODIFIED: 304>, b'')
     """
 
-    __slots__ = ("_app", "_bypass_when", "_header_policy", "_hook")
+    __slots__ = ("_app", "_bypass_when", "_header_policy")
 
     def __init__(
         self,
         app: ASGIApp,  # by name too: frameworks make a middleware as cls(app=app, ...)
         *,
-        hook: CacheHeadersHook,
         sharing: Sharing = Sharing.PRIVATE,
         tag_header: TagHeader | None = None,
         vary: list[str] | tuple[str, ...] = (),
@@ -126,7 +123,6 @@ class CacheHeadersMiddleware:
 
         Args:
             app: the ASGI application.
-            hook: the hook of the caches the application calls, which records their calls.
             sharing: who may keep a response: PRIVATE, the client only, as cached data may belong
                 to one user; PUBLIC, shared caches too; CDN or SURROGATE, a CDN by its own header,
                 and the client asks again each time.
@@ -145,7 +141,6 @@ class CacheHeadersMiddleware:
         """
         self._app = app
         self._header_policy = parse_header_policy(sharing, tag_header, vary)
-        self._hook = hook
         self._bypass_when = bypass_when
 
     async def __call__(
@@ -171,11 +166,11 @@ class CacheHeadersMiddleware:
             cache_control=headers.get(Header.CACHE_CONTROL),
             pragma=headers.get(Header.PRAGMA),
         )
-        with self._hook.recording() as outcomes, no_cache() if no_cache_asked else contextlib.nullcontext():
+        with recorded_calls() as events, no_cache() if no_cache_asked else contextlib.nullcontext():
             held = _HeldResponse(
                 send,
                 client_etags=parse_if_none_match(headers.get(Header.IF_NONE_MATCH)),
-                outcomes=outcomes,
+                events=events,
                 header_policy=self._header_policy,
                 no_cache_asked=no_cache_asked,
                 authorized=Header.AUTHORIZATION in headers,
@@ -295,21 +290,21 @@ class RateLimitMiddleware:
 
 @final
 class _HeldResponse:
-    __slots__ = ("_authorized", "_client_etags", "_header_policy", "_no_cache_asked", "_outcomes", "_send", "_start")
+    __slots__ = ("_authorized", "_client_etags", "_events", "_header_policy", "_no_cache_asked", "_send", "_start")
 
     def __init__(
         self,
         send: Send,
         *,
         client_etags: frozenset[str],
-        outcomes: Sequence[Outcome],
+        events: Sequence[CallEvent],
         header_policy: HeaderPolicy,
         no_cache_asked: bool,
         authorized: bool,
     ) -> None:
         self._send = send
         self._client_etags = client_etags
-        self._outcomes = outcomes
+        self._events = events
         self._header_policy = header_policy
         self._no_cache_asked = no_cache_asked
         self._authorized = authorized
@@ -335,7 +330,7 @@ class _HeldResponse:
             _decoded(start.get("headers", [])),
             whole,
             client_etags=self._client_etags,
-            outcomes=self._outcomes,
+            events=self._events,
             header_policy=self._header_policy,
             no_cache_asked=self._no_cache_asked,
             authorized=self._authorized,

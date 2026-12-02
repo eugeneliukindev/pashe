@@ -2,7 +2,7 @@ from typing import override
 
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.hooks import CacheStatus, Hook, Outcome
+from pashe.hooks import CacheStatus, Hook, CallEvent
 from pashe.options import Stale
 
 statuses: list[CacheStatus] = []
@@ -21,8 +21,8 @@ clock = Clock()
 
 class RecordStatus(Hook):
     @override
-    def on_call(self, outcome: Outcome, /) -> None:
-        statuses.append(outcome.status)
+    def on_call(self, event: CallEvent, /) -> None:
+        statuses.append(event.status)
 
 
 cache = Cache(MemoryBackend(clock=clock), hooks=[RecordStatus()], clock=clock)

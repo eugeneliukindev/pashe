@@ -13,13 +13,13 @@ Pass it to the near cache in its [`invalidation`][pashe.backends.NearCacheBacken
 
 === "Sync"
 
-    ```python hl_lines="17"
+    ```python hl_lines="5 17"
     --8<-- "backends/postgres_bus_sync.py"
     ```
 
 === "Async, psycopg"
 
-    ```python hl_lines="17"
+    ```python hl_lines="5 17"
     --8<-- "backends/postgres_bus_async.py"
     ```
 

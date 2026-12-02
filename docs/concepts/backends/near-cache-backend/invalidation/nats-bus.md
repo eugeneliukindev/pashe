@@ -13,7 +13,7 @@ Pass it to the near cache in its [`invalidation`][pashe.backends.AsyncNearCacheB
 
 === "Async"
 
-    ```python hl_lines="16"
+    ```python hl_lines="6 16"
     --8<-- "backends/nats_bus_async.py"
     ```
 

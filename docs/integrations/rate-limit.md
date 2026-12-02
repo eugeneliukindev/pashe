@@ -1,10 +1,11 @@
 # RateLimitMiddleware
 
-[`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware] applies a [rate limit](../../concepts/rate-limiter/index.md) to an ASGI application.
+[`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware] applies a [rate limit](../concepts/rate-limiter/index.md) to an
+application: the one of `pashe.asgi` to an async one, the one of `pashe.wsgi` to a sync one.
 
 ## Basic usage
 
-```python hl_lines="21-23 32"
+```python hl_lines="13 21-23 32"
 --8<-- "web/rate_limit_starlette.py"
 ```
 
@@ -22,6 +23,16 @@ Too Many Requests
 
 ## Parameters
 
+| Parameter | Default | Change it when |
+| --- | --- | --- |
+| [`limiter`](#limiter) | required | |
+| [`limit`](#limit) | required | |
+| [`key`](#key) | required | |
+| [`cost`](#cost) | 1 | a request costs more than another, such as a search |
+| [`fail_open`](#fail_open) | `True`: requests pass while the backend fails | a request over the limit costs more than an outage |
+
+The FastAPI dependency [`rate_limit`](frameworks/fastapi.md#rate_limit) takes the same ones.
+
 ### `limiter`
 
 [`limiter`][pashe.asgi.RateLimitMiddleware(limiter)] counts the requests in its backend.
@@ -29,7 +40,7 @@ Too Many Requests
 ### `limit`
 
 [`limit`][pashe.asgi.RateLimitMiddleware(limit)] is how many requests pass, such as `SlidingWindow.per_minute(100)`: see
-[Which limit to take](../../concepts/rate-limiter/index.md#choosing-a-limit).
+[Which limit to take](../concepts/rate-limiter/index.md#choosing-a-limit).
 
 ### `key`
 
@@ -40,22 +51,27 @@ Too Many Requests
 
 ### `cost`
 
-How many calls a request counts as: see [`cost`](../../concepts/rate-limiter/index.md#cost).
+How many calls a request counts as: see [`cost`](../concepts/rate-limiter/index.md#cost).
 
 ### `fail_open`
 
-It lets requests through a failing backend: see [`fail_open`](../../concepts/rate-limiter/index.md#fail_open).
+It lets requests through a failing backend: see [`fail_open`](../concepts/rate-limiter/index.md#fail_open).
+
+## Under WSGI
+
+The middleware of `pashe.wsgi` takes a `RateLimiter`, and its `key` takes the WSGI environment, such as
+`environ["REMOTE_ADDR"]`.
 
 ## Frameworks
 
-[Starlette](starlette.md#route), [Litestar](litestar.md#route) and
-[FastAPI](fastapi.md#route) show a limit of one route.
+[Starlette](frameworks/starlette.md#route), [Litestar](frameworks/litestar.md#route) and
+[FastAPI](frameworks/fastapi.md#route) show a limit of one route.
 
 ## Choosing one
 
 - [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware], from `pashe.asgi`, limits the whole
   application in any ASGI framework, or one route in Starlette or Litestar.
-- [`rate_limit`](fastapi.md), from `pashe.contrib.fastapi`, limits one FastAPI route, or limits
+- [`rate_limit`](frameworks/fastapi.md), from `pashe.contrib.fastapi`, limits one FastAPI route, or limits
   by a user that other dependencies give you.
 
 Both count the same way. Both report what's left in the same `RateLimit-Limit`,

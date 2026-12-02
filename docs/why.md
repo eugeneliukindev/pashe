@@ -162,7 +162,7 @@ Learn more: [Backends](concepts/backends/index.md#which-processes-share-it).
 ## More than results
 
 The same backend gives you [locks](concepts/locks.md) and [rate limits](concepts/rate-limiter/index.md) across processes, a
-[near cache](concepts/backends/near-cache-backend/index.md) of hot keys, and [HTTP caching headers](integrations/asgi/cache-headers/index.md) with the
+[near cache](concepts/backends/near-cache-backend/index.md) of hot keys, and [HTTP caching headers](integrations/http-caching/cache-headers.md) with the
 purge of a CDN.
 
 Learn more: [Choosing](choosing.md).

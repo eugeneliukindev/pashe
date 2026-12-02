@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, final
 
 from pashe._internal.keys.layout import KeyPrefix
 from pashe.errors import BackendError
-from pashe.hooks import Failure, Operation
+from pashe.hooks import ErrorEvent, Operation
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -90,7 +90,7 @@ class BackgroundRefresh[R]:
         try:
             lease = self._leases.try_acquire((KeyPrefix.REFRESH_LOCK + key,), self._refresh_timeout, key=key)
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.REFRESH_LOCK, key, error))
+            self._hooks.on_error(ErrorEvent(Operation.REFRESH_LOCK, key, error))
             return _NotAcquired.UNAVAILABLE
         return _NotAcquired.BUSY if lease is None else lease
 
@@ -118,7 +118,7 @@ class BackgroundRefresh[R]:
             return
         error = task.exception()
         if isinstance(error, Exception):
-            self._hooks.on_error(Failure(Operation.REFRESH, key, error))
+            self._hooks.on_error(ErrorEvent(Operation.REFRESH, key, error))
 
 
 @final

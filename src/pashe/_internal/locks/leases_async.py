@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Final, final
 from pashe._internal.backoff import Backoff, Delays
 from pashe._internal.side_async import ashield
 from pashe.errors import BackendError
-from pashe.hooks import Failure, Operation
+from pashe.hooks import ErrorEvent, Operation
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -117,4 +117,4 @@ class AsyncLease:
         try:
             await ashield(self._backend.delete_if_equals(self._slot, self._token))
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.RELEASE_LOCK, self._key, error))
+            self._hooks.on_error(ErrorEvent(Operation.RELEASE_LOCK, self._key, error))

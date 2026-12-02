@@ -16,13 +16,13 @@ Without a template, the key is the function's name and the `repr` of its argumen
 `date`, `time`, `datetime`, `UUID`, `Decimal` and enums of those. Name the part that matters,
 or hash the whole argument:
 
-```python
+```python hl_lines="13"
 --8<-- "errors/key_dict.py"
 ```
 
 This works:
 
-```python
+```python hl_lines="1-2"
 --8<-- "troubleshooting/keys.py"
 ```
 
@@ -32,7 +32,7 @@ A template field without a digest, such as `{user}`, accepts the same types as t
 key. An object's text may be its memory address, so every call would store its own entry. Name
 a plain part of it, like `{user.id}`. Better yet, pass the id to the cached function.
 
-```python
+```python hl_lines="12"
 --8<-- "errors/key_object.py"
 ```
 
@@ -41,7 +41,7 @@ a plain part of it, like `{user.id}`. Better yet, pass the id to the cached func
 pashe checks a template when you decorate the function: every field has to name one of the
 function's parameters. Fix the name, for example to `{user_id}`.
 
-```python
+```python hl_lines="9"
 --8<-- "errors/key_unknown.py"
 ```
 
@@ -50,7 +50,7 @@ function's parameters. Fix the name, for example to `{user_id}`.
 `hmac` signs a part of a key, so it needs a secret. Give the cache a `hmac_key` of 16 bytes or more: see
 [Digests](../concepts/cache/key.md#digests).
 
-```python
+```python hl_lines="9"
 --8<-- "errors/key_hmac.py"
 ```
 
@@ -58,7 +58,7 @@ function's parameters. Fix the name, for example to `{user_id}`.
 
 The default key is the name of the function, and every lambda of a module has the same one.
 
-```python
+```python hl_lines="8"
 --8<-- "errors/key_lambda.py"
 ```
 
@@ -67,7 +67,7 @@ The default key is the name of the function, and every lambda of a module has th
 Keys and tags that start with `__` are the cache's own: the versions of its tags, locks and rate limits.
 Name yours without the two underscores.
 
-```python
+```python hl_lines="9"
 --8<-- "errors/tag_own.py"
 ```
 
@@ -79,7 +79,7 @@ stored, and `on_error` gets a `CodecError` with this text. Return a `TypedDict`,
 that rebuilds types from the return annotation: `MsgspecJSONCodec`, `MsgspecMsgpackCodec` or
 `PydanticCodec`. See [Recommended setup](../concepts/recommended.md).
 
-```python
+```python hl_lines="17"
 --8<-- "errors/type_json.py"
 ```
 
@@ -88,7 +88,7 @@ that rebuilds types from the return annotation: `MsgspecJSONCodec`, `MsgspecMsgp
 The cache reads a function's annotations when it decorates it, so it knows which type to
 rebuild. Define or import the class above the function, and not only under `TYPE_CHECKING`.
 
-```python
+```python hl_lines="10"
 --8<-- "errors/type_undefined.py"
 ```
 
@@ -98,7 +98,7 @@ rebuild. Define or import the class above the function, and not only under `TYPE
 function of the other side, the decorator refuses it. Why so early? Awaiting a sync result, or
 calling an async one without awaiting it, would fail later and less clearly.
 
-```python
+```python hl_lines="8"
 --8<-- "errors/side.py"
 ```
 
@@ -107,7 +107,7 @@ calling an async one without awaiting it, would fail later and less clearly.
 `ttl=0` keeps a result only for its stale windows. Without any window, nothing would ever be
 stored. Give the function a positive `ttl`, or a window such as `Stale(while_revalidate=30)`.
 
-```python
+```python hl_lines="9"
 --8<-- "errors/ttl_zero.py"
 ```
 
@@ -119,7 +119,7 @@ refuses anything that waits for another load or refreshes in the background:
 `Stampede(refresh_early=...)`. The error names the ones you gave it.
 `Stale(if_error=...)` works.
 
-```python
+```python hl_lines="10"
 --8<-- "errors/batch_lock.py"
 ```
 
@@ -128,7 +128,7 @@ refuses anything that waits for another load or refreshes in the background:
 Only `AsyncCache` takes `Load(timeout=...)`: Python can't stop a thread from outside it. On
 `Cache`, give the source a timeout of its own, such as the `timeout` of its HTTP client.
 
-```python
+```python hl_lines="10"
 --8<-- "errors/load_timeout.py"
 ```
 
@@ -136,7 +136,7 @@ Only `AsyncCache` takes `Load(timeout=...)`: Python can't stop a thread from out
 
 An error stored as an answer needs to know for how long. Set both.
 
-```python
+```python hl_lines="5"
 --8<-- "errors/negative_ttl.py"
 ```
 
@@ -144,7 +144,7 @@ An error stored as an answer needs to know for how long. Set both.
 
 A fallback answers while the backend fails, so it needs a backend of its own.
 
-```python
+```python hl_lines="9"
 --8<-- "errors/fallback_same.py"
 ```
 
@@ -153,7 +153,7 @@ A fallback answers while the backend fails, so it needs a backend of its own.
 A backend stores bytes, and the codec decides what they mean. Create the client without
 `decode_responses=True`, which is what `Redis.from_url(url)` does by default.
 
-```python
+```python hl_lines="7"
 --8<-- "errors/redis_decode.py"
 ```
 
@@ -164,7 +164,7 @@ so neither the fallback nor a `CircuitBreaker` steps in. Give the client a timeo
 `Redis.from_url(url, socket_timeout=1)`. A redis-py 8 client has a 5 second timeout unless you
 pass `socket_timeout=None`. Before version 8, a client has none.
 
-```python
+```python hl_lines="7"
 --8<-- "errors/redis_timeout.py"
 ```
 
@@ -175,7 +175,7 @@ The table of a [`PsycopgBackend`](../concepts/backends/postgres-backend.md) was 
 [`create_table`](../concepts/backends/postgres-backend.md#create_table) when the application starts, or write the table
 in a migration.
 
-```python
+```python hl_lines="11"
 --8<-- "errors/postgres_table.py"
 ```
 
@@ -184,7 +184,7 @@ in a migration.
 `delete_all` scans the keys of the backend, and memcached can't list them, nor can a near
 cache. Use `cache.invalidate_all()`: the entries are misses at once, and go with their TTL.
 
-```python
+```python hl_lines="7"
 --8<-- "errors/delete_all.py"
 ```
 
@@ -193,6 +193,6 @@ cache. Use `cache.invalidate_all()`: the entries are misses at once, and go with
 An option that shares across processes was given a backend that lives in one: it works, and only here. Give it a
 shared backend, or silence the warning if your service is one process, as in tests.
 
-```python
+```python hl_lines="10"
 --8<-- "errors/one_process.py"
 ```

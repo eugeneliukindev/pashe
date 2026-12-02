@@ -15,7 +15,7 @@ from pashe.hooks import CacheStatus
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from pashe.hooks import Outcome
+    from pashe.hooks import CallEvent
     from pashe.limits import RateLimitState
 
 _ETAG_BYTES: Final = 16
@@ -128,7 +128,7 @@ def add_cache_headers(
     body: bytes,
     *,
     client_etags: frozenset[str],
-    outcomes: Sequence[Outcome],
+    events: Sequence[CallEvent],
     header_policy: HeaderPolicy,
     no_cache_asked: bool,
     authorized: bool,
@@ -144,14 +144,14 @@ def add_cache_headers(
     # .value: a WSGI server, such as wsgiref, takes a name of type str only, not a StrEnum
     full = [*headers, *([] if Header.ETAG in present else [(Header.ETAG.value, etag)])]
 
-    if outcomes and header_policy.vary:
+    if events and header_policy.vary:
         # one Vary: what the application named, then what the middleware was told
         named = [present[Header.VARY]] if Header.VARY in present else []
         full = [header for header in full if header[0].lower() != Header.VARY]
         full.append((Header.VARY.value, ", ".join(dict.fromkeys([*named, *header_policy.vary]))))
-    if outcomes:
+    if events:
         full += _freshness_headers(
-            outcomes,
+            events,
             header_policy,
             has_cache_control=Header.CACHE_CONTROL in present,
             no_cache_asked=no_cache_asked,
@@ -233,7 +233,7 @@ def _directives(value: str | None) -> set[str]:
 
 
 def _freshness_headers(  # noqa: WPS210, WPS231 - one response, read top down: how fresh, who keeps it, its tags, its status
-    outcomes: Sequence[Outcome],
+    events: Sequence[CallEvent],
     header_policy: HeaderPolicy,
     *,
     has_cache_control: bool,
@@ -247,13 +247,13 @@ def _freshness_headers(  # noqa: WPS210, WPS231 - one response, read top down: h
     which would reach another user.
     """
     # How fresh: max-age, with the stale windows every result has (RFC 5861); no-cache if not fresh at all.
-    shortest = min(outcome.fresh_seconds_left or 0 for outcome in outcomes)
+    shortest = min(event.fresh_seconds_left or 0 for event in events)
     if shortest < _FRESH_ENOUGH:
         fresh = CacheControl.NO_CACHE.value
     else:
         windows = (
-            (CacheControl.STALE_WHILE_REVALIDATE, min(outcome.stale_while_revalidate_seconds for outcome in outcomes)),
-            (CacheControl.STALE_IF_ERROR, min(outcome.stale_if_error_seconds for outcome in outcomes)),
+            (CacheControl.STALE_WHILE_REVALIDATE, min(event.stale_while_revalidate_seconds for event in events)),
+            (CacheControl.STALE_IF_ERROR, min(event.stale_if_error_seconds for event in events)),
         )
         fresh = ", ".join(
             [
@@ -263,7 +263,7 @@ def _freshness_headers(  # noqa: WPS210, WPS231 - one response, read top down: h
         )
 
     # Its tags: a shared cache keeps the response only if a purge could reach every tag of it.
-    tags = sorted({tag for outcome in outcomes for tag in outcome.tags})
+    tags = sorted({tag for event in events for tag in event.tags})
     tag_header = header_policy.tag_header
     separator = "," if tag_header in {TagHeader.CACHE_TAG, TagHeader.EDGE_CACHE_TAG} else " "
     named = tag_header is None or (
@@ -290,9 +290,9 @@ def _freshness_headers(  # noqa: WPS210, WPS231 - one response, read top down: h
         added.append((tag_header.value, separator.join(tags)))
 
     # Cache-Status (RFC 9211): hit unless a call missed, by the request when it asked past the cache, and the TTL.
-    forwarded = _MISS if any(outcome.status is CacheStatus.MISS for outcome in outcomes) else _HIT
+    forwarded = _MISS if any(event.status is CacheStatus.MISS for event in events) else _HIT
     status = [_CACHE_NAME, _BY_REQUEST if no_cache_asked else forwarded]
-    if all(outcome.fresh_seconds_left is not None for outcome in outcomes):
+    if all(event.fresh_seconds_left is not None for event in events):
         status.append(f"ttl={int(shortest)}")
     added.append((Header.CACHE_STATUS.value, "; ".join(status)))
     return added

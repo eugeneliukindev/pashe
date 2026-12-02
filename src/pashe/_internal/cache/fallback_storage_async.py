@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, final
 
 from pashe._internal.cache.entry import OnError
 from pashe.errors import BackendError, EntryTooLargeError
-from pashe.hooks import Failure, Operation
+from pashe.hooks import ErrorEvent, Operation
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -28,11 +28,11 @@ class AsyncFallbackStorage:
     async def stand_in(
         self,
         keys: Sequence[str],
-        failure: Failure,
+        error_event: ErrorEvent,
         on_error: OnError,  # noqa: ARG002 - of the contract: what has nothing to answer raises on it
     ) -> list[bytes | None]:
-        """What it has of keys, for the backend that just failed: the hooks hear of failure."""
-        self._hooks.on_error(failure)
+        """What it has of keys, for the backend that just failed: the hooks hear of error_event."""
+        self._hooks.on_error(error_event)
         return [await self._get(key) for key in keys]  # noqa: WPS476 - a local backend, nothing to win at once
 
     async def set_many(self, by_key: Sequence[tuple[str, NewEntry]]) -> list[bool]:
@@ -43,7 +43,7 @@ class AsyncFallbackStorage:
         try:
             return await self._fallback.backend.get(key)
         except BackendError as error:
-            self._hooks.on_error(Failure(Operation.FALLBACK_GET, key, error))
+            self._hooks.on_error(ErrorEvent(Operation.FALLBACK_GET, key, error))
             return None
 
     async def _set(self, key: str, new: NewEntry) -> bool:
@@ -51,7 +51,7 @@ class AsyncFallbackStorage:
         try:
             await self._fallback.backend.set(key, new.entry.to_bytes([]), ttl=ttl)
         except (BackendError, EntryTooLargeError) as error:
-            self._hooks.on_error(Failure(Operation.FALLBACK_SET, key, error))
+            self._hooks.on_error(ErrorEvent(Operation.FALLBACK_SET, key, error))
             return False
         return True
 
@@ -67,13 +67,13 @@ class AsyncNoOpFallbackStorage:
     async def stand_in(
         self,
         keys: Sequence[str],
-        failure: Failure,
+        error_event: ErrorEvent,
         on_error: OnError,
     ) -> list[bytes | None]:
-        """Raise the error of failure, unless a load answers: then the hooks hear of it, and it has nothing."""
+        """Raise the error of error_event, unless a load answers: then the hooks hear of it, and it has nothing."""
         if on_error is OnError.RAISE:
-            raise failure.error
-        self._hooks.on_error(failure)
+            raise error_event.error
+        self._hooks.on_error(error_event)
         return [None for _ in keys]
 
     async def set_many(self, by_key: Sequence[tuple[str, NewEntry]]) -> list[bool]:

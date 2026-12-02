@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, final, override
 from pashe.hooks import Hook
 
 if TYPE_CHECKING:
-    from pashe.hooks import CircuitChange, Failure, NearRead, Outcome, RateLimitDecision
+    from pashe.hooks import CallEvent, CircuitEvent, ErrorEvent, NearClearEvent, NearReadEvent, RateLimitEvent
 
 
 @final
@@ -28,33 +28,33 @@ class Hooks(Hook):
         return not self._hooks
 
     @override
-    def on_call(self, outcome: Outcome, /) -> None:
+    def on_call(self, event: CallEvent, /) -> None:
         for hook in self._hooks:
-            hook.on_call(outcome)
+            hook.on_call(event)
 
     @override
-    def on_error(self, failure: Failure, /) -> None:
-        if self._key_prefix and failure.key:
-            failure = dataclasses.replace(failure, key=self._key_prefix + failure.key)
+    def on_error(self, event: ErrorEvent, /) -> None:
+        if self._key_prefix and event.key:
+            event = dataclasses.replace(event, key=self._key_prefix + event.key)
         for hook in self._hooks:
-            hook.on_error(failure)
+            hook.on_error(event)
 
     @override
-    def on_rate_limit(self, decision: RateLimitDecision, /) -> None:
+    def on_rate_limit(self, event: RateLimitEvent, /) -> None:
         for hook in self._hooks:
-            hook.on_rate_limit(decision)
+            hook.on_rate_limit(event)
 
     @override
-    def on_near_read(self, read: NearRead, /) -> None:
+    def on_near_read(self, event: NearReadEvent, /) -> None:
         for hook in self._hooks:
-            hook.on_near_read(read)
+            hook.on_near_read(event)
 
     @override
-    def on_near_clear(self) -> None:
+    def on_near_clear(self, event: NearClearEvent, /) -> None:
         for hook in self._hooks:
-            hook.on_near_clear()
+            hook.on_near_clear(event)
 
     @override
-    def on_circuit(self, change: CircuitChange, /) -> None:
+    def on_circuit(self, event: CircuitEvent, /) -> None:
         for hook in self._hooks:
-            hook.on_circuit(change)
+            hook.on_circuit(event)

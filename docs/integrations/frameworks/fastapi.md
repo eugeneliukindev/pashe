@@ -8,10 +8,10 @@ FastAPI takes a middleware in `app.add_middleware(...)`, for the application; a 
 
 ## Application
 
-[`RateLimitMiddleware`](rate-limit.md) limits every request.
-[`CacheHeadersMiddleware`](cache-headers/index.md#basic-usage) goes on the same way, as its page shows.
+[`RateLimitMiddleware`](../rate-limit.md) limits every request.
+[`CacheHeadersMiddleware`](../http-caching/cache-headers.md#basic-usage) goes on the same way, as its page shows.
 
-```python
+```python hl_lines="9 23"
 --8<-- "web/rate_limit_fastapi.py"
 ```
 
@@ -19,16 +19,16 @@ FastAPI takes a middleware in `app.add_middleware(...)`, for the application; a 
 
 `rate_limit` limits a route alone:
 
-```python
+```python hl_lines="8 17 30"
 --8<-- "web/rate_limit_route_fastapi.py"
 ```
 
 ## `rate_limit`
 
 [`rate_limit`][pashe.contrib.fastapi.rate_limit] is a dependency. It takes the arguments of
-[`RateLimitMiddleware`](rate-limit.md#parameters), and its `key` takes the `Request` and other dependencies.
+[`RateLimitMiddleware`](../rate-limit.md#parameters), and its `key` takes the `Request` and other dependencies.
 
-```python hl_lines="12 30 32 34 37-39 42"
+```python hl_lines="12 29 31 36 41"
 --8<-- "web/fastapi_async.py"
 ```
 
@@ -40,26 +40,9 @@ FastAPI takes a middleware in `app.add_middleware(...)`, for the application; a 
 
 ### Parameters
 
-#### `limiter`
-
-[`limiter`][pashe.contrib.fastapi.rate_limit(limiter)] counts the requests in its backend.
-
-#### `limit`
-
-[`limit`][pashe.contrib.fastapi.rate_limit(limit)] is how many requests pass, such as `SlidingWindow.per_minute(100)`: see
-[Which limit to take](../../concepts/rate-limiter/index.md#choosing-a-limit).
-
-#### `key`
-
-[`key`][pashe.contrib.fastapi.rate_limit(key)] says who is limited. It is a dependency.
-
-#### `cost`
-
-How many calls a request counts as: see [`cost`](../../concepts/rate-limiter/index.md#cost).
-
-#### `fail_open`
-
-It lets requests through a failing backend: see [`fail_open`](../../concepts/rate-limiter/index.md#fail_open).
+It takes the [parameters of `RateLimitMiddleware`](../rate-limit.md#parameters), and its
+[`key`][pashe.contrib.fastapi.rate_limit(key)] is a dependency: it takes the `Request` and whatever other dependencies
+give, such as the current user.
 
 ### Counting
 
@@ -99,7 +82,7 @@ content-type: application/json
 ## `rate_limited`
 
 [`rate_limited`][pashe.contrib.fastapi.rate_limited] answers a `RateLimitedError` as
-[`RateLimitMiddleware`](rate-limit.md) does: `429 Too Many Requests` with `Retry-After`. Give it to the application, as
+[`RateLimitMiddleware`](../rate-limit.md) does: `429 Too Many Requests` with `Retry-After`. Give it to the application, as
 the [route](#route) above does:
 
 ```python

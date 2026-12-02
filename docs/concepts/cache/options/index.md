@@ -4,7 +4,8 @@
 from pashe.options import Fallback, Load, NotFound, Stale, Stampede, Store
 ```
 
-`@cache(...)` takes its options in five groups, from `pashe.options`.
+`@cache(...)` takes its options in five groups, from `pashe.options`. Give one to `Cache(...)`, and it is the default
+of every function of the cache; give one to `@cache(...)`, and it replaces the cache's for that function, as a whole.
 
 ## Five groups
 
@@ -12,7 +13,7 @@ The decorator takes them in this order:
 
 === "Sync"
 
-    ```python hl_lines="38 39 40 41 42"
+    ```python hl_lines="38-42"
     --8<-- "options/groups_sync.py"
 
     --8<-- "options/groups_sync.use"
@@ -20,7 +21,7 @@ The decorator takes them in this order:
 
 === "Async"
 
-    ```python hl_lines="41 42 43 44 45"
+    ```python hl_lines="41-45"
     --8<-- "options/groups_async.py"
 
     --8<-- "options/groups_async.use"
@@ -36,6 +37,21 @@ Each group is optional: one you leave out takes its defaults. Every duration is 
 | [`Load`][pashe.options.Load] | how many loads may run at once, and for how long? | [Load](load.md) |
 | [`Store`][pashe.options.Store] | which results are worth storing? | [Store](store.md) |
 | [`NotFound`][pashe.options.NotFound] | "there's no such user": should that be cached too? | [NotFound](not-found.md) |
+
+## Where each option goes
+
+| Option | `Cache(...)` | `@cache(...)` | `@cache.batch(...)` | `cache.values(...)` |
+| --- | --- | --- | --- | --- |
+| `ttl` | default | yes | yes | yes |
+| [`stale`](stale.md) | default | yes | yes | yes |
+| [`stampede`](stampede.md) | default | yes | yes, without `lock_ttl` | yes |
+| [`load`](load.md) | default | yes | yes | yes |
+| [`store`](store.md) | default | yes | yes | yes |
+| [`not_found`](not-found.md) | default | yes | no | yes |
+| `codec`, `compressor`, `cipher` | default | yes | yes | yes |
+| [`fallback`](../fallback.md) | yes | no | no | no |
+
+"default" is the one of every function that gives none; "yes" replaces it for one function.
 
 ### Order in a group
 

@@ -252,13 +252,13 @@ An example ends with calls. `assert` tells what a call returns, and after it sta
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="2"
     --8<-- "getting_started/fresh_sync.use"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="2"
     --8<-- "getting_started/fresh_async.use"
     ```
 

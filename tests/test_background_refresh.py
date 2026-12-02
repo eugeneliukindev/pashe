@@ -17,7 +17,7 @@ from tests.harness.helpers import RecordingHook, call, close
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pashe.hooks import Failure, Outcome
+    from pashe.hooks import CallEvent, ErrorEvent
     from tests.harness.helpers import Clock, EitherBackend, EitherCache, Side
 
 _LOCK = "__refresh_lock:user"
@@ -248,21 +248,21 @@ class _Scene:
         self.side = side
         self.clock = clock
         self.user = _User()
-        self.failures: list[Failure] = []
-        self.outcomes: list[Outcome] = []
+        self.errors: list[ErrorEvent] = []
+        self.events: list[CallEvent] = []
         self.backend: EitherBackend = _AsyncNoLocks() if side.is_async else _NoLocks()
         self.cache: EitherCache = side.new_cache(
-            self.backend, clock=clock, hooks=[RecordingHook(outcomes=self.outcomes, failures=self.failures)]
+            self.backend, clock=clock, hooks=[RecordingHook(events=self.events, errors=self.errors)]
         )
         self.get_user: Any = None
 
     @property
     def status(self) -> CacheStatus:
-        return self.outcomes[-1].status
+        return self.events[-1].status
 
     @property
     def failed(self) -> list[Operation]:
-        return [failure.operation for failure in self.failures]
+        return [event.operation for event in self.errors]
 
     async def set(self, stale: Stale) -> None:
         self.get_user = self.cache(ttl=60, key="user", stale=stale)(self.user.load_of(self.side))

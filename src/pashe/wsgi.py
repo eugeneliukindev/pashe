@@ -2,10 +2,10 @@
 
 Django and Flask under WSGI take it::
 
-    application = CacheHeadersMiddleware(application, hook=headers)
+    application = CacheHeadersMiddleware(application)
     application = RateLimitMiddleware(application, limiter=limiter, limit=limit, key=client_key)
 
-where headers is the CacheHeadersHook the caches of the application were given.
+The middleware records the cached calls of each request, of every cache, with pashe.recorded_calls.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from http import HTTPMethod, HTTPStatus
 from typing import TYPE_CHECKING, Final, final
 
 from pashe import RateLimiter
+from pashe._internal.cache.answer import recorded_calls
 from pashe._internal.cache.context import no_cache
 from pashe._internal.checks import validate_type
 from pashe._internal.limits.limiter_base import parse_cost
@@ -41,7 +42,6 @@ if TYPE_CHECKING:
 
     from _typeshed import OptExcInfo
 
-    from pashe._internal.web.hook import CacheHeadersHook
     from pashe.limits import Limit
 
 
@@ -65,10 +65,8 @@ class CacheHeadersMiddleware:
         >>> from wsgiref.util import setup_testing_defaults
         >>> from pashe import Cache
         >>> from pashe.backends import MemoryBackend
-        >>> from pashe.web import CacheHeadersHook
         >>> from pashe.wsgi import CacheHeadersMiddleware
-        >>> headers = CacheHeadersHook()
-        >>> cache = Cache(MemoryBackend(), hooks=[headers], clock=lambda: 0.0)  # stopped: exact seconds
+        >>> cache = Cache(MemoryBackend(), clock=lambda: 0.0)  # stopped: exact seconds
         >>> @cache(ttl=60, key="rate:{currency}")
         ... def get_rate(currency: str) -> str:
         ...     return "0.92"
@@ -76,7 +74,7 @@ class CacheHeadersMiddleware:
         ...     body = get_rate("EUR").encode()
         ...     start_response("200 OK", [("Content-Type", "text/plain"), ("Content-Length", str(len(body)))])
         ...     return [body]
-        >>> application = CacheHeadersMiddleware(application, hook=headers)
+        >>> application = CacheHeadersMiddleware(application)
         >>> environ = {}
         >>> setup_testing_defaults(environ)
         >>> def start_response(status, response_headers, exc_info=None):
@@ -86,14 +84,13 @@ class CacheHeadersMiddleware:
         [b'0.92']
     """
 
-    __slots__ = ("_app", "_bypass_when", "_header_policy", "_hook")
+    __slots__ = ("_app", "_bypass_when", "_header_policy")
 
     def __init__(
         self,
         app: WSGIApplication,
         /,
         *,
-        hook: CacheHeadersHook,
         sharing: Sharing = Sharing.PRIVATE,
         tag_header: TagHeader | None = None,
         vary: list[str] | tuple[str, ...] = (),
@@ -103,7 +100,6 @@ class CacheHeadersMiddleware:
 
         Args:
             app: the WSGI application.
-            hook: the hook of the caches the application calls, which records their calls.
             sharing: who may keep a response: PRIVATE, the client only, as cached data may belong
                 to one user; PUBLIC, shared caches too; CDN or SURROGATE, a CDN by its own header,
                 and the client asks again each time.
@@ -122,7 +118,6 @@ class CacheHeadersMiddleware:
         """
         self._app = app
         self._header_policy = parse_header_policy(sharing, tag_header, vary)
-        self._hook = hook
         self._bypass_when = bypass_when
 
     def __call__(self, environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:  # noqa: WPS210 - one request, start to end
@@ -141,7 +136,7 @@ class CacheHeadersMiddleware:
         no_cache_asked = asks_no_cache(
             self._bypass_when, environ, cache_control=environ.get(_CACHE_CONTROL), pragma=environ.get(_PRAGMA)
         )
-        with self._hook.recording() as outcomes, no_cache() if no_cache_asked else contextlib.nullcontext():
+        with recorded_calls() as events, no_cache() if no_cache_asked else contextlib.nullcontext():
             app_iter = self._app(environ, started.start_response)
             with _closed_if_it_fails(app_iter):
                 chunks = iter(app_iter)
@@ -167,7 +162,7 @@ class CacheHeadersMiddleware:
                 started.headers,
                 body,
                 client_etags=parse_if_none_match(environ.get(_IF_NONE_MATCH)),
-                outcomes=outcomes,
+                events=events,
                 header_policy=self._header_policy,
                 no_cache_asked=no_cache_asked,
                 authorized=_AUTHORIZATION in environ,

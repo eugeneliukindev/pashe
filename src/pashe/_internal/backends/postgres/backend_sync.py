@@ -102,8 +102,8 @@ class BasePostgresBackend(ScanningBackend):
         return _live(self._run(backend_base.DELETE_MANY, _encoded(keys)))
 
     @override
-    def delete_starting_with(self, prefix: str, /, *, sparing: str = "") -> int:
-        return _live(self._run(backend_base.DELETE_STARTING_WITH, prefix.encode(), sparing.encode()))
+    def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        return _live(self._run(backend_base.DELETE_STARTING_WITH, start.encode(), but.encode()))
 
     @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:

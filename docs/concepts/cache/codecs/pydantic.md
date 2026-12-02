@@ -13,7 +13,7 @@ it. You get them back, validated.
 
 === "Sync"
 
-    ```python hl_lines="30 38"
+    ```python hl_lines="8 30 38"
     --8<-- "codecs/pydantic_sync.py"
 
     --8<-- "codecs/pydantic_sync.use"
@@ -21,7 +21,7 @@ it. You get them back, validated.
 
 === "Async"
 
-    ```python hl_lines="40"
+    ```python hl_lines="9 40"
     --8<-- "codecs/pydantic_async.py"
 
     --8<-- "codecs/pydantic_async.use"

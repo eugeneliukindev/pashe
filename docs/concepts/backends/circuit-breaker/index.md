@@ -14,7 +14,7 @@ breaker.
 
 === "Sync"
 
-    ```python hl_lines="39 45"
+    ```python hl_lines="10 39 41 45"
     --8<-- "breakers/circuit_breaker_sync.py"
 
     --8<-- "breakers/circuit_breaker_sync.use"
@@ -22,7 +22,7 @@ breaker.
 
 === "Async"
 
-    ```python hl_lines="41 47"
+    ```python hl_lines="11 41 43 47"
     --8<-- "breakers/circuit_breaker_async.py"
 
     --8<-- "breakers/circuit_breaker_async.use"

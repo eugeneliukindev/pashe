@@ -107,8 +107,8 @@ class PrefixedBackend(Backend):
     def ttl(self, key: str, /) -> float | None:
         return self._backend.ttl(self._full_key(key))
 
-    def delete_starting_with(self, start: str, /, *, sparing: str = "") -> int:
-        """As delete_starting_with of the backend under the prefix, both starts under it; "" spares nothing.
+    def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        """As delete_all of the backend under the prefix: start and but are under it; but "" keeps nothing.
 
         TypeError when that backend cannot find its keys, as a memcached or a near cache cannot.
         """
@@ -118,8 +118,8 @@ class PrefixedBackend(Backend):
                 f"{ScanningBackend.__name__}"
             )
             raise TypeError(msg)
-        spared = self._full_key(sparing) if sparing else ""
-        return self._backend.delete_starting_with(self._full_key(start), sparing=spared)
+        spared = self._full_key(but) if but else ""
+        return self._backend.delete_all(self._full_key(start), but=spared)
 
     @override
     def ping(self) -> None:

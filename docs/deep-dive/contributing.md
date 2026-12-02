@@ -238,7 +238,7 @@ What is stored takes another word at each step from the function to the backend 
 | entry | a payload with its header: fresh until when, what kind, under which versions | `Entry` |
 | raw | the bytes of an entry, as the backend gave them | `Storage` |
 | answer | what a call was answered with, and its status | `FunctionCalls` |
-| outcome | the same, as a hook hears of it | `Hook.on_call` |
+| event | what a hook hears of: a call, an error, a rate limit, a read or a clear of a near cache, a breaker | `CallEvent` of `Hook.on_call` |
 | copy | an entry a near cache keeps in the memory of its process | `Copies` |
 
 `data` is the word of the public contracts alone, such as `Codec.decode(data, ...)`: the core says one of the above.

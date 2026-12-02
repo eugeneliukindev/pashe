@@ -1,7 +1,8 @@
 # RedisBackend
 
 [`RedisBackend`][pashe.contrib.redis.RedisBackend], from the `redis` extra, stores entries in Redis
-or Valkey, on one node or in a cluster. Every process that uses the same server shares the entries.
+or a [server that speaks its protocol](index.md#supported-servers): Valkey, Dragonfly, KeyDB or Garnet, on one
+node or in a cluster. Every process that uses the same server shares the entries.
 
 !!! note ""
 
@@ -15,13 +16,13 @@ Make a client of redis-py, and give it to the backend:
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="3 5"
     --8<-- "backends/redis_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="3 5"
     --8<-- "backends/redis_async.py"
     ```
 
@@ -68,13 +69,13 @@ Pass the same backend a cluster client. You give the client one node, and it fin
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="3 6-7"
     --8<-- "backends/cluster_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="3 6-7"
     --8<-- "backends/cluster_async.py"
     ```
 

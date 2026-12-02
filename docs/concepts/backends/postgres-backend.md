@@ -15,19 +15,19 @@ Make a pool, give it to the backend, and create the table once, with [`create_ta
 
 === "Sync"
 
-    ```python hl_lines="12 18"
+    ```python hl_lines="4 12 18"
     --8<-- "backends/postgres_sync.py"
     ```
 
 === "Async, psycopg"
 
-    ```python hl_lines="12 18"
+    ```python hl_lines="4 12 18"
     --8<-- "backends/postgres_async.py"
     ```
 
 === "Async, asyncpg"
 
-    ```python hl_lines="9 10"
+    ```python hl_lines="9-10"
     --8<-- "backends/asyncpg_async.py"
     ```
 

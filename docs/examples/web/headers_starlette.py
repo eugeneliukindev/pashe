@@ -10,7 +10,6 @@ from starlette.routing import Route
 
 from pashe import AsyncCache
 from pashe.asgi import CacheHeadersMiddleware
-from pashe.web import CacheHeadersHook
 from pashe.backends import AsyncMemoryBackend
 
 db = sqlite3.connect("shop.db", autocommit=True)
@@ -34,8 +33,7 @@ async def fetch_one(sql, *args):
 
 # endregion
 
-headers = CacheHeadersHook()
-cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers])  # this process alone
+cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
 @cache(ttl=60, key="product:{product_id}")
@@ -49,5 +47,5 @@ async def product(request: Request) -> JSONResponse:
 
 app = Starlette(
     routes=[Route("/products/{product_id:int}", product)],
-    middleware=[Middleware(CacheHeadersMiddleware, hook=headers)],
+    middleware=[Middleware(CacheHeadersMiddleware)],
 )

@@ -45,7 +45,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable, Generator, Sequence
     from pathlib import Path
 
-    from pashe.hooks import Failure
+    from pashe.hooks import ErrorEvent, NearClearEvent
     from tests.harness.containers import Endpoint
 
 
@@ -201,9 +201,7 @@ async def test_an_opened_async_cache_waits_for_a_bus_that_fails() -> None:
     await near.open()
     await near.aclose()
 
-    assert [(failure.operation, type(failure.error)) for failure in heard.failures] == [
-        (Operation.SUBSCRIBE, BackendError)
-    ]
+    assert [(event.operation, type(event.error)) for event in heard.errors] == [(Operation.SUBSCRIBE, BackendError)]
 
 
 def test_local_ttl_must_be_positive() -> None:
@@ -407,10 +405,10 @@ def test_a_near_cache_tells_an_error_of_dropping_what_its_redis_bus_heard(redis_
     near.get(f"{key_prefix}k")
 
     RedisPubSubBus(client, channel=key_prefix).publish(None)
-    _wait_for(lambda: bool(heard.failures))
+    _wait_for(lambda: bool(heard.errors))
     near.close()
 
-    assert (heard.failures[0].operation, type(heard.failures[0].error)) == (Operation.SUBSCRIBE, ValueError)
+    assert (heard.errors[0].operation, type(heard.errors[0].error)) == (Operation.SUBSCRIBE, ValueError)
 
 
 @pytest.mark.redis
@@ -428,11 +426,11 @@ async def test_an_async_near_cache_tells_an_error_of_dropping_what_its_redis_bus
     await client.set(f"{key_prefix}k", b"1")
     await near.get(f"{key_prefix}k")
     async with asyncio.timeout(_WAIT):
-        while not heard.failures:  # noqa: ASYNC110 - polls what the task of the subscription records
+        while not heard.errors:  # noqa: ASYNC110 - polls what the task of the subscription records
             await asyncio.sleep(0.01)
     await near.aclose()
 
-    assert (heard.failures[0].operation, type(heard.failures[0].error)) == (Operation.SUBSCRIBE, ValueError)
+    assert (heard.errors[0].operation, type(heard.errors[0].error)) == (Operation.SUBSCRIBE, ValueError)
 
 
 @pytest.mark.redis
@@ -497,17 +495,17 @@ def test_the_load_lock_of_a_cache_goes_past_the_bus() -> None:
 def test_a_pub_sub_bus_over_a_redis_that_is_down_lets_the_cache_answer() -> None:
     # nothing listens on port 1
     client = Redis(host="127.0.0.1", port=1, socket_timeout=0.2, socket_connect_timeout=0.2)
-    failures: list[Failure] = []
+    errors: list[ErrorEvent] = []
     near = NearCacheBackend(MemoryBackend(), RedisBackend(client), invalidation=Invalidation(RedisPubSubBus(client)))
-    cache = Cache(near, hooks=[RecordingHook(failures=failures)], fallback=Fallback(MemoryBackend()))
+    cache = Cache(near, hooks=[RecordingHook(errors=errors)], fallback=Fallback(MemoryBackend()))
 
     @cache(ttl=60)
     def answer() -> int:
         return 42
 
     assert answer() == 42
-    assert all(isinstance(failure.error, BackendError) for failure in failures)
-    assert failures
+    assert all(isinstance(event.error, BackendError) for event in errors)
+    assert errors
 
 
 @pytest.mark.redis
@@ -545,9 +543,7 @@ def test_a_near_cache_tells_a_failure_of_its_bus_and_follows_it_again() -> None:
     bus.publish(["k"])
 
     assert near.get("k") == b"new"
-    assert [(failure.operation, type(failure.error)) for failure in heard.failures] == [
-        (Operation.SUBSCRIBE, RuntimeError)
-    ]
+    assert [(event.operation, type(event.error)) for event in heard.errors] == [(Operation.SUBSCRIBE, RuntimeError)]
     near.close()
 
 
@@ -596,7 +592,7 @@ def test_a_near_cache_keeps_no_copy_while_its_bus_is_lost_and_subscribes_again()
     copied = near.get("k")
 
     bus.down = True
-    _wait_for(lambda: bool(heard.failures))
+    _wait_for(lambda: bool(heard.errors))
     near.get("k")
     shared.set("k", b"2")
     while_lost = near.get("k")
@@ -606,9 +602,7 @@ def test_a_near_cache_keeps_no_copy_while_its_bus_is_lost_and_subscribes_again()
     near.close()
 
     assert (copied, while_lost, back) == (b"1", b"2", b"2")
-    assert {(failure.operation, type(failure.error)) for failure in heard.failures} == {
-        (Operation.SUBSCRIBE, BackendError)
-    }
+    assert {(event.operation, type(event.error)) for event in heard.errors} == {(Operation.SUBSCRIBE, BackendError)}
 
 
 def test_a_pub_sub_subscription_raises_what_no_reconnect_fixes() -> None:
@@ -638,7 +632,7 @@ def test_a_publish_that_fails_goes_to_the_hooks() -> None:
 
     near.set("a", b"1")
 
-    assert [(failure.operation, failure.key) for failure in hook.failures] == [(Operation.PUBLISH, "a")]
+    assert [(event.operation, event.key) for event in hook.errors] == [(Operation.PUBLISH, "a")]
 
 
 def test_a_drop_that_lands_during_a_copy_leaves_no_stale_copy() -> None:
@@ -704,7 +698,7 @@ class _ClearFails(Hook):
     __slots__ = ()
 
     @override
-    def on_near_clear(self) -> None:
+    def on_near_clear(self, event: NearClearEvent, /) -> None:
         msg = "a bug of a hook"
         raise ValueError(msg)
 
@@ -716,7 +710,7 @@ class _CountsClears(Hook):
         self.clears = 0
 
     @override
-    def on_near_clear(self) -> None:
+    def on_near_clear(self, event: NearClearEvent, /) -> None:
         self.clears += 1
 
 

@@ -3,6 +3,9 @@
 [`Stale`][pashe.options.Stale] lets calls get a result past its TTL for a while longer. Every window is off until you
 set it.
 
+Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for one: see
+[where each option goes](index.md#where-each-option-goes).
+
 ## Basic usage
 
 A result is fresh for its `ttl`. Then it's gone, and the next call waits for the source:
@@ -92,7 +95,7 @@ time      your code                     @cache                 database
 
     === "Sync"
 
-        ```python hl_lines="35"
+        ```python hl_lines="6 35"
         --8<-- "staleness/while_revalidate_sync.py"
 
         --8<-- "staleness/while_revalidate_sync.use"
@@ -100,7 +103,7 @@ time      your code                     @cache                 database
 
     === "Async"
 
-        ```python hl_lines="38"
+        ```python hl_lines="8 38"
         --8<-- "staleness/while_revalidate_async.py"
 
         --8<-- "staleness/while_revalidate_async.use"
@@ -132,7 +135,7 @@ names gets the old result instead, and the error goes to `on_error`.
 
 === "Sync"
 
-    ```python hl_lines="23"
+    ```python hl_lines="5 23"
     --8<-- "staleness/if_error_sync.py"
 
     --8<-- "staleness/if_error_sync.use"
@@ -140,7 +143,7 @@ names gets the old result instead, and the error goes to `on_error`.
 
 === "Async"
 
-    ```python hl_lines="23"
+    ```python hl_lines="5 23"
     --8<-- "staleness/if_error_async.py"
 
     --8<-- "staleness/if_error_async.use"
@@ -199,7 +202,7 @@ The load goes on in the background for the calls after it.
 
 === "Sync"
 
-    ```python hl_lines="32"
+    ```python hl_lines="7 32"
     --8<-- "staleness/if_slow_sync.py"
 
     --8<-- "staleness/if_slow_sync.use"
@@ -207,7 +210,7 @@ The load goes on in the background for the calls after it.
 
 === "Async"
 
-    ```python hl_lines="35"
+    ```python hl_lines="9 35"
     --8<-- "staleness/if_slow_async.py"
 
     --8<-- "staleness/if_slow_async.use"
@@ -262,7 +265,7 @@ Give a slow function a longer one.
 
 === "Sync"
 
-    ```python hl_lines="31"
+    ```python hl_lines="6 31"
     --8<-- "options/refresh_for_sync.py"
 
     --8<-- "options/refresh_for_sync.use"
@@ -270,7 +273,7 @@ Give a slow function a longer one.
 
 === "Async"
 
-    ```python hl_lines="34"
+    ```python hl_lines="8 34"
     --8<-- "options/refresh_for_async.py"
 
     --8<-- "options/refresh_for_async.use"
@@ -298,7 +301,7 @@ When a [batch](../batch.md) function raises, the items are one call:
 
 === "Sync"
 
-    ```python hl_lines="23"
+    ```python hl_lines="5 23"
     --8<-- "caching_functions/batches_if_error_sync.py"
 
     --8<-- "caching_functions/batches_if_error_sync.use"
@@ -306,7 +309,7 @@ When a [batch](../batch.md) function raises, the items are one call:
 
 === "Async"
 
-    ```python hl_lines="23"
+    ```python hl_lines="5 23"
     --8<-- "caching_functions/batches_if_error_async.py"
 
     --8<-- "caching_functions/batches_if_error_async.use"

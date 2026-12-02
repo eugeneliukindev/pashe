@@ -96,13 +96,13 @@ a script, use a `with` block. In an application, use it in its lifespan, as here
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="13 19"
     --8<-- "getting_started/close_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="13 19"
     --8<-- "getting_started/close_async.py"
     ```
 
@@ -126,6 +126,6 @@ the [tutorial](tutorial.md). After that the guides go in the order you'll work:
 2. [When the source is slow or fails](concepts/cache/options/index.md): stale results, stampedes, limits of
    loads.
 3. [Where entries live](concepts/cache/index.md): backends, codecs, a near cache, a fallback.
-4. [Locks and rate limits](concepts/locks.md), [the web](integrations/asgi/cache-headers/index.md) and
-   [frameworks](integrations/wsgi/django.md).
+4. [Locks and rate limits](concepts/locks.md), [the web](integrations/http-caching/cache-headers.md) and
+   [frameworks](integrations/frameworks/django.md).
 5. [In production](production/checklist.md): what to set up, what to watch, how to test.

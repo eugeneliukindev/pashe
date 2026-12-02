@@ -8,7 +8,7 @@ Tag a result with what it depends on. After the write, set the one you know and 
 
 === "Sync"
 
-    ```python hl_lines="32 38 46 47"
+    ```python hl_lines="32 38 46-47"
     --8<-- "shop/data_changes_sync.py"
 
     --8<-- "shop/data_changes_sync.use"
@@ -16,7 +16,7 @@ Tag a result with what it depends on. After the write, set the one you know and 
 
 === "Async"
 
-    ```python hl_lines="36 42 50 51"
+    ```python hl_lines="36 42 50-51"
     --8<-- "shop/data_changes_async.py"
 
     --8<-- "shop/data_changes_async.use"

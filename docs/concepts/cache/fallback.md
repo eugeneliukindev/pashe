@@ -1,6 +1,7 @@
 # Fallback
 
-[`Fallback`][pashe.options.Fallback] keeps results in memory while the backend is down.
+[`Fallback`][pashe.options.Fallback] keeps results in memory while the backend is down. It goes to `Cache(...)` alone:
+every function of the cache shares it.
 
 ## Basic usage
 
@@ -10,7 +11,7 @@ process instead:
 
 === "Sync"
 
-    ```python hl_lines="39"
+    ```python hl_lines="11 39"
     --8<-- "staleness/fallback_sync.py"
 
     --8<-- "staleness/fallback_sync.use"
@@ -18,7 +19,7 @@ process instead:
 
 === "Async"
 
-    ```python hl_lines="41"
+    ```python hl_lines="12 41"
     --8<-- "staleness/fallback_async.py"
 
     --8<-- "staleness/fallback_async.use"

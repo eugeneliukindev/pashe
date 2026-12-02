@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 
     from pashe import AsyncCachedBatchFunction, AsyncCachedFunction, CachedBatchFunction, CachedFunction
     from pashe.codecs import Codec
-    from pashe.hooks import Failure, Outcome
+    from pashe.hooks import CallEvent, ErrorEvent
     from tests.harness.containers import Endpoint
 
 # A sync call that waits in the loop, as for a busy file, blocks it for seconds; a busy machine of CI
@@ -159,19 +159,19 @@ class Clock:
 class RecordingHook(Hook):
     """A hook that keeps what a cache tells it in the lists it was given."""
 
-    __slots__ = ("failures", "outcomes")
+    __slots__ = ("errors", "events")
 
-    def __init__(self, *, outcomes: list[Outcome] | None = None, failures: list[Failure] | None = None) -> None:
-        self.outcomes = [] if outcomes is None else outcomes
-        self.failures = [] if failures is None else failures
-
-    @override
-    def on_call(self, outcome: Outcome, /) -> None:
-        self.outcomes.append(outcome)
+    def __init__(self, *, events: list[CallEvent] | None = None, errors: list[ErrorEvent] | None = None) -> None:
+        self.events = [] if events is None else events
+        self.errors = [] if errors is None else errors
 
     @override
-    def on_error(self, failure: Failure, /) -> None:
-        self.failures.append(failure)
+    def on_call(self, event: CallEvent, /) -> None:
+        self.events.append(event)
+
+    @override
+    def on_error(self, event: ErrorEvent, /) -> None:
+        self.errors.append(event)
 
 
 def wait_subscribed(near: NearCacheBackend) -> None:

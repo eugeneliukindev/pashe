@@ -7,6 +7,7 @@ pashe.locks, pashe.hooks, and the packages of backends, invalidation buses, code
 
 from importlib.metadata import version
 
+from pashe._internal.cache.answer import recorded_calls
 from pashe._internal.cache.cache_async import AsyncCache
 from pashe._internal.cache.cache_sync import Cache
 from pashe._internal.cache.cached_async import AsyncCachedFunction
@@ -36,6 +37,7 @@ __all__ = [
     "Values",
     "memo",
     "no_cache",
+    "recorded_calls",
 ]
 
 __version__ = version("pashe")

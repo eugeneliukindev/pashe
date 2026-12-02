@@ -14,13 +14,13 @@ pages.
 
     === "Sync"
 
-        ```python
+        ```python hl_lines="12-14"
         --8<-- "recommended_setup/msgpack_sync.py"
         ```
 
     === "Async"
 
-        ```python
+        ```python hl_lines="12-14"
         --8<-- "recommended_setup/msgpack_async.py"
         ```
 
@@ -32,13 +32,13 @@ pages.
 
     === "Sync"
 
-        ```python
+        ```python hl_lines="11-12"
         --8<-- "recommended_setup/json_sync.py"
         ```
 
     === "Async"
 
-        ```python
+        ```python hl_lines="11-12"
         --8<-- "recommended_setup/json_async.py"
         ```
 
@@ -50,13 +50,13 @@ pages.
 
     === "Sync"
 
-        ```python
+        ```python hl_lines="11-12"
         --8<-- "recommended_setup/pydantic_sync.py"
         ```
 
     === "Async"
 
-        ```python
+        ```python hl_lines="11-12"
         --8<-- "recommended_setup/pydantic_async.py"
         ```
 
@@ -64,7 +64,7 @@ pages.
 
 | Extra | Take it when | Recommendation |
 | --- | --- | --- |
-| `redis` | more than one process serves the same data | :material-star:{ .recommended } production backend; Valkey works too |
+| `redis` | more than one process serves the same data | :material-star:{ .recommended } production backend; Valkey, Dragonfly, KeyDB and Garnet work too |
 | `msgspec` | your functions return dataclasses, `TypedDict`s or `msgspec.Struct`s | :material-star:{ .recommended } the default codec of a typed codebase |
 | `zstd` | cached values are kilobytes, such as lists and pages | :material-star:{ .recommended } built into Python 3.14; a backport for earlier versions |
 | `pydantic` | your functions return pydantic models | only for those: it's the slowest codec that rebuilds types |

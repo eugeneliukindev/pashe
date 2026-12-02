@@ -19,7 +19,7 @@ except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "opentelemetry", name=error.name) from error
 
 if TYPE_CHECKING:
-    from pashe.hooks import CircuitChange, Failure, NearRead, Outcome, RateLimitDecision
+    from pashe.hooks import CallEvent, CircuitEvent, ErrorEvent, NearClearEvent, NearReadEvent, RateLimitEvent
 
 __all__ = ["OpenTelemetryMetricsHook", "OpenTelemetrySpanEventsHook"]
 
@@ -95,31 +95,31 @@ class OpenTelemetryMetricsHook(Hook):
         )
 
     @override
-    def on_call(self, outcome: Outcome, /) -> None:
-        self._calls.add(1, {"pashe.function": outcome.name, "pashe.status": outcome.status.value})
-        if outcome.load_seconds > 0:
-            self._loads.record(outcome.load_seconds, {"pashe.function": outcome.name})
+    def on_call(self, event: CallEvent, /) -> None:
+        self._calls.add(1, {"pashe.function": event.name, "pashe.status": event.status.value})
+        if event.load_seconds > 0:
+            self._loads.record(event.load_seconds, {"pashe.function": event.name})
 
     @override
-    def on_error(self, failure: Failure, /) -> None:
-        self._errors.add(1, {"pashe.operation": failure.operation.value, "error.type": failure.error_type})
+    def on_error(self, event: ErrorEvent, /) -> None:
+        self._errors.add(1, {"pashe.operation": event.operation.value, "error.type": event.error_type})
 
     @override
-    def on_rate_limit(self, decision: RateLimitDecision, /) -> None:
-        self._rate_limit_calls.add(1, {"pashe.rate_limit.result": decision.label})
+    def on_rate_limit(self, event: RateLimitEvent, /) -> None:
+        self._rate_limit_calls.add(1, {"pashe.rate_limit.result": event.label})
 
     @override
-    def on_near_read(self, read: NearRead, /) -> None:
-        for source, count in read.sources.items():
+    def on_near_read(self, event: NearReadEvent, /) -> None:
+        for source, count in event.sources.items():
             self._near_reads.add(count, {"pashe.near.source": source})
 
     @override
-    def on_near_clear(self) -> None:
+    def on_near_clear(self, event: NearClearEvent, /) -> None:
         self._near_clears.add(1)
 
     @override
-    def on_circuit(self, change: CircuitChange, /) -> None:
-        self._circuit_changes.add(1, {"pashe.circuit.state": change.state})
+    def on_circuit(self, event: CircuitEvent, /) -> None:
+        self._circuit_changes.add(1, {"pashe.circuit.state": event.state})
 
 
 @final
@@ -142,21 +142,21 @@ class OpenTelemetrySpanEventsHook(Hook):
     __slots__ = ()
 
     @override
-    def on_call(self, outcome: Outcome, /) -> None:
+    def on_call(self, event: CallEvent, /) -> None:
         span = trace.get_current_span()
         if not span.is_recording():
             return
         attributes: dict[str, str | float] = {
-            "pashe.function": outcome.name,
-            "pashe.key": outcome.key,
-            "pashe.status": outcome.status.value,
+            "pashe.function": event.name,
+            "pashe.key": event.key,
+            "pashe.status": event.status.value,
         }
-        if outcome.fresh_seconds_left is not None:
-            attributes["pashe.fresh_seconds_left"] = outcome.fresh_seconds_left
+        if event.fresh_seconds_left is not None:
+            attributes["pashe.fresh_seconds_left"] = event.fresh_seconds_left
         span.add_event("pashe.call", attributes)
 
     @override
-    def on_error(self, failure: Failure, /) -> None:
+    def on_error(self, event: ErrorEvent, /) -> None:
         span = trace.get_current_span()
         if span.is_recording():
-            span.record_exception(failure.error, {"pashe.operation": failure.operation.value, "pashe.key": failure.key})
+            span.record_exception(event.error, {"pashe.operation": event.operation.value, "pashe.key": event.key})

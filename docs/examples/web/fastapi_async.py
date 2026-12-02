@@ -8,19 +8,17 @@ from fastapi.responses import JSONResponse
 
 from pashe import AsyncCache, AsyncRateLimiter
 from pashe.asgi import CacheHeadersMiddleware
-from pashe.web import CacheHeadersHook
 from pashe.backends import AsyncSQLiteBackend
 from pashe.contrib.fastapi import rate_limit
 from pashe.errors import RateLimitedError
 from pashe.limits import SlidingWindow
 
-headers = CacheHeadersHook()
 backend = AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")  # every process of the machine
-cache = AsyncCache(backend, hooks=[headers])
+cache = AsyncCache(backend)
 limiter = AsyncRateLimiter(backend)
 
 app = FastAPI()
-app.add_middleware(CacheHeadersMiddleware, hook=headers)
+app.add_middleware(CacheHeadersMiddleware)
 
 
 @dataclass

@@ -1,8 +1,8 @@
 # RedisPubSubBus
 
-[`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] works over any Redis or Valkey, on one node
-or on a Redis Cluster. The near cache that writes publishes the keys it changed, and every other
-one drops its copies of them.
+[`RedisPubSubBus`][pashe.contrib.redis.RedisPubSubBus] works over Redis, Valkey, Dragonfly, KeyDB
+or Garnet, on one node or in a cluster: see the [supported servers](../../index.md#supported-servers).
+The near cache that writes publishes the keys it changed, and every other one drops its copies of them.
 
 ## Basic usage
 
@@ -10,13 +10,13 @@ Pass it to the near cache in its [`invalidation`][pashe.backends.NearCacheBacken
 
 === "Sync"
 
-    ```python hl_lines="12"
+    ```python hl_lines="5 12"
     --8<-- "backends/bus_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="12"
+    ```python hl_lines="5 12"
     --8<-- "backends/bus_async.py"
     ```
 
@@ -58,13 +58,13 @@ skip it together: see [CircuitBreaker](../../circuit-breaker/index.md).
 
 === "Sync"
 
-    ```python hl_lines="14"
+    ```python hl_lines="6 14"
     --8<-- "backends/bus_breaker_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="14"
+    ```python hl_lines="6 14"
     --8<-- "backends/bus_breaker_async.py"
     ```
 
@@ -79,13 +79,13 @@ prefix of the cache, or publish `None` to drop every copy. `AsyncRedisPubSubBus`
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="3 5 10 15"
     --8<-- "backends/publish_by_hand_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="3 5 10 15"
     --8<-- "backends/publish_by_hand_async.py"
     ```
 

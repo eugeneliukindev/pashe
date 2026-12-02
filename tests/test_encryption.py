@@ -127,8 +127,8 @@ async def test_a_value_moved_to_another_key_is_a_miss() -> None:
     answer = await get_email(2)
 
     assert (answer, loads) == (_EMAIL, [1, 2])
-    assert [(failure.operation, failure.key) for failure in hook.failures] == [(Operation.DECODE, "user:2")]
-    assert isinstance(hook.failures[0].error, CipherError)
+    assert [(event.operation, event.key) for event in hook.errors] == [(Operation.DECODE, "user:2")]
+    assert isinstance(hook.errors[0].error, CipherError)
 
 
 async def test_a_value_moved_to_the_prefix_of_another_cache_is_a_miss() -> None:
@@ -142,7 +142,7 @@ async def test_a_value_moved_to_the_prefix_of_another_cache_is_a_miss() -> None:
     answer = await _get_email(blog, loads)(1)
 
     assert (answer, loads) == (_EMAIL, [1, 1])
-    assert [failure.operation for failure in hook.failures] == [Operation.DECODE]
+    assert [event.operation for event in hook.errors] == [Operation.DECODE]
 
 
 @pytest.mark.parametrize("codec", [JSONCodec(), BytesCodec()], ids=lambda it: type(it).__name__)
@@ -220,4 +220,4 @@ async def test_a_value_too_long_for_a_part_is_answered_and_not_stored(options: A
     answer = await get_email(1)
 
     assert (answer, await backend.get("user:1")) == (_EMAIL, None)
-    assert [(failure.operation, type(failure.error)) for failure in hook.failures] == [(Operation.ENCODE, error)]
+    assert [(event.operation, type(event.error)) for event in hook.errors] == [(Operation.ENCODE, error)]

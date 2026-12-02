@@ -17,16 +17,18 @@
 
 ::: pashe.hooks.CallStats
 
-::: pashe.hooks.Outcome
+::: pashe.hooks.CallEvent
 
 ::: pashe.hooks.CacheStatus
 
-::: pashe.hooks.Failure
+::: pashe.hooks.ErrorEvent
 
 ::: pashe.hooks.Operation
 
-::: pashe.hooks.RateLimitDecision
+::: pashe.hooks.RateLimitEvent
 
-::: pashe.hooks.NearRead
+::: pashe.hooks.NearReadEvent
 
-::: pashe.hooks.CircuitChange
+::: pashe.hooks.NearClearEvent
+
+::: pashe.hooks.CircuitEvent

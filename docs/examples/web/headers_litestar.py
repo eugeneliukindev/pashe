@@ -7,7 +7,6 @@ from litestar.middleware import DefineMiddleware
 
 from pashe import AsyncCache
 from pashe.asgi import CacheHeadersMiddleware
-from pashe.web import CacheHeadersHook
 from pashe.backends import AsyncMemoryBackend
 
 db = sqlite3.connect("shop.db", autocommit=True)
@@ -26,8 +25,7 @@ async def fetch(sql, *args):
 
 # endregion
 
-headers = CacheHeadersHook()
-cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers])  # this process alone
+cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
 @cache(ttl=60, key="products")
@@ -42,5 +40,5 @@ async def products() -> list[dict[str, object]]:
 
 app = Litestar(
     route_handlers=[products],
-    middleware=[DefineMiddleware(CacheHeadersMiddleware, hook=headers)],
+    middleware=[DefineMiddleware(CacheHeadersMiddleware)],
 )

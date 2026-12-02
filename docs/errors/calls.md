@@ -13,7 +13,7 @@ The function raised one of the errors in `NotFound.on`, either now or when the a
 cached. When it has just loaded, the function's error is the `__cause__`. A cached "not
 found" has none.
 
-```python
+```python hl_lines="15"
 --8<-- "errors/not_found.py"
 ```
 
@@ -28,7 +28,7 @@ The call waited for a place under `Load(max_at_once=...)` and for its load longe
 a stale result answers instead. A timeout far over your source's usual time means it hangs:
 see [`timeout`](../concepts/cache/options/load.md#timeout).
 
-```python
+```python hl_lines="19"
 --8<-- "errors/load_timed_out.py"
 ```
 
@@ -41,7 +41,7 @@ RateLimitedError: rate limited, retry after 18.351s
 The call is over its limit. Its `retry_after_seconds` is what you put in a `Retry-After` header. See
 [RateLimiter](../concepts/rate-limiter/index.md).
 
-```python
+```python hl_lines="11"
 --8<-- "errors/rate_limited.py"
 ```
 
@@ -53,7 +53,7 @@ LockTimeoutError: the lock 'report' stayed busy for 5.0s
 
 Someone else held the lock for the whole `timeout` of the wait. See [`timeout`](../concepts/locks.md#timeout).
 
-```python
+```python hl_lines="9"
 --8<-- "errors/lock_timeout.py"
 ```
 
@@ -95,6 +95,6 @@ With `Stampede(share_loads=True)`, the default, callers that miss the same key a
 one load, so they get the same object. Copy a result before you change it, or pass
 `stampede=Stampede(share_loads=False)` for that function.
 
-```python
+```python hl_lines="23"
 --8<-- "errors/shared_object.py"
 ```

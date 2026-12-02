@@ -37,13 +37,13 @@ compressor only compresses values from its
 
 === "Sync"
 
-    ```python hl_lines="5"
+    ```python hl_lines="5 23"
     --8<-- "codecs/min_bytes_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="5"
+    ```python hl_lines="26"
     --8<-- "codecs/min_bytes_async.py"
     ```
 

@@ -26,12 +26,10 @@ from pashe.contrib.prometheus import PrometheusMetricsHook
 from pashe.contrib.redis import RedisBackend
 from pashe.hooks import LoggingHook
 from pashe.options import Fallback
-from pashe.web import CacheHeadersHook
 
-headers = CacheHeadersHook()  # the HTTP headers of the responses, as HTTP caching headers shows
 metrics = PrometheusMetricsHook()
 backend = RedisBackend(redis.Redis.from_url(os.environ["REDIS_URL"]))
-cache = Cache(backend, prefix="shop:", hooks=[headers, metrics])  # your cached functions
+cache = Cache(backend, prefix="shop:", hooks=[metrics])  # your cached functions
 django_cache = Cache(
     backend,
     prefix="django:",
@@ -78,11 +76,10 @@ maps to one of theirs:
 
 A cached `None` comes back as `None`, not as the default: it's no miss.
 
-!!! warning "A cache of its own, without `CacheHeadersHook`"
+!!! note "Reads of Django's cache don't set the headers"
 
-    `CacheHeadersHook` counts every call of its cache as a part of the response. On the cache of
-    Django, a page that reads its session would come out with `max-age`, and a CDN could keep it.
-    So give Django its own cache, as above, with the hooks of metrics and logs but not that one.
+    A read of Django's cache, such as of its session, is no cached call, so `CacheHeadersMiddleware` leaves it out of
+    `Cache-Control`: a page that reads a session doesn't come out with `max-age` because of it.
 
 ### `OPTIONS`
 
@@ -105,7 +102,7 @@ class Product(models.Model):
     reviewed = models.BooleanField(default=False)
 ```
 
-```python hl_lines="17-20"
+```python hl_lines="15-18"
 # shop/products.py
 import functools
 
@@ -132,16 +129,16 @@ commits at its end, as every view does with `ATOMIC_REQUESTS`:
 ```python hl_lines="9"
 # shop/views.py
 from django.db import transaction
-from django.http import HTTPRequest, HTTPResponse
+from django.http import HttpRequest, HttpResponse
 
 from shop.models import Product
 from shop.products import rename
 
 @transaction.atomic  # commits at the end of the view, not in rename
-def rename_product(request: HTTPRequest, product_id: int) -> HTTPResponse:
+def rename_product(request: HttpRequest, product_id: int) -> HttpResponse:
     rename(product_id, request.POST["name"])
     Product.objects.filter(pk=product_id).update(reviewed=False)
-    return HTTPResponse(status=204)
+    return HttpResponse(status=204)
 ```
 
 ### `on_commit`

@@ -10,7 +10,7 @@ from pashe.hooks import CacheStatus, Hook, StatsHook
 from tests.harness.helpers import Source, cached_function, call
 
 if TYPE_CHECKING:
-    from pashe.hooks import Outcome
+    from pashe.hooks import CallEvent
     from tests.harness.helpers import Side
 
 
@@ -42,7 +42,7 @@ async def test_clear_forgets_every_count(side: Side) -> None:
 async def test_a_hook_that_raises_on_a_failed_call_leaves_the_error_of_the_call(side: Side) -> None:
     class Broken(Hook):
         @override
-        def on_call(self, outcome: Outcome, /) -> None:
+        def on_call(self, event: CallEvent, /) -> None:
             raise ZeroDivisionError
 
     source = Source()

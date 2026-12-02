@@ -72,7 +72,7 @@ time    your code                     @cache            Redis              datab
 
     === "Sync"
 
-        ```python hl_lines="33 38"
+        ```python hl_lines="7 31-33 38"
         --8<-- "backends/near_cache_sync.py"
 
         --8<-- "backends/near_cache_sync.use"
@@ -80,7 +80,7 @@ time    your code                     @cache            Redis              datab
 
     === "Async"
 
-        ```python hl_lines="35 40"
+        ```python hl_lines="8 33-35 40"
         --8<-- "backends/near_cache_async.py"
 
         --8<-- "backends/near_cache_async.use"
@@ -123,13 +123,13 @@ tell you how many went each way.
 
 === "Sync"
 
-    ```python hl_lines="15 17"
+    ```python hl_lines="4 15 17"
     --8<-- "backends/near_cache_hooks_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="15 17"
+    ```python hl_lines="4 15 17"
     --8<-- "backends/near_cache_hooks_async.py"
     ```
 

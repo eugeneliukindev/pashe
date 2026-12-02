@@ -69,9 +69,9 @@ nav = [
             { "RedisBackend" = "concepts/backends/redis-backend.md" },
             { "PsycopgBackend" = "concepts/backends/postgres-backend.md" },
             { "MemcachedBackend" = "concepts/backends/memcached-backend.md" },
-            { "NearCacheBackend" = "concepts/backends/near-cache-backend/index.md" },
-            { "Invalidation" = [
-                "concepts/backends/near-cache-backend/invalidation/index.md",
+            { "NearCacheBackend" = [
+                "concepts/backends/near-cache-backend/index.md",
+                { "Invalidation" = "concepts/backends/near-cache-backend/invalidation/index.md" },
                 { "RedisPubSubBus" = "concepts/backends/near-cache-backend/invalidation/redis-pubsub-bus.md" },
                 { "PsycopgBus" = "concepts/backends/near-cache-backend/invalidation/postgres-bus.md" },
                 { "AsyncNATSBus" = "concepts/backends/near-cache-backend/invalidation/nats-bus.md" },
@@ -111,25 +111,26 @@ nav = [
         { "Upgrading" = "production/upgrading.md" },
     ] },
     { "Integrations" = [
-        { "FastAPI" = "integrations/asgi/fastapi.md" },
-        { "Starlette" = "integrations/asgi/starlette.md" },
-        { "Litestar" = "integrations/asgi/litestar.md" },
-        { "Flask" = "integrations/wsgi/flask.md" },
-        { "Django" = "integrations/wsgi/django.md" },
-        { "SQLAlchemy" = "integrations/sqlalchemy.md" },
-        { "HTTP headers" = [
-            "integrations/asgi/cache-headers/index.md",
-            { "Cached endpoints" = "integrations/asgi/endpoints.md" },
+        "integrations/index.md",
+        { "HTTP caching" = [
+            { "CacheHeadersMiddleware" = "integrations/http-caching/cache-headers.md" },
+            { "Cached endpoints" = "integrations/http-caching/endpoints.md" },
+            { "CDN" = [
+                "integrations/http-caching/cdn/index.md",
+                { "Purger" = "integrations/http-caching/cdn/purger.md" },
+                { "Cloudflare" = "integrations/http-caching/cdn/cloudflare.md" },
+                { "Fastly" = "integrations/http-caching/cdn/fastly.md" },
+            ] },
         ] },
-        { "Rate limit middleware" = "integrations/asgi/rate-limit.md" },
-        { "CDN" = [
-            "integrations/asgi/cache-headers/cdn/index.md",
-            { "Purger" = "integrations/asgi/cache-headers/cdn/purger.md" },
-            { "Cloudflare" = "integrations/asgi/cache-headers/cdn/cloudflare.md" },
-            { "Fastly" = "integrations/asgi/cache-headers/cdn/fastly.md" },
+        { "RateLimitMiddleware" = "integrations/rate-limit.md" },
+        { "Frameworks" = [
+            { "FastAPI" = "integrations/frameworks/fastapi.md" },
+            { "Starlette" = "integrations/frameworks/starlette.md" },
+            { "Litestar" = "integrations/frameworks/litestar.md" },
+            { "Flask" = "integrations/frameworks/flask.md" },
+            { "Django" = "integrations/frameworks/django.md" },
+            { "SQLAlchemy" = "integrations/frameworks/sqlalchemy.md" },
         ] },
-        { "pashe.asgi" = "integrations/asgi/index.md" },
-        { "pashe.wsgi" = "integrations/wsgi/index.md" },
     ] },
     { "Recipes" = [
         "recipes/index.md",
@@ -162,7 +163,7 @@ nav = [
             { "Values" = "reference/pashe/values.md" },
             { "Locks" = "reference/pashe/locks.md" },
             { "RateLimiter" = "reference/pashe/rate-limiter.md" },
-            { "memo and no_cache" = "reference/pashe/context.md" },
+            { "memo, no_cache and recorded_calls" = "reference/pashe/context.md" },
         ] },
         { "pashe.options" = "reference/options.md" },
         { "pashe.backends" = "reference/backends.md" },
@@ -323,7 +324,7 @@ scoped_crossrefs = true
 
 # Old URL -> new page, such as "guides/failures/stale.md" = "guides/stale.md", once a published page moves
 [project.plugins.redirects]
-redirect_maps = {}
+redirect_maps = { "integrations/asgi/cache-headers/index.md" = "integrations/http-caching/cache-headers.md", "integrations/asgi/endpoints.md" = "integrations/http-caching/endpoints.md", "integrations/asgi/cache-headers/cdn/index.md" = "integrations/http-caching/cdn/index.md", "integrations/asgi/cache-headers/cdn/purger.md" = "integrations/http-caching/cdn/purger.md", "integrations/asgi/cache-headers/cdn/cloudflare.md" = "integrations/http-caching/cdn/cloudflare.md", "integrations/asgi/cache-headers/cdn/fastly.md" = "integrations/http-caching/cdn/fastly.md", "integrations/asgi/rate-limit.md" = "integrations/rate-limit.md", "integrations/asgi/fastapi.md" = "integrations/frameworks/fastapi.md", "integrations/asgi/starlette.md" = "integrations/frameworks/starlette.md", "integrations/asgi/litestar.md" = "integrations/frameworks/litestar.md", "integrations/wsgi/flask.md" = "integrations/frameworks/flask.md", "integrations/wsgi/django.md" = "integrations/frameworks/django.md", "integrations/sqlalchemy.md" = "integrations/frameworks/sqlalchemy.md", "integrations/asgi/index.md" = "integrations/http-caching/cache-headers.md", "integrations/wsgi/index.md" = "integrations/http-caching/cache-headers.md" }
 
 # The description of a page for search engines and link previews, from its first paragraph
 [project.plugins.meta-descriptions]

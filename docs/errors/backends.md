@@ -7,7 +7,7 @@ A server is down, refuses you, or can't hold what you give it.
 The server can't be reached, or failed in a way the same call might get past later. A cached function works around it.
 What you do by hand raises it. The error of the client is its `__cause__`.
 
-```python
+```python hl_lines="13"
 --8<-- "errors/backend_error.py"
 ```
 
@@ -20,7 +20,7 @@ CircuitOpenError: the backend is skipped: it failed 5 times in a row
 The breaker of the backend is open after failures in a row, so the call skipped the server. It is a `BackendError`.
 See [CircuitBreaker](../concepts/backends/circuit-breaker/index.md).
 
-```python
+```python hl_lines="8"
 --8<-- "errors/circuit_open.py"
 ```
 
@@ -32,7 +32,7 @@ EntryTooLargeError: 1048577 bytes do not fit into max_bytes 1048576
 
 A value does not fit the backend even alone. A cached function answers with it, stores nothing, and tells `on_error`.
 
-```python
+```python hl_lines="7"
 --8<-- "errors/too_large.py"
 ```
 
@@ -40,7 +40,7 @@ A value does not fit the backend even alone. A cached function answers with it, 
 
 An entry holds data the operation cannot use, such as a count over a value that is not an integer.
 
-```python
+```python hl_lines="8"
 --8<-- "errors/wrong_type.py"
 ```
 
@@ -49,7 +49,7 @@ An entry holds data the operation cannot use, such as a count over a value that 
 A value can't become bytes, or bytes a value of the type. A cached function answers without storing, and takes a stored
 result it can't read for a miss.
 
-```python
+```python hl_lines="5"
 --8<-- "errors/codec_error.py"
 ```
 
@@ -58,7 +58,7 @@ result it can't read for a miss.
 Bytes can't be compressed, or what was stored is not what the compressor made. A cached function answers without storing,
 and takes such a result for a miss.
 
-```python
+```python hl_lines="5"
 --8<-- "errors/compressor_error.py"
 ```
 
@@ -69,7 +69,7 @@ miss. Many at once after a deploy? The secret was changed with nothing in
 [`old_secrets`](../concepts/cache/ciphers/aes.md#old_secrets). Many at once with no deploy? Somebody else writes to your
 Redis.
 
-```python
+```python hl_lines="7"
 --8<-- "errors/cipher_error.py"
 ```
 
@@ -79,7 +79,7 @@ What is stored under a key of the cache is not what the cache stores there: anot
 entry is a miss then. What is no version under the key of a tag is raised, as no call can tell which entries are live:
 delete that key, and give each service a [`prefix`](../concepts/cache/index.md#prefix) of its own.
 
-```python
+```python hl_lines="16"
 --8<-- "errors/entry_error.py"
 ```
 

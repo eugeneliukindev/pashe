@@ -24,6 +24,15 @@ pip install "pashe[redis]"
 
 </div>
 
+!!! abstract "TL;DR"
+
+    - Put `@cache(ttl=300)` on a function: its results live in Redis, Postgres, memcached, SQLite or memory, and every
+      process shares them.
+    - A slow or failing source answers with a stale result, callers of one key share one load, and a fallback works
+      while Redis is down.
+    - Tags invalidate groups of results at once; locks, rate limits and a near cache come in the box.
+    - Sync and async with one API, typed to the end, tested against real servers.
+
 pashe caches the results of your functions in Redis, Postgres, Memcached, SQLite or memory. Redis here also means the
 [servers that speak its protocol](concepts/backends/index.md#supported-servers): Valkey,
 Dragonfly, KeyDB, Garnet and Redis Cluster. Every process of your service sees the same entries,
@@ -35,7 +44,7 @@ is down.
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="7"
     --8<-- "index/quick_start_sync.py"
 
     --8<-- "index/quick_start_sync.use"
@@ -43,7 +52,7 @@ is down.
 
 === "Async"
 
-    ```python
+    ```python hl_lines="7"
     --8<-- "index/quick_start_async.py"
 
     --8<-- "index/quick_start_async.use"

@@ -105,8 +105,8 @@ class AsyncPrefixedBackend(AsyncBackend):
     async def ttl(self, key: str, /) -> float | None:
         return await self._backend.ttl(self._full_key(key))
 
-    async def delete_starting_with(self, start: str, /, *, sparing: str = "") -> int:
-        """As delete_starting_with of the backend under the prefix, both starts under it; "" spares nothing.
+    async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        """As delete_all of the backend under the prefix: start and but are under it; but "" keeps nothing.
 
         TypeError when that backend cannot find its keys, as a memcached or a near cache cannot.
         """
@@ -116,8 +116,8 @@ class AsyncPrefixedBackend(AsyncBackend):
                 f"{AsyncScanningBackend.__name__}"
             )
             raise TypeError(msg)
-        spared = self._full_key(sparing) if sparing else ""
-        return await self._backend.delete_starting_with(self._full_key(start), sparing=spared)
+        spared = self._full_key(but) if but else ""
+        return await self._backend.delete_all(self._full_key(start), but=spared)
 
     @override
     async def ping(self) -> None:

@@ -31,7 +31,7 @@ nox.options.error_on_external_run = True
 
 _PYPROJECT: Final = nox.project.load_toml("pyproject.toml")
 _PYTHONS: Final = nox.project.python_versions(_PYPROJECT)
-_TESTS: Final = ("tests", "benchmarks")
+_TESTS: Final = ("tests",)
 _PROCESSES: Final = "4"  # as processes in the justfile
 _OTHERS: Final = [
     nox.param(option, server, id=server)

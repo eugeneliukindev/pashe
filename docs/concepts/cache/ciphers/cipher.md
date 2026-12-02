@@ -15,7 +15,7 @@ What can't be decrypted raises [`CipherError`](../../../errors/backends.md#ciphe
 
 === "Sync"
 
-    ```python hl_lines="34 49"
+    ```python hl_lines="10 34 49"
     --8<-- "ciphers/custom_sync.py"
 
     --8<-- "ciphers/custom_sync.use"
@@ -23,7 +23,7 @@ What can't be decrypted raises [`CipherError`](../../../errors/backends.md#ciphe
 
 === "Async"
 
-    ```python hl_lines="36 51"
+    ```python hl_lines="11 36 51"
     --8<-- "ciphers/custom_async.py"
 
     --8<-- "ciphers/custom_async.use"

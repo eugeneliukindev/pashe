@@ -9,4 +9,4 @@
 
 ::: pashe.wsgi.RateLimitMiddleware
 
-`Sharing`, `TagHeader` and `CacheHeadersHook` are in [`pashe.web`][pashe.web].
+`Sharing` and `TagHeader` are in [`pashe.web`][pashe.web].

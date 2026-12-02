@@ -19,7 +19,7 @@ class WhenFull(enum.Enum):
 
 @final
 class Stopwatch:
-    # The seconds the function ran for one call, a failed load included, as its Outcome reports:
+    # The seconds the function ran for one call, a failed load included, as its CallEvent reports:
     # each with block around a load adds its time.
     __slots__ = ("_start", "seconds")
 

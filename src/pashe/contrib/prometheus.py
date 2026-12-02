@@ -17,7 +17,7 @@ except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "prometheus", name=error.name) from error
 
 if TYPE_CHECKING:
-    from pashe.hooks import CircuitChange, Failure, NearRead, Outcome, RateLimitDecision
+    from pashe.hooks import CallEvent, CircuitEvent, ErrorEvent, NearClearEvent, NearReadEvent, RateLimitEvent
 
 __all__ = ["PrometheusMetricsHook"]
 
@@ -98,28 +98,28 @@ class PrometheusMetricsHook(Hook):
         )
 
     @override
-    def on_call(self, outcome: Outcome, /) -> None:
-        self._calls.labels(outcome.name, outcome.status.value).inc()
-        if outcome.load_seconds > 0:
-            self._loads.labels(outcome.name).observe(outcome.load_seconds)
+    def on_call(self, event: CallEvent, /) -> None:
+        self._calls.labels(event.name, event.status.value).inc()
+        if event.load_seconds > 0:
+            self._loads.labels(event.name).observe(event.load_seconds)
 
     @override
-    def on_error(self, failure: Failure, /) -> None:
-        self._errors.labels(failure.operation.value, failure.error_type).inc()
+    def on_error(self, event: ErrorEvent, /) -> None:
+        self._errors.labels(event.operation.value, event.error_type).inc()
 
     @override
-    def on_rate_limit(self, decision: RateLimitDecision, /) -> None:
-        self._rate_limit_calls.labels(decision.label).inc()
+    def on_rate_limit(self, event: RateLimitEvent, /) -> None:
+        self._rate_limit_calls.labels(event.label).inc()
 
     @override
-    def on_near_read(self, read: NearRead, /) -> None:
-        for source, count in read.sources.items():
+    def on_near_read(self, event: NearReadEvent, /) -> None:
+        for source, count in event.sources.items():
             self._near_reads.labels(source).inc(count)
 
     @override
-    def on_near_clear(self) -> None:
+    def on_near_clear(self, event: NearClearEvent, /) -> None:
         self._near_clears.inc()
 
     @override
-    def on_circuit(self, change: CircuitChange, /) -> None:
-        self._circuit_changes.labels(change.state).inc()
+    def on_circuit(self, event: CircuitEvent, /) -> None:
+        self._circuit_changes.labels(event.state).inc()

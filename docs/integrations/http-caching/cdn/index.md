@@ -15,7 +15,7 @@ A CDN keeps a response close to your users, so most requests never reach your se
 keeps the response for its TTL, even after the data changed. Let's make the CDN keep it, and
 purge it by the same tags the cache invalidates.
 
-```python hl_lines="4 11 14"
+```python hl_lines="36 39"
 --8<-- "web/cdn_fastapi.py"
 ```
 
@@ -32,23 +32,10 @@ The CDN keeps it for its TTL, and answers stale while it fetches a new one, as
 `Stale(while_revalidate=30)` says. The client gets `no-cache` and asks the CDN each time, so a
 purge reaches it at once.
 
-## `sharing`
+## Headers for the CDN
 
-Give [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] the header your CDN reads: `Sharing.CDN` for Cloudflare
-and Akamai, `Sharing.SURROGATE` for Fastly and Varnish. `Sharing.PUBLIC` lets browsers keep a response too, where no
-purge reaches it.
-
-## `tag_header`
-
-[`tag_header`][pashe.asgi.CacheHeadersMiddleware(tag_header)] names the header your CDN purges by, a
-[`TagHeader`][pashe.web.TagHeader].
-
-The tags are those of the cached calls, as `invalidate_tags` takes them.
-
-!!! warning "A tag the header can't name"
-
-    A tag your CDN can't purge, such as one with a space, a comma or a letter past ASCII, or tags past 16 KB, can't go
-    in the header. Then the response is kept by no shared cache: a CDN could never purge it.
+Two parameters of `CacheHeadersMiddleware` turn its headers to a CDN: [`sharing`](../cache-headers.md#sharing) gives the
+header your CDN reads, and [`tag_header`](../cache-headers.md#tag_header) names the tags it purges by.
 
 ## Purge
 
@@ -78,4 +65,4 @@ harm.
 ## Transactions
 
 When the write runs in a transaction, purge after the commit, as you
-[invalidate after it](../../../../concepts/cache/tags.md#transactions).
+[invalidate after it](../../../concepts/cache/tags.md#transactions).

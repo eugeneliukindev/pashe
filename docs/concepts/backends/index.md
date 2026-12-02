@@ -104,12 +104,12 @@ They sound alike, and do different jobs:
 
 | Server | Supported | Notes |
 | --- | --- | --- |
-| Redis, one node, replicas, Sentinel | yes | `RedisBackend` |
+| Redis, one node, replicas, Sentinel | yes | `RedisBackend`; Redis 6.2, 7.4 and 8 |
 | Valkey | yes | `RedisBackend`, the same protocol; Valkey 7.2, 8 and 9 |
 | Dragonfly | yes, with `RedisPubSubBus` for a near cache | `RedisBackend` |
 | KeyDB | yes | `RedisBackend`; KeyDB 6.3.4, not checked with every release |
 | Garnet | yes, started with `--lua --lua-transaction-mode`, and with `RedisPubSubBus` for a near cache | `RedisBackend`; see the warning below; an `incr` past 2^63 raises `EntryTypeError` instead of `OverflowError`; Garnet 2.2.14, not checked with every release |
-| Redis Cluster | yes, with `RedisPubSubBus` for a near cache | `RedisBackend` over a `RedisCluster` client; `AsyncRedisPubSubBus` refuses an async one of redis-py before 8, which has no pub/sub |
+| Redis Cluster | yes, with `RedisPubSubBus` for a near cache | `RedisBackend` over a `RedisCluster` client, also over a cluster of Valkey, KeyDB or Garnet and the emulated cluster of Dragonfly; `AsyncRedisPubSubBus` refuses an async one of redis-py before 8, which has no pub/sub |
 | Postgres | yes, 14 or later, with `PsycopgBus` for a near cache | `PsycopgBackend` of `pashe.contrib.psycopg`, or `AsyncPsycopgBackend` of `pashe.contrib.asyncpg`; a crash empties its table |
 | NATS | yes, as the bus of a near cache | `AsyncNATSBus` |
 | SQLite | yes | `SQLiteBackend`, with `sqlite3` of the standard library |

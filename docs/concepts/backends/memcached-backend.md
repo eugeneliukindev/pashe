@@ -7,13 +7,13 @@ pashe speaks memcached's protocol itself, so you need no extra and no client lib
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="2 4"
     --8<-- "backends/memcached_sync.py"
     ```
 
 === "Async"
 
-    ```python
+    ```python hl_lines="2 4"
     --8<-- "backends/memcached_async.py"
     ```
 

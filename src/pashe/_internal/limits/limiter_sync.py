@@ -18,7 +18,7 @@ from pashe._internal.keys.templates import Templates
 from pashe._internal.limits.limiter_base import LIMIT, parse_cost
 from pashe._internal.side_sync import validate_sync
 from pashe.errors import BackendError, OneProcessWarning, RateLimitedError
-from pashe.hooks import Failure, Operation, RateLimitDecision
+from pashe.hooks import ErrorEvent, Operation, RateLimitEvent
 from pashe.limits import FixedWindow, Limit, RateLimitState, SlidingWindow
 
 if TYPE_CHECKING:
@@ -136,14 +136,14 @@ class RateLimiter:
         try:
             state = self._counts(limit).count(key, cost)
         except RateLimitedError:
-            self._hooks.on_rate_limit(RateLimitDecision(key, allowed=False))
+            self._hooks.on_rate_limit(RateLimitEvent(key, allowed=False))
             raise
         except BackendError as error:
             if not fail_open:
                 raise
-            self._hooks.on_error(Failure(Operation.RATE_LIMIT, key, error))
+            self._hooks.on_error(ErrorEvent(Operation.RATE_LIMIT, key, error))
             return None
-        self._hooks.on_rate_limit(RateLimitDecision(key, allowed=True))
+        self._hooks.on_rate_limit(RateLimitEvent(key, allowed=True))
         return state
 
     def peek(self, limit: Limit, key: str, /) -> RateLimitState:
@@ -321,7 +321,7 @@ class _SlidingCounts:
                 self._backend.incr(current_key, -cost, ttl=_WINDOWS_KEPT * limit.per)
             except BackendError as error:
                 # refused all the same: the counter is too high until the window ends
-                self._hooks.on_error(Failure(Operation.RATE_LIMIT_REFUSAL, key, error))
+                self._hooks.on_error(ErrorEvent(Operation.RATE_LIMIT_REFUSAL, key, error))
             raise RateLimitedError(self._retry_after(previous=previous, before=current - cost, now=now, cost=cost))
         return RateLimitState(limit.calls, max(0, math.floor(limit.calls - used)), limit.per - elapsed)
 
@@ -386,7 +386,7 @@ class _FixedCounts:
             try:
                 self._backend.expire(counter, limit.ban_seconds)
             except BackendError as error:
-                self._hooks.on_error(Failure(Operation.RATE_LIMIT_REFUSAL, key, error))
+                self._hooks.on_error(ErrorEvent(Operation.RATE_LIMIT_REFUSAL, key, error))
             raise RateLimitedError(limit.ban_seconds)
 
         reset_after = self._backend.ttl(counter)

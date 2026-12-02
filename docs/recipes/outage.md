@@ -8,7 +8,7 @@ The example's Redis is down on purpose. Three calls cost one query:
 
 === "Sync"
 
-    ```python hl_lines="40 45 46 50"
+    ```python hl_lines="40 45-46 50"
     --8<-- "recipes/outage_sync.py"
 
     --8<-- "recipes/outage_sync.use"
@@ -16,7 +16,7 @@ The example's Redis is down on purpose. Three calls cost one query:
 
 === "Async"
 
-    ```python hl_lines="42 47 48 52"
+    ```python hl_lines="42 45 47-48 52"
     --8<-- "recipes/outage_async.py"
 
     --8<-- "recipes/outage_async.use"

@@ -46,10 +46,10 @@ don't know yet.
 
 ## The web
 
-- [ ] [`CacheHeadersMiddleware`](../integrations/asgi/cache-headers/index.md) keeps `Sharing.PRIVATE` unless every
+- [ ] [`CacheHeadersMiddleware`](../integrations/http-caching/cache-headers.md) keeps `Sharing.PRIVATE` unless every
   response is the same for everyone.
 - [ ] A rate limit reads the client's address the proxy set, never the first `X-Forwarded-For`. See
-  [`RateLimitMiddleware`](../integrations/asgi/rate-limit.md).
+  [`RateLimitMiddleware`](../integrations/rate-limit.md).
 
 ## The lifecycle
 

@@ -9,13 +9,13 @@ Using another transport, such as Kafka? Subclass it, or
 
 === "Sync"
 
-    ```python hl_lines="32"
+    ```python hl_lines="7 32"
     --8<-- "backends/custom_bus_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="29"
+    ```python hl_lines="7 29"
     --8<-- "backends/custom_bus_async.py"
     ```
 

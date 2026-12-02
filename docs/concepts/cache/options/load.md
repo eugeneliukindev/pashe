@@ -2,6 +2,9 @@
 
 [`Load`][pashe.options.Load] limits what a load may cost the source.
 
+Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for one: see
+[where each option goes](index.md#where-each-option-goes).
+
 ## Basic usage
 
 [`Stampede`](stampede.md) makes the callers of one key share a load. But a source can still drown in loads of different
@@ -9,7 +12,7 @@ keys, such as a database with a pool of ten connections. Say how many may run at
 
 === "Sync"
 
-    ```python hl_lines="32"
+    ```python hl_lines="7 32"
     --8<-- "stampedes/max_at_once_sync.py"
 
     --8<-- "stampedes/max_at_once_sync.use"
@@ -17,7 +20,7 @@ keys, such as a database with a pool of ten connections. Say how many may run at
 
 === "Async"
 
-    ```python hl_lines="35"
+    ```python hl_lines="9 35"
     --8<-- "stampedes/max_at_once_async.py"
 
     --8<-- "stampedes/max_at_once_async.use"
@@ -65,7 +68,7 @@ The limit is per process: eight workers with `max_at_once=10` send up to 80 load
 holds a task, and a place of `max_at_once`, for as long as it hangs. Give the call a hard limit
 with [`timeout`][pashe.options.Load(timeout)].
 
-```python hl_lines="16"
+```python hl_lines="6 16"
 --8<-- "stampedes/timeout_async.py"
 ```
 

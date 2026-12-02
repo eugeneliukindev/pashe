@@ -2,6 +2,9 @@
 
 [`NotFound`][pashe.options.NotFound] stores "there's no such data" as an answer.
 
+Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for one: see
+[where each option goes](index.md#where-each-option-goes).
+
 ## Basic usage
 
 Someone asks for user 404, and there's no such user. Without a cache, every request for user 404 asks the
@@ -10,7 +13,7 @@ instead.
 
 === "Sync"
 
-    ```python hl_lines="30"
+    ```python hl_lines="6 30 34"
     --8<-- "staleness/not_found_sync.py"
 
     --8<-- "staleness/not_found_sync.use"
@@ -18,7 +21,7 @@ instead.
 
 === "Async"
 
-    ```python hl_lines="33"
+    ```python hl_lines="8 33"
     --8<-- "staleness/not_found_async.py"
 
     --8<-- "staleness/not_found_async.use"

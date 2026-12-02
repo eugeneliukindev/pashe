@@ -13,7 +13,7 @@ except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "sentry", name=error.name) from error
 
 if TYPE_CHECKING:
-    from pashe.hooks import CircuitChange, Failure
+    from pashe.hooks import CircuitEvent, ErrorEvent
 
 __all__ = ["SentryHook"]
 
@@ -50,21 +50,21 @@ class SentryHook(Hook):
         self._capture_errors = capture_errors
 
     @override
-    def on_error(self, failure: Failure, /) -> None:
+    def on_error(self, event: ErrorEvent, /) -> None:
         sentry_sdk.add_breadcrumb(
             category=_CATEGORY,
             level="warning",
-            message=f"{failure.operation}: {failure.error_type}",  # not its text, which may name the key
-            data={"pashe.operation": failure.operation.value, "error.type": failure.error_type},
+            message=f"{event.operation}: {event.error_type}",  # not its text, which may name the key
+            data={"pashe.operation": event.operation.value, "error.type": event.error_type},
         )
         if self._capture_errors:
-            sentry_sdk.capture_exception(failure.error, tags={"pashe.operation": failure.operation.value})
+            sentry_sdk.capture_exception(event.error, tags={"pashe.operation": event.operation.value})
 
     @override
-    def on_circuit(self, change: CircuitChange, /) -> None:
+    def on_circuit(self, event: CircuitEvent, /) -> None:
         sentry_sdk.add_breadcrumb(
             category=_CATEGORY,
-            level="warning" if change.open else "info",
-            message=f"the breaker of a backend is {change.state}",
-            data={"pashe.circuit.state": change.state, "failures": change.failures},
+            level="warning" if event.open else "info",
+            message=f"the breaker of a backend is {event.state}",
+            data={"pashe.circuit.state": event.state, "failures": event.failures},
         )

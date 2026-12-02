@@ -6,7 +6,7 @@ from pashe._internal.cache.entry import Entry, NewEntry, OnError, Place, StoredE
 from pashe._internal.cache.fallback_storage_async import AsyncFallbackStorage, AsyncNoOpFallbackStorage
 from pashe._internal.cache.tag_versions_async import AsyncTagVersions
 from pashe.errors import BackendError, EntryError, EntryTooLargeError
-from pashe.hooks import Failure, Hook, Operation
+from pashe.hooks import ErrorEvent, Hook, Operation
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -46,10 +46,10 @@ class AsyncStorage:
             raw, *raw_versions = await self._backend.get_many([key, *self._tag_versions.keys(tags)])
             tag_versions = await self._tag_versions.versions_of(tags, raw_versions)
         except BackendError as error:
-            raws = await self._fallback.stand_in([key], Failure(Operation.GET, key, error), on_error)
+            raws = await self._fallback.stand_in([key], ErrorEvent(Operation.GET, key, error), on_error)
             return self._stored_entry(entry_key, raws[0], [], place=Place.FALLBACK)
         except EntryTooLargeError as error:
-            self._hooks.on_error(Failure(Operation.GET, key, error))
+            self._hooks.on_error(ErrorEvent(Operation.GET, key, error))
             return self._stored_entry(entry_key, None, [], place=Place.NOWHERE)
         return self._stored_entry(entry_key, raw, tag_versions)
 
@@ -63,13 +63,13 @@ class AsyncStorage:
             tag_versions = await self._tag_versions.versions_of(every_tag, raws[len(entry_keys) :])
         except BackendError as error:
             keys = [entry_key.key for entry_key in entry_keys]
-            raws = await self._fallback.stand_in(keys, Failure(Operation.GET_MANY, "", error), on_error)
+            raws = await self._fallback.stand_in(keys, ErrorEvent(Operation.GET_MANY, "", error), on_error)
             return [
                 self._stored_entry(entry_key, raw, [], place=Place.FALLBACK)
                 for entry_key, raw in zip(entry_keys, raws, strict=True)
             ]
         except EntryTooLargeError as error:
-            self._hooks.on_error(Failure(Operation.GET_MANY, "", error))
+            self._hooks.on_error(ErrorEvent(Operation.GET_MANY, "", error))
             return [self._stored_entry(entry_key, None, [], place=Place.NOWHERE) for entry_key in entry_keys]
         by_tag = dict(zip(every_tag, tag_versions, strict=True))
         return [
@@ -84,7 +84,7 @@ class AsyncStorage:
             tag_versions = await self._tag_versions.get(tags)
             await self._backend.set(key, new.entry.to_bytes(tag_versions), ttl=new.lifetime_seconds)
         except (BackendError, EntryTooLargeError) as error:
-            await self._set_in_fallback([(key, new)], Failure(Operation.SET, key, error), OnError.RAISE)
+            await self._set_in_fallback([(key, new)], ErrorEvent(Operation.SET, key, error), OnError.RAISE)
 
     async def set_loaded(self, stored: StoredEntry, new: NewEntry) -> bool:
         """Store what a load after stored was read returned, under the versions of that read; whether it is stored."""
@@ -97,7 +97,7 @@ class AsyncStorage:
         try:
             await self._backend.set(key, new.entry.to_bytes(stored.tag_versions), ttl=new.lifetime_seconds)
         except (BackendError, EntryTooLargeError) as error:
-            is_set = await self._set_in_fallback([(key, new)], Failure(Operation.SET, key, error), OnError.IGNORE)
+            is_set = await self._set_in_fallback([(key, new)], ErrorEvent(Operation.SET, key, error), OnError.IGNORE)
             return is_set[0]
         return True
 
@@ -115,7 +115,7 @@ class AsyncStorage:
             )
         except (BackendError, EntryTooLargeError) as error:
             by_key = [(entry_key.key, new) for entry_key, new in new_entries.items()]
-            await self._set_in_fallback(by_key, Failure(Operation.SET_MANY, "", error), OnError.RAISE)
+            await self._set_in_fallback(by_key, ErrorEvent(Operation.SET_MANY, "", error), OnError.RAISE)
 
     async def set_many_loaded(self, loaded: Sequence[tuple[StoredEntry, NewEntry]]) -> list[bool]:
         """As set_loaded for each, in one write of the backend: what was stored is of one read, so of one place."""
@@ -130,7 +130,7 @@ class AsyncStorage:
         try:
             await self._backend.set_many(raws, ttl=max(new.lifetime_seconds for _, new in loaded))
         except (BackendError, EntryTooLargeError) as error:
-            return await self._set_in_fallback(by_key, Failure(Operation.SET_MANY, "", error), OnError.IGNORE)
+            return await self._set_in_fallback(by_key, ErrorEvent(Operation.SET_MANY, "", error), OnError.IGNORE)
         return [True for _ in loaded]
 
     async def add(
@@ -183,7 +183,7 @@ class AsyncStorage:
             try:
                 read, stored_tag_versions = Entry.from_bytes(raw)
             except EntryError as error:
-                self._hooks.on_error(Failure(Operation.DECODE, entry_key.key, error))
+                self._hooks.on_error(ErrorEvent(Operation.DECODE, entry_key.key, error))
             else:
                 entry = read if stored_tag_versions == tag_versions else None
         return StoredEntry(entry_key=entry_key, entry=entry, tag_versions=tag_versions, place=place)
@@ -191,23 +191,23 @@ class AsyncStorage:
     async def _set_in_fallback(
         self,
         by_key: Sequence[tuple[str, NewEntry]],
-        failure: Failure | None = None,
+        error_event: ErrorEvent | None = None,
         on_error: OnError = OnError.IGNORE,
     ) -> list[bool]:
         """Store entries while the backend fails; whether each is. ``failure``: of the write that just did.
 
         A write by hand raises it, unless the fallback kept every entry: whoever wrote has to know it was not.
         """
-        if failure is not None and isinstance(failure.error, EntryTooLargeError):
+        if error_event is not None and isinstance(error_event.error, EntryTooLargeError):
             # the backend is up: the fallback would never answer it
             if on_error is OnError.RAISE:
-                raise failure.error
-            self._hooks.on_error(failure)
+                raise error_event.error
+            self._hooks.on_error(error_event)
             return [False for _ in by_key]
         kept = await self._fallback.set_many(by_key)
-        if failure is None:
+        if error_event is None:
             return kept
         if on_error is OnError.RAISE and not all(kept):
-            raise failure.error
-        self._hooks.on_error(failure)
+            raise error_event.error
+        self._hooks.on_error(error_event)
         return kept

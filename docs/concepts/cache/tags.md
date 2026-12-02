@@ -140,8 +140,8 @@ calls several writes in one transaction. Then wait for that commit:
 | Where the transaction commits | What to use |
 | --- | --- |
 | in the function that writes | `@cache.invalidates(tags=[...])` |
-| in a caller, with Django | `transaction.on_commit(functools.partial(cache.invalidate_tags, ...), robust=True)` in the function that writes, see [Django](../../integrations/wsgi/django.md#invalidation) |
-| in a caller, with SQLAlchemy | `after_commit(session, cache.invalidate_tags, ...)` in the function that writes, see [SQLAlchemy](../../integrations/sqlalchemy.md) |
+| in a caller, with Django | `transaction.on_commit(functools.partial(cache.invalidate_tags, ...), robust=True)` in the function that writes, see [Django](../../integrations/frameworks/django.md#invalidation) |
+| in a caller, with SQLAlchemy | `after_commit(session, cache.invalidate_tags, ...)` in the function that writes, see [SQLAlchemy](../../integrations/frameworks/sqlalchemy.md) |
 
 Both run the invalidation after the commit of the outermost transaction, and not at all after a
 rollback.
@@ -156,7 +156,7 @@ Need the space back? See [`delete_all`](#delete_all).
 
 === "Sync"
 
-    ```python hl_lines="29 32"
+    ```python hl_lines="29 32 39 43"
     --8<-- "invalidation/all_sync.py"
 
     --8<-- "invalidation/all_sync.use"
@@ -198,7 +198,7 @@ keys it removed.
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="36"
     --8<-- "methods/delete_all_sync.py"
 
     --8<-- "methods/delete_all_sync.use"
@@ -206,7 +206,7 @@ keys it removed.
 
 === "Async"
 
-    ```python
+    ```python hl_lines="39"
     --8<-- "methods/delete_all_async.py"
 
     --8<-- "methods/delete_all_async.use"
@@ -226,7 +226,7 @@ A batch takes [`tags`][pashe.Cache.batch(tags)] too: templates over its item, su
 
 === "Sync"
 
-    ```python hl_lines="32 38"
+    ```python hl_lines="32 38 46"
     --8<-- "invalidation/batch_tags_sync.py"
 
     --8<-- "invalidation/batch_tags_sync.use"
