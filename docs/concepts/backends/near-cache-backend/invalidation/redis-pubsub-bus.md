@@ -4,10 +4,6 @@
 or on a Redis Cluster. The near cache that writes publishes the keys it changed, and every other
 one drops its copies of them.
 
-| | |
-| --- | --- |
-| Needs | an [`Invalidation`](index.md) of a [`NearCacheBackend`](../index.md), in several processes |
-
 ## Basic usage
 
 Pass it to the near cache in its [`invalidation`][pashe.backends.NearCacheBackend(invalidation)]:

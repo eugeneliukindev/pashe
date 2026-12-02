@@ -1,8 +1,9 @@
 // A "# region title" ... "# endregion" of an example is folded into a button that shows its lines.
-// The lines stay in the block, so the copy button takes the whole file.
+// The lines stay in the block, so the copy button takes the whole file. The imports of pashe stay out of the fold.
 document$.subscribe(() => {
   for (const code of document.querySelectorAll("pre > code")) {
     let region = null;
+    let pasheImport = false;
     for (const line of [...code.querySelectorAll(":scope > span[id^='__span']")]) {
       const text = line.textContent.trim();
       const title = text.match(/^# region (.+)$/)?.[1];
@@ -13,6 +14,12 @@ document$.subscribe(() => {
         region.dataset.title = title;
       }
       if (!region) continue;
+      // an import of pashe stays in sight above the fold: what the example takes from pashe is read first
+      if (/^(from|import) pashe\b/.test(text) || pasheImport) {
+        pasheImport = text.endsWith("(") || (pasheImport && !text.endsWith(")"));
+        region.before(line);
+        continue;
+      }
       region.append(line);
       if (text === "# endregion") {
         addButton(region);

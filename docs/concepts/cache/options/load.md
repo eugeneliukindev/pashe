@@ -2,11 +2,6 @@
 
 [`Load`][pashe.options.Load] limits what a load may cost the source.
 
-| | |
-| --- | --- |
-| Import | `from pashe.options import Load` |
-| Needs | a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md) |
-
 ## Basic usage
 
 [`Stampede`](stampede.md) makes the callers of one key share a load. But a source can still drown in loads of different

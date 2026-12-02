@@ -3,16 +3,17 @@
 [`Purger`][pashe.cdn.Purger] purges the copies a CDN keeps, by the tags the cache invalidates. It takes the API of your
 CDN, such as [`Cloudflare`](cloudflare.md) or [`Fastly`](fastly.md), and sends its requests with your HTTP client.
 
-| | |
-| --- | --- |
-| Import | `from pashe.cdn import AsyncPurger, Purger` |
-| Needs | a [CDN](index.md) that keeps the responses. No extra |
+!!! note ""
+
+    Needs a [CDN](index.md) that keeps the responses.
 
 ## Basic usage
 
 === "Sync"
 
     ```python hl_lines="30 38 49"
+    from pashe.cdn import Purger
+
     --8<-- "web/cdn_purge_sync.py"
     ```
 

@@ -2,12 +2,9 @@
 
 [`Cache`][pashe.Cache] joins a backend with the options its functions share.
 
-| | |
-| --- | --- |
-| Import | `from pashe import AsyncCache, Cache` |
-| Extra | none, but its backend may need one |
-| Sides | `Cache` for `def` code, `AsyncCache` for `async def` code |
-| Shared by | what lives in the backend: every process over it |
+!!! note ""
+
+    What it stores is shared by every process over its backend.
 
 ## Basic usage
 
@@ -226,9 +223,10 @@ readiness check of your service: while Redis is down your functions still work, 
 starts on its first call. Call it in each worker, after the fork: see
 [First cache](../../getting-started.md#open-and-close-it).
 
-### `close`
+### `close` and `aclose`
 
-Close the cache when your application stops: it closes its backend and its fallback. In a script, use a `with` block.
+Close the cache when your application stops: it closes its backend and its fallback. An `AsyncCache` closes with
+`aclose`, as `contextlib.aclosing` names it. In a script, use a `with` block.
 In an application, close it in its lifespan, as [First cache](../../getting-started.md#open-and-close-it) shows.
 
 ## When the backend fails

@@ -2,10 +2,9 @@
 
 [`AESCipher`][pashe.contrib.cryptography.AESCipher] encrypts values with AES-256-GCM-SIV.
 
-| | |
-| --- | --- |
-| Import | `from pashe.contrib.cryptography import AESCipher` |
-| Needs | the `cryptography` extra |
+!!! note ""
+
+    Needs the `cryptography` extra.
 
 ## Basic usage
 

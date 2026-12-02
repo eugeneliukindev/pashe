@@ -1,8 +1,8 @@
 # Starlette
 
-| | |
-| --- | --- |
-| Needs | Starlette |
+!!! note ""
+
+    Needs Starlette.
 
 It takes a middleware in `Middleware(...)`, for the application or for a route.
 

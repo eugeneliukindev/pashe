@@ -2,10 +2,9 @@
 
 [`ZstdCompressor`][pashe.contrib.zstd.ZstdCompressor] shrinks values, faster than gzip for the same size.
 
-| | |
-| --- | --- |
-| Import | `from pashe.contrib.zstd import ZstdCompressor` |
-| Needs | the `zstd` extra before Python 3.14 |
+!!! note ""
+
+    Needs the `zstd` extra before Python 3.14.
 
 ## Basic usage
 

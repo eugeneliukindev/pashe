@@ -2,11 +2,6 @@
 
 [`Invalidation`][pashe.buses.Invalidation] is how the near caches of every process tell each other which keys changed.
 
-| | |
-| --- | --- |
-| Import | `from pashe.buses import Invalidation` |
-| Needs | a [`NearCacheBackend`](../index.md), in several processes |
-
 ## Basic usage
 
 Give it a bus, and pass it to the near cache as its [`invalidation`][pashe.backends.NearCacheBackend(invalidation)]:
@@ -14,12 +9,16 @@ Give it a bus, and pass it to the near cache as its [`invalidation`][pashe.backe
 === "Sync"
 
     ```python
+    from pashe.buses import Invalidation
+
     invalidation=Invalidation(RedisPubSubBus(client))
     ```
 
 === "Async"
 
     ```python
+    from pashe.buses import Invalidation
+
     invalidation=Invalidation(AsyncRedisPubSubBus(client))
     ```
 

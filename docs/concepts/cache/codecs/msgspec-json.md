@@ -3,10 +3,9 @@
 [`MsgspecJSONCodec`][pashe.contrib.msgspec.MsgspecJSONCodec] stores JSON, for when other services read the values
 too, or you do with `redis-cli`. It rebuilds the types [`MsgspecMsgpackCodec`](msgspec-msgpack.md) does.
 
-| | |
-| --- | --- |
-| Import | `from pashe.contrib.msgspec import MsgspecJSONCodec` |
-| Needs | the `msgspec` extra |
+!!! note ""
+
+    Needs the `msgspec` extra.
 
 ## Basic usage
 

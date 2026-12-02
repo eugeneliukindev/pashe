@@ -403,17 +403,19 @@ looks up, **About** tells the rest. A parent of the menu is a page.
   `NearCacheBackend`. What several take stands beside them: a breaker is of three. So a codec
   of another library is under Codecs, its hook under Hooks, and a framework under `pashe.asgi` or `pashe.wsgi`, where its
   page shows only where to put what they give. A base class you subclass is the last page of its parent, by its name.
-  A parent that only lists begins with the table of what to choose; an object ends with it. Under its first sentence,
-  an object has a card: a table of two columns with the rows it has of Import, Needs, Extra, Sides, Shared by, in
-  that order, so pages of one kind compare row by row.
+  A parent that only lists begins with the table of what to choose; an object ends with it. What the reader takes
+  from pashe is the first line of the first example: docs/javascripts/fold.js keeps an import of pashe in sight
+  above the folded region it stands in. What differs from the rest, an extra to install, a
+  framework, one side alone, is a note under the first sentence; what holds for most, both sides and no extra, is
+  said nowhere.
 - An example stands on one page, Why pashe and the recipes aside, and the parameters go in the order of the code.
 - Every public name has one home: a heading by that name. Elsewhere it's a link. What several
   objects take alike, such as `stale`, has a page of its own, and an object says only what differs, as a batch does.
 - A guide begins with the name it is about, a link to the reference: the first mention of a name is a link, the next
   ones are not. The reference says what a parameter is, its type and its default; a guide says when to take it and
   what comes of it, and lists none.
-- A page leads from simple to hard: what it is in a sentence, the card, `## Basic usage`, where one example grows a
-  step at a time and stands whole at the end, folded, then `## Parameters` and `## Methods`. `## Parameters` opens
+- A page leads from simple to hard: what it is in a sentence, the note if any, `## Basic usage`, where one example
+  grows a step at a time and stands whole at the end, folded, then `## Parameters` and `## Methods`. `## Parameters` opens
   with a table of three columns, the parameter, its default and when to change it, in a few words; under it the
   names are its headings, every one of them, so the contents on the right list them. A name that has a page of its own
   gets a sentence and a link to it. Then comes what has no name in the code, such as races, and which one to take

@@ -3,9 +3,9 @@
 [`AsyncNATSBus`][pashe.contrib.nats.AsyncNATSBus] works over core NATS, for async code: nats-py has no sync client.
 The near cache that writes publishes the keys it changed, and every other one drops its copies of them.
 
-| | |
-| --- | --- |
-| Needs | an [`Invalidation`](index.md) of an [`AsyncNearCacheBackend`](../index.md), in several processes, and the `nats` extra |
+!!! note ""
+
+    Needs an [`Invalidation`](index.md) of an [`AsyncNearCacheBackend`](../index.md), in several processes, and the `nats` extra.
 
 ## Basic usage
 

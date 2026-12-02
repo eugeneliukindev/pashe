@@ -2,10 +2,9 @@
 
 [`OpenTelemetryMetricsHook`][pashe.contrib.opentelemetry.OpenTelemetryMetricsHook] records metrics of OpenTelemetry.
 
-| | |
-| --- | --- |
-| Import | `from pashe.contrib.opentelemetry import OpenTelemetryMetricsHook` |
-| Needs | the `opentelemetry` extra |
+!!! note ""
+
+    Needs the `opentelemetry` extra.
 
 ## Basic usage
 

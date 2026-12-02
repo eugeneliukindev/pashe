@@ -3,10 +3,9 @@
 [`MsgspecMsgpackCodec`][pashe.contrib.msgspec.MsgspecMsgpackCodec] stores MessagePack.
 It's the smallest and the fastest, and only Python reads it easily.
 
-| | |
-| --- | --- |
-| Import | `from pashe.contrib.msgspec import MsgspecMsgpackCodec` |
-| Needs | the `msgspec` extra |
+!!! note ""
+
+    Needs the `msgspec` extra.
 
 ## Basic usage
 

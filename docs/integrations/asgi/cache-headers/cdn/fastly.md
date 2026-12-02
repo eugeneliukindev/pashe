@@ -2,10 +2,9 @@
 
 [`Fastly`][pashe.cdn.Fastly] is the API of a service of Fastly, for a [`Purger`](purger.md).
 
-| | |
-| --- | --- |
-| Import | `from pashe.cdn import Fastly` |
-| Needs | a [CDN](index.md) that keeps the responses, with `TagHeader.SURROGATE_KEY`. No extra |
+!!! note ""
+
+    Needs a [CDN](index.md) that keeps the responses, with `TagHeader.SURROGATE_KEY`.
 
 ## Basic usage
 
@@ -18,6 +17,8 @@
 === "Async"
 
     ```python hl_lines="34 42 53"
+    from pashe.cdn import Fastly
+
     --8<-- "web/cdn_purge_fastly_async.py"
     ```
 

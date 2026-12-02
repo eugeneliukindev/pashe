@@ -2,10 +2,9 @@
 
 [`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec] stores JSON, fast.
 
-| | |
-| --- | --- |
-| Import | `from pashe.contrib.orjson import OrjsonCodec` |
-| Needs | the `orjson` extra |
+!!! note ""
+
+    Needs the `orjson` extra.
 
 ## Basic usage
 

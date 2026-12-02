@@ -2,13 +2,9 @@
 
 [`@cache(...)`][pashe.Cache.__call__] caches what your function returns.
 
-| | |
-| --- | --- |
-| Import | `from pashe import Cache` or `AsyncCache` |
-| Needs | a [`Cache`](index.md) |
-| Extra | none |
-| Sides | sync and async |
-| Shared by | every process over the backend of the cache |
+!!! note ""
+
+    What it stores is shared by every process over the backend of the cache.
 
 ## Basic usage
 
@@ -91,16 +87,20 @@ You call it as before. The first call finds nothing and runs the function: a `MI
 
 ## Parameters
 
+An option you give here is used for this function in place of the cache's one; an option you leave out is the cache's.
+A group replaces the cache's group as a whole: `@cache(stale=Stale(if_error=...))` has no `while_revalidate`, even
+when the cache's `Stale` has one.
+
 | Parameter | Default | Change it when |
 | --- | --- | --- |
 | [`ttl`](#ttl) | that of the cache | you know how old a result may be |
 | [`key`](#key) | the name of the function and its arguments | an argument has no stable text, or you read the entry by hand |
-| [`tags`](#tags) | none | a write must drop the result |
+| [`tags`](#tags) | none | a write must invalidate the result |
 | [`stale`](#stale) | that of the cache | an old result beats a wait or an error |
-| [`stampede`](#stampede) | one load per key and process | many processes load one key at once |
-| [`load`](#load) | no limit, no timeout | the source can't take many loads at once |
-| [`store`](#store) | every result | some results mustn't be kept |
-| [`not_found`](#not_found) | none | "not found" should be kept too |
+| [`stampede`](#stampede) | that of the cache: one load per key and process | many processes load one key at once |
+| [`load`](#load) | that of the cache: no limit, no timeout | the source can't take many loads at once |
+| [`store`](#store) | that of the cache: every result | some results mustn't be kept |
+| [`not_found`](#not_found) | that of the cache: none | "not found" should be kept too |
 | [`codec`](#codec) | that of the cache | this function returns another kind of type |
 | [`compressor`](#compressor) | that of the cache | its results are large |
 | [`cipher`](#cipher) | that of the cache | its results are secret |

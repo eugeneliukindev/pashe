@@ -106,6 +106,9 @@ a script, use a `with` block. In an application, use it in its lifespan, as here
     --8<-- "getting_started/close_async.py"
     ```
 
+A `with` block is the same as `cache.open()` at its start and `cache.close()` at its end; `async with` is
+`await cache.open()` and `await cache.aclose()`. Call them yourself where a block doesn't fit.
+
 ## Recap
 
 - `@cache(ttl=..., key=...)` keeps the result of a function, and its return annotation brings back its type.

@@ -2,11 +2,6 @@
 
 [`NotFound`][pashe.options.NotFound] stores "there's no such data" as an answer.
 
-| | |
-| --- | --- |
-| Import | `from pashe.options import NotFound` |
-| Needs | a function under [`@cache`](../cached.md) or [values](../values.md) |
-
 ## Basic usage
 
 Someone asks for user 404, and there's no such user. Without a cache, every request for user 404 asks the

@@ -3,10 +3,9 @@
 [`OpenTelemetrySpanEventsHook`][pashe.contrib.opentelemetry.OpenTelemetrySpanEventsHook] adds every cached call to the
 current span.
 
-| | |
-| --- | --- |
-| Import | `from pashe.contrib.opentelemetry import OpenTelemetrySpanEventsHook` |
-| Needs | the `opentelemetry` extra, and the [SDK](opentelemetry-metrics.md#sdk) in your app |
+!!! note ""
+
+    Needs the `opentelemetry` extra, and the [SDK](opentelemetry-metrics.md#sdk) in your app.
 
 ## Basic usage
 

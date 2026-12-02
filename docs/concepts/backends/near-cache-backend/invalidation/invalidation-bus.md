@@ -2,11 +2,6 @@
 
 [`InvalidationBus`][pashe.buses.InvalidationBus] is the base class of a bus of your own.
 
-| | |
-| --- | --- |
-| Import | `from pashe.buses import AsyncInvalidationBus, InvalidationBus` |
-| Needs | an [`Invalidation`](index.md) of a [`NearCacheBackend`](../index.md), in several processes |
-
 ## Basic usage
 
 Using another transport, such as Kafka? Subclass it, or

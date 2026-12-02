@@ -2,11 +2,6 @@
 
 [`cache.values(...)`][pashe.Cache.values] stores data your code writes, under keys of your own.
 
-| | |
-| --- | --- |
-| Import | `from pashe import AsyncCache, Cache` |
-| Needs | a [`Cache`](index.md) |
-
 ## Basic usage
 
 Some data has no function to compute it. Your code writes it in one place and reads it later in another: a session, a

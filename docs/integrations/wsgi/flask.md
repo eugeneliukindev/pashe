@@ -1,8 +1,8 @@
 # Flask
 
-| | |
-| --- | --- |
-| Needs | Flask |
+!!! note ""
+
+    Needs Flask.
 
 It keeps its WSGI application in `app.wsgi_app`, so the middleware of [`pashe.wsgi`][pashe.wsgi] goes there.
 

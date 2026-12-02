@@ -2,11 +2,6 @@
 
 [`Store`][pashe.options.Store] tells which results are stored.
 
-| | |
-| --- | --- |
-| Import | `from pashe.options import Store` |
-| Needs | a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md) |
-
 ## Basic usage
 
 By default, pashe stores every result. Some aren't worth storing: an order is final once it's done, and until then its

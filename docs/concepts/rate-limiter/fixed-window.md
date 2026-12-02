@@ -2,11 +2,6 @@
 
 [`FixedWindow`][pashe.limits.FixedWindow] bans a client that goes over.
 
-| | |
-| --- | --- |
-| Import | `from pashe.limits import FixedWindow` |
-| Needs | a [`RateLimiter`](index.md) |
-
 ## Basic usage
 
 Want a client who goes over to wait longer? Here,

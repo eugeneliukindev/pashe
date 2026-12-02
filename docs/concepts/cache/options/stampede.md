@@ -2,12 +2,9 @@
 
 [`Stampede`][pashe.options.Stampede] keeps your source from getting the same load many times at once.
 
-| | |
-| --- | --- |
-| Import | `from pashe.options import Stampede, XFetch` |
-| Needs | a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md) |
-| Extra | none |
-| Shared by | `share_loads`: one process; `lock_ttl`, `refresh_early` and `jitter`: every process over the backend |
+!!! note ""
+
+    `share_loads` works in one process; `lock_ttl`, `refresh_early` and `jitter` in every process over the backend.
 
 ## Basic usage
 
@@ -43,6 +40,8 @@ Ten processes are still ten loads. Give the function `lock_ttl`, and the process
 === "Sync"
 
     ```python
+    from pashe.options import Stampede
+
     @cache(ttl=60, key="price:{product}", stampede=Stampede(lock_ttl=30))
     def get_price(product: str) -> int:
         row = fetch_one("SELECT price FROM products WHERE name = ?", product)
@@ -52,6 +51,8 @@ Ten processes are still ten loads. Give the function `lock_ttl`, and the process
 === "Async"
 
     ```python
+    from pashe.options import Stampede
+
     @cache(ttl=60, key="price:{product}", stampede=Stampede(lock_ttl=30))
     async def get_price(product: str) -> int:
         row = await fetch_one("SELECT price FROM products WHERE name = ?", product)

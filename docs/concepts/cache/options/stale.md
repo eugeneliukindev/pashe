@@ -3,13 +3,6 @@
 [`Stale`][pashe.options.Stale] lets calls get a result past its TTL for a while longer. Every window is off until you
 set it.
 
-| | |
-| --- | --- |
-| Import | `from pashe.options import IfError, IfSlow, Stale` |
-| Needs | a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md) |
-| Extra | none |
-| Sides | sync and async; `if_slow` waits on both, and cancels a slow refresh on the async side alone |
-
 ## Basic usage
 
 A result is fresh for its `ttl`. Then it's gone, and the next call waits for the source:
@@ -37,6 +30,8 @@ Often a price a few seconds old is better than a wait. Give the function a windo
 === "Sync"
 
     ```python
+    from pashe.options import Stale
+
     @cache(ttl=60, key="price:{product}", stale=Stale(while_revalidate=30))
     def get_price(product: str) -> int:
         row = fetch_one("SELECT price FROM products WHERE name = ?", product)
@@ -46,6 +41,8 @@ Often a price a few seconds old is better than a wait. Give the function a windo
 === "Async"
 
     ```python
+    from pashe.options import Stale
+
     @cache(ttl=60, key="price:{product}", stale=Stale(while_revalidate=30))
     async def get_price(product: str) -> int:
         row = await fetch_one("SELECT price FROM products WHERE name = ?", product)

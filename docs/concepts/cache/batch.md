@@ -2,11 +2,6 @@
 
 [`@cache.batch(...)`][pashe.Cache.batch] caches every item of a list on its own.
 
-| | |
-| --- | --- |
-| Import | `from pashe import AsyncCache, Cache` |
-| Needs | a [`Cache`](index.md) |
-
 ## Basic usage
 
 Some functions take many items and return a result for each:

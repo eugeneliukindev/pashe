@@ -2,14 +2,15 @@
 
 [`Cloudflare`][pashe.cdn.Cloudflare] is the API of a zone of Cloudflare, for a [`Purger`](purger.md).
 
-| | |
-| --- | --- |
-| Import | `from pashe.cdn import Cloudflare` |
-| Needs | a [CDN](index.md) that keeps the responses, with `TagHeader.CACHE_TAG`. No extra |
+!!! note ""
+
+    Needs a [CDN](index.md) that keeps the responses, with `TagHeader.CACHE_TAG`.
 
 ## Basic usage
 
 ```python
+from pashe.cdn import Cloudflare
+
 purger = Purger(send, Cloudflare(zone_id="your zone", token="your token"))
 ```
 

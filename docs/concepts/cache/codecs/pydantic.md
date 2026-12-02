@@ -2,10 +2,9 @@
 
 [`PydanticCodec`][pashe.contrib.pydantic.PydanticCodec] stores pydantic models.
 
-| | |
-| --- | --- |
-| Import | `from pashe.contrib.pydantic import PydanticCodec` |
-| Needs | the `pydantic` extra |
+!!! note ""
+
+    Needs the `pydantic` extra.
 
 ## Basic usage
 

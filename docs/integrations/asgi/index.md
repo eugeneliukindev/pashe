@@ -2,10 +2,9 @@
 
 The middlewares of [`pashe.asgi`][pashe.asgi] are for an async app: your functions use `AsyncCache`.
 
-| | |
-| --- | --- |
-| Import | `from pashe.asgi import CacheHeadersMiddleware, RateLimitMiddleware`<br>`from pashe.web import CacheHeadersHook` |
-| Needs | no extra. Any ASGI framework takes these: the pages of [Starlette](starlette.md), [Litestar](litestar.md) and [FastAPI](fastapi.md) show where to put them |
+!!! note ""
+
+    Any ASGI framework takes these: the pages of [Starlette](starlette.md), [Litestar](litestar.md) and [FastAPI](fastapi.md) show where to put them.
 
 ## Choosing
 

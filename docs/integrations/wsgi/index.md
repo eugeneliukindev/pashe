@@ -2,10 +2,9 @@
 
 The middleware of [`pashe.wsgi`][pashe.wsgi] is for a sync app: your functions use `Cache`.
 
-| | |
-| --- | --- |
-| Import | `from pashe.wsgi import CacheHeadersMiddleware, RateLimitMiddleware`<br>`from pashe.web import CacheHeadersHook` |
-| Needs | no extra. Any WSGI framework takes it: the page of [Flask](flask.md) shows where to put it |
+!!! note ""
+
+    Any WSGI framework takes it: the page of [Flask](flask.md) shows where to put it.
 
 ## Choosing
 

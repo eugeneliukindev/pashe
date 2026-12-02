@@ -2,11 +2,6 @@
 
 [`GzipCompressor`][pashe.compressors.GzipCompressor] shrinks values with the standard library.
 
-| | |
-| --- | --- |
-| Import | `from pashe.compressors import GzipCompressor` |
-| Needs | nothing installed |
-
 ## Basic usage
 
 === "Sync"

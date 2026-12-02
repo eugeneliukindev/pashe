@@ -2,11 +2,6 @@
 
 [`Fallback`][pashe.options.Fallback] keeps results in memory while the backend is down.
 
-| | |
-| --- | --- |
-| Import | `from pashe.options import Fallback` |
-| Needs | a [`Cache`](index.md) over a backend that may be down |
-
 ## Basic usage
 
 Redis goes down. Your cached functions keep working: each call loads from the source, and the error goes to

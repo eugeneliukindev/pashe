@@ -2,11 +2,6 @@
 
 [`SlidingWindow`][pashe.limits.SlidingWindow] limits the calls in any span of time.
 
-| | |
-| --- | --- |
-| Import | `from pashe.limits import SlidingWindow` |
-| Needs | a [`RateLimiter`](index.md) |
-
 ## Basic usage
 
 About `calls` calls pass in any span of

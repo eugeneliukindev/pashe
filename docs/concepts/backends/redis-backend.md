@@ -3,13 +3,11 @@
 [`RedisBackend`][pashe.contrib.redis.RedisBackend], from the `redis` extra, stores entries in Redis
 or Valkey, on one node or in a cluster. Every process that uses the same server shares the entries.
 
-| | |
-| --- | --- |
-| Import | `from pashe.contrib.redis import AsyncRedisBackend, RedisBackend` |
-| Extra | `pashe[redis]` |
-| Sides | sync and async |
-| Shared by | every process of every machine |
-| Finds its keys | yes: `delete_all` works |
+!!! note ""
+
+    Needs the `redis` extra.
+    Shared by every process of every machine.
+    It finds its keys, so `delete_all` works.
 
 ## Basic usage
 

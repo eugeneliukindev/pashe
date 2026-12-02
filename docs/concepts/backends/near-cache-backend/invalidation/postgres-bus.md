@@ -3,9 +3,9 @@
 [`PsycopgBus`][pashe.contrib.psycopg.PsycopgBus] works over `LISTEN` and `NOTIFY` of Postgres. The near cache that
 writes publishes the keys it changed, and every other one drops its copies of them.
 
-| | |
-| --- | --- |
-| Needs | an [`Invalidation`](index.md) of a [`NearCacheBackend`](../index.md), in several processes, and the `psycopg` or the `asyncpg` extra |
+!!! note ""
+
+    Needs an [`Invalidation`](index.md) of a [`NearCacheBackend`](../index.md), in several processes, and the `psycopg` or the `asyncpg` extra.
 
 ## Basic usage
 

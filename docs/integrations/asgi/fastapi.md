@@ -1,9 +1,8 @@
 # FastAPI
 
-| | |
-| --- | --- |
-| Import | `from pashe.contrib.fastapi import rate_limit` |
-| Needs | FastAPI, and the `fastapi` extra for `rate_limit` |
+!!! note ""
+
+    Needs FastAPI, and the `fastapi` extra for `rate_limit`.
 
 FastAPI takes a middleware in `app.add_middleware(...)`, for the application; a limit of a route is a dependency.
 

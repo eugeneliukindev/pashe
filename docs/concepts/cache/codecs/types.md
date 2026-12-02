@@ -5,10 +5,6 @@ parameters and the same result. A stored result comes back as its type when the 
 it. The default codec, [`JSONCodec`][pashe.codecs.JSONCodec], gives back what JSON holds, so a
 `TypedDict` works as it is.
 
-| | |
-| --- | --- |
-| Needs | a [codec](index.md), which a `Cache` has by default |
-
 ## Return annotation
 
 === "Sync"
