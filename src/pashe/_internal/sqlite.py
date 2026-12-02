@@ -101,7 +101,7 @@ class SQLiteBackend(ScanningBackend):
         path: str | os.PathLike[str],
         /,
         *,
-        busy_timeout: Duration = 5,
+        timeout: Duration = 5,
         clock: Callable[[], float] = time.time,
     ) -> None:
         """Open the file, creating it and its table if absent.
@@ -109,17 +109,17 @@ class SQLiteBackend(ScanningBackend):
         Args:
             path: the file, such as ``"/var/cache/app.db"``; ``":memory:"`` keeps the entries in
                 this object alone.
-            busy_timeout: how long a call waits while another process writes the file, seconds or a
+            timeout: how long a call waits while another process writes the file, seconds or a
                 timedelta, 0 or more; then it raises BackendError. 5 by default, as sqlite3 waits.
             clock: seconds of the Unix time, which every process reads alike; for tests.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
-            InvalidOptionsError: busy_timeout is negative.
+            InvalidOptionsError: timeout is negative.
             BackendError: the file cannot be opened or written.
         """
         validate_type("path", path, str | os.PathLike)
-        seconds = parse_seconds("busy_timeout", busy_timeout, "how long a call waits for the write of another process")
+        seconds = parse_seconds("timeout", timeout, "how long a call waits for the write of another process")
         validate_type("clock", clock, FUNCTION)
 
         self._clock = clock
@@ -270,7 +270,7 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
         path: str | os.PathLike[str],
         /,
         *,
-        busy_timeout: Duration = 5,
+        timeout: Duration = 5,
         clock: Callable[[], float] = time.time,
     ) -> None:
         """Open the file, creating it and its table if absent.
@@ -278,16 +278,16 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
         Args:
             path: the file, such as ``"/var/cache/app.db"``; ``":memory:"`` keeps the entries in
                 this object alone.
-            busy_timeout: how long a call waits while another process writes the file, seconds or a
+            timeout: how long a call waits while another process writes the file, seconds or a
                 timedelta, 0 or more; then it raises BackendError. 5 by default, as sqlite3 waits.
             clock: seconds of the Unix time, which every process reads alike; for tests.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
-            InvalidOptionsError: busy_timeout is negative.
+            InvalidOptionsError: timeout is negative.
             BackendError: the file cannot be opened or written.
         """
-        self._sync = SQLiteBackend(path, busy_timeout=busy_timeout, clock=clock)
+        self._sync = SQLiteBackend(path, timeout=timeout, clock=clock)
 
     @property
     @override

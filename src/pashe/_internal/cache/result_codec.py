@@ -28,7 +28,7 @@ class ResultCodec[R]:
         self.type_fingerprint = fingerprint(type_)
 
     def encode(self, result: R, key: str) -> tuple[bytes, Packing]:
-        """The payload of result and how it is kept; the error of the part that refuses it. ``key``: with the prefix."""
+        """The payload of result and how it is stored; the error of the part that refuses it. ``key``: with the prefix."""
         # A miss answers with the result itself: a type validate took comes back from the codec as it
         # went in. One left open by Any, or by no annotation, may come back as another type on a hit.
         codec, compressor, cipher = self._encoding.codec, self._encoding.compressor, self._encoding.cipher

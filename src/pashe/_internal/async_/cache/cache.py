@@ -104,7 +104,7 @@ class AsyncCache:
         Args:
             backend: where entries live.
             prefix: put in front of every key, the cache's own included, so services can share a
-                backend. The cache keeps its own keys under ``prefix + "__"``: keys of yours must
+                backend. The cache stores its own keys under ``prefix + "__"``: keys of yours must
                 not start with ``"__"``.
             codec: the format of stored values; JSONCodec by default.
             compressor: shrinks stored values from its min_bytes; NoOpCompressor, which stores them as
@@ -113,7 +113,7 @@ class AsyncCache:
                 which stores them as they are, by default. Changing it makes every value a miss.
             hooks: what the cache tells about itself, for metrics and logs: each Hook gets how
                 every call was answered, and the errors the cache works around.
-            fallback: where cached functions keep their results while the backend fails, and for
+            fallback: where cached functions store their results while the backend fails, and for
                 how long: a Fallback over a backend of the side of the cache; none by default.
             key_secret: the secret of ``{name:hmac}`` in the templates of keys and tags: the same
                 for every cache over the backend, kept out of it, at least 16 bytes. Changing it makes
@@ -205,7 +205,7 @@ class AsyncCache:
             load: how much a load may cost the source: how many run at once, and its timeout.
             store: which loaded results are stored; by default every one.
             negative: errors of the function that mean "there is no such data", kept as the answer for a
-                while; by default Negative() keeps none.
+                while; by default Negative() stores none.
             codec: the format of its results, in place of the cache's; None takes the cache's, for each of the three.
             compressor: shrinks its results, in place of the cache's; NoOpCompressor() leaves them as they are.
             cipher: encrypts its results, in place of the cache's; NoOpCipher() leaves them readable.
@@ -606,6 +606,23 @@ class AsyncCache:
         """
         await self._backend.ping()
 
+    async def open(self) -> None:
+        """Start what the backend and the fallback run in the background, such as the subscription of a near cache.
+
+        Call it where the application starts, after a fork, in the loop that serves it: a with block does. It may be
+        left out: the backend starts it on its first call then, and its first reads go without it.
+
+        Examples:
+            >>> from pashe import AsyncCache
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> cache = AsyncCache(AsyncMemoryBackend())
+            >>> await cache.open()
+            >>> await cache.aclose()
+        """
+        await self._backend.open()
+        if self._fallback is not None:
+            await self._fallback.backend.open()
+
     async def aclose(self) -> None:
         """Wait for the background refreshes, then close the backend and the fallback.
 
@@ -626,7 +643,7 @@ class AsyncCache:
             closing.push_async_callback(self._background.aclose)
 
     async def __aenter__(self) -> Self:
-        """Enter a block that closes the cache and its backend when it ends, an error included.
+        """Open the cache, and close it and its backend when the block ends, an error included.
 
         Returns:
             The cache itself.
@@ -643,6 +660,7 @@ class AsyncCache:
             ...     await get_user(1)
             {'id': 1}
         """
+        await self.open()
         return self
 
     async def __aexit__(

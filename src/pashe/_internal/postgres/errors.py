@@ -22,7 +22,7 @@ def translated(error: Exception, sqlstate: str | None) -> PasheError | OverflowE
     if sqlstate == _TOO_LARGE:
         return ValueTooLargeError(None, None)
     if sqlstate == _OUT_OF_RANGE:
-        return OverflowError("postgres.result is out of the signed 64-bit range of a counter")
+        return OverflowError("postgres: the result is out of the signed 64-bit range of a counter")
     if sqlstate == _NO_TABLE:
         error.add_note(
             "pashe: create it with create_table of the backend, when the application starts or in a migration"

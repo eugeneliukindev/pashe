@@ -32,7 +32,7 @@ class MemcachedBackend(Backend):
 
     It needs no extra: pashe speaks the protocol itself. Every process over the same memcached sees
     the same entries, tags, locks and rate limits. An entry lives at least its TTL, and up to two
-    seconds longer: memcached keeps whole seconds, and its clock ticks once a second. memcached
+    seconds longer: memcached stores whole seconds, and its clock ticks once a second. memcached
     drops entries when its memory runs out, the least recently used first, and that includes a
     lock or the count of a rate limit: give it room enough for them.
 

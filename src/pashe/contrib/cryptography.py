@@ -7,7 +7,7 @@ import hmac
 import os
 from typing import TYPE_CHECKING, Final, final, override
 
-from pashe._internal.checks import parse_secret, validate_type
+from pashe._internal.checks import parse_old_secrets, parse_secret
 from pashe.ciphers import Cipher
 from pashe.errors import CipherError, MissingExtraError
 
@@ -72,13 +72,8 @@ class AESCipher(Cipher):
             >>> AESCipher(secret=new, old_secrets=[old]).decrypt(data, b"user:1")
             b'ada'
         """
-        validate_type("AESCipher.old_secrets", old_secrets, list | tuple)
-
         self._key = _aes_key(parse_secret("AESCipher.secret", secret))
-        self._old_keys = [
-            _aes_key(parse_secret(f"AESCipher.old_secrets[{index}]", old_secret))
-            for index, old_secret in enumerate(old_secrets)
-        ]
+        self._old_keys = [_aes_key(secret) for secret in parse_old_secrets("AESCipher.old_secrets", old_secrets)]
 
     @override
     def encrypt(self, data: bytes, context: bytes, /) -> bytes:

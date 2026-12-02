@@ -112,6 +112,10 @@ class PrefixedBackend(Backend):
         self._backend.ping()
 
     @override
+    def open(self) -> None:
+        self._backend.open()
+
+    @override
     def close(self) -> None:
         self._backend.close()
 

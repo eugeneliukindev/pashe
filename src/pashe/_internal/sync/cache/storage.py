@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.cache.context import clear_memo
 from pashe._internal.cache.entry import Entry, NewEntry, OnError, Place, StoredEntry
-from pashe._internal.sync.cache.fallback_storage import FallbackStorage
+from pashe._internal.sync.cache.fallback_storage import FallbackStorage, NoOpFallbackStorage
 from pashe._internal.sync.cache.tag_versions import TagVersions
 from pashe.errors import BackendError, EntryError, ValueTooLargeError
 from pashe.hooks import Failure, Hook, Operation
@@ -38,7 +38,9 @@ class Storage:
         """``fallback``: under the prefix of the cache, as its backend is; the cache closes it."""
         self._backend = backend
         self._tag_versions = TagVersions(backend)
-        self._fallback = None if fallback is None else FallbackStorage(fallback, hooks=hooks)
+        self._fallback = (
+            NoOpFallbackStorage(hooks=hooks) if fallback is None else FallbackStorage(fallback, hooks=hooks)
+        )
         self._hooks = hooks
 
         # in this process
@@ -50,8 +52,8 @@ class Storage:
             raw, *raw_versions = self._backend.get_many([key, *self._tag_versions.keys(tags)])
             tag_versions = self._tag_versions.parse(tags, raw_versions)
         except BackendError as error:
-            self._raise_or_report(Failure(Operation.GET, key, error), on_error)
-            return self._get_from_fallback(key)
+            raws = self._fallback.stand_in([key], Failure(Operation.GET, key, error), on_error)
+            return self._parse(key, raws[0], [], place=Place.FALLBACK)
         except ValueTooLargeError as error:
             self._hooks.on_error(Failure(Operation.GET, key, error))
             return self._parse(key, None, [], place=Place.NOWHERE)
@@ -66,8 +68,9 @@ class Storage:
             )
             tag_versions = self._tag_versions.parse(every_tag, raws[len(entry_keys) :])
         except BackendError as error:
-            self._raise_or_report(Failure(Operation.GET_MANY, "", error), on_error)
-            return [self._get_from_fallback(entry_key.key) for entry_key in entry_keys]  # noqa: WPS476 - a local backend, nothing to win at once
+            keys = [entry_key.key for entry_key in entry_keys]
+            raws = self._fallback.stand_in(keys, Failure(Operation.GET_MANY, "", error), on_error)
+            return [self._parse(key, raw, [], place=Place.FALLBACK) for key, raw in zip(keys, raws, strict=True)]
         except ValueTooLargeError as error:
             self._hooks.on_error(Failure(Operation.GET_MANY, "", error))
             return [self._parse(entry_key.key, None, [], place=Place.NOWHERE) for entry_key in entry_keys]
@@ -92,7 +95,8 @@ class Storage:
         if stored.place is Place.NOWHERE:
             return False
         if stored.place is Place.FALLBACK:
-            return self._fallback is not None and self._fallback.set(key, new)
+            kept = self._fallback.set_many([(key, new)])
+            return kept[0]
         try:
             self._backend.set(key, new.entry.to_bytes(stored.tag_versions), ttl=new.storage_seconds)
         except (BackendError, ValueTooLargeError) as error:
@@ -174,16 +178,6 @@ class Storage:
             # counted after the write: a load that started meanwhile may have read the old data
             self.invalidations += 1
 
-    def _raise_or_report(self, failure: Failure, on_error: OnError) -> None:
-        """Raise the error of failure, unless a load or the fallback stands for the backend: then the hooks hear of it."""
-        if on_error is OnError.RAISE and self._fallback is None:
-            raise failure.error
-        self._hooks.on_error(failure)
-
-    def _get_from_fallback(self, key: str) -> StoredEntry:
-        raw = None if self._fallback is None else self._fallback.get(key)
-        return self._parse(key, raw, [], place=Place.FALLBACK)
-
     def _parse(
         self,
         key: str,
@@ -209,15 +203,20 @@ class Storage:
         failure: Failure | None = None,
         on_error: OnError = OnError.IGNORE,
     ) -> list[bool]:
-        """Store entries while the backend fails; whether each is. ``failure``: of the write that just did."""
+        """Store entries while the backend fails; whether each is. ``failure``: of the write that just did.
+
+        A write by hand raises it, unless the fallback kept every entry: whoever wrote has to know it was not.
+        """
         if failure is not None and isinstance(failure.error, ValueTooLargeError):
             # the backend is up: the fallback would never answer it
             if on_error is OnError.RAISE:
                 raise failure.error
             self._hooks.on_error(failure)
             return [False for _ in by_key]
-        if failure is not None:
-            self._raise_or_report(failure, on_error)
-        if self._fallback is None:
-            return [False for _ in by_key]
-        return [self._fallback.set(key, new) for key, new in by_key]  # noqa: WPS476 - a local backend, nothing to win at once
+        kept = self._fallback.set_many(by_key)
+        if failure is None:
+            return kept
+        if on_error is OnError.RAISE and not all(kept):
+            raise failure.error
+        self._hooks.on_error(failure)
+        return kept

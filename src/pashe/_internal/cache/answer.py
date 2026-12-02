@@ -38,7 +38,7 @@ class Answer[R]:
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class NotFound:
-    # the answer of an entry that keeps a "not found": it has no result; key: with the prefix of the cache
+    # the answer of an entry that stores a "not found": it has no result; key: with the prefix of the cache
     key: str
 
     @property
@@ -110,7 +110,7 @@ class CallReporter:
         hooks: Hooks,
         key_prefix: str,
     ) -> None:
-        """``key_prefix``: of the cache: the hooks see the keys as the backend keeps them."""
+        """``key_prefix``: of the cache: the hooks see the keys as the backend stores them."""
         self._name = name
         self._stale = stale
         self._hooks = hooks

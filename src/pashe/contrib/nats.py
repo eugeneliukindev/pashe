@@ -22,6 +22,17 @@ if TYPE_CHECKING:
 
 __all__ = ["AsyncNATSBus"]
 
+# what a wait may fix; the rest, such as a refused login or a bad subject, goes up as it is
+_OUTAGES: Final = (
+    errors.ConnectionClosedError,
+    errors.ConnectionDrainingError,
+    errors.ConnectionReconnectingError,
+    errors.NoServersError,
+    errors.OutboundBufferLimitError,
+    errors.StaleConnectionError,
+    errors.TimeoutError,
+    OSError,
+)
 _WILDCARDS: Final = frozenset("*> ")  # with one a subject is many, and a message goes to one
 
 
@@ -112,6 +123,6 @@ def _translated_errors() -> Generator[None]:
     """The errors of nats-py raised as those of pashe; an async call awaits in it."""
     try:
         yield
-    except (errors.Error, OSError) as error:
+    except _OUTAGES as error:
         msg = f"nats: {error}"
         raise BackendError(msg) from error

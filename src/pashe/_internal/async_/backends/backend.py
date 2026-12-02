@@ -11,7 +11,7 @@ class AsyncBackend(ABC):
     """A place where entries live, such as memory or Redis. It stores bytes only.
 
     A ``ttl`` is in seconds and positive; ``None`` means no expiry. A miss is ``None``, not an
-    error. Integers that ``incr`` keeps are signed 64-bit, as in Redis. A subclass implements
+    error. Integers that ``incr`` stores are signed 64-bit, as in Redis. A subclass implements
     every abstract method; ``get`` and ``set`` work through the batch methods, and
     ``delete_many`` through ``delete``, unless it has faster ones. The sync and the async contract are the same, the methods of the async
     one awaited. A failure the caller cannot fix by changing the call raises BackendError.
@@ -28,7 +28,7 @@ class AsyncBackend(ABC):
 
     @property
     def shared_by_processes(self) -> bool:
-        """Whether other processes see what this backend keeps; True unless it lives in this one.
+        """Whether other processes see what this backend stores; True unless it lives in this one.
 
         False means what one process writes, another never reads: a value add took is
         taken in this process alone.
@@ -323,6 +323,17 @@ class AsyncBackend(ABC):
             >>> await backend.ping()
         """
         raise NotImplementedError
+
+    async def open(self) -> None:  # noqa: B027 - most backends start nothing: none has to write it
+        """Start what the backend runs in the background, such as the subscription of a near cache, and wait for it.
+
+        Nothing by default: a backend that needs it starts it on its first call too, so it may never be called.
+
+        Examples:
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> backend = AsyncMemoryBackend()
+            >>> await backend.open()
+        """
 
     @abstractmethod
     async def aclose(self) -> None:

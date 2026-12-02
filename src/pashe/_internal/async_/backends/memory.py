@@ -53,7 +53,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         """Create an empty backend.
 
         Args:
-            max_entries: the most entries it keeps; past it one is evicted by SIEVE.
+            max_entries: the most entries it stores; past it one is evicted by SIEVE.
             max_bytes: the most bytes keys and values may take together, Python overhead not
                 counted; None means no limit.
             clock: seconds of a monotonic clock, for tests.
@@ -67,10 +67,10 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         validate_type("clock", clock, FUNCTION)
 
         if max_entries <= 0:
-            msg = f"max_entries is {max_entries}: the most entries the backend keeps, 1 or more"
+            msg = f"max_entries is {max_entries}: the most entries the backend stores, 1 or more"
             raise InvalidOptionsError(msg)
         if max_bytes is not None and max_bytes <= 0:
-            msg = f"max_bytes is {max_bytes}: the most bytes the backend keeps, 1 or more, or None for no limit"
+            msg = f"max_bytes is {max_bytes}: the most bytes the backend stores, 1 or more, or None for no limit"
             raise InvalidOptionsError(msg)
 
         self._max_entries = max_entries

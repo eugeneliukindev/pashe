@@ -1932,7 +1932,7 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: Stale(refresh_for=0), r"Stale\.refresh_for is 0"),
         (lambda: Backoff(first=0), r"Backoff\.first is 0"),
         (lambda: Backoff(first=10, longest=5), r"Backoff\.longest is 5 and Backoff\.first is 10"),
-        (lambda: SQLiteBackend(":memory:", busy_timeout=-1), "busy_timeout is -1"),
+        (lambda: SQLiteBackend(":memory:", timeout=-1), "timeout is -1"),
         (lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(lock_for=5)), "lock_for"),
         (
             lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(refresh_early=5)),

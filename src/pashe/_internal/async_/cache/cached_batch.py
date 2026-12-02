@@ -101,7 +101,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
 
         Raises:
             BackendError: the backend failed, and the cache has no fallback to answer.
-            NotFoundError: a cached function that shares the keys of the items keeps a "not found" for one.
+            NotFoundError: a cached function that shares the keys of the items stores a "not found" for one.
 
         Examples:
             >>> from pashe import AsyncCache
@@ -131,7 +131,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
             values: the results to store, by their items.
 
         Raises:
-            BackendError: the backend failed, and the cache has no fallback to keep them.
+            BackendError: the backend failed, and the cache has no fallback to store them.
 
         Examples:
             >>> from pashe import AsyncCache

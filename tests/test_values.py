@@ -284,6 +284,17 @@ async def test_without_a_fallback_get_and_set_raise_while_the_backend_fails(side
         await call(flags.get, "banner")
 
 
+async def test_set_raises_while_the_backend_fails_and_the_fallback_keeps_nothing(side: Side) -> None:
+    backend, fallback = side.failing_memory(), side.failing_memory()
+    flags = side.new_cache(backend, fallback=Fallback(fallback)).values("flags", str, ttl=60)
+    backend.down = fallback.down = True
+
+    with pytest.raises(BackendError):
+        await call(flags.set, "banner", "on")
+    with pytest.raises(BackendError):
+        await call(flags.set_many, {"promo": "off"})
+
+
 async def test_add_raises_while_the_backend_fails_even_with_a_fallback(side: Side) -> None:
     backend = side.failing_memory()
     jobs = side.new_cache(backend, fallback=Fallback(side.memory())).values("jobs", str, ttl=60)

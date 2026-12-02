@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final
 
+from pashe._internal.cache.entry import OnError
 from pashe.errors import BackendError, ValueTooLargeError
 from pashe.hooks import Failure, Operation
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from pashe._internal.cache.entry import NewEntry
     from pashe._internal.sync.backends.backend import Backend
     from pashe.hooks import Hook
@@ -17,22 +20,35 @@ if TYPE_CHECKING:
 @final
 class FallbackStorage:
     # Where entries live while the backend fails: under no tags, as no invalidation reaches them, and
-    # for a short while. A fallback that fails too finds nothing and keeps nothing.
+    # for a short while. A fallback that fails too finds nothing and stores nothing.
     __slots__ = ("_fallback", "_hooks")
 
     def __init__(self, fallback: Fallback[Backend], *, hooks: Hook) -> None:
         self._fallback = fallback
         self._hooks = hooks
 
-    def get(self, key: str) -> bytes | None:
+    def stand_in(
+        self,
+        keys: Sequence[str],
+        failure: Failure,
+        on_error: OnError,  # noqa: ARG002 - of the contract: what has nothing to answer raises on it
+    ) -> list[bytes | None]:
+        """What it has of keys, for the backend that just failed: the hooks hear of failure."""
+        self._hooks.on_error(failure)
+        return [self._get(key) for key in keys]  # noqa: WPS476 - a local backend, nothing to win at once
+
+    def set_many(self, by_key: Sequence[tuple[str, NewEntry]]) -> list[bool]:
+        """Keep each while it is fresh, or for the ttl of the fallback if that is shorter; whether each is kept."""
+        return [self._set(key, new) for key, new in by_key]  # noqa: WPS476 - as above
+
+    def _get(self, key: str) -> bytes | None:
         try:
             return self._fallback.backend.get(key)
         except BackendError as error:
             self._hooks.on_error(Failure(Operation.FALLBACK_GET, key, error))
             return None
 
-    def set(self, key: str, new: NewEntry) -> bool:
-        """Keep new while it is fresh, or for the ttl of the fallback if that is shorter; whether it is kept."""
+    def _set(self, key: str, new: NewEntry) -> bool:
         ttl = min(new.fresh_seconds, self._fallback.ttl) if new.fresh_seconds > 0 else self._fallback.ttl
         try:
             self._fallback.backend.set(key, new.entry.to_bytes([]), ttl=ttl)
@@ -40,3 +56,28 @@ class FallbackStorage:
             self._hooks.on_error(Failure(Operation.FALLBACK_SET, key, error))
             return False
         return True
+
+
+@final
+class NoOpFallbackStorage:
+    # What a cache has unless it is given a fallback: nothing stands for a backend that failed.
+    __slots__ = ("_hooks",)
+
+    def __init__(self, *, hooks: Hook) -> None:
+        self._hooks = hooks
+
+    def stand_in(
+        self,
+        keys: Sequence[str],
+        failure: Failure,
+        on_error: OnError,
+    ) -> list[bytes | None]:
+        """Raise the error of failure, unless a load answers: then the hooks hear of it, and it has nothing."""
+        if on_error is OnError.RAISE:
+            raise failure.error
+        self._hooks.on_error(failure)
+        return [None for _ in keys]
+
+    def set_many(self, by_key: Sequence[tuple[str, NewEntry]]) -> list[bool]:
+        """Keep none."""
+        return [False for _ in by_key]

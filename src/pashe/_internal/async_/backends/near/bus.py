@@ -11,7 +11,7 @@ class AsyncInvalidationBus(ABC):
     """Carries "these keys changed" between near caches; only key names travel.
 
     Examples:
-        A bus of your own implements publish and subscribe; this one keeps what a near cache
+        A bus of your own implements publish and subscribe; this one records what a near cache
         publishes, for a test. A memory backend stands in for Redis, so the near cache warns with
         OneProcessWarning.
 
@@ -31,7 +31,7 @@ class AsyncInvalidationBus(ABC):
         >>> near = AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncMemoryBackend(), invalidation=Invalidation(bus))
         >>> await near.set("user:1", b"Ada")
         >>> bus.published
-        [('user:1',)]
+        [['user:1']]
         >>> await near.aclose()
     """
 
@@ -58,7 +58,7 @@ class AsyncInvalidationBus(ABC):
         """The keys others changed, as they come, until the near cache closes the generator.
 
         It yields None once it is subscribed, and whenever messages may have been lost since, so every copy
-        goes. It need not reconnect: after a BackendError the near cache keeps no copy and subscribes
+        goes. It need not reconnect: after a BackendError the near cache has no copies and subscribes
         again after a wait, as its Invalidation says. A generator that ends hears nothing
         more. On the sync side it yields at least once a second, an empty list when nothing changed, so
         the thread that reads it can stop.

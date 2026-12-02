@@ -77,7 +77,7 @@ class Policy:
     ) -> Self:
         """The options of a batch function.
 
-        It keeps no "not found", shares no loads and refreshes nothing in the background.
+        It stores no "not found", shares no loads and refreshes nothing in the background.
         """
         policy = cls.of(
             ttl=ttl,
@@ -149,7 +149,7 @@ class Policy:
         return self.jittered(fresh)
 
     def not_found_fresh_seconds(self) -> float | None:
-        """None when Negative keeps no "not found"."""
+        """None when Negative stores no "not found"."""
         return self.jittered(self.negative.ttl) if self.negative.on else None
 
     def storage_seconds(self, fresh_seconds: float) -> float:
@@ -167,7 +167,7 @@ class Policy:
         *,
         place: Place,
     ) -> Answer[R] | None:
-        """``result``: what entry keeps; None when it is past every window that answers on its own."""
+        """``result``: what entry stores; None when it is past every window that answers on its own."""
         if now < entry.stale_at:
             status = CacheStatus.FALLBACK if place is Place.FALLBACK else CacheStatus.HIT
         elif now < entry.stale_at + self.stale.while_revalidate:
@@ -202,7 +202,7 @@ class Policy:
         entry: Entry,
         now: float,
     ) -> StaleResult[R]:
-        """``result``: what entry keeps; the windows of Stale count from now, not from the end of a load after it."""
+        """``result``: what entry stores; the windows of Stale count from now, not from the end of a load after it."""
         since = now - entry.stale_at
         windows = StaleWindow(0)
         if_error, if_slow = self.stale.if_error, self.stale.if_slow

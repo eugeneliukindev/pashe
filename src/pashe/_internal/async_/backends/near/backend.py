@@ -1,22 +1,20 @@
-# flake8: noqa: WPS201 - a near cache joins two backends, a bus and the hooks
+# flake8: noqa: WPS201 - a near cache joins two backends, its copies, its peers and the hooks
 from __future__ import annotations
 
 import contextlib
 import functools
-import os
-import threading
 import warnings
-import weakref
-from typing import TYPE_CHECKING, Final, final, override
+from typing import TYPE_CHECKING, final, override
 
 from pashe._internal.async_.backends.backend import AsyncBackend
 from pashe._internal.async_.backends.memory import AsyncMemoryBackend
 from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus
-from pashe._internal.async_.backends.near.subscription import AsyncSubscription
+from pashe._internal.async_.backends.near.copies import AsyncCopies
+from pashe._internal.async_.backends.near.peers import AsyncNoOpPeers, AsyncPeers
 from pashe._internal.checks import parse_positive_seconds, validate_type
 from pashe._internal.hooks import Hooks
-from pashe.errors import BackendError, OneProcessWarning, ValueTooLargeError
-from pashe.hooks import Failure, Hook, NearRead, Operation
+from pashe.errors import OneProcessWarning
+from pashe.hooks import Hook, NearRead
 from pashe.options import Invalidation
 
 if TYPE_CHECKING:
@@ -25,17 +23,14 @@ if TYPE_CHECKING:
     from pashe.options import Duration
 
 
-_STRIPES: Final = 256
-
-
 @final
 class AsyncNearCacheBackend(AsyncBackend):
     """Reads through local, then shared: a small cache in memory in front of a shared one.
 
     Another near cache keeps answering with its copy of a key this one changed for up to local_ttl,
-    unless a bus tells it at once. The near cache subscribes to its bus with the first copy it keeps, in
-    a task of the running loop, so it serves the loop of that first copy; the sync side does it
-    in a thread of its own. Closing it unsubscribes and closes both backends.
+    unless an invalidation tells it at once. With one, a process has copies only while it is subscribed to the
+    bus, and begins each subscription with none: its first read subscribes, in a task of the running loop, or
+    in a thread on the sync side. Closing it unsubscribes and closes both backends.
 
     pashe.contrib.redis shows one in front of Redis, with a bus.
 
@@ -55,21 +50,7 @@ class AsyncNearCacheBackend(AsyncBackend):
         >>> await near.aclose()
     """
 
-    __slots__ = (
-        "__weakref__",
-        "_bus_lost",
-        "_closed",
-        "_copy_versions",
-        "_forked",
-        "_hooks",
-        "_invalidation",
-        "_local",
-        "_local_ttl",
-        "_publish_failed",
-        "_shared",
-        "_subscribe_lock",
-        "_subscription",
-    )
+    __slots__ = ("_copies", "_hooks", "_peers", "_shared")
 
     def __init__(
         self,
@@ -104,28 +85,17 @@ class AsyncNearCacheBackend(AsyncBackend):
             validate_type("Invalidation.bus", invalidation.bus, AsyncInvalidationBus)
         if not shared.shared_by_processes:
             msg = (
-                f"a near cache keeps copies of shared in this process, but {type(shared).__name__} lives "
+                f"a near cache stores copies of shared in this process, but {type(shared).__name__} lives "
                 "in this process too: the copies add nothing, so use it alone, or a shared backend"
             )
             warnings.warn(msg, OneProcessWarning, stacklevel=2)
 
-        self._local = local
         self._shared = shared
-        self._local_ttl = local_ttl
-        self._invalidation = invalidation
         self._hooks = Hooks(hooks)
-
-        self._copy_versions = _CopyVersions()
-        self._subscribe_lock = threading.Lock()
-        self._subscription: AsyncSubscription | None = None
-        # a read after aclose starts no subscription that nothing would stop
-        self._closed = False
-        self._publish_failed = False
-        self._bus_lost = False
-        self._forked = False
-        # Windows has no fork
-        if hasattr(os, "register_at_fork"):
-            os.register_at_fork(after_in_child=functools.partial(_call_if_alive, weakref.WeakMethod(self._start_over)))
+        self._copies = AsyncCopies(local, local_ttl)
+        self._peers: AsyncPeers | AsyncNoOpPeers = (
+            AsyncNoOpPeers() if invalidation is None else AsyncPeers(invalidation, self._on_changed, self._hooks)
+        )
 
     @property
     @override
@@ -133,37 +103,26 @@ class AsyncNearCacheBackend(AsyncBackend):
         return self._shared.shared_by_processes
 
     @override
-    async def get(self, key: str, /) -> bytes | None:
-        await self._clear_copies_of_parent()
-        copy = await self._local.get(key)
-        self._hooks.on_near_read(
-            NearRead(from_local=0, from_shared=1) if copy is None else NearRead(from_local=1, from_shared=0)
-        )
-        if copy is not None:
-            return copy
-
-        # before the read: a drop that comes meanwhile changes it
-        version = self._copy_versions.version(key)
-        value = await self._shared.get(key)
-        await self._set_copy(key, value, version)
-        return value
-
-    @override
     async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
-        await self._clear_copies_of_parent()
-        found = await self._local.get_many(keys)
-        indexes = [index for index, value in enumerate(found) if value is None]
-        self._hooks.on_near_read(NearRead(from_local=len(keys) - len(indexes), from_shared=len(indexes)))
-        if not indexes:
-            return found
+        # with nobody to tell that a copy is old, none answers and none is stored
+        if not self._peers.subscribed():
+            self._hooks.on_near_read(NearRead(from_local=0, from_shared=len(keys)))
+            return await self._shared.get_many(keys)
 
-        missing = [keys[index] for index in indexes]
-        versions = [self._copy_versions.version(key) for key in missing]
-        values = await self._shared.get_many(missing)
-        for index, key, version, value in zip(indexes, missing, versions, values, strict=True):
-            found[index] = value
-            await self._set_copy(key, value, version)  # noqa: WPS476 - memory, nothing to win at once
-        return found
+        values = await self._copies.get_many(keys)
+        missing = [(index, key) for index, key in enumerate(keys) if values[index] is None]
+        self._hooks.on_near_read(NearRead(from_local=len(keys) - len(missing), from_shared=len(missing)))
+        if not missing:
+            return values
+
+        # before the read: a drop that comes meanwhile changes them
+        versions = [self._copies.version(key) for _, key in missing]
+        read = await self._shared.get_many([key for _, key in missing])
+        for (index, key), value, version in zip(missing, read, versions, strict=True):
+            if value is not None:
+                values[index] = value
+                await self._copies.set(key, value, version=version)  # noqa: WPS476 - memory, nothing to win at once
+        return values
 
     @override
     async def set(
@@ -174,17 +133,11 @@ class AsyncNearCacheBackend(AsyncBackend):
         *,
         ttl: float | None = None,
     ) -> None:
-        try:
-            await self._shared.set(key, value, ttl=ttl)
-        finally:
-            await self._delete_copies(key)
+        await self._change([key], functools.partial(self._shared.set, key, value, ttl=ttl))
 
     @override
     async def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
-        try:
-            await self._shared.set_many(values, ttl=ttl)
-        finally:
-            await self._delete_copies(*values)
+        await self._change(list(values), functools.partial(self._shared.set_many, values, ttl=ttl))
 
     @override
     async def add(
@@ -195,15 +148,15 @@ class AsyncNearCacheBackend(AsyncBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        return await self._change_shared(key, functools.partial(self._shared.add, key, value, ttl=ttl))
+        return await self._change([key], functools.partial(self._shared.add, key, value, ttl=ttl))
 
     @override
     async def delete(self, key: str, /) -> bool:
-        return await self._change_shared(key, functools.partial(self._shared.delete, key))
+        return await self._change([key], functools.partial(self._shared.delete, key))
 
     @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return await self._change_shared(key, functools.partial(self._shared.delete_if_equals, key, value))
+        return await self._change([key], functools.partial(self._shared.delete_if_equals, key, value))
 
     @override
     async def expire_if_equals(
@@ -217,10 +170,7 @@ class AsyncNearCacheBackend(AsyncBackend):
 
     @override
     async def delete_many(self, keys: Sequence[str], /) -> int:
-        try:
-            return await self._shared.delete_many(keys)
-        finally:
-            await self._delete_copies(*keys)
+        return await self._change(keys, functools.partial(self._shared.delete_many, keys))
 
     @override
     async def incr(
@@ -231,14 +181,11 @@ class AsyncNearCacheBackend(AsyncBackend):
         *,
         ttl: float | None = None,
     ) -> int:
-        try:
-            return await self._shared.incr(key, by, ttl=ttl)
-        finally:
-            await self._delete_copies(key)
+        return await self._change([key], functools.partial(self._shared.incr, key, by, ttl=ttl))
 
     @override
     async def expire(self, key: str, ttl: float, /) -> bool:
-        return await self._change_shared(key, functools.partial(self._shared.expire, key, ttl))
+        return await self._change([key], functools.partial(self._shared.expire, key, ttl))
 
     @override
     async def ttl(self, key: str, /) -> float | None:
@@ -249,140 +196,37 @@ class AsyncNearCacheBackend(AsyncBackend):
         await self._shared.ping()
 
     @override
+    async def open(self) -> None:
+        """Open shared, and subscribe to the bus, if any: it returns once the bus answered or failed."""
+        await self._shared.open()
+        await self._peers.open()
+
+    @override
     async def aclose(self) -> None:
         """Unsubscribe from the bus, and close both backends; the bus shares a client, so it stays open.
 
         Each is closed even when one before it fails; the error of the last one that failed is raised.
         """
-        with self._subscribe_lock:
-            self._closed = True
-            subscription = self._subscription
-            self._subscription = None
         async with contextlib.AsyncExitStack() as closing:
             closing.push_async_callback(self._shared.aclose)
-            closing.push_async_callback(self._local.aclose)
-            if subscription is not None:
-                closing.push_async_callback(subscription.stop)
+            closing.push_async_callback(self._copies.aclose)
+            closing.push_async_callback(self._peers.aclose)
 
-    async def _set_copy(
-        self,
-        key: str,
-        value: bytes | None,
-        version: int,
-    ) -> None:
-        """A copy of what the shared backend answered, unless key was dropped since version was read."""
-        # no copy while the bus is lost: nothing would tell that it changed
-        if value is None or self._bus_lost or self._copy_versions.version(key) != version:
-            return
-        self._subscribe_once()
+    async def _change[T](self, keys: Sequence[str], write: Callable[[], Awaitable[T]]) -> T:
+        # a write that failed may have changed them; one that answers False did not
+        changed: object = None
         try:
-            await self._local.set(key, value, ttl=self._local_ttl)
-        except ValueTooLargeError:
-            return
-        # a drop of another thread came during the copy and may have missed it
-        if self._copy_versions.version(key) != version:
-            await self._local.delete(key)
-
-    async def _delete_copies(self, *keys: str, publish: bool = True) -> None:
-        if not keys:
-            return
-        self._copy_versions.advance(keys)
-        await self._local.delete_many(keys)
-        if not publish or self._invalidation is None:
-            return
-        try:
-            # a drop that did not reach them: they drop every copy, as after a reconnect
-            if self._publish_failed:
-                await self._invalidation.bus.publish(None)
-                self._publish_failed = False
-            await self._invalidation.bus.publish(keys)
-        except BackendError as error:
-            # until a publish goes through, the others keep their copies up to local_ttl
-            self._publish_failed = True
-            self._hooks.on_error(Failure(Operation.PUBLISH, keys[0] if len(keys) == 1 else "", error))
-
-    async def _change_shared(self, key: str, write: Callable[[], Awaitable[bool]]) -> bool:
-        # a write that failed may have changed key
-        changed = True
-        try:
-            changed = await write()
+            answer = await write()
+            changed = answer
         finally:
-            await self._delete_copies(key, publish=changed)
-        return changed
+            await self._copies.drop(keys)
+            if keys and changed is not False:
+                await self._peers.publish(keys)
+        return answer
 
-    def _subscribe_once(self) -> None:
-        """Subscribe to the bus with the first copy: before it, there is nothing it could drop.
-
-        A copy kept before the bus subscribes is safe: once subscribed, the bus drops every copy.
-        """
-        if self._subscription is not None or self._invalidation is None:
-            return
-        with self._subscribe_lock:
-            if self._closed:
-                return
-            if self._subscription is None:
-                subscription = AsyncSubscription(self._invalidation, self._on_invalidation, self._on_bus_failure)
-                subscription.start()
-                self._subscription = subscription
-
-    async def _on_invalidation(self, keys: list[str] | None) -> None:
+    async def _on_changed(self, keys: Sequence[str] | None) -> None:
         if keys is None:
-            await self._clear_copies()
-            # only then, and not on an empty list, which a bus may yield before it is subscribed
-            self._bus_lost = False
-        elif keys:
-            self._copy_versions.advance(keys)
-            await self._local.delete_many(keys)
-
-    async def _on_bus_failure(self, error: Exception) -> None:
-        """The bus is lost, or it or dropping what it told has a bug: every copy goes, as one may be stale."""
-        self._bus_lost = True
-        # a lost bus is no bug, and the near cache subscribes again; first: told even when clear fails
-        if not isinstance(error, BackendError):
-            self._hooks.on_error(Failure(Operation.SUBSCRIBE, "", error))
-        await self._clear_copies()
-
-    async def _clear_copies_of_parent(self) -> None:
-        if self._forked:
-            await self._clear_copies()
-            self._forked = False
-
-    def _start_over(self) -> None:
-        """In a process just forked: it has the copies of its parent, and not the thread that received what changed."""
-        self._forked = True
-        self._subscription = None
-        # a thread of the parent may have held it
-        self._subscribe_lock = threading.Lock()
-
-    async def _clear_copies(self) -> None:
-        self._copy_versions.advance(None)
-        await self._local.clear()
-        self._hooks.on_near_clear()
-
-
-@final
-class _CopyVersions:
-    __slots__ = ("_all", "_lock", "_stripes")
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._all = 0
-        self._stripes = [0] * _STRIPES  # noqa: WPS435 - ints are immutable: no item is shared
-
-    def version(self, key: str) -> int:
-        return self._all + self._stripes[hash(key) % _STRIPES]
-
-    def advance(self, keys: Sequence[str] | None) -> None:
-        with self._lock:
-            if keys is None:
-                self._all += 1
-                return
-            for key in keys:
-                self._stripes[hash(key) % _STRIPES] += 1
-
-
-def _call_if_alive(method: weakref.WeakMethod[Callable[[], None]]) -> None:
-    """What runs after a fork is registered for good: it holds no near cache that is gone."""
-    alive = method()
-    if alive is not None:
-        alive()
+            await self._copies.clear()
+            self._hooks.on_near_clear()
+        else:
+            await self._copies.drop(keys)

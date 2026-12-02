@@ -84,7 +84,7 @@ class EntryFormat[R]:
         return self._encode(result, key=key, load_seconds=0, ttl=ttl)
 
     def encode_not_found(self) -> NewEntry | None:
-        """None unless Negative keeps it."""
+        """None unless Negative stores it."""
         fresh_seconds = self._policy.not_found_fresh_seconds()
         if fresh_seconds is None:
             return None

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import os
 import threading
 from typing import TYPE_CHECKING, final
 
@@ -17,13 +18,13 @@ if TYPE_CHECKING:
 class Subscription:
     """Hands the keys a bus receives to on_keys in a thread of its own, until stopped.
 
-    A failure of the bus, or of on_keys, goes to on_failure; after it, it
-    subscribes again, ever less often while it keeps failing. A stream that ends has nothing more to
+    It is of the process it was started in. A failure of the bus, or of on_keys, goes to on_failure; after
+    it, it subscribes again, ever less often while it keeps failing. A stream that ends has nothing more to
     tell, and the thread ends with it. The thread checks whether it is stopped between items, so
     stop waits as long as the stream takes to yield one: an InvalidationBus yields at least once a second.
     """
 
-    __slots__ = ("_failure", "_invalidation", "_on_failure", "_on_keys", "_stopped", "_thread")
+    __slots__ = ("_answered", "_failure", "_invalidation", "_on_failure", "_on_keys", "_pid", "_stopped", "_thread")
 
     def __init__(
         self,
@@ -34,9 +35,21 @@ class Subscription:
         self._invalidation = invalidation
         self._on_keys = on_keys
         self._on_failure = on_failure
+        self._pid = os.getpid()
         self._stopped = threading.Event()
         self._thread: threading.Thread | None = None
         self._failure: Exception | None = None
+        self._answered = threading.Event()
+
+    @property
+    def here(self) -> bool:
+        """Whether its thread runs in this process; a bus that has nothing more to tell ended it."""
+        return self._pid == os.getpid() and self._thread is not None and self._thread.is_alive()
+
+    @property
+    def gone(self) -> bool:
+        """Whether what ran it is no more: it was started in another process, which forked this one."""
+        return self._pid != os.getpid()
 
     def start(self) -> None:
         """Subscribe; it runs in a daemon thread, over a stream opened here.
@@ -50,12 +63,18 @@ class Subscription:
         )
         self._thread.start()
 
+    def answered(self) -> None:
+        """Wait until the bus yields its first item, fails, or ends."""
+        self._answered.wait()
+
     def stop(self) -> None:
         """Unsubscribe and close the stream; a subscription not started has nothing to stop.
 
         Raises:
             Exception: on_failure itself failed, which ended the thread: nobody else heard of it.
         """
+        if self.gone:
+            return
         self._stopped.set()
         if self._thread is not None:
             self._thread.join()
@@ -80,8 +99,11 @@ class Subscription:
                         if self._stopped.is_set():
                             return
                         self._on_keys(keys)
+                        self._answered.set()
+                self._answered.set()
                 return  # noqa: TRY300 - after the stream, not a part of what may fail
             except Exception as error:  # noqa: BLE001 - a thread has no caller: on_failure tells it
                 stream = None
                 self._on_failure(error)
+                self._answered.set()
                 self._stopped.wait(delays.next_delay())

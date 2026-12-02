@@ -97,7 +97,7 @@ class CachedResults[R]:
             self._storage.delete(cached.stored.key)
 
     def set_not_found(self, cached: CachedResult[R]) -> None:
-        """Keep that a load after cached found nothing, as set, if Negative keeps it."""
+        """Store that a load after cached found nothing, as set, if Negative stores it."""
         new = self._format.encode_not_found() if self._is_current(cached) else None
         if new is not None:
             self._storage.set_loaded(cached.stored, new)

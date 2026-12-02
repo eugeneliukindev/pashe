@@ -11,6 +11,7 @@ import inspect
 import pathlib
 import queue
 import threading
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, overload, override
 
@@ -172,6 +173,15 @@ class RecordingHook(Hook):
         self.failures.append(failure)
 
 
+def wait_subscribed(near: NearCacheBackend) -> None:
+    """Wait until near is subscribed to its bus: only then it has copies."""
+    peers = near._peers  # noqa: SLF001 - a read that is not copied tells nothing of when it will be
+    deadline = time.monotonic() + 5
+    while not peers.subscribed():
+        assert time.monotonic() < deadline
+        time.sleep(0.001)
+
+
 class MemoryBus(InvalidationBus):
     """A bus in memory: every reader of the wire hears every message, the sender too, as with Redis.
 
@@ -205,6 +215,7 @@ class MemoryBus(InvalidationBus):
 
     def _read(self, reader: queue.Queue[tuple[list[str] | None, threading.Event]]) -> Generator[list[str] | None]:
         try:
+            yield None
             while True:
                 try:
                     message = reader.get(timeout=0.05)

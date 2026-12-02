@@ -43,12 +43,12 @@ class AsyncTagVersions:
         return await self.parse(tags, await self._backend.get_many(self.keys(tags)))
 
     async def parse(self, tags: Sequence[str], raws: Sequence[bytes | None]) -> list[bytes]:
-        """The version of each tag, from what the backend keeps under its key; a missing one starts."""
+        """The version of each tag, from what the backend stores under its key; a missing one starts."""
         versions = [raw or await self._start(tag) for tag, raw in zip(tags, raws, strict=True)]  # noqa: WPS476 - once per new tag
         if tags and random.random() < self._renew_chance:  # noqa: S311 - a spread, not a secret
             await self._renew(random.choice(tags))  # noqa: S311
         if versions and not b"".join(versions).isalnum():
-            msg = "what is kept under the key of a tag is not letters and digits"
+            msg = "what is stored under the key of a tag is not letters and digits"
             raise EntryError(msg)
         return versions
 

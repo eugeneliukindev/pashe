@@ -43,7 +43,7 @@ class CacheStatus(enum.StrEnum):
     NOT_FOUND = "not-found"
     """A cached "not found"."""
     FALLBACK = "fallback"
-    """A result kept by the fallback backend of the cache, answered while the backend fails."""
+    """A result stored in the fallback backend of the cache, answered while the backend fails."""
 
 
 @enum.unique
@@ -85,7 +85,7 @@ class Operation(enum.StrEnum):
     PUBLISH = "publish"
     """Telling the other near caches through the bus which keys changed: their copies stay up to local_ttl."""
     SUBSCRIBE = "subscribe"
-    """Being subscribed to the bus, failed past a lost connection: every copy goes, and it subscribes again."""
+    """Being subscribed to the bus: until it is again, the near cache has no copies."""
     INVALIDATE = "invalidate"
     """Invalidating the tags of cache.invalidates after a write: their results stay up to their TTL."""
 
@@ -139,7 +139,7 @@ class Outcome:
         name: the module and the qualified name of the cached function, such as
             ``app.users.get_user``, or the name of cache.values: a label for metrics, the same
             for every call of it.
-        key: the key of the call with the prefix of the cache, as the backend keeps it.
+        key: the key of the call with the prefix of the cache, as the backend stores it.
         status: how the call was answered.
         load_seconds: seconds the function ran for this call; 0 when it did not run.
         fresh_seconds_left: seconds the result of the call stays fresh from the call, negative for a
@@ -185,7 +185,7 @@ class Failure:
 
     Attributes:
         operation: what the cache was doing.
-        key: the key it was doing it with: of a cache, with its prefix, as the backend keeps it, and
+        key: the key it was doing it with: of a cache, with its prefix, as the backend stores it, and
             as a near cache names it too, a failure for each tag of an invalidation; of locks and a rate
             limiter, as the lock or count was given it; "" for a batch and for subscribing to a bus.
         error: the error: a PasheError of the cache, or the one the function raised, as it raised it.

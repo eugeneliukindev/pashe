@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import contextlib
 import os
+import threading
 import time
 import warnings
 from typing import TYPE_CHECKING, Never, override
@@ -25,7 +27,7 @@ from pashe.backends import (
     NearCacheBackend,
     SQLiteBackend,
 )
-from pashe.buses import InvalidationBus
+from pashe.buses import AsyncInvalidationBus, InvalidationBus
 from pashe.contrib.redis import (
     AsyncRedisBackend,
     AsyncRedisPubSubBus,
@@ -37,10 +39,10 @@ from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
 from pashe.hooks import Hook, Operation
 from pashe.options import Backoff, Fallback, Invalidation
 from tests.harness.containers import Feature
-from tests.harness.helpers import MemoryBus, RecordingHook
+from tests.harness.helpers import MemoryBus, RecordingHook, wait_subscribed
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator, Sequence
+    from collections.abc import AsyncGenerator, Callable, Generator, Sequence
     from pathlib import Path
 
     from pashe.hooks import Failure
@@ -70,6 +72,8 @@ def test_a_bus_drops_the_copies_of_other_processes() -> None:
     shared, wire = MemoryBackend(), MemoryBus()
     first = NearCacheBackend(MemoryBackend(), shared, invalidation=Invalidation(wire))
     second = NearCacheBackend(MemoryBackend(), shared, invalidation=Invalidation(wire))
+    wait_subscribed(first)
+    wait_subscribed(second)
     first.set("k", b"1")
     assert second.get("k") == b"1"
     first.set("k", b"2")
@@ -109,6 +113,97 @@ def test_a_bus_of_the_other_side_is_refused() -> None:
 
     with pytest.raises(TypeError, match=r"Invalidation\.bus must be"):
         NearCacheBackend(MemoryBackend(), MemoryBackend(), invalidation=Invalidation(bus))  # type: ignore[arg-type]
+
+
+def test_a_read_before_the_subscription_leaves_no_copy() -> None:
+    shared, bus = MemoryBackend(), _AnswersLate()
+    near = NearCacheBackend(MemoryBackend(), shared, local_ttl=60, invalidation=Invalidation(bus))
+    shared.set("k", b"old")
+    near.get("k")  # begins to subscribe
+    near.get("k")
+
+    shared.set("k", b"new")  # as by another process, whose message nobody receives yet
+    read = near.get("k")
+    bus.answer.set()
+    wait_subscribed(near)
+
+    assert read == b"new"
+    near.close()
+
+
+def test_a_second_event_loop_subscribes_on_its_own_and_takes_no_copy_of_the_first() -> None:
+    shared, bus = AsyncMemoryBackend(), _Async()
+    near = AsyncNearCacheBackend(AsyncMemoryBackend(), shared, local_ttl=60, invalidation=Invalidation(bus))
+
+    async def first() -> None:
+        await shared.set("k", b"old")
+        await _until_copied(near, shared)
+
+    async def second() -> list[bytes | None]:
+        await shared.set("k", b"new")
+        reads = [await near.get("k")]
+        async with asyncio.timeout(_WAIT):
+            while bus.opened < 2:  # noqa: ASYNC110 - polls what the task of the subscription does
+                await asyncio.sleep(0)
+        await asyncio.sleep(0.01)
+        reads.append(await near.get("k"))
+        await near.aclose()
+        return reads
+
+    asyncio.run(first())
+    reads = asyncio.run(second())
+
+    assert reads == [b"new", b"new"]
+    assert bus.opened == 2
+
+
+def test_a_loop_of_another_thread_reads_past_the_copies_of_the_first() -> None:
+    shared, bus = AsyncMemoryBackend(), _Async()
+    near = AsyncNearCacheBackend(AsyncMemoryBackend(), shared, local_ttl=60, invalidation=Invalidation(bus))
+
+    async def other() -> bytes | None:
+        await shared.set("k", b"new")
+        return await near.get("k")
+
+    async def first() -> bytes | None:
+        await shared.set("k", b"old")
+        await _until_copied(near, shared)
+        with concurrent.futures.ThreadPoolExecutor() as threads:
+            read = await asyncio.wrap_future(threads.submit(asyncio.run, other()))
+        await _until_copied(near, shared)
+        await near.aclose()
+        return read
+
+    assert asyncio.run(first()) == b"new"
+    assert bus.opened == 1
+
+
+def test_an_opened_cache_has_copies_from_its_first_read() -> None:
+    shared, bus = MemoryBackend(), MemoryBus()
+    shared.set("k", b"old")
+
+    near = NearCacheBackend(MemoryBackend(), shared, local_ttl=60, invalidation=Invalidation(bus))
+
+    with Cache(near):
+        first = near.get("k")
+        shared.set("k", b"new")  # as a write whose message is lost
+        second = near.get("k")
+
+    assert (first, second) == (b"old", b"old")
+
+
+async def test_an_opened_async_cache_waits_for_a_bus_that_fails() -> None:
+    bus, heard = _AsyncFails(), RecordingHook()
+    near = AsyncNearCacheBackend(
+        AsyncMemoryBackend(), AsyncMemoryBackend(), invalidation=Invalidation(bus), hooks=[heard]
+    )
+
+    await near.open()
+    await near.aclose()
+
+    assert [(failure.operation, type(failure.error)) for failure in heard.failures] == [
+        (Operation.SUBSCRIBE, BackendError)
+    ]
 
 
 def test_local_ttl_must_be_positive() -> None:
@@ -305,8 +400,7 @@ def test_a_near_cache_tells_an_error_of_dropping_what_its_redis_bus_heard(redis_
 
     RedisPubSubBus(client, channel=key_prefix).publish(None)
     _wait_for(lambda: bool(heard.failures))
-    with pytest.raises(ValueError, match="a bug of a hook"):
-        near.close()
+    near.close()
 
     assert (heard.failures[0].operation, type(heard.failures[0].error)) == (Operation.SUBSCRIBE, ValueError)
 
@@ -328,8 +422,7 @@ async def test_an_async_near_cache_tells_an_error_of_dropping_what_its_redis_bus
     async with asyncio.timeout(_WAIT):
         while not heard.failures:  # noqa: ASYNC110 - polls what the task of the subscription records
             await asyncio.sleep(0.01)
-    with pytest.raises(ValueError, match="a bug of a hook"):
-        await near.aclose()
+    await near.aclose()
 
     assert (heard.failures[0].operation, type(heard.failures[0].error)) == (Operation.SUBSCRIBE, ValueError)
 
@@ -429,7 +522,7 @@ def test_a_near_cache_tells_a_failure_of_its_bus_and_follows_it_again() -> None:
     near.close()
 
 
-def test_a_read_after_close_follows_no_bus() -> None:
+def test_a_read_after_close_subscribes_to_no_bus() -> None:
     bus, shared = _Opens(), MemoryBackend()
     near = NearCacheBackend(MemoryBackend(), shared, invalidation=Invalidation(bus))
     shared.set("k", b"v")
@@ -466,27 +559,27 @@ def test_a_pub_sub_subscription_that_lost_its_connection_is_an_outage() -> None:
 
 def test_a_near_cache_keeps_no_copy_while_its_bus_is_lost_and_subscribes_again() -> None:
     bus, heard, shared = _IsLost(), RecordingHook(), MemoryBackend()
-    near = NearCacheBackend(
-        MemoryBackend(),
-        shared,
-        local_ttl=60,
-        invalidation=Invalidation(bus, resubscribe=Backoff(first=0.01)),
-        hooks=[heard],
-    )
+    invalidation = Invalidation(bus, resubscribe=Backoff(first=0.01))
+    near = NearCacheBackend(MemoryBackend(), shared, local_ttl=60, invalidation=invalidation, hooks=[heard])
     shared.set("k", b"1")
+    wait_subscribed(near)
     near.get("k")
-    _wait_for(lambda: bus.lost)
+    copied = near.get("k")
 
+    bus.down = True
+    _wait_for(lambda: bool(heard.failures))
+    near.get("k")
     shared.set("k", b"2")
     while_lost = near.get("k")
-    bus.back = True
-    _wait_for(lambda: bus.readers == 1)
-    _wait_for(lambda: _is_copied(near, shared))
-
-    assert while_lost == b"2"
-    # a lost connection is no bug to tell of
-    assert not heard.failures
+    bus.down = False
+    wait_subscribed(near)
+    back = near.get("k")
     near.close()
+
+    assert (copied, while_lost, back) == (b"1", b"2", b"2")
+    assert {(failure.operation, type(failure.error)) for failure in heard.failures} == {
+        (Operation.SUBSCRIBE, BackendError)
+    }
 
 
 def test_a_pub_sub_subscription_raises_what_no_reconnect_fixes() -> None:
@@ -523,6 +616,7 @@ def test_a_drop_that_lands_during_a_copy_leaves_no_stale_copy() -> None:
     wire, shared = MemoryBus(), MemoryBackend()
     local = _DroppedWhileCopied(wire)
     near = NearCacheBackend(local, shared, invalidation=Invalidation(wire))
+    wait_subscribed(near)
     shared.set("k", b"old")
 
     near.get("k")
@@ -618,22 +712,62 @@ class _BreaksOnce(MemoryBus):
 
 
 class _IsLost(MemoryBus):
-    """A bus whose connection is lost until it is said to be back."""
+    """A bus whose connection is lost while down is set."""
 
     def __init__(self) -> None:
         super().__init__()
 
-        self.back = False
-        self.lost = False
+        self.down = False
 
     @override
     def subscribe(self) -> Generator[list[str] | None]:
-        if not self.back:
-            self.lost = True
+        with contextlib.closing(super().subscribe()) as stream:
+            while not self.down:
+                yield next(stream)
+        msg = "the bus is down"
+        raise BackendError(msg)
+
+
+class _AnswersLate(MemoryBus):
+    """A bus that is subscribed to only once answer is set, as one over a slow network."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.answer = threading.Event()
+
+    @override
+    def subscribe(self) -> Generator[list[str] | None]:
+        while not self.answer.wait(0.01):
+            yield []
+        yield from super().subscribe()
+
+
+class _Async(AsyncInvalidationBus):
+    """A bus on which nothing changes; it counts its subscriptions."""
+
+    def __init__(self) -> None:
+        self.opened = 0
+
+    @override
+    async def publish(self, keys: Sequence[str] | None, /) -> None: ...
+
+    @override
+    async def subscribe(self) -> AsyncGenerator[list[str] | None]:
+        self.opened += 1
+        yield None
+        await asyncio.Event().wait()
+
+
+class _AsyncFails(_Async):
+    """A bus whose subscription fails at once, as one whose server is down."""
+
+    @override
+    async def subscribe(self) -> AsyncGenerator[list[str] | None]:
+        if self.opened >= 0:
             msg = "the bus is down"
             raise BackendError(msg)
         yield None
-        yield from super().subscribe()
 
 
 class _Opens(MemoryBus):
@@ -745,6 +879,17 @@ def _wait_for(done: Callable[[], bool]) -> None:
     while not done() and time.monotonic() < deadline:
         time.sleep(0.01)
     assert done()
+
+
+async def _until_copied(near: AsyncNearCacheBackend, shared: AsyncMemoryBackend) -> None:
+    """Wait until near answers with a copy, past what shared has."""
+    async with asyncio.timeout(_WAIT):
+        while True:
+            read = await near.get("k")
+            await shared.set("k", b"" if read is None else read + b"+")
+            if await near.get("k") == read:
+                return
+            await asyncio.sleep(0)
 
 
 def _is_copied(near: NearCacheBackend, shared: MemoryBackend) -> bool:

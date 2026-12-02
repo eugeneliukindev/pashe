@@ -110,6 +110,10 @@ class AsyncPrefixedBackend(AsyncBackend):
         await self._backend.ping()
 
     @override
+    async def open(self) -> None:
+        await self._backend.open()
+
+    @override
     async def aclose(self) -> None:
         await self._backend.aclose()
 

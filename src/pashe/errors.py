@@ -69,7 +69,7 @@ class InvalidOptionsError(PasheError, ValueError):
 
 
 class BackendError(PasheError):
-    """The backend failed or cannot be reached; the error of its client is the ``__cause__``.
+    """The backend, or the bus of a near cache, failed or cannot be reached; the error of its client is the ``__cause__``.
 
     A backend raises it for every failure the caller cannot fix by changing the call.
 
@@ -133,13 +133,13 @@ class CircuitOpenError(BackendError):
 
 
 class NotFoundError(PasheError, LookupError):
-    """A cached function raised, or negative caching kept, the answer "there is no such data".
+    """A cached function raised, or negative caching stored, the answer "there is no such data".
 
     When the function raised it, the exception of the function is the ``__cause__``. The basic API does
     not raise it: ``get`` returns None on a miss.
 
     Attributes:
-        key: the key of the call, with the prefix of the cache, as the backend keeps it.
+        key: the key of the call, with the prefix of the cache, as the backend stores it.
 
     Examples:
         >>> from pashe import Cache
@@ -165,7 +165,7 @@ class NotFoundError(PasheError, LookupError):
         """Create the error.
 
         Args:
-            key: the key of the call, with the prefix of the cache, as the backend keeps it.
+            key: the key of the call, with the prefix of the cache, as the backend stores it.
         """
         # the arguments, not the message: pickle calls it again with them
         super().__init__(key)
@@ -221,7 +221,7 @@ class CipherError(PasheError):
 
 
 class EntryError(PasheError):
-    """What the backend keeps under a key of the cache is not what the cache stores there.
+    """What the backend stores under a key of the cache is not what the cache stores there.
 
     An entry cut short or of another format is a miss, and goes to on_error. What is no version under
     the key of a tag is raised: no call can tell which entries of the tag are live.
@@ -239,7 +239,7 @@ class EntryError(PasheError):
         ...     get_user(1)
         ... except EntryError as error:
         ...     print(error)
-        what is kept under the key of a tag is not letters and digits
+        what is stored under the key of a tag is not letters and digits
     """
 
 
@@ -264,7 +264,7 @@ class ValueTooLargeError(PasheError):
 
     Attributes:
         size_bytes: the bytes the key and the value take together; None when the backend does not tell.
-        max_bytes: the most bytes the backend keeps; None when the backend does not tell.
+        max_bytes: the most bytes the backend stores; None when the backend does not tell.
 
     Examples:
         >>> from pashe.backends import MemoryBackend
@@ -285,7 +285,7 @@ class ValueTooLargeError(PasheError):
 
         Args:
             size_bytes: the bytes the key and the value take together; None when the backend does not tell.
-            max_bytes: the most bytes the backend keeps; None when the backend does not tell.
+            max_bytes: the most bytes the backend stores; None when the backend does not tell.
         """
         # the arguments, not the message: pickle calls it again with them
         super().__init__(size_bytes, max_bytes)
@@ -346,7 +346,7 @@ class LoadTimeoutError(PasheError, TimeoutError):
     """A load of a cached function ran past its Load.timeout, and was cancelled.
 
     Attributes:
-        key: the key of the call, with the prefix of the cache, as the backend keeps it; "" for a batch.
+        key: the key of the call, with the prefix of the cache, as the backend stores it; "" for a batch.
         timeout_seconds: the seconds the call could wait for its load.
 
     Examples:

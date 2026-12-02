@@ -33,7 +33,7 @@ class Compressor(ABC):
     def min_bytes(self) -> int:
         """Bytes of the codec from which a value is compressed; a shorter one is stored as it is.
 
-        A value is kept compressed only if that made it smaller. 0 by default: every value.
+        A value is stored compressed only if that made it smaller. 0 by default: every value.
 
         Examples:
             >>> from pashe.compressors import GzipCompressor

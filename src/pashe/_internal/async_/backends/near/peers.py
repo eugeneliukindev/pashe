@@ -1,0 +1,132 @@
+from __future__ import annotations
+
+import threading
+from typing import TYPE_CHECKING, final
+
+from pashe._internal.async_.backends.near.subscription import AsyncSubscription
+from pashe.errors import BackendError
+from pashe.hooks import Failure, Operation
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable, Sequence
+
+    from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus
+    from pashe._internal.hooks import Hooks
+    from pashe.options import Invalidation
+
+
+@final
+class AsyncPeers:
+    # The other near caches over the same shared backend: tells them what changed here, and receives what changed
+    # there. The subscription is of one process, and of one loop: in another it starts anew.
+    __slots__ = (
+        "_closed",
+        "_hooks",
+        "_invalidation",
+        "_lock",
+        "_missed",
+        "_on_changed",
+        "_subscribed",
+        "_subscription",
+    )
+
+    def __init__(
+        self,
+        invalidation: Invalidation[AsyncInvalidationBus],
+        on_changed: Callable[[Sequence[str] | None], Awaitable[None]],
+        hooks: Hooks,
+    ) -> None:
+        """``on_changed``: takes the keys that changed there; None for every key, as each subscription begins."""
+        self._invalidation = invalidation
+        self._on_changed = on_changed
+        self._hooks = hooks
+
+        # shortcut: a fork while another thread holds it leaves the child unsubscribed, with no copies; a lock of
+        # the process if that is ever met
+        self._lock = threading.Lock()
+        self._subscription: AsyncSubscription | None = None
+        self._subscribed = False
+        self._missed = False
+        self._closed = False
+
+    def subscribed(self) -> bool:
+        """Whether every change is received here and now; it subscribes when nothing does."""
+        subscription = self._subscription
+        # first, as almost every read ends here
+        if subscription is not None and subscription.here:
+            return self._subscribed
+        if subscription is None or subscription.gone:
+            self._subscribe(subscription)
+        return False
+
+    async def open(self) -> None:
+        """Subscribe, unless it is subscribed already, and wait until the bus answers or fails."""
+        self.subscribed()
+        subscription = self._subscription
+        if subscription is not None and subscription.here:
+            await subscription.answered()
+
+    async def publish(self, keys: Sequence[str]) -> None:
+        try:
+            # messages that did not reach them: they drop every copy, as after a lost connection
+            if self._missed:
+                await self._invalidation.bus.publish(None)
+                self._missed = False
+            await self._invalidation.bus.publish(keys)
+        except BackendError as error:
+            # until a publish goes through, the others keep their copies up to their TTL
+            self._missed = True
+            self._hooks.on_error(Failure(Operation.PUBLISH, keys[0] if len(keys) == 1 else "", error))
+
+    async def aclose(self) -> None:
+        with self._lock:
+            # a call after it subscribes to nothing, which no one would stop
+            self._closed = True
+            subscription = self._subscription
+            self._subscription = None
+        if subscription is not None:
+            await subscription.stop()
+
+    def _subscribe(self, gone: AsyncSubscription | None) -> None:
+        # another thread subscribes already: nobody waits for it
+        if not self._lock.acquire(blocking=False):
+            return
+        try:  # noqa: WPS229 - whatever fails, the lock is released
+            if self._closed or self._subscription is not gone:
+                return
+            subscription = AsyncSubscription(self._invalidation, self._on_keys, self._on_failure)
+            self._subscribed = False
+            subscription.start()
+            self._subscription = subscription
+        finally:
+            self._lock.release()
+
+    async def _on_keys(self, keys: list[str] | None) -> None:
+        if keys is None:
+            await self._on_changed(None)
+            # after it, and not on an empty list, which a bus may yield before it is subscribed
+            self._subscribed = True
+        elif keys:
+            await self._on_changed(keys)
+
+    async def _on_failure(self, error: Exception) -> None:
+        self._subscribed = False
+        self._hooks.on_error(Failure(Operation.SUBSCRIBE, "", error))
+
+
+@final
+class AsyncNoOpPeers:
+    # What a near cache has unless it is given an invalidation: no peers to hear of, so every copy lives out its TTL.
+    __slots__ = ()
+
+    def subscribed(self) -> bool:
+        return True
+
+    async def open(self) -> None:
+        """Subscribe to nothing."""
+
+    async def publish(self, keys: Sequence[str]) -> None:
+        """Tell nobody."""
+
+    async def aclose(self) -> None:
+        """Close nothing."""

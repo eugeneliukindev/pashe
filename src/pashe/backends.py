@@ -6,8 +6,8 @@ Writes and deletes go to the shared backend and drop the local copy; counters, l
 always use the shared backend. A bus of pashe.buses tells the other near caches which keys
 changed.
 
-SQLiteBackend keeps entries in a file: they outlive a restart, and every process on the machine
-shares them, with no server. MemcachedBackend keeps them in a memcached, which pashe speaks to
+SQLiteBackend stores entries in a file: they outlive a restart, and every process on the machine
+shares them, with no server. MemcachedBackend stores them in a memcached, which pashe speaks to
 itself, with no extra.
 """
 

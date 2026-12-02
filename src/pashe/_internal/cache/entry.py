@@ -1,4 +1,4 @@
-"""What the cache keeps under a key, its bytes in a backend, and what a call reads there."""
+"""What the cache stores under a key, its bytes in a backend, and what a call reads there."""
 
 from __future__ import annotations
 
@@ -17,14 +17,14 @@ _VERSION_SEPARATOR: Final = b"."
 
 @final
 class EntryKind(enum.Enum):
-    # what an entry keeps; NOT_FOUND: that there is no such data, and no payload. Each by its word in the header
+    # what an entry stores; NOT_FOUND: that there is no such data, and no payload. Each by its word in the header
     RESULT = b"result"
     NOT_FOUND = b"not_found"
 
 
 @final
 class Packing(enum.Enum):
-    # how a payload is kept: as the codec made it, or through the compressor. Each by its word in the header
+    # how a payload is stored: as the codec made it, or through the compressor. Each by its word in the header
     PLAIN = b"plain"
     COMPRESSED = b"compressed"
 

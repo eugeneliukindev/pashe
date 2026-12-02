@@ -111,7 +111,7 @@ class AsyncCachedFunction[**P, R]:
 
         Raises:
             BackendError: the backend failed, and the cache has no fallback to answer.
-            NotFoundError: the cache keeps a "not found" for the call, as Negative says.
+            NotFoundError: the cache stores a "not found" for the call, as Negative says.
 
         Examples:
             >>> from pashe import AsyncCache
@@ -145,7 +145,7 @@ class AsyncCachedFunction[**P, R]:
             **kwargs: the keyword arguments of the function.
 
         Raises:
-            BackendError: the backend failed, and the cache has no fallback to keep it.
+            BackendError: the backend failed, and the cache has no fallback to store it.
 
         Examples:
             >>> from pashe import AsyncCache

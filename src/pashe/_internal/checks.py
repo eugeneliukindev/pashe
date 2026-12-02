@@ -112,6 +112,12 @@ def parse_secret(name: str, secret: object) -> bytes:
     return key
 
 
+def parse_old_secrets(name: str, old_secrets: object) -> list[bytes]:
+    validate_type(name, old_secrets, list | tuple)
+    listed: list[object] | tuple[object, ...] = old_secrets  # type: ignore[assignment]  # just checked
+    return [parse_secret(f"{name}[{index}]", old_secret) for index, old_secret in enumerate(listed)]
+
+
 def parse_seconds(
     name: str,
     value: object,

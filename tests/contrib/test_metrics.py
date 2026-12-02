@@ -20,7 +20,7 @@ from pashe.contrib.prometheus import PrometheusMetricsHook
 from pashe.errors import RateLimitedError
 from pashe.options import Invalidation
 from pashe.ratelimit import FixedWindow
-from tests.harness.helpers import Clock, FailingMemoryBackend, MemoryBus
+from tests.harness.helpers import Clock, FailingMemoryBackend, MemoryBus, wait_subscribed
 
 if TYPE_CHECKING:
     from pashe.hooks import Hook
@@ -51,7 +51,7 @@ def test_otel_metrics_count_calls_loads_and_errors() -> None:
         ("pashe.rate_limit.calls", frozenset({("pashe.rate_limit.result", "refused")})): 1,
         ("pashe.near.reads", frozenset({("pashe.near.source", "shared")})): 2,
         ("pashe.near.reads", frozenset({("pashe.near.source", "local")})): 1,
-        ("pashe.near.clears", frozenset()): 1,
+        ("pashe.near.clears", frozenset()): 2,
         ("pashe.circuit.changes", frozenset({("pashe.circuit.state", "open")})): 1,
         ("pashe.circuit.changes", frozenset({("pashe.circuit.state", "closed")})): 1,
     }
@@ -73,7 +73,7 @@ def test_prometheus_metrics_count_calls_loads_and_errors() -> None:
     assert sample("pashe_rate_limit_calls_total", pashe_rate_limit_result="refused") == 1
     assert sample("pashe_near_reads_total", pashe_near_source="shared") == 2
     assert sample("pashe_near_reads_total", pashe_near_source="local") == 1
-    assert sample("pashe_near_clears_total") == 1
+    assert sample("pashe_near_clears_total") == 2
     assert sample("pashe_circuit_changes_total", pashe_circuit_state="open") == 1
     assert sample("pashe_circuit_changes_total", pashe_circuit_state="closed") == 1
 
@@ -123,6 +123,7 @@ def _scenario(hook: Hook) -> None:
 
     wire = MemoryBus()
     near = NearCacheBackend(MemoryBackend(), MemoryBackend(), invalidation=Invalidation(wire), hooks=[hook])
+    wait_subscribed(near)
     near.set("k", b"v")
     near.get_many(["k", "missing"])
     near.get("k")

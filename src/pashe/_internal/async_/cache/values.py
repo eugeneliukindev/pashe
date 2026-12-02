@@ -168,7 +168,7 @@ class AsyncValues[R]:
 
         Raises:
             InvalidOptionsError: ttl is one values(...) would refuse, such as 0 with no window of Stale.
-            BackendError: the backend failed, and the cache has no fallback to keep it.
+            BackendError: the backend failed, and the cache has no fallback to store it.
 
         Examples:
             A value set by hand answers get_or_load, so its load does not run.
@@ -199,7 +199,7 @@ class AsyncValues[R]:
 
         Raises:
             InvalidOptionsError: ttl is one values(...) would refuse, such as 0 with no window of Stale.
-            BackendError: the backend failed, and the cache has no fallback to keep them.
+            BackendError: the backend failed, and the cache has no fallback to store them.
 
         Examples:
             >>> from pashe import AsyncCache

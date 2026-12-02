@@ -14,11 +14,14 @@ import hmac
 import json
 import pickle
 from abc import ABC, abstractmethod
-from typing import Any, Final, final, override
+from typing import TYPE_CHECKING, Any, Final, final, override
 
-from pashe._internal.checks import parse_secret
+from pashe._internal.checks import parse_old_secrets, parse_secret
 from pashe._internal.json_types import validate_json_type
 from pashe.errors import CodecError, InvalidOptionsError
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 __all__ = ["BytesCodec", "Codec", "JSONCodec", "PickleCodec"]
 
@@ -229,28 +232,41 @@ class PickleCodec(Codec):
         >>> PickleCodec(secret="another secret of sixteen bytes").decode(data, set)
         Traceback (most recent call last):
         ...
-        pashe.errors.CodecError: the signature of a pickled value does not match the secret
+        pashe.errors.CodecError: the signature of a pickled value matches no secret
     """
 
-    __slots__ = ("_secret",)
+    __slots__ = ("_old_secrets", "_secret")
 
-    def __init__(self, *, secret: str | bytes) -> None:
+    def __init__(
+        self,
+        *,
+        secret: str | bytes,
+        old_secrets: Sequence[str | bytes] = (),
+    ) -> None:
         """Create the codec.
 
         Args:
             secret: the key of the signatures, the same for every cache that reads the backend
                 and kept out of it; at least 16 bytes.
+            old_secrets: the ones before it: values signed under them are still read. Remove one past the longest
+                TTL; leave out one that leaked, as whoever has it can sign code of their own.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.
-            InvalidOptionsError: secret is shorter than 16 bytes.
+            InvalidOptionsError: a secret is shorter than 16 bytes.
 
         Examples:
             >>> from pashe.codecs import PickleCodec
             >>> codec = PickleCodec(secret="a secret of sixteen bytes or more")
             >>> codec.decode(codec.encode({1, 2}), set)
             {1, 2}
+            >>> old = PickleCodec(secret="the old secret of sixteen bytes")
+            >>> PickleCodec(
+            ...     secret="the new secret of sixteen bytes", old_secrets=["the old secret of sixteen bytes"]
+            ... ).decode(old.encode({1, 2}), set)
+            {1, 2}
         """
+        self._old_secrets = parse_old_secrets("PickleCodec.old_secrets", old_secrets)
         self._secret = parse_secret("PickleCodec.secret", secret)
 
     @override
@@ -260,13 +276,14 @@ class PickleCodec(Codec):
         except (pickle.PicklingError, TypeError, AttributeError) as error:
             msg = f"cannot pickle {type(value).__name__}"
             raise CodecError(msg) from error
-        return self._sign(data) + data
+        return _sign(self._secret, data) + data
 
     @override
     def decode[T](self, data: bytes, type_: type[T], /) -> T:
         signature, payload = data[:_SIGNATURE_SIZE], data[_SIGNATURE_SIZE:]
-        if not hmac.compare_digest(signature, self._sign(payload)):
-            msg = "the signature of a pickled value does not match the secret"
+        secrets = (self._secret, *self._old_secrets)
+        if not any(hmac.compare_digest(signature, _sign(secret, payload)) for secret in secrets):
+            msg = "the signature of a pickled value matches no secret"
             raise CodecError(msg)
         try:
             decoded: T = pickle.loads(payload)  # noqa: S301 - signed by our secret, checked above
@@ -275,5 +292,6 @@ class PickleCodec(Codec):
             raise CodecError(msg) from error
         return decoded
 
-    def _sign(self, data: bytes) -> bytes:
-        return hmac.digest(self._secret, data, hashlib.sha256)
+
+def _sign(secret: bytes, data: bytes) -> bytes:
+    return hmac.digest(secret, data, hashlib.sha256)

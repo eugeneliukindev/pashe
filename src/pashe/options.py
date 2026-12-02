@@ -447,7 +447,7 @@ class Negative:
 
     The source is not asked again for what it does not have. The cached function raises
     NotFoundError then, with the error of the function as its cause when it loaded; a stale result never
-    hides it. By default no error is kept: Negative() turns it off.
+    hides it. By default no error is stored: Negative() turns it off.
 
     Attributes:
         ttl: how long a "not found" is kept, in seconds; positive once on names an error.
@@ -586,7 +586,7 @@ class Fallback[B: Backend | AsyncBackend]:
     own TTL.
 
     Attributes:
-        backend: where the results are kept, usually a memory backend of the side of the cache.
+        backend: where the results are stored, usually a memory backend of the side of the cache.
         ttl: the longest a result stays there, in seconds.
 
     Examples:
@@ -610,7 +610,7 @@ class Fallback[B: Backend | AsyncBackend]:
         """Check the options and keep ttl in seconds.
 
         Args:
-            backend: where the results are kept.
+            backend: where the results are stored.
             ttl: seconds or a timedelta, more than 0.
 
         Raises:
@@ -696,7 +696,7 @@ class Invalidation[B: InvalidationBus | AsyncInvalidationBus]:
 
         Args:
             bus: carries the keys that changed.
-            resubscribe: how long to wait; until it is subscribed again, the near cache keeps no copy and
+            resubscribe: how long to wait; until it is subscribed again, the near cache has no copies and
                 reads its shared backend.
 
         Raises:

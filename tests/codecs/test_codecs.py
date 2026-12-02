@@ -186,9 +186,26 @@ def test_pickle_never_unpickles_bytes_it_did_not_sign() -> None:
         PickleCodec(secret="another secret, 16+").decode(signed, dict)
 
 
-def test_pickle_needs_a_long_secret() -> None:
+def test_pickle_reads_what_an_old_secret_signed_and_signs_with_the_new_one() -> None:
+    old, new = "the old secret of sixteen bytes", "the new secret of sixteen bytes"
+    both = PickleCodec(secret=new, old_secrets=["another secret, 16+", old])
+
+    read = both.decode(PickleCodec(secret=old).encode({"id": 1}), dict)
+    signed = both.encode({"id": 2})
+
+    assert read == {"id": 1}
+    assert PickleCodec(secret=new).decode(signed, dict) == {"id": 2}
+    with pytest.raises(CodecError, match="signature"):
+        PickleCodec(secret=old).decode(signed, dict)
+
+
+def test_pickle_needs_long_secrets() -> None:
     with pytest.raises(InvalidOptionsError):
         PickleCodec(secret="short")
+    with pytest.raises(InvalidOptionsError, match=r"PickleCodec.old_secrets\[0\] needs at least 16 bytes"):
+        PickleCodec(secret=_SECRET, old_secrets=["short"])
+    with pytest.raises(TypeError, match=r"PickleCodec.old_secrets must be"):
+        PickleCodec(secret=_SECRET, old_secrets=_SECRET)
 
 
 @pytest.mark.parametrize(
