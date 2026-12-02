@@ -9,12 +9,10 @@ import threading
 from dataclasses import dataclass
 from typing import Literal, final, override
 
-from pashe._internal.checks import validate_type
-
 __all__ = [
     "CacheStatus",
     "CallStats",
-    "Circuit",
+    "CircuitChange",
     "Failure",
     "Hook",
     "LoggingHook",
@@ -63,7 +61,7 @@ class Operation(enum.StrEnum):
     FALLBACK_SET = "fallback_set"
     """A write to the fallback, while the backend fails: nothing is stored."""
     LOAD_LOCK = "load_lock"
-    """Taking the lock of a load, as Stampede.lock_for does: it loads without the lock."""
+    """Taking the lock of a load, as Stampede.lock_ttl does: it loads without the lock."""
     REFRESH_LOCK = "refresh_lock"
     """Taking the lock of a refresh in the background: no refresh runs, and a call of Stale.if_slow loads without it."""
     RELEASE_LOCK = "release_lock"
@@ -286,7 +284,7 @@ class NearRead:
 
 @final
 @dataclass(frozen=True, slots=True)
-class Circuit:
+class CircuitChange:
     """The Breaker of a backend opened or closed.
 
     Attributes:
@@ -297,12 +295,12 @@ class Circuit:
     Examples:
         >>> from pashe.breakers import CircuitBreaker
         >>> from pashe.errors import BackendError
-        >>> from pashe.hooks import Circuit, Hook
+        >>> from pashe.hooks import CircuitChange, Hook
         >>> class PrintCircuit(Hook):
-        ...     def on_circuit(self, circuit: Circuit, /) -> None:
-        ...         print(circuit.state, circuit.failures)
+        ...     def on_circuit(self, change: CircuitChange, /) -> None:
+        ...         print(change.state, change.failures)
         >>> now = 0.0
-        >>> breaker = CircuitBreaker(failure_threshold=2, open_for=10, hooks=[PrintCircuit()], clock=lambda: now)
+        >>> breaker = CircuitBreaker(max_failures=2, open_for=10, hooks=[PrintCircuit()], clock=lambda: now)
         >>> for _ in range(2):
         ...     try:
         ...         with breaker.guarding():
@@ -402,7 +400,7 @@ class Hook:
             >>> from pashe import RateLimiter
             >>> from pashe.backends import MemoryBackend
             >>> from pashe.hooks import Hook, RateLimitDecision
-            >>> from pashe.ratelimit import FixedWindow
+            >>> from pashe.limits import FixedWindow
             >>> class PrintDecision(Hook):
             ...     def on_rate_limit(self, decision: RateLimitDecision, /) -> None:
             ...         print(decision.key, decision.label)
@@ -430,11 +428,11 @@ class Hook:
         been lost: often, its copies answer seldom.
         """
 
-    def on_circuit(self, circuit: Circuit, /) -> None:
+    def on_circuit(self, change: CircuitChange, /) -> None:
         """Take that the Breaker of a backend opened or closed; nothing by default.
 
         Args:
-            circuit: whether it opened, skipping the backend, or closed as the backend answered again.
+            change: whether it opened, skipping the backend, or closed as the backend answered again.
         """
 
 
@@ -473,12 +471,7 @@ class LoggingHook(Hook):
 
         Args:
             logger: where to log; by default the logger ``pashe``.
-
-        Raises:
-            TypeError: logger is not a Logger.
         """
-        validate_type("logger", logger, logging.Logger | None)
-
         self._logger = logger or logging.getLogger("pashe")
 
     @override
@@ -493,9 +486,9 @@ class LoggingHook(Hook):
         )
 
     @override
-    def on_circuit(self, circuit: Circuit, /) -> None:
-        if circuit.open:
-            self._logger.warning("pashe: the backend failed %d times in a row: skipped for a while", circuit.failures)
+    def on_circuit(self, change: CircuitChange, /) -> None:
+        if change.open:
+            self._logger.warning("pashe: the backend failed %d times in a row: skipped for a while", change.failures)
         else:
             self._logger.info("pashe: the backend answers again")
 

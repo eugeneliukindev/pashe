@@ -1,7 +1,8 @@
 # CacheHeadersMiddleware
 
 ```python
-from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware, Sharing  # or pashe.wsgi
+from pashe.asgi import CacheHeadersMiddleware, Sharing  # or pashe.wsgi
+from pashe.web import CacheHeadersHook
 ```
 
 [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] adds caching headers to every
@@ -80,7 +81,7 @@ The middleware reads the cached calls of a request from its [`hook`][pashe.asgi.
 
 #### `CacheHeadersHook`
 
-A [`CacheHeadersHook`][pashe.asgi.CacheHeadersHook] from `pashe.asgi`, or `pashe.wsgi`, hears them.
+A [`CacheHeadersHook`][pashe.web.CacheHeadersHook] from `pashe.asgi`, or `pashe.wsgi`, hears them.
 Give it to every cache your app calls, and to the middleware as `hook`. Your endpoint code doesn't change.
 
 Calls to a cache without the hook are left out of `Cache-Control` and `Cache-Status`. `ETag` and
@@ -98,7 +99,18 @@ and proxies keep them too.
 
 It names the tags for a CDN: see [CDN](cdn/index.md#tag_header).
 
-### `honor_no_cache`
+### `vary`
+
+[`vary`][pashe.asgi.CacheHeadersMiddleware(vary)] names the request headers your responses differ by, such as
+`["Accept-Language"]`, in `Vary`. A shared cache then keeps one copy for each language, not one for all. The middleware
+adds them after what your application named.
+
+!!! warning "A response of one user"
+
+    A request with `Authorization`, or a response that sets a cookie, belongs to one user. Whatever `sharing` says, the
+    response is `private`, and no shared cache keeps it.
+
+### `bypass_when`
 
 A browser on a hard refresh, or `curl -H 'Cache-Control: no-cache'`, asks to skip every stored
 response. So does HTTP/1.0's `Pragma: no-cache`.
@@ -106,7 +118,7 @@ response. So does HTTP/1.0's `Pragma: no-cache`.
 #### Allowing
 
 The middleware lets such a request through to the source only if
-[`honor_no_cache`][pashe.asgi.CacheHeadersMiddleware(honor_no_cache)] allows it. Then its cached
+[`bypass_when`][pashe.asgi.CacheHeadersMiddleware(bypass_when)] allows it. Then its cached
 calls load, store what they loaded for the next requests, and answer with
 `Cache-Status: pashe; fwd=request`. Any other request with the header is answered from the cache,
 as if the header weren't there.

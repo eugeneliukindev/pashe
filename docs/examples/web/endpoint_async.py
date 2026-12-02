@@ -6,7 +6,8 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from pashe import AsyncCache
-from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware, Sharing
+from pashe.asgi import CacheHeadersMiddleware
+from pashe.web import CacheHeadersHook, Sharing
 from pashe.backends import AsyncMemoryBackend
 from pashe.contrib.pydantic import PydanticCodec
 from pashe.options import Stale

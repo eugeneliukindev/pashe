@@ -25,7 +25,7 @@ Anyone who can run `SCAN` or `MONITOR` on Redis sees your keys, and keys end up 
 email, a phone number or a token in a key is personal data stored in the clear.
 
 Put it in a template as `{email:hmac}` instead. The key then holds an HMAC-SHA256 under
-`key_secret`. Unlike a plain digest, nobody can find the original by hashing a list of guesses.
+`hmac_key`. Unlike a plain digest, nobody can find the original by hashing a list of guesses.
 Keep the secret out of Redis, and use the same one in every process. If you change it, every
 such key becomes a miss, which is safe.
 
@@ -62,3 +62,8 @@ so take the client from a header your proxy sets.
 A cache puts its prefix in front of every key, including its own internal ones. So services that
 share a Redis don't see each other's entries. The cache's own keys live under `prefix + "__"`, so
 your keys must not start with `"__"`.
+
+## Reporting a vulnerability
+
+Report it privately, through [a security advisory](https://github.com/eugeneliukindev/pashe/security/advisories/new) of
+the repository, not in an issue.

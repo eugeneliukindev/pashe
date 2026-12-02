@@ -34,7 +34,7 @@ is.
 | --- | --- | --- |
 | your function raises | raises it | nothing |
 | it raises, within `Stale(if_error=...)` | returns the old result | `on_error`, `LOAD` |
-| it raises an error of `Negative(on=...)` | raises [`NotFoundError`](calls.md#notfounderror) | nothing |
+| it raises an error of `NotFound(on=...)` | raises [`NotFoundError`](calls.md#notfounderror) | nothing |
 | it runs past `Load(timeout=...)` | raises [`LoadTimeoutError`](calls.md#loadtimeouterror) | nothing |
 | the backend is down | runs your function, or answers from the fallback | `on_error`, `GET` or `SET` |
 | a stored result can't be read | runs your function | `on_error`, `DECODE`: [`CodecError`](backends.md#codecerror), [`CompressorError`](backends.md#compressorerror), [`CipherError`](backends.md#ciphererror) or [`EntryError`](backends.md#entryerror) |

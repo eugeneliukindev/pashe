@@ -1,12 +1,11 @@
 # Store
 
-```python
-from pashe.options import Store
-```
-
 [`Store`][pashe.options.Store] tells which results are stored.
 
-Needs: a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md).
+| | |
+| --- | --- |
+| Import | `from pashe.options import Store` |
+| Needs | a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md) |
 
 ## Basic usage
 
@@ -93,7 +92,7 @@ The rule holds however a result gets in:
    rather than kept, and so is one over `max_bytes`.
 2. `set` loads nothing, so `slower_than` doesn't apply to it.
 
-## Items of a batch
+## Batch items
 
 In a batch, `when` and `max_bytes` are checked for each item,
 and `slower_than` against the load of the whole batch.

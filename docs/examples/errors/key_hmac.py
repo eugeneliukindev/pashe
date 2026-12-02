@@ -6,8 +6,8 @@ cache = Cache(MemoryBackend())
 
 try:
 
-    @cache(ttl=60, key="user:{email:hmac}")  # works with Cache(..., key_secret=...)
+    @cache(ttl=60, key="user:{email:hmac}")  # works with Cache(..., hmac_key=...)
     def get_user(email: str) -> str:
         return "Ada"
 except InvalidOptionsError as error:
-    assert "key_secret" in str(error)
+    assert "hmac_key" in str(error)

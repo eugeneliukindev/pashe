@@ -1,10 +1,13 @@
-# PostgresBackend
+# PsycopgBackend
 
-[`PostgresBackend`][pashe.contrib.psycopg.PostgresBackend] stores entries in a table of Postgres 14 or later, for a
+[`PsycopgBackend`][pashe.contrib.psycopg.PsycopgBackend] stores entries in a table of Postgres 14 or later, for a
 service that has Postgres and no Redis. Every process that uses the same table shares the entries.
 
-Needs: the `psycopg` extra, or the `asyncpg` extra for async code. psycopg also needs libpq: install `psycopg[binary]`,
-or the libpq of your system.
+| | |
+| --- | --- |
+| Needs | the `psycopg` extra, or the `asyncpg` extra for async code |
+
+psycopg also needs libpq: install `psycopg[binary]`, or the libpq of your system.
 
 ## Basic usage
 
@@ -28,15 +31,15 @@ Make a pool, give it to the backend, and create the table once, with [`create_ta
     --8<-- "backends/asyncpg_async.py"
     ```
 
-[`AsyncPostgresBackend`][pashe.contrib.psycopg.AsyncPostgresBackend] of psycopg takes an `AsyncConnectionPool`, and
-[`AsyncPostgresBackend`][pashe.contrib.asyncpg.AsyncPostgresBackend] of asyncpg a pool of asyncpg. They share a table:
+[`AsyncPsycopgBackend`][pashe.contrib.psycopg.AsyncPsycopgBackend] of psycopg takes an `AsyncConnectionPool`, and
+[`AsyncpgBackend`][pashe.contrib.asyncpg.AsyncpgBackend] a pool of asyncpg. They share a table:
 tags, locks and rate limits too.
 
 ## Parameters
 
 ### `pool`
 
-[`pool`][pashe.contrib.psycopg.PostgresBackend(pool)] is yours: open it before the first call, and close it after the
+[`pool`][pashe.contrib.psycopg.PsycopgBackend(pool)] is yours: open it before the first call, and close it after the
 cache. The backend never does.
 
 #### Timeouts
@@ -57,24 +60,24 @@ In transaction mode, before PgBouncer 1.21, turn prepared statements off: `prepa
 
 ### `table`
 
-[`table`][pashe.contrib.psycopg.PostgresBackend(table)] is where the entries are, `pashe_cache` by default. It may name
+[`table`][pashe.contrib.psycopg.PsycopgBackend(table)] is where the entries are, `pashe_cache` by default. It may name
 a schema, such as `cache.entries`, which must be there already. The name is of lower case letters, digits and `_`.
 
 ### `timeout`
 
-asyncpg doesn't limit the wait for a connection of a busy pool, so `AsyncPostgresBackend` of `pashe.contrib.asyncpg`
-does: [`timeout`][pashe.contrib.asyncpg.AsyncPostgresBackend(timeout)], 1 second by default, is the most a call waits
+asyncpg doesn't limit the wait for a connection of a busy pool, so `AsyncpgBackend`
+does: [`timeout`][pashe.contrib.asyncpg.AsyncpgBackend(timeout)], 1 second by default, is the most a call waits
 for a connection and its answer. Then it raises `BackendError`.
 
 ### `breaker`
 
-[`breaker`][pashe.contrib.psycopg.PostgresBackend(breaker)] skips a server that's down: see [CircuitBreaker](circuit-breaker/index.md).
+[`breaker`][pashe.contrib.psycopg.PsycopgBackend(breaker)] skips a server that's down: see [CircuitBreaker](circuit-breaker/index.md).
 
 ## Methods
 
 ### `create_table`
 
-[`create_table`][pashe.contrib.psycopg.PostgresBackend.create_table] creates the table unless there is one. Any number
+[`create_table`][pashe.contrib.psycopg.PsycopgBackend.create_table] creates the table unless there is one. Any number
 of processes may call it at once. In a migration, write the same by hand:
 
 ```sql
@@ -93,22 +96,23 @@ CREATE UNLOGGED TABLE IF NOT EXISTS pashe_cache (
 
 ### `delete_expired`
 
-Postgres has no TTL, so an expired entry stays in the table, and no read returns it. One write in a thousand deletes up
-to 1000 of them. [`delete_expired`][pashe.contrib.psycopg.PostgresBackend.delete_expired] deletes them all: call it on
-a schedule when the table grows past what you want.
+Postgres has no TTL, so an expired entry stays in the table, and no read returns it. A write deletes up to 1000 of them,
+by a chance of one in a thousand for each row it wrote, so the table doesn't grow faster than it shrinks.
+[`delete_expired`][pashe.contrib.psycopg.PsycopgBackend.delete_expired] deletes them all: call it on a schedule when
+the table grows past what you want.
 
 ## Limits
 
-- A key longer than an index of Postgres takes, about 2700 bytes, raises `ValueTooLargeError`.
+- A key longer than an index of Postgres takes, about 2700 bytes, raises `EntryTooLargeError`.
 - `delete_all` reads the whole table: there is no index by the start of a key.
 - A write makes dead rows, which autovacuum removes: a busy cache needs it on.
 - A query goes to the primary: a replica refuses writes, and has none of the table.
 
-## Which library to take
+## Choosing a library
 
-| You have | Take |
+| You have | Use |
 | --- | --- |
-| sync code | `PostgresBackend` of `pashe.contrib.psycopg` |
-| async code on psycopg, such as SQLAlchemy with `postgresql+psycopg` | `AsyncPostgresBackend` of `pashe.contrib.psycopg` |
-| async code on asyncpg | `AsyncPostgresBackend` of `pashe.contrib.asyncpg` |
-| copies in each process | one of these behind a [near cache](near-cache-backend/index.md), with [`PostgresBus`](near-cache-backend/invalidation/postgres-bus.md) |
+| sync code | `PsycopgBackend` of `pashe.contrib.psycopg` |
+| async code on psycopg, such as SQLAlchemy with `postgresql+psycopg` | `AsyncPsycopgBackend` of `pashe.contrib.psycopg` |
+| async code on asyncpg | `AsyncpgBackend` of `pashe.contrib.asyncpg` |
+| copies in each process | one of these behind a [near cache](near-cache-backend/index.md), with [`PsycopgBus`](near-cache-backend/invalidation/postgres-bus.md) |

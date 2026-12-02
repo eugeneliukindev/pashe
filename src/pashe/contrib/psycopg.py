@@ -7,9 +7,9 @@ Examples:
 
     >>> import psycopg_pool
     >>> from pashe import Cache
-    >>> from pashe.contrib.psycopg import PostgresBackend
+    >>> from pashe.contrib.psycopg import PsycopgBackend
     >>> pool = psycopg_pool.ConnectionPool("postgresql://localhost/shop", open=False)
-    >>> cache = Cache(PostgresBackend(pool))
+    >>> cache = Cache(PsycopgBackend(pool))
 """
 
 from pashe.errors import MissingExtraError
@@ -19,9 +19,9 @@ try:
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "psycopg", name=error.name) from error
 
-from pashe._internal.async_.backends.postgres.psycopg import AsyncPostgresBackend
-from pashe._internal.async_.backends.postgres.psycopg_bus import AsyncPostgresBus
-from pashe._internal.sync.backends.postgres.psycopg import PostgresBackend
-from pashe._internal.sync.backends.postgres.psycopg_bus import PostgresBus
+from pashe._internal.backends.postgres.bus_async import AsyncPsycopgBus
+from pashe._internal.backends.postgres.bus_sync import PsycopgBus
+from pashe._internal.backends.postgres.psycopg_async import AsyncPsycopgBackend
+from pashe._internal.backends.postgres.psycopg_sync import PsycopgBackend
 
-__all__ = ["AsyncPostgresBackend", "AsyncPostgresBus", "PostgresBackend", "PostgresBus"]
+__all__ = ["AsyncPsycopgBackend", "AsyncPsycopgBus", "PsycopgBackend", "PsycopgBus"]

@@ -1,12 +1,14 @@
 # @cache
 
-```python
-from pashe import AsyncCache, Cache
-```
-
 [`@cache(...)`][pashe.Cache.__call__] caches what your function returns.
 
-Needs: a [`Cache`](index.md).
+| | |
+| --- | --- |
+| Import | `from pashe import Cache` or `AsyncCache` |
+| Needs | a [`Cache`](index.md) |
+| Extra | none |
+| Sides | sync and async |
+| Shared by | every process over the backend of the cache |
 
 ## Basic usage
 
@@ -89,6 +91,20 @@ You call it as before. The first call finds nothing and runs the function: a `MI
 
 ## Parameters
 
+| Parameter | Default | Change it when |
+| --- | --- | --- |
+| [`ttl`](#ttl) | that of the cache | you know how old a result may be |
+| [`key`](#key) | the name of the function and its arguments | an argument has no stable text, or you read the entry by hand |
+| [`tags`](#tags) | none | a write must drop the result |
+| [`stale`](#stale) | that of the cache | an old result beats a wait or an error |
+| [`stampede`](#stampede) | one load per key and process | many processes load one key at once |
+| [`load`](#load) | no limit, no timeout | the source can't take many loads at once |
+| [`store`](#store) | every result | some results mustn't be kept |
+| [`not_found`](#not_found) | none | "not found" should be kept too |
+| [`codec`](#codec) | that of the cache | this function returns another kind of type |
+| [`compressor`](#compressor) | that of the cache | its results are large |
+| [`cipher`](#cipher) | that of the cache | its results are secret |
+
 ### `ttl`
 
 [`ttl`][pashe.Cache.__call__(ttl)] is how long a result is fresh: seconds, a `timedelta`, or a function of the result. A
@@ -110,7 +126,7 @@ You call it as before. The first call finds nothing and runs the function: a `MI
     --8<-- "caching_functions/ttl_async.use"
     ```
 
-#### A function of the result
+#### TTL from the result
 
 Sometimes the result itself says how long it's valid, as a token does. Then give `ttl` a function of the
 result:
@@ -131,7 +147,7 @@ result:
     --8<-- "caching_functions/ttl_from_result_async.use"
     ```
 
-#### Negative TTL
+#### NotFound TTL
 
 If your function gives a result a negative TTL, pashe doesn't store it, and the error goes to
 `on_error`. To leave a result out on purpose, use
@@ -161,9 +177,9 @@ It limits the loads that run: see [Load](options/load.md).
 
 It chooses the results to store: see [Store](options/store.md).
 
-### `negative`
+### `not_found`
 
-It stores "there's no such data": see [Negative](options/negative.md).
+It stores "there's no such data": see [NotFound](options/not-found.md).
 
 ### `codec`
 
@@ -357,7 +373,7 @@ With more than one process, invalidate after a write to the source:
             |<----------- 45 -----------|<------ 45 ------|                           |
 ```
 
-## Methods of a class
+## Caching methods
 
 You can cache a method too.
 
@@ -367,7 +383,7 @@ You can cache a method too.
     arguments. If the result depends on the instance, put it in the template, such as
     `key="user:{self.id}"`.
 
-## Which method to take
+## Choosing a method
 
 !!! tip "Not sure? Invalidate by tag"
 

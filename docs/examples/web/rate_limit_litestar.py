@@ -9,7 +9,7 @@ from litestar.middleware import DefineMiddleware
 from pashe import AsyncRateLimiter
 from pashe.asgi import RateLimitMiddleware
 from pashe.backends import AsyncSQLiteBackend
-from pashe.ratelimit import FixedWindow
+from pashe.limits import FixedWindow
 
 backend = AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")  # every process of the machine
 limiter = AsyncRateLimiter(backend)
@@ -17,8 +17,8 @@ limit = FixedWindow(calls=5, per=60, ban_for=300)
 
 
 def client(scope: MutableMapping[str, Any]) -> str:
-    headers: dict[bytes, bytes] = dict(scope["headers"])
-    return headers[b"x-forwarded-for"].decode().split(",")[0]  # as your proxy sets it
+    # behind a proxy, as uvicorn --forwarded-allow-ips sets it; never the first X-Forwarded-For, which the client writes
+    return f"ip:{scope['client'][0]}"
 
 
 logins = DefineMiddleware(RateLimitMiddleware, limiter=limiter, limit=limit, key=client)  # type: ignore[arg-type]  # Litestar types ASGI with TypedDicts, Starlette and pashe with mappings

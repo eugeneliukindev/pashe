@@ -31,7 +31,7 @@ def fetch_one(sql, *args):
 cache = Cache(RedisBackend(Redis.from_url("redis://localhost:6379")))  # every process of every machine
 
 
-@cache(ttl=60, key="price:{product}", stampede=Stampede(lock_for=30))
+@cache(ttl=60, key="price:{product}", stampede=Stampede(lock_ttl=30))
 def get_price(product: str) -> int:
     time.sleep(5)  # a slow query
     row = fetch_one("SELECT price FROM products WHERE name = ?", product)

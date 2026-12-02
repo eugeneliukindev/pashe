@@ -8,8 +8,8 @@ code.
 | Word | What it is |
 | --- | --- |
 | cache | the object you decorate functions with: `Cache`, or `AsyncCache` for `async def` code |
-| backend | where a cache stores its entries: `MemoryBackend`, `SQLiteBackend`, `RedisBackend`, `PostgresBackend`, `MemcachedBackend`, `NearCacheBackend` |
-| server | a Redis server, or Valkey, Dragonfly, KeyDB or Garnet, that a `RedisBackend` talks to, a memcached that a `MemcachedBackend` talks to, or a Postgres that a `PostgresBackend` talks to; an HTTP server such as gunicorn or uvicorn is a WSGI or ASGI server |
+| backend | where a cache stores its entries: `MemoryBackend`, `SQLiteBackend`, `RedisBackend`, `PsycopgBackend`, `MemcachedBackend`, `NearCacheBackend` |
+| server | a Redis server, or Valkey, Dragonfly, KeyDB or Garnet, that a `RedisBackend` talks to, a memcached that a `MemcachedBackend` talks to, or a Postgres that a `PsycopgBackend` talks to; an HTTP server such as gunicorn or uvicorn is a WSGI or ASGI server |
 | process | one running copy of your application, such as a worker of gunicorn |
 | machine | a computer or a virtual machine that runs processes |
 | service | your application as a whole: all its processes on all machines |
@@ -43,20 +43,23 @@ that lives in the cache works only in its own process. See
 | invalidate | make results misses at once, so the next calls load; the entries stay in the backend until their TTL ends: `invalidate_tags`, `invalidate_all` |
 | delete | remove an entry from the backend now, so it takes no more space: `delete` of a cached function, `delete` and `delete_many` of values |
 | value | what `cache.values(...)` stores by a key of yours: data your code writes, or loads with `get_or_load`; what a function returns is a result |
-| not found | an error of your function that means "there's no such data", stored as an entry by `Negative`: the next calls raise `NotFoundError` without asking the source |
+| not found | an error of your function that means "there's no such data", stored as an entry by `NotFound`: the next calls raise `NotFoundError` without asking the source |
 
 ## Around the calls
 
 | Word | What it is |
 | --- | --- |
-| stampede | many calls that miss one key at once and all ask the source; `Stampede` shares their load |
+| stampede | many calls that miss one key at once and all ask the source; `Stampede` shares their load. Also called a dogpile, a thundering herd or a cache avalanche; sharing one load is a single flight |
+| cache aside | what a cached function is: on a miss it loads from the source and stores the result |
+| SWR | stale-while-revalidate: `Stale(while_revalidate=...)` |
+| TTL jitter | `Stampede(jitter=...)`: TTLs spread at random, so entries stored together don't expire together |
 | early refresh | a refresh of a fresh result before its TTL ends, so a key read often never goes stale: `Stampede(refresh_early=...)`, in a window or as `XFetch` says |
 | load limits | how much a load may cost the source: `Load(max_at_once=..., timeout=...)` |
 | memo | `pashe.memo()`: the answers of one request kept in memory, so it reads each key once |
 | near cache | `NearCacheBackend`: copies of hot entries in each process, in front of a shared backend |
 | copy | an entry a near cache stores in the memory of one process; it's dropped when the bus says the key changed |
 | local, shared | the memory of a near cache in this process, and the backend behind it |
-| bus | what tells the near cache in every process that keys changed: `RedisPubSubBus`, `PostgresBus`, `AsyncNATSBus` |
+| bus | what tells the near cache in every process that keys changed: `RedisPubSubBus`, `PsycopgBus`, `AsyncNATSBus` |
 | invalidation | how near caches tell each other which keys changed, so each drops its copies: `Invalidation`; `invalidate_tags` is another thing, of results |
 | store, keep | put somewhere, and leave there for a time |
 | publish, subscribe | send the keys that changed over a bus, and receive them |
@@ -64,7 +67,7 @@ that lives in the cache works only in its own process. See
 | lost | a bus whose connection is gone; until it is back the near cache has no copies |
 | backoff | how long to wait before the next try: `Backoff` |
 | pool | the connections of a process to Postgres, of `psycopg_pool` or asyncpg; it belongs to the application |
-| table | where a `PostgresBackend` stores its entries |
+| table | where a `PsycopgBackend` stores its entries |
 | fallback | where a cache stores what it loads while its backend fails: `Fallback` |
 | breaker | what skips a backend that's down, for a while: `CircuitBreaker` |
 | lock | a lock in the backend that one holder takes at a time, or `max_holders` of them: `Locks` takes them |

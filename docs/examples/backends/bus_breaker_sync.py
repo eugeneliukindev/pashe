@@ -4,7 +4,7 @@ from pashe import Cache
 from pashe.backends import MemoryBackend, NearCacheBackend
 from pashe.breakers import CircuitBreaker
 from pashe.contrib.redis import RedisBackend, RedisPubSubBus
-from pashe.options import Invalidation
+from pashe.buses import Invalidation
 
 client = Redis.from_url("redis://localhost:6379")
 breaker = CircuitBreaker()

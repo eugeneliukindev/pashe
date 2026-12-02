@@ -8,25 +8,27 @@ import pickle
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Literal, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, override
 
 import cramjam
 import pytest
 
-from pashe.codecs import BytesCodec, JSONCodec, PickleCodec
+from pashe import Cache
+from pashe.backends import MemoryBackend
+from pashe.codecs import BytesCodec, Codec, JSONCodec, PickleCodec
 from pashe.compressors import GzipCompressor
 from pashe.contrib.lz4 import LZ4Compressor
 from pashe.contrib.msgspec import MsgspecJSONCodec, MsgspecMsgpackCodec
 from pashe.contrib.pydantic import PydanticCodec
 from pashe.contrib.zstd import ZstdCompressor
 from pashe.errors import CodecError, CompressorError, InvalidOptionsError, MissingExtraError
-from tests.harness.helpers import json_codecs
+from tests.harness.helpers import RecordingHook, json_codecs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pashe.codecs import Codec
     from pashe.compressors import Compressor
+    from pashe.hooks import Failure
 
 _SECRET = "a secret of 16+ bytes"
 _TYPED = [MsgspecJSONCodec(), MsgspecMsgpackCodec(), PydanticCodec(), PickleCodec(secret=_SECRET)]
@@ -121,16 +123,27 @@ class _Point(TypedDict):
 
 
 @pytest.mark.parametrize("codec", json_codecs(), ids=lambda codec: type(codec).__name__)
-@pytest.mark.parametrize("form", [list[tuple[int, int]], dict[str, set[int]], tuple[int] | None, _Point], ids=repr)
-def test_json_refuses_what_it_reads_back_as_another_type_at_any_depth(codec: Codec, form: object) -> None:
+def test_json_refuses_a_union_with_a_member_it_reads_back_as_another_type(codec: Codec) -> None:
     with pytest.raises(InvalidOptionsError, match="back as another type"):
-        codec.validate(form)
+        codec.validate(tuple[int] | None)
 
 
 @pytest.mark.parametrize("codec", json_codecs(), ids=lambda codec: type(codec).__name__)
-def test_json_refuses_a_dict_of_keys_it_reads_back_as_str(codec: Codec) -> None:
-    with pytest.raises(InvalidOptionsError, match="reads the keys of dict"):
-        codec.validate(dict[int, str])
+@pytest.mark.parametrize(
+    ("form", "result"),
+    [
+        (list[tuple[int, int]], [(1, 2)]),
+        (dict[str, frozenset[int]], {"a": frozenset([1])}),
+        (_Point, _Point(at=(1, 2))),
+        (dict[int, str], {1: "a"}),
+    ],
+    ids=["tuple in a list", "frozenset in a dict", "tuple in a TypedDict", "int keys"],
+)
+def test_json_stores_no_result_it_reads_back_as_another_one(codec: Codec, form: object, result: object) -> None:
+    loads, failures = _calls_twice(codec, form, result)
+
+    assert loads == 2
+    assert [type(failure.error) for failure in failures] == [CodecError, CodecError]
 
 
 @pytest.mark.parametrize("codec", json_codecs(), ids=lambda codec: type(codec).__name__)
@@ -245,12 +258,15 @@ def test_options_out_of_range_are_refused(make: Callable[[], object], message: s
         make()
 
 
-@pytest.mark.parametrize(
-    "codec", [MsgspecJSONCodec(), MsgspecMsgpackCodec(), PydanticCodec()], ids=lambda it: type(it).__name__
-)
-def test_a_typed_codec_refuses_a_class_it_cannot_rebuild(codec: Codec) -> None:
+def test_pydantic_refuses_a_class_it_cannot_rebuild() -> None:
     with pytest.raises(InvalidOptionsError, match="cannot rebuild"):
-        codec.validate(_Plain)
+        PydanticCodec().validate(list[_Plain])
+
+
+@pytest.mark.parametrize("codec", [MsgspecJSONCodec(), MsgspecMsgpackCodec()], ids=lambda it: type(it).__name__)
+def test_msgspec_refuses_a_type_it_supports_in_no_way(codec: Codec) -> None:
+    with pytest.raises(InvalidOptionsError, match="cannot rebuild"):
+        codec.validate(_Point | dict[str, int])
 
 
 @pytest.mark.parametrize(
@@ -285,3 +301,110 @@ def test_missing_extra_says_how_to_install_it(
 
 class _Plain:
     """A class neither msgspec nor pydantic knows how to rebuild."""
+
+
+@pytest.mark.parametrize("codec", [MsgspecJSONCodec(), MsgspecMsgpackCodec()], ids=lambda it: type(it).__name__)
+def test_msgspec_stores_no_class_it_cannot_write(codec: Codec) -> None:
+    loads, failures = _calls_twice(codec, list[_Plain], [_Plain()])
+
+    assert loads == 2
+    assert [type(failure.error) for failure in failures] == [CodecError, CodecError]
+
+
+@pytest.mark.parametrize("codec", [PickleCodec(secret=_SECRET)], ids=lambda it: type(it).__name__)
+def test_an_object_with_no_equality_of_its_own_is_stored(codec: Codec) -> None:
+    loads, failures = _calls_twice(codec, _Plain, _Plain())
+
+    assert (loads, failures) == (1, [])
+
+
+def test_a_result_that_tells_nothing_is_checked_by_the_next_one() -> None:
+    failures: list[Failure] = []
+    cache = Cache(MemoryBackend(), hooks=[RecordingHook(failures=failures)])
+    results = {1: [], 2: [(1, 2)]}
+
+    @cache(ttl=60, key="pairs:{number}")
+    def get_pairs(number: int) -> list[tuple[int, int]]:
+        return results[number]
+
+    get_pairs(1)
+    get_pairs(2)
+
+    assert [type(failure.error) for failure in failures] == [CodecError]
+
+
+def test_a_codec_reads_back_no_result_once_one_came_back_as_it_went() -> None:
+    reads: list[bytes] = []
+
+    class Counting(Codec):
+        """JSONCodec in a field, as it takes no subclass: it counts what it reads back."""
+
+        def __init__(self) -> None:
+            self._json = JSONCodec()
+
+        @override
+        def encode(self, value: object, /) -> bytes:
+            return self._json.encode(value)
+
+        @override
+        def decode[T](self, data: bytes, type_: type[T], /) -> T:
+            reads.append(data)
+            return self._json.decode(data, type_)
+
+    cache = Cache(MemoryBackend(), codec=Counting())
+    get = cache(ttl=60, key="n:{number}")(_number_list)
+    for number in range(3):
+        get(number)
+
+    assert len(reads) == 1
+
+
+def _number_list(number: int) -> list[int]:
+    return [number]
+
+
+def _calls_twice(
+    codec: Codec,
+    form: object,
+    result: object,
+) -> tuple[int, list[Failure]]:
+    """How many times a function cached under codec loads in two calls, and what the hooks heard."""
+    failures: list[Failure] = []
+    cache = Cache(MemoryBackend(), codec=codec, hooks=[RecordingHook(failures=failures)])
+    loads = 0
+
+    def load() -> object:
+        nonlocal loads
+        loads += 1
+        return result
+
+    load.__annotations__["return"] = form
+    cached = cache(ttl=60, key="one")(load)
+    cached()
+    cached()
+    return loads, failures
+
+
+@pytest.mark.parametrize("codec_class", [MsgspecJSONCodec, MsgspecMsgpackCodec], ids=lambda it: it.__name__)
+def test_msgspec_rebuilds_a_class_of_yours_through_its_hooks(codec_class: type[MsgspecJSONCodec]) -> None:
+    codec = codec_class(enc_hook=lambda value: value.name, dec_hook=lambda kind, value: kind(value))
+    codec.validate(_Named)
+
+    assert codec.decode(codec.encode(_Named("Ada")), _Named) == _Named("Ada")
+
+
+class _Named:
+    """A class msgspec does not know: only the hooks write it and rebuild it."""
+
+    __slots__ = ("name",)
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Named) and other.name == self.name
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self.name)

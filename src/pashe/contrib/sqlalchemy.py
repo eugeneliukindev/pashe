@@ -52,7 +52,8 @@ def after_commit[*Ts](
     not at all after a rollback, a rollback of a savepoint included. An awaitable it returns, as
     AsyncCache.invalidate_tags does, is awaited within the commit of an AsyncSession. A BackendError
     of it is logged to the logger ``pashe``: the commit is done, and a cached result stays until
-    its TTL ends; another error raises from the commit, after the commit.
+    its TTL ends; another error raises from the commit, after the commit and every other callback, in an
+    ExceptionGroup when several fail.
 
     Args:
         session: a Session or an AsyncSession, within its transaction: after a write, which begins it.
@@ -126,11 +127,24 @@ class _Pending:
         if transaction.parent is not None:
             self._callbacks.setdefault(transaction.parent, []).extend(callbacks)
             return
-        for callback in callbacks:
-            try:
-                result = callback()
-                if inspect.isawaitable(result):
-                    # within the greenlet of AsyncSession.commit
-                    await_only(result)
-            except BackendError:
-                _logger.exception("pashe: a callback failed after a commit: what it would change stays as it was")
+        _run(callbacks)
+
+
+def _run(callbacks: list[_Callback]) -> None:  # noqa: WPS231 - every callback, and what each of its errors means
+    """Run every callback: one that fails leaves the others their turn, as each covers a write of its own."""
+    failed: list[Exception] = []
+    for callback in callbacks:
+        try:
+            result = callback()
+            if inspect.isawaitable(result):
+                # within the greenlet of AsyncSession.commit
+                await_only(result)
+        except BackendError:
+            _logger.exception("pashe: a callback failed after a commit: what it would change stays as it was")
+        except Exception as error:  # noqa: BLE001 - not dropped: raised once every callback ran
+            failed.append(error)
+    if len(failed) == 1:
+        raise failed[0]
+    if failed:
+        msg = "callbacks failed after a commit"
+        raise ExceptionGroup(msg, failed)

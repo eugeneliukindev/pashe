@@ -117,7 +117,7 @@ A minute is too long for a new price. We tag the result, and invalidate the tag 
 
 The next visitor gets the new price.
 
-## 6. A page of many prices
+## 6. A page with many prices
 
 The home page shows every product. A batch loads them in one query, and each is stored on its own:
 
@@ -166,7 +166,9 @@ docker run --rm -p 6379:6379 redis:8
     --8<-- "tutorial/production_async.use"
     ```
 
-## What we got
+## Recap
+
+Here's what each step bought, in one table:
 
 | | Without a cache | With it | From |
 | --- | --- | --- | --- |
@@ -176,5 +178,5 @@ docker run --rm -p 6379:6379 redis:8
 | the database is down | an error page | the last price, for an hour | `if_error` |
 | a price changes | | the next visitor sees it | `invalidate_tags` |
 | a page of many prices | | one query for the missing ones | `@cache.batch` |
-| two processes miss at once | a query each | one query | `lock_for` |
+| two processes miss at once | a query each | one query | `lock_ttl` |
 | Redis is down | | one load per price, process and 30 seconds | `Fallback` |

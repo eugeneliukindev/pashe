@@ -12,38 +12,38 @@ where headers is the CacheHeadersHook the caches of the application were given.
 from __future__ import annotations
 
 import contextlib
-import math
 from collections.abc import Callable
-from http import HTTPMethod, HTTPStatus
+from http import HTTPMethod
 from typing import TYPE_CHECKING, Any, Final, final
 
 from pashe import AsyncRateLimiter
 from pashe._internal.cache.context import no_cache
-from pashe._internal.checks import FUNCTION, validate_type
-from pashe._internal.limits import LIMIT, parse_cost
+from pashe._internal.checks import validate_type
+from pashe._internal.limits.limiter_base import parse_cost
 from pashe._internal.web.headers import (  # noqa: WPS235 - the headers of caching are one module, read whole
     Header,
     HeaderPolicy,
     Sharing,
     TagHeader,
     add_cache_headers,
-    is_cacheable,
+    asks_no_cache,
+    gets_cache_headers,
     parse_header_policy,
     parse_if_none_match,
     rate_limit_headers,
-    refreshes,
+    too_many_requests,
 )
-from pashe._internal.web.hook import CacheHeadersHook
 from pashe.errors import RateLimitedError
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Iterable, MutableMapping, Sequence
 
     from pashe._internal.web.headers import Headers
+    from pashe._internal.web.hook import CacheHeadersHook
     from pashe.hooks import Outcome
-    from pashe.ratelimit import Limit
+    from pashe.limits import Limit
 
-__all__ = ["CacheHeadersHook", "CacheHeadersMiddleware", "RateLimitMiddleware", "Sharing", "TagHeader"]
+__all__ = ["CacheHeadersMiddleware", "RateLimitMiddleware"]
 
 _START: Final = "http.response.start"
 _BODY: Final = "http.response.body"
@@ -80,7 +80,8 @@ class CacheHeadersMiddleware:
         >>> import httpx
         >>> from fastapi import FastAPI
         >>> from pashe import AsyncCache
-        >>> from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
+        >>> from pashe.asgi import CacheHeadersMiddleware
+        >>> from pashe.web import CacheHeadersHook
         >>> from pashe.backends import AsyncMemoryBackend
         >>> headers = CacheHeadersHook()
         >>> cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers], clock=lambda: 0.0)  # stopped: exact seconds
@@ -109,7 +110,7 @@ class CacheHeadersMiddleware:
         (<HTTPStatus.NOT_MODIFIED: 304>, b'')
     """
 
-    __slots__ = ("_app", "_header_policy", "_honor_no_cache", "_hook")
+    __slots__ = ("_app", "_bypass_when", "_header_policy", "_hook")
 
     def __init__(
         self,
@@ -118,7 +119,8 @@ class CacheHeadersMiddleware:
         hook: CacheHeadersHook,
         sharing: Sharing = Sharing.PRIVATE,
         tag_header: TagHeader | None = None,
-        honor_no_cache: Callable[[Scope], bool] | None = None,
+        vary: list[str] | tuple[str, ...] = (),
+        bypass_when: Callable[[Scope], bool] | None = None,
     ) -> None:
         """Wrap app.
 
@@ -131,22 +133,20 @@ class CacheHeadersMiddleware:
             tag_header: the header that names the tags of the cached calls, so a CDN purges
                 the responses of a tag; None names none. A response whose tags it cannot name,
                 such as a tag with a space, is kept by no shared cache.
-            honor_no_cache: given the scope of a request with ``Cache-Control: no-cache``, whether
+            vary: the request headers a response of the application differs by, such as
+                ``["Accept-Language"]``, named in its Vary, so a shared cache keeps one copy of each.
+            bypass_when: given the scope of a request with ``Cache-Control: no-cache``, whether
                 it may load past the stored results, which then store what it loaded, as in
                 pashe.no_cache; none may by default. Any client can send the header, and every
                 such request loads from the source: let only those you trust, such as staff.
 
         Raises:
-            TypeError: app is not an application, hook not a CacheHeadersHook, or sharing not a Sharing.
+            TypeError: vary is not a list or a tuple of str.
         """
-        validate_type("app", app, FUNCTION)
-        validate_type("hook", hook, CacheHeadersHook)
-        validate_type("honor_no_cache", honor_no_cache, FUNCTION | None)
-
         self._app = app
-        self._header_policy = parse_header_policy(sharing, tag_header)
+        self._header_policy = parse_header_policy(sharing, tag_header, vary)
         self._hook = hook
-        self._honor_no_cache = honor_no_cache
+        self._bypass_when = bypass_when
 
     async def __call__(
         self,
@@ -165,19 +165,20 @@ class CacheHeadersMiddleware:
             await self._app(scope, receive, send)
             return
         headers = _joined(scope["headers"])
-        refresh = refreshes(
-            self._honor_no_cache,
+        no_cache_asked = asks_no_cache(
+            self._bypass_when,
             scope,
             cache_control=headers.get(Header.CACHE_CONTROL),
             pragma=headers.get(Header.PRAGMA),
         )
-        with self._hook.recording() as outcomes, no_cache() if refresh else contextlib.nullcontext():
+        with self._hook.recording() as outcomes, no_cache() if no_cache_asked else contextlib.nullcontext():
             held = _HeldResponse(
                 send,
                 client_etags=parse_if_none_match(headers.get(Header.IF_NONE_MATCH)),
                 outcomes=outcomes,
                 header_policy=self._header_policy,
-                refresh=refresh,
+                no_cache_asked=no_cache_asked,
+                authorized=Header.AUTHORIZATION in headers,
             )
             await self._app(scope, receive, held.send)
 
@@ -202,7 +203,7 @@ class RateLimitMiddleware:
         >>> from pashe import AsyncRateLimiter
         >>> from pashe.asgi import RateLimitMiddleware
         >>> from pashe.backends import AsyncMemoryBackend
-        >>> from pashe.ratelimit import FixedWindow
+        >>> from pashe.limits import FixedWindow
         >>> limiter = AsyncRateLimiter(AsyncMemoryBackend())
         >>> def client_ip(scope) -> str:
         ...     # behind a proxy, set by uvicorn --forwarded-allow-ips; never the first X-Forwarded-For, which the client writes
@@ -224,7 +225,7 @@ class RateLimitMiddleware:
         >>> allowed.headers["ratelimit-remaining"]
         '0'
         >>> refused.status_code, refused.text
-        (<HTTPStatus.TOO_MANY_REQUESTS: 429>, 'Too Many Requests')
+        (429, 'Too Many Requests')
     """
 
     __slots__ = ("_app", "_cost", "_fail_open", "_key", "_limit", "_limiter")
@@ -254,11 +255,7 @@ class RateLimitMiddleware:
             TypeError: an argument is not of the type its annotation names.
             InvalidOptionsError: cost is not from 1 to the calls of the limit.
         """
-        validate_type("app", app, FUNCTION)
         validate_type("limiter", limiter, AsyncRateLimiter)
-        validate_type("limit", limit, LIMIT)
-        validate_type("key", key, FUNCTION)
-        validate_type("fail_open", fail_open, bool)
 
         self._app = app
         self._limiter = limiter
@@ -298,7 +295,7 @@ class RateLimitMiddleware:
 
 @final
 class _HeldResponse:
-    __slots__ = ("_client_etags", "_header_policy", "_outcomes", "_refresh", "_send", "_start")
+    __slots__ = ("_authorized", "_client_etags", "_header_policy", "_no_cache_asked", "_outcomes", "_send", "_start")
 
     def __init__(
         self,
@@ -307,19 +304,21 @@ class _HeldResponse:
         client_etags: frozenset[str],
         outcomes: Sequence[Outcome],
         header_policy: HeaderPolicy,
-        refresh: bool,
+        no_cache_asked: bool,
+        authorized: bool,
     ) -> None:
         self._send = send
         self._client_etags = client_etags
         self._outcomes = outcomes
         self._header_policy = header_policy
-        self._refresh = refresh
+        self._no_cache_asked = no_cache_asked
+        self._authorized = authorized
 
         self._start: Message | None = None
 
     async def send(self, message: Message) -> None:
         kind = message["type"]
-        if kind == _START and is_cacheable(message["status"]):
+        if kind == _START and gets_cache_headers(message["status"]):
             self._start = message
         elif kind == _BODY and self._start is not None and not message.get("more_body", False):
             await self._finish(self._start, message.get("body", b""))
@@ -338,7 +337,8 @@ class _HeldResponse:
             client_etags=self._client_etags,
             outcomes=self._outcomes,
             header_policy=self._header_policy,
-            refresh=self._refresh,
+            no_cache_asked=self._no_cache_asked,
+            authorized=self._authorized,
         )
 
         start["status"] = response.status
@@ -370,15 +370,11 @@ def _joined(raw: Iterable[tuple[bytes, bytes]]) -> dict[str, str]:
     return joined
 
 
-async def _refuse(send: Send, retry_after: float) -> None:
-    body = b"Too Many Requests"
-    headers = [
-        (Header.RETRY_AFTER, str(math.ceil(retry_after))),
-        (Header.CONTENT_TYPE, "text/plain; charset=utf-8"),
-        (Header.CONTENT_LENGTH, str(len(body))),
-    ]
-    await send({"type": _START, "status": HTTPStatus.TOO_MANY_REQUESTS, "headers": _encoded(headers)})
-    await send({"type": _BODY, "body": body})
+async def _refuse(send: Send, retry_after_seconds: float) -> None:
+    """Answer 429 Too Many Requests, with Retry-After."""
+    refused = too_many_requests(retry_after_seconds)
+    await send({"type": _START, "status": refused.status, "headers": _encoded(refused.headers)})
+    await send({"type": _BODY, "body": refused.body})
 
 
 def _encoded(headers: Iterable[tuple[str, str]]) -> list[tuple[bytes, bytes]]:

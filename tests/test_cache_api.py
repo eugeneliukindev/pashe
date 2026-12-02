@@ -20,9 +20,9 @@ from pashe.errors import (
     RateLimitedError,
 )
 from pashe.hooks import Operation
+from pashe.limits import FixedWindow, Limit, SlidingWindow
 from pashe.locks import Lock
 from pashe.options import Fallback
-from pashe.ratelimit import FixedWindow, SlidingWindow
 from tests.harness.helpers import LOOP_BLOCK_SECONDS, RecordingHook, call, run_block
 
 if TYPE_CHECKING:
@@ -42,7 +42,7 @@ async def test_ping(new_process_cache: NewCache) -> None:
 
 
 def test_a_cache_closes_what_it_was_given() -> None:
-    backend, fallback = _Closing(), _Closing()
+    backend, fallback = _RecordsClose(), _RecordsClose()
 
     with Cache(backend, fallback=Fallback(fallback)):
         pass
@@ -233,6 +233,49 @@ def test_a_lock_lost_is_raised_after_the_block() -> None:
     assert isinstance(raised.value.__cause__, BackendError)
 
 
+def test_one_failed_extension_keeps_the_lock() -> None:
+    backend = _ExtensionsFail()
+    lock = Locks(backend).lock("job", ttl=0.3)
+    lock.__enter__()
+
+    backend.failure, backend.once = BackendError("a blip"), True
+    time.sleep(0.5)
+
+    lock.__exit__(None, None, None)
+    assert backend.raised == 1
+
+
+async def test_one_failed_async_extension_keeps_the_lock_and_the_block() -> None:
+    backend = _AsyncExtensionsFail()
+    finished = False
+
+    async with AsyncLocks(backend).lock("job", ttl=0.3):
+        backend.failure, backend.once = BackendError("a blip"), True
+        await asyncio.sleep(0.5)
+        finished = True
+
+    assert finished
+    assert backend.raised == 1
+
+
+async def test_an_async_lock_lost_cancels_the_block_and_is_raised() -> None:
+    backend = _AsyncExtensionsFail()
+    finished = False
+
+    async def hold() -> None:
+        nonlocal finished
+        async with AsyncLocks(backend).lock("job", ttl=0.06):
+            backend.failure = BackendError("the backend is down")
+            await asyncio.sleep(1)
+            finished = True
+
+    with pytest.raises(LockLostError) as raised:
+        await hold()
+
+    assert not finished
+    assert raised.value.reason is LockLoss.NOT_EXTENDED
+
+
 def test_a_lock_the_backend_no_longer_has_is_lost_as_expired() -> None:
     class Forgets(MemoryBackend):
         @override
@@ -252,6 +295,28 @@ def test_a_lock_the_backend_no_longer_has_is_lost_as_expired() -> None:
 
     with pytest.raises(LockLostError) as raised:
         lock.__exit__(None, None, None)
+
+    assert raised.value.reason is LockLoss.EXPIRED
+
+
+async def test_an_async_lock_the_backend_no_longer_has_is_lost_as_expired() -> None:
+    class Forgets(AsyncMemoryBackend):
+        @override
+        async def expire_if_equals(
+            self,
+            key: str,
+            value: bytes,
+            ttl: float,
+            /,
+        ) -> bool:
+            return False
+
+    async def hold() -> None:
+        async with AsyncLocks(Forgets()).lock("job", ttl=0.06):
+            await asyncio.sleep(1)
+
+    with pytest.raises(LockLostError) as raised:
+        await hold()
 
     assert raised.value.reason is LockLoss.EXPIRED
 
@@ -598,6 +663,8 @@ class _ExtensionsFail(MemoryBackend):
         super().__init__()
 
         self.failure: Exception | None = None
+        self.once = False  # the failure is raised by the next extension alone
+        self.raised = 0
 
     @override
     def expire_if_equals(
@@ -607,8 +674,12 @@ class _ExtensionsFail(MemoryBackend):
         ttl: float,
         /,
     ) -> bool:
-        if self.failure is not None:
-            raise self.failure
+        failure = self.failure
+        if failure is not None:
+            if self.once:
+                self.failure = None
+            self.raised += 1
+            raise failure
         return super().expire_if_equals(key, value, ttl)
 
 
@@ -619,6 +690,8 @@ class _AsyncExtensionsFail(AsyncMemoryBackend):
         super().__init__()
 
         self.failure: Exception | None = None
+        self.once = False  # the failure is raised by the next extension alone
+        self.raised = 0
 
     @override
     async def expire_if_equals(
@@ -628,20 +701,13 @@ class _AsyncExtensionsFail(AsyncMemoryBackend):
         ttl: float,
         /,
     ) -> bool:
-        if self.failure is not None:
-            raise self.failure
+        failure = self.failure
+        if failure is not None:
+            if self.once:
+                self.failure = None
+            self.raised += 1
+            raise failure
         return await super().expire_if_equals(key, value, ttl)
-
-
-class _Closing(MemoryBackend):
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.closed = False
-
-    @override
-    def close(self) -> None:
-        self.closed = True
 
 
 class _AnswersLate(AsyncMemoryBackend):
@@ -713,3 +779,22 @@ class _BanFails(MemoryBackend):
     def expire(self, key: str, ttl: float, /) -> bool:
         msg = "the backend is down"
         raise BackendError(msg)
+
+
+@pytest.mark.parametrize("limit", [SlidingWindow.per_minute(5), FixedWindow(calls=5, per=60)], ids=["sliding", "fixed"])
+async def test_peek_counts_nothing_and_reset_forgets_every_call(
+    new_process_limiter: NewLimiter,
+    clock: Clock,
+    limit: Limit,
+) -> None:
+    limiter = new_process_limiter(clock=clock)
+    for _ in range(5):
+        await call(limiter.count, limit, "user:1")
+
+    peeked = [(await call(limiter.peek, limit, "user:1")).remaining for _ in range(2)]
+    await call(limiter.reset, limit, "user:1")
+    after = await call(limiter.count, limit, "user:1")
+
+    assert peeked == [0, 0]
+    assert after is not None
+    assert after.remaining == 4

@@ -9,8 +9,8 @@ import pytest
 
 from pashe import Cache, Locks, RateLimiter
 from pashe.backends import Backend, MemoryBackend
+from pashe.limits import FixedWindow, SlidingWindow
 from pashe.options import Stampede
-from pashe.ratelimit import FixedWindow, SlidingWindow
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -35,7 +35,7 @@ def _tagged(cache: Cache) -> Callable[[], object]:
 
 
 def _locked(cache: Cache) -> Callable[[], object]:
-    @cache(ttl=60, key="user:1", stampede=Stampede(lock_for=5))
+    @cache(ttl=60, key="user:1", stampede=Stampede(lock_ttl=5))
     def get_user() -> int:
         return 1
 
@@ -51,7 +51,7 @@ def _locked(cache: Cache) -> Callable[[], object]:
         (_tagged, True, {"get_many": 1}),
         (_locked, False, {"get_many": 2, "add": 3, "set": 1, "delete_if_equals": 1}),
     ],
-    ids=["first miss", "hit", "first miss with 2 new tags", "hit with 2 tags", "first miss under lock_for"],
+    ids=["first miss", "hit", "first miss with 2 new tags", "hit with 2 tags", "first miss under lock_ttl"],
 )
 def test_a_cached_call_makes_the_calls_the_page_tells(
     make: Callable[[Cache], Callable[[], object]],

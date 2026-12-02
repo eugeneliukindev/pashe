@@ -5,7 +5,7 @@ import aiosqlite
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-from pashe.options import Negative
+from pashe.options import NotFound
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""
@@ -30,7 +30,7 @@ class UserNotFoundError(LookupError):
     pass
 
 
-@cache(ttl=300, key="user:{user_id}", negative=Negative(ttl=30, on=UserNotFoundError))
+@cache(ttl=300, key="user:{user_id}", not_found=NotFound(ttl=30, on=UserNotFoundError))
 async def get_name(user_id: int) -> str:
     users = await fetch("SELECT name FROM users WHERE id = ?", user_id)
     if not users:

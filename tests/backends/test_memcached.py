@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, override
 import pytest
 
 from pashe.backends import AsyncMemcachedBackend, MemcachedBackend
-from pashe.errors import BackendError, InvalidOptionsError, ValueTooLargeError
+from pashe.errors import BackendError, EntryTooLargeError, InvalidOptionsError
 from tests.harness.helpers import call, close, open_sockets
 
 if TYPE_CHECKING:
@@ -125,7 +125,7 @@ async def test_a_value_too_large_raises_value_too_large_error_and_the_next_call_
     backend: EitherBackend,
     key_prefix: str,
 ) -> None:
-    with pytest.raises(ValueTooLargeError):
+    with pytest.raises(EntryTooLargeError):
         await call(backend.set, f"{key_prefix}big", b"x" * 2_000_000)
 
     await call(backend.set, f"{key_prefix}small", b"1")

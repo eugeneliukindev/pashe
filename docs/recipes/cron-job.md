@@ -2,7 +2,7 @@
 
 Every process starts the nightly job, and only one should run it.
 
-## Take the lock or skip
+## Lock or skip
 
 `try_lock` takes the lock if it's free, and never waits:
 

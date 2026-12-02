@@ -1,12 +1,11 @@
 # FixedWindow
 
-```python
-from pashe.ratelimit import FixedWindow
-```
+[`FixedWindow`][pashe.limits.FixedWindow] bans a client that goes over.
 
-[`FixedWindow`][pashe.ratelimit.FixedWindow] bans a client that goes over.
-
-Needs: a [`RateLimiter`](index.md).
+| | |
+| --- | --- |
+| Import | `from pashe.limits import FixedWindow` |
+| Needs | a [`RateLimiter`](index.md) |
 
 ## Basic usage
 
@@ -56,13 +55,13 @@ time      process 1             process 2                          limiter
 
 ### `calls`
 
-[`calls`][pashe.ratelimit.FixedWindow(calls)] is how many calls pass.
+[`calls`][pashe.limits.FixedWindow(calls)] is how many calls pass.
 
 ### `per`
 
-[`per`][pashe.ratelimit.FixedWindow(per)] is the seconds of a window.
+[`per`][pashe.limits.FixedWindow(per)] is the seconds of a window.
 
 ### `ban_for`
 
-[`ban_for`][pashe.ratelimit.FixedWindow(ban_for)] is how long a client over the limit is refused:
+[`ban_for`][pashe.limits.FixedWindow(ban_for)] is how long a client over the limit is refused:
 as long as the window by default.

@@ -70,10 +70,10 @@ def postgres_table(postgres_url: str) -> str:
     """The URL of the Postgres of this test process, with the table of the backends in it."""
     import psycopg_pool  # noqa: PLC0415 - of the psycopg extra: the plugin is loaded without it too
 
-    from pashe.contrib.psycopg import PostgresBackend  # noqa: PLC0415 - as above
+    from pashe.contrib.psycopg import PsycopgBackend  # noqa: PLC0415 - as above
 
     with psycopg_pool.ConnectionPool(postgres_url, min_size=1, open=True) as pool:
-        PostgresBackend(pool).create_table()
+        PsycopgBackend(pool).create_table()
     return postgres_url
 
 

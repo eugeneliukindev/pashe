@@ -17,7 +17,7 @@ from redis import Redis, ResponseError
 from redis.cluster import RedisCluster
 
 from pashe import Cache
-from pashe._internal.sync.backends.redis.subscriptions import classic_changes, sharded_changes
+from pashe._internal.backends.redis.pubsub_sync import classic_changes, sharded_changes
 from pashe.backends import (
     AsyncMemoryBackend,
     AsyncNearCacheBackend,
@@ -27,7 +27,7 @@ from pashe.backends import (
     NearCacheBackend,
     SQLiteBackend,
 )
-from pashe.buses import AsyncInvalidationBus, InvalidationBus
+from pashe.buses import AsyncInvalidationBus, Invalidation, InvalidationBus
 from pashe.contrib.redis import (
     AsyncRedisBackend,
     AsyncRedisPubSubBus,
@@ -37,9 +37,9 @@ from pashe.contrib.redis import (
 )
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
 from pashe.hooks import Hook, Operation
-from pashe.options import Backoff, Fallback, Invalidation
+from pashe.options import Backoff, Fallback, Stampede
 from tests.harness.containers import Feature
-from tests.harness.helpers import MemoryBus, RecordingHook, wait_subscribed
+from tests.harness.helpers import MemoryBus, RecordingHook, await_subscribed, wait_subscribed
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable, Generator, Sequence
@@ -230,11 +230,14 @@ def test_redis_bus(redis_url: str, delivery: PubSubDelivery) -> None:
         NearCacheBackend(
             MemoryBackend(),
             RedisBackend(client),
+            local_ttl=600,
             invalidation=Invalidation(RedisPubSubBus(client, channel=redis_url, delivery=delivery)),
         )
         for client in clients
     )
     first.set("k", b"1")
+    wait_subscribed(second)
+    # a copy now: only the bus can tell second of the next write
     assert second.get("k") == b"1"
     first.set("k", b"2")
     deadline = time.monotonic() + _WAIT
@@ -254,14 +257,15 @@ async def test_async_redis_bus(redis_url: str, delivery: PubSubDelivery) -> None
         AsyncNearCacheBackend(
             AsyncMemoryBackend(),
             AsyncRedisBackend(client),
+            local_ttl=600,
             invalidation=Invalidation(AsyncRedisPubSubBus(client, channel=redis_url, delivery=delivery)),
         )
         for client in clients
     )
     await first.set("k", b"1")
+    await await_subscribed(second)
+    # a copy now: only the bus can tell second of the next write
     assert await second.get("k") == b"1"
-    # second subscribes on its first read
-    await asyncio.sleep(0.1)
     await first.set("k", b"2")
     async with asyncio.timeout(_WAIT):
         while await second.get("k") != b"2":  # noqa: ASYNC110 - polls what a message from Redis changes
@@ -280,12 +284,15 @@ def test_a_pub_sub_bus_over_a_cluster(redis_cluster: Endpoint, key_prefix: str, 
         NearCacheBackend(
             MemoryBackend(),
             RedisBackend(client),
+            local_ttl=600,
             invalidation=Invalidation(RedisPubSubBus(client, channel=key_prefix, delivery=delivery)),
         )
         for client in clients
     )
     key = f"{key_prefix}k"
     first.set(key, b"1")
+    wait_subscribed(second)
+    # a copy now: only the bus can tell second of the next write
     assert second.get(key) == b"1"
 
     first.set(key, b"2")
@@ -311,15 +318,16 @@ async def test_an_async_pub_sub_bus_over_a_cluster(
         AsyncNearCacheBackend(
             AsyncMemoryBackend(),
             AsyncRedisBackend(client),
+            local_ttl=600,
             invalidation=Invalidation(AsyncRedisPubSubBus(client, channel=key_prefix, delivery=delivery)),
         )
         for client in clients
     )
     key = f"{key_prefix}k"
     await first.set(key, b"1")
+    await await_subscribed(second)
+    # a copy now: only the bus can tell second of the next write
     assert await second.get(key) == b"1"
-    # second subscribes on its first read
-    await asyncio.sleep(0.1)
 
     await first.set(key, b"2")
     async with asyncio.timeout(_WAIT):
@@ -463,6 +471,27 @@ def test_a_write_that_changes_nothing_is_not_published() -> None:
     assert not near.delete("missing")
     assert near.delete_if_equals("lock", b"me")
     assert sent == [["lock"], ["lock"]]
+
+
+@pytest.mark.filterwarnings("ignore::pashe.errors.OneProcessWarning")
+def test_the_load_lock_of_a_cache_goes_past_the_bus() -> None:
+    sent: list[list[str] | None] = []
+
+    class Counting(MemoryBus):
+        @override
+        def publish(self, keys: Sequence[str] | None, /) -> None:
+            sent.append(None if keys is None else list(keys))
+
+    cache = Cache(NearCacheBackend(MemoryBackend(), MemoryBackend(), invalidation=Invalidation(Counting())))
+
+    @cache(ttl=60, key="answer", stampede=Stampede(lock_ttl=5))
+    def answer() -> int:
+        return 42
+
+    assert answer() == 42
+    published = [key for keys in sent for key in keys or []]
+    assert "answer" in published
+    assert not [key for key in published if key.startswith("__load_lock:")]
 
 
 def test_a_pub_sub_bus_over_a_redis_that_is_down_lets_the_cache_answer() -> None:

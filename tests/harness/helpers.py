@@ -5,6 +5,7 @@ Tests import it as tests.harness.helpers, with the stores of tests.harness.store
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import importlib.util
 import inspect
@@ -20,8 +21,8 @@ from redis import Redis
 from redis.cluster import RedisCluster
 
 from pashe import AsyncCache, AsyncLocks, AsyncRateLimiter, Cache, Locks, RateLimiter
-from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
-from pashe._internal.sync.backends.prefixed import PrefixedBackend
+from pashe._internal.backends.prefixed_async import AsyncPrefixedBackend
+from pashe._internal.backends.prefixed_sync import PrefixedBackend
 from pashe.backends import (
     AsyncBackend,
     AsyncMemcachedBackend,
@@ -177,9 +178,17 @@ def wait_subscribed(near: NearCacheBackend) -> None:
     """Wait until near is subscribed to its bus: only then it has copies."""
     peers = near._peers  # noqa: SLF001 - a read that is not copied tells nothing of when it will be
     deadline = time.monotonic() + 5
-    while not peers.subscribed():
+    while not peers.receives_every_change():
         assert time.monotonic() < deadline
         time.sleep(0.001)
+
+
+async def await_subscribed(near: AsyncNearCacheBackend) -> None:
+    """As wait_subscribed, of an async near cache."""
+    peers = near._peers  # noqa: SLF001 - as above
+    async with asyncio.timeout(5):
+        while not peers.receives_every_change():  # noqa: ASYNC110 - polls what a message of the bus changes
+            await asyncio.sleep(0.001)
 
 
 class MemoryBus(InvalidationBus):

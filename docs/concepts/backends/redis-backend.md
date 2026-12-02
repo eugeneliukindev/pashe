@@ -3,6 +3,14 @@
 [`RedisBackend`][pashe.contrib.redis.RedisBackend], from the `redis` extra, stores entries in Redis
 or Valkey, on one node or in a cluster. Every process that uses the same server shares the entries.
 
+| | |
+| --- | --- |
+| Import | `from pashe.contrib.redis import AsyncRedisBackend, RedisBackend` |
+| Extra | `pashe[redis]` |
+| Sides | sync and async |
+| Shared by | every process of every machine |
+| Finds its keys | yes: `delete_all` works |
+
 ## Basic usage
 
 Make a client of redis-py, and give it to the backend:
@@ -32,6 +40,11 @@ it's created.
 2. `socket_timeout` is set, so a Redis that hangs fails the call instead of holding it.
 
 ## Parameters
+
+| Parameter | Default | Change it when |
+| --- | --- | --- |
+| [`client`](#client) | required | never: it's yours, with its timeouts and retries |
+| [`breaker`](#breaker) | none | a server that's down must not hold the calls |
 
 ### `client`
 

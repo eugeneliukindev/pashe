@@ -38,7 +38,7 @@ The words of the first line, in their order:
 | format | `1` | an entry of another format is a miss |
 | `stale_at` | `1764000300.0` | when the result stops being fresh: the moment of the call plus `ttl` |
 | `load_seconds` | `0.25` | how long the load took; `Stampede(refresh_early=XFetch())` refreshes that much earlier |
-| kind | `result` | or `not_found`: it's a "not found" stored by `Negative` |
+| kind | `result` | or `not_found`: it's a "not found" stored by `NotFound` |
 | packing | `plain` | or `compressed`: the payload went through the compressor, before the cipher |
 | `type_fingerprint` | `9687dfb8c0ce3423` | a hash of the return type and its fields; when a deploy changes it, the entry is a miss |
 | `tag_versions` | `0be3ab06f1d5cb80...` | each tag's version when the result was stored, between dots: of `users`, then of the function and of the cache |
@@ -63,7 +63,7 @@ The cache stores keys of its own under `prefix + "__"`, so your keys must not st
 | `shop:__tag:users` | 16 random hex digits | the version of the tag `users`; `invalidate_tags("users")` sets another one, and every entry stored with the old one turns into a miss, without scanning keys |
 | `shop:__tag:__function:shop.get_user` | 16 random hex digits | the version every entry of `get_user` carries; `get_user.invalidate_all()` changes it |
 | `shop:__tag:__all` | 16 random hex digits | the version every entry of the cache carries; `cache.invalidate_all()` changes it |
-| `shop:__load_lock:user:1` | its owner's token | the `Stampede.lock_for` lock while one caller loads `user:1` |
+| `shop:__load_lock:user:1` | its owner's token | the `Stampede.lock_ttl` lock while one caller loads `user:1` |
 | `shop:__refresh_lock:user:1` | its owner's token | the lock for the single background refresh of `user:1` |
 | `shop:__lock:report` | its owner's token | a lock taken by `locks.lock("report", ...)`, `try_lock` or `locked`, under the prefix `shop:` |
 | `shop:__lock_slot:1:report` | its owner's token | the second holder of a lock of `max_holders`, then `__lock_slot:2:report` and so on; the first takes `__lock:report` |
@@ -79,7 +79,7 @@ are misses. The versions of `__all` and of a function have no TTL.
 
 ## Near cache
 
-By default, `RedisPubSubBus` publishes on the channel `pashe:invalidation`, `PostgresBus` on `pashe_invalidation`
+By default, `RedisPubSubBus` publishes on the channel `pashe:invalidation`, `PsycopgBus` on `pashe_invalidation`
 and `AsyncNATSBus` on the subject `pashe.invalidation`. A message is JSON:
 
 ```json

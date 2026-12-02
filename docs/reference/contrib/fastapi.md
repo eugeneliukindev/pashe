@@ -6,3 +6,5 @@
       show_root_heading: false
 
 ::: pashe.contrib.fastapi.rate_limit
+
+::: pashe.contrib.fastapi.rate_limited

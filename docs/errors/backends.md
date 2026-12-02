@@ -1,4 +1,4 @@
-# Errors of backends
+# Backend errors
 
 A server is down, refuses you, or can't hold what you give it.
 
@@ -13,6 +13,10 @@ What you do by hand raises it. The error of the client is its `__cause__`.
 
 ## CircuitOpenError
 
+```text
+CircuitOpenError: the backend is skipped: it failed 5 times in a row
+```
+
 The breaker of the backend is open after failures in a row, so the call skipped the server. It is a `BackendError`.
 See [CircuitBreaker](../concepts/backends/circuit-breaker/index.md).
 
@@ -20,7 +24,11 @@ See [CircuitBreaker](../concepts/backends/circuit-breaker/index.md).
 --8<-- "errors/circuit_open.py"
 ```
 
-## ValueTooLargeError
+## EntryTooLargeError
+
+```text
+EntryTooLargeError: 1048577 bytes do not fit into max_bytes 1048576
+```
 
 A value does not fit the backend even alone. A cached function answers with it, stores nothing, and tells `on_error`.
 
@@ -28,7 +36,7 @@ A value does not fit the backend even alone. A cached function answers with it, 
 --8<-- "errors/too_large.py"
 ```
 
-## WrongTypeError
+## EntryTypeError
 
 An entry holds data the operation cannot use, such as a count over a value that is not an integer.
 
@@ -75,7 +83,7 @@ delete that key, and give each service a [`prefix`](../concepts/cache/index.md#p
 --8<-- "errors/entry_error.py"
 ```
 
-## AuthenticationError and NoPermissionError of redis-py
+## redis-py: AuthenticationError and NoPermissionError
 
 Redis refused the login, or the user of the client lacks a permission a command needs, such
 as `EVALSHA` for locks or `SPUBLISH` for a sharded bus. No wait fixes it, so pashe doesn't
@@ -83,13 +91,17 @@ take it for an outage: it reaches the call instead of the fallback. Fix the pass
 ACL of the user. A near cache that meets it as it subscribes to its bus tells `on_error` with
 `Operation.SUBSCRIBE` and tries again ever less often.
 
-## InvalidPassword and InsufficientPrivilege of psycopg
+## psycopg: InvalidPassword and InsufficientPrivilege
 
 Postgres refused the login, or the user may not use the table. No wait fixes it, so it reaches the call, as with Redis
 above. asyncpg names them `InvalidPasswordError` and `InsufficientPrivilegeError`. The user of the pool needs `SELECT`,
 `INSERT`, `UPDATE` and `DELETE` on the table, and `CREATE` on its schema for `create_table`.
 
 ## MissingExtraError
+
+```text
+MissingExtraError: pashe.contrib.redis needs the redis extra: pip install "pashe[redis]" or uv add "pashe[redis]"
+```
 
 A module of `pashe.contrib` was imported without its extra. The message is the command that installs it: see
 [Installation](../installation.md#missing-extras).

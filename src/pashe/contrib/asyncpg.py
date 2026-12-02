@@ -12,13 +12,13 @@ import asyncio
 import contextlib
 from typing import TYPE_CHECKING, Any, final, override
 
-from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus
-from pashe._internal.async_.backends.postgres.backend import BaseAsyncPostgresBackend
+from pashe._internal.backends.postgres.backend_async import AsyncBasePostgresBackend
+from pashe._internal.backends.postgres.bus_base import MAX_BYTES, parse_channel
+from pashe._internal.backends.postgres.errors import translated
 from pashe._internal.breakers import Breaker, NoOpBreaker
-from pashe._internal.bus_messages import decode_message, encode_messages
-from pashe._internal.checks import parse_positive_seconds, validate_type
-from pashe._internal.postgres.errors import translated
-from pashe._internal.postgres.notifications import MAX_BYTES, parse_channel
+from pashe._internal.buses.bus_async import AsyncInvalidationBus
+from pashe._internal.buses.messages import decode_message, encode_messages
+from pashe._internal.checks import parse_positive_seconds
 from pashe.errors import BackendError, MissingExtraError
 
 try:
@@ -31,11 +31,11 @@ if TYPE_CHECKING:
 
     from pashe.options import Duration
 
-__all__ = ["AsyncPostgresBackend", "AsyncPostgresBus"]
+__all__ = ["AsyncpgBackend", "AsyncpgBus"]
 
 
 @final
-class AsyncPostgresBackend(BaseAsyncPostgresBackend):
+class AsyncpgBackend(AsyncBasePostgresBackend):
     """A backend in a table of Postgres, through a pool of asyncpg.
 
     It shares the table with the backends of pashe.contrib.psycopg. Create the table once with
@@ -43,10 +43,10 @@ class AsyncPostgresBackend(BaseAsyncPostgresBackend):
 
     Examples:
         >>> import asyncpg
-        >>> from pashe.contrib.asyncpg import AsyncPostgresBackend
-        >>> async def connect() -> AsyncPostgresBackend:
+        >>> from pashe.contrib.asyncpg import AsyncpgBackend
+        >>> async def connect() -> AsyncpgBackend:
         ...     pool = await asyncpg.create_pool("postgresql://localhost/shop")
-        ...     return AsyncPostgresBackend(pool, table="shop_cache")
+        ...     return AsyncpgBackend(pool, table="shop_cache")
     """
 
     __slots__ = ("_pool", "_timeout")
@@ -74,7 +74,6 @@ class AsyncPostgresBackend(BaseAsyncPostgresBackend):
             TypeError: an argument is not of the type its annotation names.
             InvalidOptionsError: table is not a name Postgres takes with no quotes, or timeout is not positive.
         """
-        validate_type("pool", pool, asyncpg.Pool)
         timeout = parse_positive_seconds("timeout", timeout, "how long a call waits")
         super().__init__(table=table, breaker=breaker)
 
@@ -89,7 +88,7 @@ class AsyncPostgresBackend(BaseAsyncPostgresBackend):
 
 
 @final
-class AsyncPostgresBus(AsyncInvalidationBus):
+class AsyncpgBus(AsyncInvalidationBus):
     """A near cache bus over NOTIFY of Postgres: every near cache on the channel hears every change.
 
     It shares the channel with the buses of pashe.contrib.psycopg. It takes one connection of the pool for
@@ -100,14 +99,14 @@ class AsyncPostgresBus(AsyncInvalidationBus):
     Examples:
         >>> import asyncpg
         >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
-        >>> from pashe.options import Invalidation
-        >>> from pashe.contrib.asyncpg import AsyncPostgresBackend, AsyncPostgresBus
+        >>> from pashe.buses import Invalidation
+        >>> from pashe.contrib.asyncpg import AsyncpgBackend, AsyncpgBus
         >>> async def connect() -> AsyncNearCacheBackend:
         ...     pool = await asyncpg.create_pool("postgresql://localhost/shop")
         ...     return AsyncNearCacheBackend(
         ...         AsyncMemoryBackend(max_entries=1000),
-        ...         AsyncPostgresBackend(pool),
-        ...         invalidation=Invalidation(AsyncPostgresBus(pool)),
+        ...         AsyncpgBackend(pool),
+        ...         invalidation=Invalidation(AsyncpgBus(pool)),
         ...     )
     """
 
@@ -136,9 +135,7 @@ class AsyncPostgresBus(AsyncInvalidationBus):
             TypeError: an argument is not of the type its annotation names.
             InvalidOptionsError: channel is empty or longer than 63 bytes, or timeout is not positive.
         """
-        validate_type("pool", pool, asyncpg.Pool)
         timeout = parse_positive_seconds("timeout", timeout, "how long a call waits")
-        validate_type("breaker", breaker, Breaker | None)
 
         self._pool = pool
         self._timeout = timeout
@@ -197,7 +194,7 @@ def _translated_errors() -> Generator[None]:  # noqa: WPS231, WPS238 - one answe
             raise
         msg = f"postgres: {error}"
         raise BackendError(msg) from error
-    except (OSError, TimeoutError) as error:
-        # no connection, or none in time
+    except OSError as error:
+        # no connection, or none in time: TimeoutError is an OSError
         msg = f"postgres: {error!r}"
         raise BackendError(msg) from error

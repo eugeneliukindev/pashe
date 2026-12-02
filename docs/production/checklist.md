@@ -1,0 +1,59 @@
+# Production checklist
+
+Before your first deploy, go through this list. Each line links to the page that explains it, so you only read what you
+don't know yet.
+
+## Redis and other servers
+
+- [ ] The client has a `socket_timeout`, such as `1`: a Redis that hangs then fails the call instead of holding it.
+  See [`RedisBackend`](../concepts/backends/redis-backend.md#timeouts).
+- [ ] redis-py doesn't retry a failed command: `retry=Retry(NoBackoff(), retries=0)`. Its default waits for more than
+  4 seconds. See [Survive a Redis outage](../recipes/outage.md).
+- [ ] Each service has a `prefix` of its own, such as `"shop:"`, when services share one Redis. See
+  [`prefix`](../concepts/cache/index.md#prefix).
+- [ ] Postgres: the table is created in a migration with
+  [`create_table`](../concepts/backends/postgres-backend.md#create_table), and
+  [`delete_expired`](../concepts/backends/postgres-backend.md#delete_expired) runs on a schedule.
+- [ ] SQLite: the file has a [`max_entries`](../concepts/backends/sqlite-backend.md#max_entries) when its entries have
+  no TTL.
+
+## When something fails
+
+- [ ] The cache has a [`Fallback`](../concepts/cache/fallback.md) in memory, so an outage of Redis doesn't send every
+  call to your database.
+- [ ] The backend has a [`CircuitBreaker`](../concepts/backends/circuit-breaker/index.md), so calls stop waiting for a
+  server that's down.
+- [ ] Functions whose source fails now and then have
+  [`Stale(if_error=...)`](../concepts/cache/options/stale.md#if_error).
+- [ ] Expensive loads have [`Stampede(lock_ttl=...)`](../concepts/cache/options/stampede.md#lock_ttl), and an async
+  cache has [`Load(timeout=...)`](../concepts/cache/options/load.md#timeout).
+
+## What you see
+
+- [ ] Every cache has a hook: [`LoggingHook`](../concepts/hooks/logging.md) at least. Without one, nobody sees the errors
+  the cache works around.
+- [ ] Your metrics count calls by status and errors by operation:
+  [Prometheus](../concepts/hooks/prometheus.md) or [OpenTelemetry](../concepts/hooks/opentelemetry-metrics.md).
+- [ ] An alert fires when the breaker opens, or the share of `on_error` calls grows.
+
+## Secrets and data
+
+- [ ] Personal data in keys goes through `{email:hmac}`, with a [`hmac_key`](../concepts/cache/key.md#hmac_key)
+  kept out of the backend.
+- [ ] A [`PickleCodec`](../concepts/cache/codecs/pickle.md) has a `secret` kept out of the backend, or the cache uses
+  another codec.
+- [ ] Values others must not read go through an [`AESCipher`](../concepts/cache/ciphers/aes.md).
+
+## The web
+
+- [ ] [`CacheHeadersMiddleware`](../integrations/asgi/cache-headers/index.md) keeps `Sharing.PRIVATE` unless every
+  response is the same for everyone.
+- [ ] A rate limit reads the client's address the proxy set, never the first `X-Forwarded-For`. See
+  [`RateLimitMiddleware`](../integrations/asgi/rate-limit.md).
+
+## The lifecycle
+
+- [ ] The cache opens and closes in the lifespan of your application. See
+  [First cache](../getting-started.md#open-and-close-it).
+- [ ] A near cache has an [`Invalidation`](../concepts/backends/near-cache-backend/invalidation/index.md) bus, so
+  copies don't live out their `local_ttl` after a write.

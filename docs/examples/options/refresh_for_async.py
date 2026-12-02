@@ -31,7 +31,7 @@ async def fetch_one(sql, *args):
 cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
-@cache(ttl=60, key="name:{user_id}", stale=Stale(while_revalidate=600, refresh_for=300))  # a slow query
+@cache(ttl=60, key="name:{user_id}", stale=Stale(while_revalidate=600, refresh_timeout=300))  # a slow query
 async def get_name(user_id: int) -> str:
     user = await fetch_one("SELECT name FROM users WHERE id = ?", user_id)
     return user["name"]

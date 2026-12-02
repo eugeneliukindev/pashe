@@ -7,3 +7,9 @@
 *[RFC]: Request for Comments: an Internet standard
 *[HMAC]: Hash-based message authentication code: a signature under a secret
 *[CAS]: Compare and set: a write that applies only if the value didn't change
+*[CDN]: Content delivery network: servers near your users that keep copies of your responses
+*[XFetch]: Probabilistic early expiration: a key read often refreshes before its TTL, at a moment no two processes share
+*[SIEVE]: The eviction of MemoryBackend: an entry read since the hand last passed it stays
+*[AAD]: Additional authenticated data: what a cipher binds a value to without storing it, here its key
+*[RESP3]: The third version of the protocol of Redis
+*[NATS]: A message broker; pashe takes it as a bus of a near cache

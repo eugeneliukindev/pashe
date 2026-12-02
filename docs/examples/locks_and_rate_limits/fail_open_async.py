@@ -8,7 +8,7 @@ from redis.backoff import NoBackoff
 
 from pashe import AsyncRateLimiter
 from pashe.contrib.redis import AsyncRedisBackend
-from pashe.ratelimit import FixedWindow, SlidingWindow
+from pashe.limits import FixedWindow, SlidingWindow
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""

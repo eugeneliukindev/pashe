@@ -11,11 +11,12 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from pashe import AsyncCache, AsyncRateLimiter, Cache
-from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
+from pashe.asgi import CacheHeadersMiddleware
 from pashe.backends import AsyncMemoryBackend, MemoryBackend
 from pashe.contrib.fastapi import rate_limit
-from pashe.errors import InvalidOptionsError, OverloadedError, RateLimitedError
-from pashe.ratelimit import FixedWindow
+from pashe.errors import InvalidOptionsError, LoadLimitError, RateLimitedError
+from pashe.limits import FixedWindow
+from pashe.web import CacheHeadersHook
 from tests.harness.helpers import Source
 
 if TYPE_CHECKING:
@@ -190,8 +191,8 @@ def _app(clock: Clock) -> FastAPI:  # noqa: C901 - one endpoint per case under t
         retry_after = str(math.ceil(error.retry_after_seconds))
         return JSONResponse({"detail": str(error)}, status_code=429, headers={"Retry-After": retry_after})
 
-    @app.exception_handler(OverloadedError)
-    async def overloaded(_: Request, error: OverloadedError) -> JSONResponse:
+    @app.exception_handler(LoadLimitError)
+    async def overloaded(_: Request, error: LoadLimitError) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=503)
 
     @cache(ttl=60, key="user:{user_id}")
@@ -237,7 +238,7 @@ def _app(clock: Clock) -> FastAPI:  # noqa: C901 - one endpoint per case under t
 
     @app.get("/busy")
     async def busy() -> None:
-        raise OverloadedError
+        raise LoadLimitError
 
     @app.get(
         "/limited", dependencies=[Depends(rate_limit(limiter, FixedWindow(calls=2, per=60), key=lambda _: "client"))]
@@ -270,7 +271,7 @@ def _refreshing_app(
         return source(user_id)
 
     app = FastAPI()
-    app.add_middleware(CacheHeadersMiddleware, hook=headers, honor_no_cache=allow)
+    app.add_middleware(CacheHeadersMiddleware, hook=headers, bypass_when=allow)
 
     @app.get("/users/{user_id}")
     async def user(user_id: int) -> dict[str, int]:

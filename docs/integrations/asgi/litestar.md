@@ -1,6 +1,10 @@
 # Litestar
 
-Needs: Litestar. It takes a middleware in `DefineMiddleware(...)`, for the application or for a route.
+| | |
+| --- | --- |
+| Needs | Litestar |
+
+It takes a middleware in `DefineMiddleware(...)`, for the application or for a route.
 
 ## Application
 

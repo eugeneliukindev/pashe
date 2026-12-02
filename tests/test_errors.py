@@ -8,15 +8,15 @@ import pytest
 
 from pashe.errors import (
     CircuitOpenError,
+    EntryTooLargeError,
+    LoadLimitError,
     LoadTimeoutError,
     LockLoss,
     LockLostError,
     LockTimeoutError,
     NotFoundError,
-    OverloadedError,
     PasheError,
     RateLimitedError,
-    ValueTooLargeError,
 )
 
 
@@ -28,9 +28,9 @@ from pashe.errors import (
         LockTimeoutError("report", 5.0),
         LoadTimeoutError("user:1", 2.0),
         CircuitOpenError(3),
-        OverloadedError(),
-        ValueTooLargeError(2048, 1024),
-        ValueTooLargeError(None, None),
+        LoadLimitError(),
+        EntryTooLargeError(2048, 1024),
+        EntryTooLargeError(None, None),
         RateLimitedError(1.5),
     ],
     ids=lambda error: f"{type(error).__name__}: {error}",

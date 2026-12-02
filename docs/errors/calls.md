@@ -1,11 +1,15 @@
-# Errors of calls
+# Call errors
 
 A call raises these while your service runs, and each has an answer. [Error handling](handling.md) tells what a call
 raises and what it works around.
 
 ## NotFoundError
 
-The function raised one of the errors in `Negative.on`, either now or when the answer was
+```text
+NotFoundError: 'user:7' was not found
+```
+
+The function raised one of the errors in `NotFound.on`, either now or when the answer was
 cached. When it has just loaded, the function's error is the `__cause__`. A cached "not
 found" has none.
 
@@ -14,6 +18,10 @@ found" has none.
 ```
 
 ## LoadTimeoutError
+
+```text
+LoadTimeoutError: the load of 'user:7' ran past its timeout of 2.0s
+```
 
 The call waited for a place under `Load(max_at_once=...)` and for its load longer than
 `Load(timeout=...)`, so its load was cancelled. Give the function `Stale(if_error=...)`, and
@@ -26,6 +34,10 @@ see [`timeout`](../concepts/cache/options/load.md#timeout).
 
 ## RateLimitedError
 
+```text
+RateLimitedError: rate limited, retry after 18.351s
+```
+
 The call is over its limit. Its `retry_after_seconds` is what you put in a `Retry-After` header. See
 [RateLimiter](../concepts/rate-limiter/index.md).
 
@@ -35,6 +47,10 @@ The call is over its limit. Its `retry_after_seconds` is what you put in a `Retr
 
 ## LockTimeoutError
 
+```text
+LockTimeoutError: the lock 'report' stayed busy for 5.0s
+```
+
 Someone else held the lock for the whole `timeout` of the wait. See [`timeout`](../concepts/locks.md#timeout).
 
 ```python
@@ -43,9 +59,13 @@ Someone else held the lock for the whole `timeout` of the wait. See [`timeout`](
 
 ## LockLostError
 
-The lock expired while its block was running, so someone else may hold it now. pashe extends
-a lock every third of its `ttl`, so you lose it only when Redis was unreachable for longer than
-that. Give the lock a longer `ttl`, and make the block's work safe to run twice.
+```text
+LockLostError: the lock 'report' expired
+```
+
+The lock expired while its block was running, so someone else may hold it now. pashe extends a lock every third of its
+`ttl`, and tries again after a failed extension while the lock still holds, so you lose it only when Redis was
+unreachable for most of its `ttl`. Give the lock a longer `ttl`, and make the block's work safe to run twice.
 
 ### LockLoss
 
@@ -53,7 +73,11 @@ A [`LockLoss`][pashe.errors.LockLoss] is its [`reason`][pashe.errors.LockLostErr
 longer had the lock, or `LockLoss.NOT_EXTENDED`, the backend failed to extend it, with its
 error as the `__cause__`.
 
-## OverloadedError
+## LoadLimitError
+
+```text
+LoadLimitError: every load slot is taken
+```
 
 `Load.max_at_once` is reached, and a stale result could answer the call instead. With a
 stale window, the cache answers with that result. Without one, the call waits for a slot
@@ -65,7 +89,7 @@ That's on purpose. An entry remembers the shape of the type it was stored as: it
 and fields. When the shape changes, the entry turns into a miss and refreshes, instead of
 decoding into the wrong shape.
 
-## Another caller sees the change of a result
+## Another caller sees a changed result
 
 With `Stampede(share_loads=True)`, the default, callers that miss the same key at once share
 one load, so they get the same object. Copy a result before you change it, or pass

@@ -7,7 +7,7 @@ import time
 
 from pashe import Cache
 from pashe.backends import Backend
-from pashe.errors import WrongTypeError
+from pashe.errors import EntryTypeError
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row
@@ -86,7 +86,7 @@ class DictBackend(Backend):
         with self.lock:
             value = self._live(key)
             if value is not None and not INTEGER.fullmatch(value):
-                raise WrongTypeError(f"{key} holds no integer")
+                raise EntryTypeError(f"{key} holds no integer")
             count = int(value or 0) + by
             if not -(2**63) <= count < 2**63:
                 raise OverflowError(f"{key} is past 64 bits")

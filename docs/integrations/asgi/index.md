@@ -1,17 +1,15 @@
 # pashe.asgi
 
-```python
-from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware, RateLimitMiddleware
-```
-
 The middlewares of [`pashe.asgi`][pashe.asgi] are for an async app: your functions use `AsyncCache`.
 
-Needs: no extra. Any ASGI framework takes these: the pages of [Starlette](starlette.md), [Litestar](litestar.md) and
-[FastAPI](fastapi.md) show where to put them.
+| | |
+| --- | --- |
+| Import | `from pashe.asgi import CacheHeadersMiddleware, RateLimitMiddleware`<br>`from pashe.web import CacheHeadersHook` |
+| Needs | no extra. Any ASGI framework takes these: the pages of [Starlette](starlette.md), [Litestar](litestar.md) and [FastAPI](fastapi.md) show where to put them |
 
-## What to take
+## Choosing
 
-| You want | Take |
+| You want | Use |
 | --- | --- |
 | headers for browsers and CDNs | [`CacheHeadersMiddleware`](cache-headers/index.md) |
 | a limit for the application or for a route | [`RateLimitMiddleware`](rate-limit.md) |

@@ -96,9 +96,9 @@ It goes before every key, as the [`prefix`](cache/index.md#prefix) of a cache do
 
 They hear of the errors of the backend: see [Hooks](hooks/index.md).
 
-### `key_secret`
+### `hmac_key`
 
-It signs the private parts of keys, as the [`key_secret`](cache/index.md#key_secret) of a cache does.
+It signs the private parts of keys, as the [`hmac_key`](cache/index.md#hmac_key) of a cache does.
 
 ## Methods
 
@@ -276,8 +276,8 @@ of the function share one lock. It takes `ttl`, `timeout` and `max_holders` as `
 !!! tip "A cached function has a lock of its own"
 
     Here each waiter runs the function itself once the lock is free. Want one load for the whole service, with the
-    waiters getting its result? Give the cached function `Stampede(lock_for=...)`: see
-    [`lock_for`](cache/options/stampede.md#lock_for).
+    waiters getting its result? Give the cached function `Stampede(lock_ttl=...)`: see
+    [`lock_ttl`](cache/options/stampede.md#lock_ttl).
 
 ## Lost locks
 
@@ -306,12 +306,12 @@ time      process 1               process 2                      lock
 In the backend. Over Redis or Postgres that's every process on every machine, over SQLite every process on one machine,
 and over memory one process. See [Where each feature works](../choosing.md#where-each-feature-works).
 
-## Which lock to take
+## Choosing a lock
 
-| You have | Take | See |
+| You have | Use | See |
 | --- | --- | --- |
 | a block that only one process at a time may run | `with locks.lock(...)` | [Basic usage](#basic-usage) |
 | a job that should skip when another process is already running it | `locks.try_lock(...)` | [`try_lock`](#try_lock) |
 | a function that one process at a time may run, where each call does its own work | `@locks.locked(...)` | [`locked`](#locked) |
 | a function that a few may run at once, such as three exports | `@locks.locked(..., max_holders=3)` | [`max_holders`](#max_holders) |
-| a cached function whose load only one process should run, while the others take its result | `Stampede(lock_for=...)` | [`lock_for`](cache/options/stampede.md#lock_for) |
+| a cached function whose load only one process should run, while the others take its result | `Stampede(lock_ttl=...)` | [`lock_ttl`](cache/options/stampede.md#lock_ttl) |

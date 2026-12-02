@@ -13,8 +13,8 @@ from pashe import (
     AsyncValues,
 )
 from pashe.backends import AsyncMemoryBackend
+from pashe.limits import FixedWindow, RateLimitState
 from pashe.locks import AsyncLock
-from pashe.ratelimit import FixedWindow, RateLimitState
 
 cache = AsyncCache(AsyncMemoryBackend())
 locks = AsyncLocks(AsyncMemoryBackend())
@@ -75,6 +75,7 @@ async def check() -> None:
 
     assert_type(await names.get_or_load("user:1", load_name), str)
     assert_type(await names.get("user:1"), str | None)
+    assert_type(await names.get("user:1", 0), str | int)
     assert_type(await names.get_many(["user:1"]), dict[str, str])
     assert_type(await names.delete_many(["user:1"]), int)
     await names.set(1, "user:1")  # type: ignore[arg-type]  # the key comes first, then a value of the type

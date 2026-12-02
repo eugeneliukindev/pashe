@@ -6,14 +6,14 @@ import enum
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, final
 
-from pashe._internal.layout import OWN
+from pashe._internal.keys.layout import OWN
 from pashe.errors import NotFoundError
 from pashe.hooks import CacheStatus, Outcome
 
 if TYPE_CHECKING:
     from pashe._internal.cache.entry import StoredEntry
     from pashe._internal.hooks import Hooks
-    from pashe._internal.keys.function import EntryKey
+    from pashe._internal.keys.entry_key import EntryKey
     from pashe.options import Stale
 
 
@@ -37,7 +37,7 @@ class Answer[R]:
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
-class NotFound:
+class NotFoundAnswer:
     # the answer of an entry that stores a "not found": it has no result; key: with the prefix of the cache
     key: str
 
@@ -91,7 +91,7 @@ class StaleResult[R]:
 @dataclass(slots=True, kw_only=True)  # not frozen: made on every read, and frozen takes twice as long to make
 class CachedResult[R]:
     # what the cache has for a call
-    answer: Answer[R] | NotFound | None  # fresh, "not found", or stale while it refreshes
+    answer: Answer[R] | NotFoundAnswer | None  # fresh, "not found", or stale while it refreshes
     stale: StaleResult[R] | None  # None when answer is set, when nothing is stored, or for a "not found"
     stored: StoredEntry  # what a load after it is set by
     last_write: object  # of the key by hand, before the read: another one since, and a load after it is old
@@ -100,7 +100,7 @@ class CachedResult[R]:
 @final
 class CallReporter:
     # tells the hooks how every call of one cached function was answered
-    __slots__ = ("_hooks", "_key_prefix", "_name", "_stale")
+    __slots__ = ("_hooks", "_name", "_stale")
 
     def __init__(
         self,
@@ -108,18 +108,15 @@ class CallReporter:
         stale: Stale,
         *,
         hooks: Hooks,
-        key_prefix: str,
     ) -> None:
-        """``key_prefix``: of the cache: the hooks see the keys as the backend stores them."""
         self._name = name
         self._stale = stale
         self._hooks = hooks
-        self._key_prefix = key_prefix
 
     def report(
         self,
         entry_key: EntryKey,
-        answer: Answer[Any] | NotFound | Miss,
+        answer: Answer[Any] | NotFoundAnswer | Miss,
     ) -> None:
         if self._hooks.empty:
             return
@@ -130,7 +127,7 @@ class CallReporter:
         # an Outcome leaves the own tags of pashe out
         outcome = Outcome(
             self._name,
-            self._key_prefix + entry_key.key,
+            entry_key.stored_key,
             answer.status,
             answer.load_seconds,
             seconds_left,
@@ -141,8 +138,8 @@ class CallReporter:
         self._hooks.on_call(outcome)
 
 
-def result_of[R](answer: Answer[R] | NotFound) -> R:
+def result_of[R](answer: Answer[R] | NotFoundAnswer) -> R:
     """The result, or NotFoundError."""
-    if isinstance(answer, NotFound):
+    if isinstance(answer, NotFoundAnswer):
         raise NotFoundError(answer.key)
     return answer.result

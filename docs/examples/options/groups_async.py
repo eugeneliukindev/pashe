@@ -5,7 +5,7 @@ import aiosqlite
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
-from pashe.options import Load, Negative, Stale, Stampede, Store
+from pashe.options import Load, NotFound, Stale, Stampede, Store
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""
@@ -42,7 +42,7 @@ class UserNotFoundError(LookupError):
     stampede=Stampede(jitter=0.1),  # how the callers of a key share its loads
     load=Load(max_at_once=10),  # how much a load may cost the source
     store=Store(when=lambda name: name != ""),  # which results are stored
-    negative=Negative(ttl=30, on=UserNotFoundError),  # which errors are stored as answers
+    not_found=NotFound(ttl=30, on=UserNotFoundError),  # which errors are stored as answers
 )
 async def get_name(user_id: int) -> str:
     user = await fetch_one("SELECT name FROM users WHERE id = ?", user_id)

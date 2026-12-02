@@ -17,7 +17,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Final, final, override
 
 from pashe._internal.checks import parse_old_secrets, parse_secret
-from pashe._internal.json_types import validate_json_type
+from pashe._internal.types.json import validate_json_type
 from pashe.errors import CodecError, InvalidOptionsError
 
 if TYPE_CHECKING:
@@ -30,7 +30,15 @@ _BYTES_MARK: Final = b"bytes:"  # in front of a value: what another codec or a c
 _JSON_ENCODER: Final = json.JSONEncoder(separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 _JSON_DECODER: Final = json.JSONDecoder()  # json.loads of bytes would guess their encoding: pashe writes UTF-8
 _SIGNATURE_SIZE: Final = hashlib.sha256().digest_size
-_UNPICKLE_ERRORS: Final = (pickle.UnpicklingError, AttributeError, ImportError, EOFError, TypeError, ValueError)
+_UNPICKLE_ERRORS: Final = (
+    pickle.UnpicklingError,
+    AttributeError,
+    ImportError,
+    EOFError,
+    IndexError,
+    TypeError,
+    ValueError,
+)
 
 
 class Codec(ABC):
@@ -97,12 +105,13 @@ class Codec(ABC):
         raise NotImplementedError
 
     def validate(self, type_: object, /) -> None:  # noqa: B027 - optional: a codec that rebuilds any type leaves it
-        """Refuse a type the codec cannot give back as it is; it takes every type by default.
+        """Refuse a type the codec cannot give back, as far as the type alone tells; it takes every type by default.
 
-        The cache calls it once with the return type, when it decorates the function: a type the
-        codec would read back as another one, such as a dataclass as a dict, fails at once instead
-        of every result being lost. A type it takes must come back from decode as encode got it:
-        the cache then answers a miss with the result itself, as the hits after it read it.
+        The cache calls it once with the return type, when it decorates the function, so a mistake
+        such as a dataclass under JSONCodec fails at import. What the type alone does not tell, such
+        as a tuple inside a list, the cache finds from the first result it stores: it reads it back,
+        and a result that comes back as another one is not stored, and goes to on_error. A codec
+        that cannot tell more than that leaves validate out.
 
         Args:
             type_: the return type of the cached function, or of an item of a batch.
@@ -176,9 +185,10 @@ class JSONCodec(Codec):
     """JSON through the json module, for values JSON holds as they are: dict, list, str, numbers, bool, None.
 
     It reads back what it wrote as those types, so a TypedDict works. A function that returns
-    another type at any depth, such as a dataclass, a model, the tuples of list[tuple[int, int]]
-    or the int keys of dict[int, str], is refused with InvalidOptionsError when it is decorated:
-    for those use MsgspecJSONCodec or PydanticCodec. It is the default codec.
+    another type is refused: a dataclass or a model as its return type with InvalidOptionsError
+    when it is decorated, and one inside, such as the tuples of list[tuple[int, int]] or the int
+    keys of dict[int, str], from its first result, which is not stored and goes to on_error. For
+    those use MsgspecJSONCodec or PydanticCodec. It is the default codec.
 
     Examples:
         >>> from pashe.codecs import JSONCodec
@@ -220,6 +230,10 @@ class PickleCodec(Codec):
     wherever it is read. Every value is therefore signed with HMAC-SHA256 under
     secret, and a value whose signature does not match is a CodecError, never unpickled. Keep
     the secret out of the backend and the same for every cache that reads it.
+
+    The signature covers the value, not its key: whoever writes to the backend may copy a signed
+    value under another key, such as one user's result under another's. AESCipher binds each value
+    to its key.
 
     Entries name their classes: after a class is renamed or moved, old entries are misses.
     They are readable by Python only, not by other services.

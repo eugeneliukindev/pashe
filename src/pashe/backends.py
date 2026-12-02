@@ -11,15 +11,15 @@ shares them, with no server. MemcachedBackend stores them in a memcached, which 
 itself, with no extra.
 """
 
-from pashe._internal.async_.backends.backend import AsyncBackend, AsyncScanningBackend
-from pashe._internal.async_.backends.memcached.backend import AsyncMemcachedBackend
-from pashe._internal.async_.backends.memory import AsyncMemoryBackend
-from pashe._internal.async_.backends.near.backend import AsyncNearCacheBackend
-from pashe._internal.sqlite import AsyncSQLiteBackend, SQLiteBackend
-from pashe._internal.sync.backends.backend import Backend, ScanningBackend
-from pashe._internal.sync.backends.memcached.backend import MemcachedBackend
-from pashe._internal.sync.backends.memory import MemoryBackend
-from pashe._internal.sync.backends.near.backend import NearCacheBackend
+from pashe._internal.backends.backend_async import AsyncBackend, AsyncScanningBackend
+from pashe._internal.backends.backend_sync import Backend, ScanningBackend
+from pashe._internal.backends.memcached.backend_async import AsyncMemcachedBackend
+from pashe._internal.backends.memcached.backend_sync import MemcachedBackend
+from pashe._internal.backends.memory_async import AsyncMemoryBackend
+from pashe._internal.backends.memory_sync import MemoryBackend
+from pashe._internal.backends.near.backend_async import AsyncNearCacheBackend
+from pashe._internal.backends.near.backend_sync import NearCacheBackend
+from pashe._internal.backends.sqlite import AsyncSQLiteBackend, SQLiteBackend
 
 __all__ = [
     "AsyncBackend",

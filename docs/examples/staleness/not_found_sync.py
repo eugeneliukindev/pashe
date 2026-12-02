@@ -3,7 +3,7 @@ import sqlite3
 
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.options import Negative
+from pashe.options import NotFound
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row
@@ -27,7 +27,7 @@ class UserNotFoundError(LookupError):
     pass
 
 
-@cache(ttl=300, key="user:{user_id}", negative=Negative(ttl=30, on=UserNotFoundError))
+@cache(ttl=300, key="user:{user_id}", not_found=NotFound(ttl=30, on=UserNotFoundError))
 def get_name(user_id: int) -> str:
     users = fetch("SELECT name FROM users WHERE id = ?", user_id)
     if not users:

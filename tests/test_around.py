@@ -13,7 +13,7 @@ import pytest
 from pashe import AsyncLocks, AsyncRateLimiter, Locks, RateLimiter
 from pashe.backends import AsyncBackend, AsyncMemoryBackend, MemoryBackend
 from pashe.errors import BackendError, InvalidOptionsError, RateLimitedError
-from pashe.ratelimit import FixedWindow
+from pashe.limits import FixedWindow
 from tests.harness.helpers import call
 
 if TYPE_CHECKING:

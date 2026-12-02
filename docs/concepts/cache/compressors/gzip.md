@@ -1,12 +1,11 @@
 # GzipCompressor
 
-```python
-from pashe.compressors import GzipCompressor
-```
-
 [`GzipCompressor`][pashe.compressors.GzipCompressor] shrinks values with the standard library.
 
-Needs: nothing installed.
+| | |
+| --- | --- |
+| Import | `from pashe.compressors import GzipCompressor` |
+| Needs | nothing installed |
 
 ## Basic usage
 

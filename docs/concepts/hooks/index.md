@@ -6,14 +6,14 @@ from pashe.hooks import Failure, Hook, Outcome
 
 [`Hook`][pashe.hooks.Hook] hears how a cache answered each call, and about each error it worked around.
 
-## Which hook to take
+## Choosing a hook
 
-| You have | Take | See |
+| You have | Use | See |
 | --- | --- | --- |
 | logs only | `LoggingHook`: without it, nobody sees a backend that's down | [LoggingHook](logging.md) |
 | Prometheus | `PrometheusMetricsHook` | [PrometheusMetricsHook](prometheus.md) |
-| OpenTelemetry | `OtelMetricsHook` | [OtelMetricsHook](otel-metrics.md) |
-| traces of OpenTelemetry | `OtelSpanEventsHook` | [OtelSpanEventsHook](otel-span-events.md) |
+| OpenTelemetry | `OpenTelemetryMetricsHook` | [OpenTelemetryMetricsHook](opentelemetry-metrics.md) |
+| traces of OpenTelemetry | `OpenTelemetrySpanEventsHook` | [OpenTelemetrySpanEventsHook](opentelemetry-span-events.md) |
 | development, or a test | `StatsHook` | [StatsHook](stats.md) |
 | Sentry | `SentryHook` | [SentryHook](sentry.md) |
 | HTTP caches in front of you, a CDN or a browser | `CacheHeadersMiddleware` | [CacheHeadersMiddleware](../../integrations/asgi/cache-headers/index.md) |
@@ -77,22 +77,23 @@ A near cache dropped every copy: see [`on_near_clear`](../backends/near-cache-ba
 
 ### `on_circuit`
 
-#### `Circuit`
+#### `CircuitChange`
 
-`on_circuit` gets a [`Circuit`][pashe.hooks.Circuit] when a [breaker](../backends/circuit-breaker/index.md) opens or closes: whether it is
+`on_circuit` gets a [`CircuitChange`][pashe.hooks.CircuitChange] when a [breaker](../backends/circuit-breaker/index.md) opens or closes: whether it is
 `open`, and the `failures` in a row that opened it.
 
 ## Labels
 
 Which fields make good metric labels? The ones with only a few values: a
 [`RateLimitDecision`][pashe.hooks.RateLimitDecision]'s `label`, a
-[`NearRead`][pashe.hooks.NearRead]'s `sources` and a [`Circuit`][pashe.hooks.Circuit]'s `state`.
+[`NearRead`][pashe.hooks.NearRead]'s `sources` and a [`CircuitChange`][pashe.hooks.CircuitChange]'s `state`.
 An [`Outcome`][pashe.hooks.Outcome]'s `name`, such as `app.users.get_user`, is the same for
 every call to it, so it's a label too. The key isn't: keep it out of labels. A
 [`Failure`][pashe.hooks.Failure]'s operation, such as `get` or `publish`, says what the cache was
 doing. Its `error_type`, such as `httpx.ConnectError` for a function that failed, is a label too.
 
-## Errors of a hook
+## When a hook raises
 
 A cache doesn't catch what its hooks raise. Such an error is a bug in the hook, and it fails
-the call it was raised in.
+the call it was raised in. When the call fails anyway, your function's error still reaches you, with the hook's
+error in its notes.

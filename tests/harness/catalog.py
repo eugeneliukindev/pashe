@@ -17,7 +17,7 @@ _KEYDB: Final = "eqalpha/keydb@sha256:f1d60f12cb3c933b169886657333a17018580c0fdb
 
 _BEFORE_REDIS_7: Final = frozenset((Feature.SHARDED_PUBSUB,))
 _BASH_READY: Final = "bash -c '</dev/tcp/127.0.0.1/{port}'"  # the image of Garnet has no redis-cli
-_NC_READY: Final = "nc -z 127.0.0.1 {port}"
+_MEMCACHED_READY: Final = "nc -z 127.0.0.1 {port}"
 _GARNET: Final = frozenset((Feature.OVERFLOW_ERROR,))
 
 REDIS: Final = {
@@ -82,32 +82,32 @@ CLUSTERS: Final[dict[str, Server | Cluster]] = {
 }
 MEMCACHED: Final = {
     "memcached-1.6.13": Server(
-        "memcached:1.6.13-alpine", _MEMCACHED_PORT, ready=_NC_READY
+        "memcached:1.6.13-alpine", _MEMCACHED_PORT, ready=_MEMCACHED_READY
     ),  # before it, CAS deletes fail
-    "memcached-1.6": Server("memcached:1.6.45-alpine", _MEMCACHED_PORT, ready=_NC_READY),
+    "memcached-1.6": Server("memcached:1.6.45-alpine", _MEMCACHED_PORT, ready=_MEMCACHED_READY),
 }
 
 # over the network: its first start listens on a socket alone, and then starts again
-_PG_READY: Final = "pg_isready -h 127.0.0.1 -p {port} -U postgres"
-_PG_OPTIONS: Final = {"POSTGRES_HOST_AUTH_METHOD": "trust", "PGDATA": "/data/postgres"}  # in memory
+_POSTGRES_READY: Final = "pg_isready -h 127.0.0.1 -p {port} -U postgres"
+_POSTGRES_OPTIONS: Final = {"POSTGRES_HOST_AUTH_METHOD": "trust", "PGDATA": "/data/postgres"}  # in memory
 POSTGRES: Final = {
     "postgres-14": Server(
         "postgres:14-alpine",
         _POSTGRES_PORT,
         command="-c fsync=off -c max_connections=300",
-        ready=_PG_READY,
-        environment=_PG_OPTIONS,
+        ready=_POSTGRES_READY,
+        environment=_POSTGRES_OPTIONS,
     ),
     "postgres-18": Server(
         "postgres:18-alpine",
         _POSTGRES_PORT,
         command="-c fsync=off -c max_connections=300",
-        ready=_PG_READY,
-        environment=_PG_OPTIONS,
+        ready=_POSTGRES_READY,
+        environment=_POSTGRES_OPTIONS,
     ),
 }
 NATS: Final = {
-    "nats-2": Server("nats:2-alpine", _NATS_PORT, ready=_NC_READY),
+    "nats-2": Server("nats:2-alpine", _NATS_PORT, ready=_MEMCACHED_READY),
 }
 
 

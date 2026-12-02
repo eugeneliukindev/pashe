@@ -1,12 +1,12 @@
 from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.errors import NotFoundError
-from pashe.options import Negative
+from pashe.options import NotFound
 
 cache = Cache(MemoryBackend())
 
 
-@cache(ttl=60, key="user:{user_id}", negative=Negative(ttl=30, on=LookupError))
+@cache(ttl=60, key="user:{user_id}", not_found=NotFound(ttl=30, on=LookupError))
 def get_user(user_id: int) -> str:
     raise LookupError(user_id)
 

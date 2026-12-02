@@ -100,9 +100,9 @@ It goes before every key, as the [`prefix`](../cache/index.md#prefix) of a cache
 
 They hear of the decisions and the errors: see [Hooks](../hooks/index.md).
 
-### `key_secret`
+### `hmac_key`
 
-It signs the private parts of keys, as the [`key_secret`](../cache/index.md#key_secret) of a cache does.
+It signs the private parts of keys, as the [`hmac_key`](../cache/index.md#hmac_key) of a cache does.
 
 ### `clock`
 
@@ -210,7 +210,7 @@ closed. Turn [`fail_open`][pashe.RateLimiter.count(fail_open)] off, and a failin
 
 #### `RateLimitState`
 
-`count` returns a [`RateLimitState`][pashe.ratelimit.RateLimitState], what is left of the limit.
+`count` returns a [`RateLimitState`][pashe.limits.RateLimitState], what is left of the limit.
 It's `None` when the backend failed, and the call got through uncounted.
 
 ### `limited`
@@ -221,6 +221,17 @@ function has one counter for all calls.
 
 As in [Basic usage](#basic-usage), it raises before your function runs. It takes `limit`,
 `cost` and `fail_open` as `count` does.
+
+### `peek`
+
+[`limiter.peek(limit, key)`][pashe.RateLimiter.peek] tells what's left of a limit and counts nothing: for the
+`RateLimit` headers of a route you don't count, or a page that shows a user their limits. A key over its limit, or
+banned, has `remaining` 0.
+
+### `reset`
+
+[`limiter.reset(limit, key)`][pashe.RateLimiter.reset] forgets every call counted for a key, and a ban of
+`FixedWindow` too: unban a user after support checked them, or start a test from zero.
 
 ## Several limits
 
@@ -249,9 +260,9 @@ and over memory one process. See [Where each feature works](../../choosing.md#wh
 [`RateLimitMiddleware`](../../integrations/asgi/rate-limit.md) limits an application or a route, and
 [`rate_limit`](../../integrations/asgi/fastapi.md) a route of FastAPI.
 
-## Which limit to take
+## Choosing a limit
 
-| You have | Take | See |
+| You have | Use | See |
 | --- | --- | --- |
 | a limit such as "100 a minute", even across window edges | `SlidingWindow`, such as `SlidingWindow.per_minute(100)` | [`SlidingWindow`](sliding-window.md) |
 | a limit that bans for a while once someone goes over it, such as logins | `FixedWindow(..., ban_for=...)` | [`FixedWindow`](fixed-window.md) |

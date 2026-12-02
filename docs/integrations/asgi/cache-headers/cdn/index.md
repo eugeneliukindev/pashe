@@ -1,11 +1,13 @@
 # CDN
 
 ```python
-from pashe.asgi import Sharing, TagHeader
-from pashe.contrib.cdn import HttpRequest, HttpResponse, PurgeError
+from pashe.web import Sharing, TagHeader
+from pashe.cdn import HTTPRequest, HTTPResponse, Purger
+from pashe.errors import PurgeError
 ```
 
-[`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] tells a CDN what to keep, and the adapters purge it.
+[`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] tells a CDN what to keep, and a
+[`Purger`](purger.md) purges it.
 
 ## Basic usage
 
@@ -39,34 +41,37 @@ purge reaches it.
 ## `tag_header`
 
 [`tag_header`][pashe.asgi.CacheHeadersMiddleware(tag_header)] names the header your CDN purges by, a
-[`TagHeader`][pashe.asgi.TagHeader].
+[`TagHeader`][pashe.web.TagHeader].
 
 The tags are those of the cached calls, as `invalidate_tags` takes them.
 
 !!! warning "A tag the header can't name"
 
-    A tag with a space or a comma, or tags past 16 KB, can't go in the header. Then the response
-    is kept by no shared cache: a CDN could never purge it.
+    A tag your CDN can't purge, such as one with a space, a comma or a letter past ASCII, or tags past 16 KB, can't go
+    in the header. Then the response is kept by no shared cache: a CDN could never purge it.
 
 ## Purge
 
 The cache and the CDN are two places that keep old data. `invalidate_tags` reaches the cache alone, so purge the same
-tags from the CDN after it. An adapter makes the requests, and your HTTP client sends them:
+tags from the CDN after it. A [`Purger`](purger.md) does: the API of your CDN makes the requests, and your HTTP client
+sends them.
 
-| You have | Take |
+| You have | Give the purger |
 | --- | --- |
-| Cloudflare | [`CloudflareZone`](cloudflare.md) |
-| Fastly | [`FastlyService`](fastly.md) |
+| Cloudflare | [`Cloudflare`](cloudflare.md) |
+| Fastly | [`Fastly`](fastly.md) |
+| another CDN | a [`PurgeAPI`][pashe.cdn.PurgeAPI] of your own |
 
 ## `Send`
 
-[`Send`][pashe.contrib.cdn.Send] is yours: it sends a request with any client, and turns the client's errors into
-[`PurgeError`][pashe.contrib.cdn.PurgeError]. It gets an [`HttpRequest`][pashe.contrib.cdn.HttpRequest] and gives an
-[`HttpResponse`][pashe.contrib.cdn.HttpResponse]. Give the client a timeout.
+[`Send`][pashe.cdn.Send] is yours: it sends a request with any client, and turns the client's errors into
+[`PurgeError`][pashe.errors.PurgeError]. It gets an [`HTTPRequest`][pashe.cdn.HTTPRequest] and gives an
+[`HTTPResponse`][pashe.cdn.HTTPResponse]. Give the client a timeout.
 
 ## `PurgeError`
 
-When the CDN refuses or doesn't answer, the call raises `PurgeError`, after the write is done.
+When the CDN refuses or doesn't answer, the call raises `PurgeError`, after the write is done. When the write itself
+raised, its error reaches you, with the failed purge in its notes.
 The CDN keeps the old response until its TTL ends, so retry the purge: doing it twice does no
 harm.
 

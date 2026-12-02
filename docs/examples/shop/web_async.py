@@ -8,11 +8,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from pashe import AsyncCache, AsyncRateLimiter
-from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
+from pashe.asgi import CacheHeadersMiddleware
+from pashe.web import CacheHeadersHook
 from pashe.backends import AsyncMemoryBackend
 from pashe.contrib.msgspec import MsgspecJSONCodec
 from pashe.errors import RateLimitedError
-from pashe.ratelimit import SlidingWindow
+from pashe.limits import SlidingWindow
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""

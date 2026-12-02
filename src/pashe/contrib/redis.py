@@ -26,7 +26,7 @@ Examples:
     A near cache in front of Redis: the bus tells the near caches of the other processes what this one wrote.
 
     >>> from pashe.backends import MemoryBackend, NearCacheBackend
-    >>> from pashe.options import Invalidation
+    >>> from pashe.buses import Invalidation
     >>> from pashe.contrib.redis import RedisPubSubBus
     >>> client = Redis.from_url("redis://localhost:6379/0", socket_timeout=1)
     >>> backend = NearCacheBackend(
@@ -44,11 +44,11 @@ try:
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "redis", name=error.name) from error
 
-from pashe._internal.async_.backends.redis.backend import AsyncRedisBackend
-from pashe._internal.async_.backends.redis.buses import AsyncRedisPubSubBus
-from pashe._internal.redis.pubsub import PubSubDelivery
-from pashe._internal.sync.backends.redis.backend import RedisBackend
-from pashe._internal.sync.backends.redis.buses import RedisPubSubBus
+from pashe._internal.backends.redis.backend_async import AsyncRedisBackend
+from pashe._internal.backends.redis.backend_sync import RedisBackend
+from pashe._internal.backends.redis.bus_async import AsyncRedisPubSubBus
+from pashe._internal.backends.redis.bus_sync import RedisPubSubBus
+from pashe._internal.backends.redis.pubsub_base import PubSubDelivery
 
 __all__ = [
     "AsyncRedisBackend",

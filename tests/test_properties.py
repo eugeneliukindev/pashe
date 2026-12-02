@@ -10,14 +10,14 @@ import pytest
 from hypothesis import assume, given, strategies
 
 from pashe import RateLimiter
+from pashe._internal.backoff import Delays
 from pashe._internal.cache.entry import Entry, EntryKind, Packing
-from pashe._internal.delays import Delays
-from pashe._internal.keys.template import canonical
+from pashe._internal.keys.template import canonical_bytes
 from pashe._internal.web.headers import has_matching_etag, parse_if_none_match
 from pashe.backends import MemoryBackend
 from pashe.errors import EntryError, RateLimitedError
+from pashe.limits import RateLimitState, SlidingWindow
 from pashe.options import Backoff
-from pashe.ratelimit import RateLimitState, SlidingWindow
 from tests.harness.helpers import Clock
 
 _INT64 = strategies.integers(-(2**63), 2**63 - 1)
@@ -155,9 +155,10 @@ def test_a_call_made_after_its_retry_after_passes(
     assert all(wait > 0 for wait in waits)
 
 
+# etagc of RFC 9110: no double quote, a comma and a backslash included
 @given(
     strategies.text(
-        alphabet=strategies.characters(blacklist_characters=",", blacklist_categories=["Zs", "Cc"]), min_size=1
+        alphabet=strategies.characters(blacklist_characters='"', blacklist_categories=["Zs", "Cc"]), min_size=1
     )
 )
 def test_if_none_match_names_the_tag_it_was_given(digest: str) -> None:
@@ -174,8 +175,8 @@ def test_if_none_match_names_the_tag_it_was_given(digest: str) -> None:
 )
 def test_equal_values_give_one_canonical_form(values: dict[str, object]) -> None:
     reversed_order = dict(reversed(values.items()))
-    assert canonical(values) == canonical(reversed_order)
-    assert canonical(set(values)) == canonical(set(reversed_order))
+    assert canonical_bytes(values) == canonical_bytes(reversed_order)
+    assert canonical_bytes(set(values)) == canonical_bytes(set(reversed_order))
 
 
 @pytest.mark.parametrize("raw", [b"", b"2 x", b"1 1764000300.0 0.25", b"1 soon 0.25 result plain 96 0b\n{}"])

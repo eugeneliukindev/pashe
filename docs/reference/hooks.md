@@ -29,4 +29,4 @@
 
 ::: pashe.hooks.NearRead
 
-::: pashe.hooks.Circuit
+::: pashe.hooks.CircuitChange

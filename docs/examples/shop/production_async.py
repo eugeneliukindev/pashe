@@ -7,7 +7,8 @@ import redis.asyncio
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.contrib.redis import AsyncRedisBackend, AsyncRedisPubSubBus
-from pashe.options import Fallback, Invalidation
+from pashe.options import Fallback
+from pashe.buses import Invalidation
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""

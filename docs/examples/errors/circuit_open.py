@@ -1,7 +1,7 @@
 from pashe.breakers import CircuitBreaker
 from pashe.errors import CircuitOpenError
 
-breaker = CircuitBreaker(failure_threshold=1)
+breaker = CircuitBreaker(max_failures=1)
 breaker.on_failure()
 
 try:

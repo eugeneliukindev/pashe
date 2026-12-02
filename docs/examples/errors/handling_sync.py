@@ -5,7 +5,7 @@ from pashe import Cache
 from pashe.backends import MemoryBackend
 from pashe.errors import NotFoundError
 from pashe.hooks import Failure, Hook
-from pashe.options import Negative
+from pashe.options import NotFound
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row
@@ -31,7 +31,7 @@ class Errors(Hook):
 cache = Cache(MemoryBackend(), hooks=[Errors()])  # hears of every error that is worked around
 
 
-@cache(ttl=60, key="name:{user_id}", negative=Negative(ttl=30, on=LookupError))
+@cache(ttl=60, key="name:{user_id}", not_found=NotFound(ttl=30, on=LookupError))
 def get_name(user_id: int) -> str:
     users = fetch("SELECT name FROM users WHERE id = ?", user_id)
     if not users:

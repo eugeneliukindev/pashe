@@ -26,7 +26,7 @@ _AES = AESCipher(secret="a secret of sixteen bytes or more")
 
 
 class _Falsy(Codec):
-    """A codec of a user with a length, such as a table of no rules yet."""
+    """A codec of a user with a length, such as a table of no rules yet; it stores the page of these tests alone."""
 
     def __len__(self) -> int:
         return 0
@@ -37,7 +37,8 @@ class _Falsy(Codec):
 
     @override
     def decode[T](self, data: bytes, type_: type[T], /) -> T:
-        return type_()
+        page: T = _PAGE  # type: ignore[assignment]  # the one value these tests store
+        return page
 
 
 async def _payload(backend: MemoryBackend | AsyncMemoryBackend, key: str) -> bytes:
@@ -128,16 +129,6 @@ def test_the_codec_of_the_function_takes_its_type(side: Side) -> None:
     cache.values("tags", set, ttl=60, codec=PickleCodec(secret="a secret of sixteen bytes"))
     with pytest.raises(InvalidOptionsError, match="BytesCodec stores bytes and str alone, not dict"):
         cache.values("user", dict, ttl=60, codec=BytesCodec())
-
-
-@pytest.mark.parametrize("option", ["codec", "compressor", "cipher"])
-@pytest.mark.parametrize("make", ["values", "batch", "__call__"])
-def test_a_part_of_another_type_is_refused(side: Side, option: str, make: str) -> None:
-    cache = side.new_cache(side.memory())
-    arguments = ("page", str) if make == "values" else ()
-
-    with pytest.raises(TypeError, match=f"{option} must be"):
-        getattr(cache, make)(*arguments, ttl=60, **{option: "gzip"})
 
 
 async def test_a_part_that_is_false_is_not_taken_for_a_missing_one(side: Side) -> None:

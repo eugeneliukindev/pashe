@@ -10,7 +10,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final, final, override
 
 from pashe import __version__
-from pashe._internal.checks import validate_type
 from pashe.errors import MissingExtraError
 from pashe.hooks import Hook
 
@@ -20,16 +19,16 @@ except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "opentelemetry", name=error.name) from error
 
 if TYPE_CHECKING:
-    from pashe.hooks import Circuit, Failure, NearRead, Outcome, RateLimitDecision
+    from pashe.hooks import CircuitChange, Failure, NearRead, Outcome, RateLimitDecision
 
-__all__ = ["OtelMetricsHook", "OtelSpanEventsHook"]
+__all__ = ["OpenTelemetryMetricsHook", "OpenTelemetrySpanEventsHook"]
 
 # What the HTTP conventions of OpenTelemetry advise for durations, and prometheus_client has by default.
 _LOAD_BUCKETS: Final = (0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0)
 
 
 @final
-class OtelMetricsHook(Hook):
+class OpenTelemetryMetricsHook(Hook):
     """A hook that records how cached calls are answered, how long loads take and the errors worked around.
 
     - ``pashe.calls``, a counter of ``{call}``: every cached call and item of a batch, by
@@ -54,8 +53,8 @@ class OtelMetricsHook(Hook):
     Examples:
         >>> from pashe import AsyncCache
         >>> from pashe.backends import AsyncMemoryBackend
-        >>> from pashe.contrib.opentelemetry import OtelMetricsHook
-        >>> cache = AsyncCache(AsyncMemoryBackend(), hooks=[OtelMetricsHook()])
+        >>> from pashe.contrib.opentelemetry import OpenTelemetryMetricsHook
+        >>> cache = AsyncCache(AsyncMemoryBackend(), hooks=[OpenTelemetryMetricsHook()])
     """
 
     __slots__ = ("_calls", "_circuit_changes", "_errors", "_loads", "_near_clears", "_near_reads", "_rate_limit_calls")
@@ -65,11 +64,7 @@ class OtelMetricsHook(Hook):
 
         Args:
             meter: where to create them; by default the meter ``pashe`` of the global meter provider.
-
-        Raises:
-            TypeError: meter is not a Meter.
         """
-        validate_type("meter", meter, metrics.Meter | None)
         meter = meter or metrics.get_meter("pashe", __version__)
 
         self._calls = meter.create_counter(
@@ -123,12 +118,12 @@ class OtelMetricsHook(Hook):
         self._near_clears.add(1)
 
     @override
-    def on_circuit(self, circuit: Circuit, /) -> None:
-        self._circuit_changes.add(1, {"pashe.circuit.state": circuit.state})
+    def on_circuit(self, change: CircuitChange, /) -> None:
+        self._circuit_changes.add(1, {"pashe.circuit.state": change.state})
 
 
 @final
-class OtelSpanEventsHook(Hook):
+class OpenTelemetrySpanEventsHook(Hook):
     """A hook that adds every cached call, and every error worked around, to the current span.
 
     A call becomes the event ``pashe.call``, with ``pashe.function``, ``pashe.key``,
@@ -140,8 +135,8 @@ class OtelSpanEventsHook(Hook):
     Examples:
         >>> from pashe import AsyncCache
         >>> from pashe.backends import AsyncMemoryBackend
-        >>> from pashe.contrib.opentelemetry import OtelMetricsHook, OtelSpanEventsHook
-        >>> cache = AsyncCache(AsyncMemoryBackend(), hooks=[OtelMetricsHook(), OtelSpanEventsHook()])
+        >>> from pashe.contrib.opentelemetry import OpenTelemetryMetricsHook, OpenTelemetrySpanEventsHook
+        >>> cache = AsyncCache(AsyncMemoryBackend(), hooks=[OpenTelemetryMetricsHook(), OpenTelemetrySpanEventsHook()])
     """
 
     __slots__ = ()

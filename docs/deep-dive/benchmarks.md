@@ -103,7 +103,7 @@ value under its `min_bytes` as it is.
 | `GzipCompressor(level=1)` | <span class="pashe-second">0.69</span> | <span class="pashe-worst">9</span> | <span class="pashe-worst">803</span> |
 | `GzipCompressor(level=6)` | <span class="pashe-second">0.69</span> | 8.7 | 729 |
 
-## A call of the cache
+## A cached call
 
 A cached function with one argument returns a small `TypedDict`, over each `Cache` backend. A
 hit is answered from the cache; a miss runs the function and stores what it returned.

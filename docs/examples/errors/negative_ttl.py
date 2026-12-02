@@ -1,7 +1,7 @@
 from pashe.errors import InvalidOptionsError
-from pashe.options import Negative
+from pashe.options import NotFound
 
 try:
-    Negative(on=LookupError)  # works: Negative(ttl=30, on=LookupError)
+    NotFound(on=LookupError)  # works: NotFound(ttl=30, on=LookupError)
 except InvalidOptionsError as error:
-    assert "Negative.ttl is 0" in str(error)
+    assert "NotFound.ttl is 0" in str(error)

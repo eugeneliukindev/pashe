@@ -26,7 +26,7 @@ from pashe.contrib.prometheus import PrometheusMetricsHook
 from pashe.contrib.redis import RedisBackend
 from pashe.hooks import LoggingHook
 from pashe.options import Fallback
-from pashe.wsgi import CacheHeadersHook
+from pashe.web import CacheHeadersHook
 
 headers = CacheHeadersHook()  # the HTTP headers of the responses, as HTTP caching headers shows
 metrics = PrometheusMetricsHook()
@@ -86,9 +86,9 @@ A cached `None` comes back as `None`, not as the default: it's no miss.
 
 ### `OPTIONS`
 
-[`OPTIONS`][pashe.contrib.django.PasheCache] take `CACHE`, a `Cache` or its dotted path, and `NAME`,
-what your hooks name its values
-by and what `clear()` makes misses, `"django"` by default. An `AsyncCache` is refused: the cache
+[`OPTIONS`][pashe.contrib.django.PasheCache] take `CACHE`, a `Cache` or its dotted path, and `VALUES_NAME`, the name
+of the [values](../../concepts/cache/values.md) it keeps: what your hooks name them by and what `clear()` makes misses,
+`"django"` by default. An `AsyncCache` is refused: the cache
 of Django is sync, and its `aget` and the other async methods run the sync ones in a thread.
 
 ## Invalidation
@@ -132,16 +132,16 @@ commits at its end, as every view does with `ATOMIC_REQUESTS`:
 ```python hl_lines="9"
 # shop/views.py
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse
+from django.http import HTTPRequest, HTTPResponse
 
 from shop.models import Product
 from shop.products import rename
 
 @transaction.atomic  # commits at the end of the view, not in rename
-def rename_product(request: HttpRequest, product_id: int) -> HttpResponse:
+def rename_product(request: HTTPRequest, product_id: int) -> HTTPResponse:
     rename(product_id, request.POST["name"])
     Product.objects.filter(pk=product_id).update(reviewed=False)
-    return HttpResponse(status=204)
+    return HTTPResponse(status=204)
 ```
 
 ### `on_commit`

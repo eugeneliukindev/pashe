@@ -8,18 +8,19 @@ edit_uri = "edit/main/docs/"
 extra_css = ["stylesheets/pashe.css"]
 extra_javascript = ["javascripts/fold.js"]
 nav = [
-    # Each section is a tab: learn it, do it, copy it, look it up. The guides run in the order a user works.
+    # Each section is a tab: learn it, use it, run it, plug it in, copy it, fix it, look it up. The guides run in the
+    # order a user works. A page keeps its file when it moves in the menu, so its address stays.
     { "Home" = "index.md" },
-    { "Get started" = [
+    { "Learn" = [
         { "Why pashe" = "why.md" },
         { "Installation" = "installation.md" },
         { "First cache" = "getting-started.md" },
         { "Tutorial: a shop" = "tutorial.md" },
-        { "Core concepts" = "concepts.md" },
-        { "What to choose" = "choosing.md" },
+        { "How it works" = "concepts.md" },
+        { "Choosing" = "choosing.md" },
         { "Migration" = "migration.md" },
     ] },
-    { "Concepts" = [
+    { "Guide" = [
         { "Cache" = [
             "concepts/cache/index.md",
             { "@cache" = "concepts/cache/cached.md" },
@@ -33,7 +34,7 @@ nav = [
                 { "Stampede" = "concepts/cache/options/stampede.md" },
                 { "Load" = "concepts/cache/options/load.md" },
                 { "Store" = "concepts/cache/options/store.md" },
-                { "Negative" = "concepts/cache/options/negative.md" },
+                { "NotFound" = "concepts/cache/options/not-found.md" },
             ] },
             { "Codecs" = [
                 "concepts/cache/codecs/index.md",
@@ -66,17 +67,15 @@ nav = [
             { "MemoryBackend" = "concepts/backends/memory-backend.md" },
             { "SQLiteBackend" = "concepts/backends/sqlite-backend.md" },
             { "RedisBackend" = "concepts/backends/redis-backend.md" },
-            { "PostgresBackend" = "concepts/backends/postgres-backend.md" },
+            { "PsycopgBackend" = "concepts/backends/postgres-backend.md" },
             { "MemcachedBackend" = "concepts/backends/memcached-backend.md" },
-            { "NearCacheBackend" = [
-                "concepts/backends/near-cache-backend/index.md",
-                { "Invalidation" = [
-                    "concepts/backends/near-cache-backend/invalidation/index.md",
-                    { "RedisPubSubBus" = "concepts/backends/near-cache-backend/invalidation/redis-pubsub-bus.md" },
-                    { "PostgresBus" = "concepts/backends/near-cache-backend/invalidation/postgres-bus.md" },
-                    { "AsyncNATSBus" = "concepts/backends/near-cache-backend/invalidation/nats-bus.md" },
-                    { "InvalidationBus" = "concepts/backends/near-cache-backend/invalidation/invalidation-bus.md" },
-                ] },
+            { "NearCacheBackend" = "concepts/backends/near-cache-backend/index.md" },
+            { "Invalidation" = [
+                "concepts/backends/near-cache-backend/invalidation/index.md",
+                { "RedisPubSubBus" = "concepts/backends/near-cache-backend/invalidation/redis-pubsub-bus.md" },
+                { "PsycopgBus" = "concepts/backends/near-cache-backend/invalidation/postgres-bus.md" },
+                { "AsyncNATSBus" = "concepts/backends/near-cache-backend/invalidation/nats-bus.md" },
+                { "InvalidationBus" = "concepts/backends/near-cache-backend/invalidation/invalidation-bus.md" },
             ] },
             { "CircuitBreaker" = [
                 "concepts/backends/circuit-breaker/index.md",
@@ -96,39 +95,41 @@ nav = [
             { "LoggingHook" = "concepts/hooks/logging.md" },
             { "StatsHook" = "concepts/hooks/stats.md" },
             { "PrometheusMetricsHook" = "concepts/hooks/prometheus.md" },
-            { "OtelMetricsHook" = "concepts/hooks/otel-metrics.md" },
-            { "OtelSpanEventsHook" = "concepts/hooks/otel-span-events.md" },
+            { "OpenTelemetryMetricsHook" = "concepts/hooks/opentelemetry-metrics.md" },
+            { "OpenTelemetrySpanEventsHook" = "concepts/hooks/opentelemetry-span-events.md" },
             { "SentryHook" = "concepts/hooks/sentry.md" },
         ] },
-        { "Operations" = [
-            { "Performance" = "concepts/performance.md" },
-            { "Recommended setup" = "concepts/recommended.md" },
-            { "Testing" = "concepts/testing.md" },
-        ] },
+    ] },
+    { "Production" = [
+        { "Recommended setup" = "concepts/recommended.md" },
+        { "Production checklist" = "production/checklist.md" },
+        { "Testing" = "concepts/testing.md" },
+        { "Performance" = "concepts/performance.md" },
+        { "Security" = "deep-dive/security.md" },
+        { "Troubleshooting" = "production/troubleshooting.md" },
+        { "FAQ" = "production/faq.md" },
+        { "Upgrading" = "production/upgrading.md" },
     ] },
     { "Integrations" = [
-        { "pashe.asgi" = [
-            "integrations/asgi/index.md",
-            { "CacheHeadersMiddleware" = [
-                "integrations/asgi/cache-headers/index.md",
-                { "CDN" = [
-                    "integrations/asgi/cache-headers/cdn/index.md",
-                    { "CloudflareZone" = "integrations/asgi/cache-headers/cdn/cloudflare.md" },
-                    { "FastlyService" = "integrations/asgi/cache-headers/cdn/fastly.md" },
-                ] },
-            ] },
-            { "RateLimitMiddleware" = "integrations/asgi/rate-limit.md" },
-            { "Cached endpoints" = "integrations/asgi/endpoints.md" },
-            { "Starlette" = "integrations/asgi/starlette.md" },
-            { "Litestar" = "integrations/asgi/litestar.md" },
-            { "FastAPI" = "integrations/asgi/fastapi.md" },
-        ] },
-        { "pashe.wsgi" = [
-            "integrations/wsgi/index.md",
-            { "Flask" = "integrations/wsgi/flask.md" },
-            { "Django" = "integrations/wsgi/django.md" },
-        ] },
+        { "FastAPI" = "integrations/asgi/fastapi.md" },
+        { "Starlette" = "integrations/asgi/starlette.md" },
+        { "Litestar" = "integrations/asgi/litestar.md" },
+        { "Flask" = "integrations/wsgi/flask.md" },
+        { "Django" = "integrations/wsgi/django.md" },
         { "SQLAlchemy" = "integrations/sqlalchemy.md" },
+        { "HTTP headers" = [
+            "integrations/asgi/cache-headers/index.md",
+            { "Cached endpoints" = "integrations/asgi/endpoints.md" },
+        ] },
+        { "Rate limit middleware" = "integrations/asgi/rate-limit.md" },
+        { "CDN" = [
+            "integrations/asgi/cache-headers/cdn/index.md",
+            { "Purger" = "integrations/asgi/cache-headers/cdn/purger.md" },
+            { "Cloudflare" = "integrations/asgi/cache-headers/cdn/cloudflare.md" },
+            { "Fastly" = "integrations/asgi/cache-headers/cdn/fastly.md" },
+        ] },
+        { "pashe.asgi" = "integrations/asgi/index.md" },
+        { "pashe.wsgi" = "integrations/wsgi/index.md" },
     ] },
     { "Recipes" = [
         "recipes/index.md",
@@ -137,7 +138,7 @@ nav = [
         { "Show a change at once" = "recipes/show-changes.md" },
         { "Load many items" = "recipes/many-items.md" },
         { "Keep an access token" = "recipes/access-token.md" },
-        { "Cache data of one user" = "recipes/per-user.md" },
+        { "Cache per-user data" = "recipes/per-user.md" },
         { "Warm up after a deploy" = "recipes/warm-up.md" },
         { "Survive a Redis outage" = "recipes/outage.md" },
         { "Run a job once" = "recipes/cron-job.md" },
@@ -148,11 +149,12 @@ nav = [
     { "Errors" = [
         { "Error handling" = "errors/handling.md" },
         { "Usage errors" = "errors/usage.md" },
-        { "Errors of calls" = "errors/calls.md" },
-        { "Errors of backends" = "errors/backends.md" },
+        { "Call errors" = "errors/calls.md" },
+        { "Backend errors" = "errors/backends.md" },
     ] },
-    { "API" = [
+    { "Reference" = [
         { "Glossary" = "glossary.md" },
+        { "Cheat sheet" = "reference/cheat-sheet.md" },
         { "pashe" = [
             { "Cache" = "reference/pashe/cache.md" },
             { "CachedFunction" = "reference/pashe/cached-function.md" },
@@ -166,14 +168,16 @@ nav = [
         { "pashe.backends" = "reference/backends.md" },
         { "pashe.breakers" = "reference/breakers.md" },
         { "pashe.buses" = "reference/buses.md" },
+        { "pashe.cdn" = "reference/cdn.md" },
         { "pashe.codecs" = "reference/codecs.md" },
         { "pashe.compressors" = "reference/compressors.md" },
         { "pashe.ciphers" = "reference/ciphers.md" },
         { "pashe.hooks" = "reference/hooks.md" },
         { "pashe.locks" = "reference/locks.md" },
-        { "pashe.ratelimit" = "reference/ratelimit.md" },
+        { "pashe.limits" = "reference/limits.md" },
         { "pashe.asgi" = "reference/asgi.md" },
         { "pashe.wsgi" = "reference/wsgi.md" },
+        { "pashe.web" = "reference/web.md" },
         { "pashe.errors" = "reference/errors.md" },
         { "pashe.contrib" = [
             { "redis" = "reference/contrib/redis.md" },
@@ -186,7 +190,6 @@ nav = [
             { "zstd" = "reference/contrib/zstd.md" },
             { "lz4" = "reference/contrib/lz4.md" },
             { "cryptography" = "reference/contrib/cryptography.md" },
-            { "cdn" = "reference/contrib/cdn.md" },
             { "django" = "reference/contrib/django.md" },
             { "fastapi" = "reference/contrib/fastapi.md" },
             { "opentelemetry" = "reference/contrib/opentelemetry.md" },
@@ -200,10 +203,9 @@ nav = [
         { "What a call costs" = "deep-dive/cost.md" },
         { "Benchmarks" = "deep-dive/benchmarks.md" },
         { "What is in Redis" = "deep-dive/storage.md" },
-        { "What pashe does not do" = "deep-dive/non-goals.md" },
-        { "Security" = "deep-dive/security.md" },
+        { "What pashe doesn't do" = "deep-dive/non-goals.md" },
+        { "Getting help" = "deep-dive/help.md" },
         { "Contributing" = "deep-dive/contributing.md" },
-        { "Changelog" = "deep-dive/changelog.md" },
     ] },
 ]
 
@@ -280,7 +282,10 @@ pymdownx.snippets.auto_append = ["docs/.snippets/abbreviations.md"]
 pymdownx.snippets.base_path = [".", "docs/examples"]
 pymdownx.snippets.check_paths = true  # a missing file or section fails the build
 pymdownx.snippets.dedent_subsections = true  # a section inside main() reads from the first column
-pymdownx.superfences = {}
+# a ```mermaid block is a diagram, drawn in the browser
+pymdownx.superfences.custom_fences = [
+    { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
 pymdownx.tabbed.alternate_style = true
 pymdownx.tabbed.combine_header_slug = true
 

@@ -6,7 +6,6 @@ import dataclasses
 import datetime as dt
 import decimal
 import enum
-import functools
 import hashlib
 import hmac
 import json
@@ -33,38 +32,72 @@ class Template:
     # checked there: each becomes a function of its value. Rendering calls them, in plain Python.
     __slots__ = ("_fields", "_tail", "_text", "names")
 
-    def __init__(
+    def __init__(  # noqa: WPS210, WPS231, WPS238 - one read of a template: each field checked and numbered in place
         self,
         text: str,
         *,
-        key_secret: bytes,
+        hmac_key: bytes,
         owner: str,
     ) -> None:
-        """``key_secret``: of hmac, b"" for none; ``owner``: the public class it is given to, which an error names."""
+        """``hmac_key``: of hmac, b"" for none; ``owner``: the public class it is given to, which an error names.
+
+        Each {field} is read with the text before it, checked, and given the function that writes its value; a bare {}
+        is numbered at its position, as str.format numbers it. The text after the last field is the tail.
+        """
         self._text = text
 
-        # Read each {field} with the text before it; the text after the last one is the tail.
         fields: list[_Field] = []
         before = ""
+        bare = 0
         for literal, field_name, spec, conversion in _PARSER.parse(text):
             if field_name is None:
                 before += literal
                 continue
             spec = spec or ""  # noqa: PLW2901 - none is an empty one
-            _validate_field(text, spec, conversion)
-            if spec == _Digest.HMAC and not key_secret:
-                msg = f"{text!r} uses hmac: give {owner} a key_secret"
+
+            # What a key takes: !r or !s, a plain spec, a digest by its name; hmac only with a secret.
+            if conversion not in {None, "r", "s"}:
+                msg = f"{text!r} converts a field with !{conversion}: a key takes !r or !s"
+                raise InvalidOptionsError(msg)  # noqa: WPS204 - each refusal of a template raises its own message
+            if "{" in spec:
+                msg = f"{text!r} puts a field into the spec {spec!r}: a key takes a plain spec"
                 raise InvalidOptionsError(msg)
+            if spec not in _Digest and spec.isidentifier() and len(spec) > 1:
+                digests = ", ".join(_Digest)
+                msg = f"{text!r} uses {spec!r}: the digests are {digests}"
+                raise InvalidOptionsError(msg)
+            if spec == _Digest.HMAC and not hmac_key:
+                msg = f"{text!r} uses hmac: give {owner} a hmac_key"
+                raise InvalidOptionsError(msg)
+
+            # The argument it takes: by name, by number, or a bare {} by its position; and the path into it, as user.id.
+            name = field_name.partition(".")[0].partition("[")[0]
+            argument: str | int = int(name) if name.isdigit() else name
+            if name == "":
+                argument = bare
+                field_name = f"{bare}{field_name}"  # noqa: PLW2901 - the field, numbered
+                bare += 1
             fields.append(
-                _Field.of(before + literal, field_name, conversion=conversion, spec=spec, key_secret=key_secret)
+                _Field(
+                    literal=before + literal,
+                    field_name=field_name,
+                    name=name,
+                    argument=argument,
+                    has_path=field_name != str(argument),
+                    to_text=_value_text(name, conversion=conversion, spec=spec, hmac_key=hmac_key),
+                )
             )
             before = ""
 
-        self._fields = _numbered(text, fields)
+        if bare and any(field.name.isdigit() for field in fields):
+            msg = f"{text!r} mixes {{}} and {{0}}: str.format refuses manual and automatic field numbering"
+            raise InvalidOptionsError(msg)
+
+        self._fields = tuple(fields)
         self._tail = before
         self.names: frozenset[str] = frozenset(field.name for field in fields)
 
-    def render(self, args: Sequence[object], kwargs: Mapping[str, object]) -> str:
+    def format(self, args: Sequence[object], kwargs: Mapping[str, object]) -> str:
         """The key or the tag: args fill {} and {0}, kwargs the fields by name."""
         text: list[str] = []
         for field in self._fields:
@@ -87,7 +120,7 @@ class Template:
         return repr(self._text)
 
 
-def canonical(value: object) -> bytes:
+def canonical_bytes(value: object) -> bytes:
     try:
         text = _CANONICAL.encode(value)
     except (TypeError, ValueError) as error:
@@ -115,110 +148,54 @@ class _Field:
     has_path: bool
     to_text: Callable[[object], str]
 
-    @classmethod
-    def of(
-        cls,
-        literal: str,
-        field_name: str,
-        *,
-        conversion: str | None,
-        spec: str,
-        key_secret: bytes,
-    ) -> _Field:
-        name = field_name.partition(".")[0].partition("[")[0]
-        argument = int(name) if name.isdigit() else name
-        to_text = _value_text(name, conversion=conversion, spec=spec, key_secret=key_secret)
-        return cls(
-            literal=literal,
-            field_name=field_name,
-            name=name,
-            argument=argument,
-            has_path=name != field_name,
-            to_text=to_text,
-        )
 
-
-def _numbered(text: str, fields: list[_Field]) -> tuple[_Field, ...]:
-    """The fields with each bare {} at its position, as str.format numbers them; {} and {0} together are refused."""
-    if any(field.name == "" for field in fields) and any(isinstance(field.argument, int) for field in fields):
-        msg = f"{text!r} mixes {{}} and {{0}}: str.format refuses manual and automatic field numbering"
-        raise InvalidOptionsError(msg)
-
-    numbered: list[_Field] = []
-    position = 0
-    for field in fields:
-        if field.name == "":
-            field = dataclasses.replace(field, field_name=f"{position}{field.field_name}", argument=position)  # noqa: PLW2901 - the field, numbered
-            position += 1
-        numbered.append(field)
-    return tuple(numbered)
-
-
-def _validate_field(template: str, spec: str, conversion: str | None) -> None:
-    if conversion not in {None, "r", "s"}:
-        msg = f"{template!r} converts a field with !{conversion}: a key takes !r or !s"
-        raise InvalidOptionsError(msg)
-    if "{" in spec:
-        msg = f"{template!r} puts a field into the spec {spec!r}: a key takes a plain spec"
-        raise InvalidOptionsError(msg)
-    if spec not in _Digest and spec.isidentifier() and len(spec) > 1:
-        digests = ", ".join(_Digest)
-        msg = f"{template!r} uses {spec!r}: the digests are {digests}"
-        raise InvalidOptionsError(msg)
-
-
-def _value_text(
+def _value_text(  # noqa: WPS231 - one choice of how a field writes its value, each case read in place
     name: str,
     *,
     conversion: str | None,
     spec: str,
-    key_secret: bytes,
+    hmac_key: bytes,
 ) -> Callable[[object], str]:
-    """The function that writes a value of a field: {x!r} as a key of arguments does, a digest, or by the spec."""
-    if conversion is not None:
-        convert = str if conversion == "s" else functools.partial(_stable_repr, name)
-        return lambda value: format(convert(value), spec)
+    """The function that writes a value of a field: a digest of it, or its text, which must be the same in every process.
 
+    A value of a stable type is written by the spec, or as its repr for {x!r}, the way the default key writes
+    arguments: an enum by its name, apart from its value, which another argument may be. Any other value raises
+    TypeError, as its text may be its address in memory.
+    """
     match spec:
         case _Digest.BLAKE2B:
-            return lambda value: hashlib.blake2b(canonical(value), digest_size=_DIGEST_BYTES).hexdigest()
+            return lambda value: hashlib.blake2b(canonical_bytes(value), digest_size=_DIGEST_BYTES).hexdigest()
         case _Digest.SHA256:
-            return lambda value: hashlib.sha256(canonical(value)).digest()[:_DIGEST_BYTES].hex()
+            return lambda value: hashlib.sha256(canonical_bytes(value)).digest()[:_DIGEST_BYTES].hex()
         case _Digest.HMAC:
-            return lambda value: hmac.digest(key_secret, canonical(value), _Digest.SHA256)[:_DIGEST_BYTES].hex()
+            return lambda value: hmac.digest(hmac_key, canonical_bytes(value), _Digest.SHA256)[:_DIGEST_BYTES].hex()
         case _:
-            return lambda value: format(_stable(value), spec)
+            pass
 
+    argument = name or "item"
 
-def _stable(value: object) -> object:
-    """Value itself, as its text is the same in every process."""
-    if not _has_stable_text(value):
-        msg = (
-            f"a value of {type(value).__name__} has no stable text for a key: name a plain part of it,"
-            " such as {user.id}, or hash it, such as {user:blake2b}"
-        )
-        raise TypeError(msg)
-    return value
+    def to_text(value: object) -> str:  # noqa: WPS430 - a closure over the options of one field, as the digests above
+        plain = value.value if isinstance(value, enum.Enum) else value
+        if not isinstance(plain, _STABLE_TYPES) and conversion != "s":
+            if conversion == "r":
+                msg = (
+                    f"argument {argument!r} is a {type(value).__name__}: pass key= with a template to name it,"
+                    f' or to hash it, such as "{{{name}:blake2b}}"'
+                )
+            else:
+                msg = (
+                    f"a value of {type(value).__name__} has no stable text for a key: name a plain part of it,"
+                    " such as {user.id}, or hash it, such as {user:blake2b}"
+                )
+            raise TypeError(msg)
+        if conversion == "s":
+            return format(str(value), spec)
+        if conversion == "r":
+            text = f"{type(value).__qualname__}.{value.name}" if isinstance(value, enum.Enum) else repr(value)
+            return format(text, spec)
+        return format(value, spec)
 
-
-def _stable_repr(name: str, value: object) -> str:
-    """The text of {name!r}: the repr of a value with a stable text, an enum by its name."""
-    if not _has_stable_text(value):
-        argument = name or "item"
-        msg = (
-            f"argument {argument!r} is a {type(value).__name__}: pass key= with a template to name it,"
-            f' or to hash it, such as "{{{name}:blake2b}}"'
-        )
-        raise TypeError(msg)
-    if isinstance(value, enum.Enum):
-        # apart from its value, which another argument may be
-        return f"{type(value).__qualname__}.{value.name}"
-    return repr(value)
-
-
-def _has_stable_text(value: object) -> bool:
-    plain = value.value if isinstance(value, enum.Enum) else value
-    return isinstance(plain, _STABLE_TYPES)
+    return to_text
 
 
 def _plain(value: object) -> object:
@@ -234,7 +211,7 @@ def _plain(value: object) -> object:
         case uuid.UUID() | decimal.Decimal():
             return str(value)
         case set() | frozenset():
-            return sorted(value, key=canonical)  # pyright: ignore[reportUnknownArgumentType, reportUnknownVariableType] - members of any type
+            return sorted(value, key=canonical_bytes)  # pyright: ignore[reportUnknownArgumentType, reportUnknownVariableType] - members of any type
         case _:
             msg = f"{type(value).__name__} has no canonical form: give the template a plain part of it"
             raise TypeError(msg)

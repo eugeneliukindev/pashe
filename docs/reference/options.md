@@ -19,13 +19,11 @@ The groups of options of `@cache(...)` and of a cache.
 
 ::: pashe.options.Load
 
-::: pashe.options.Negative
+::: pashe.options.NotFound
 
 ::: pashe.options.Store
 
 ::: pashe.options.Fallback
-
-::: pashe.options.Invalidation
 
 ::: pashe.options.Backoff
 

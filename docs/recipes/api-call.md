@@ -31,4 +31,4 @@ there is no such thing is stored too, so it isn't asked for again:
 
 Name your client's errors in `on` of `IfError`: the default covers your own bugs too.
 
-See [Stale](../concepts/cache/options/stale.md) and [Negative](../concepts/cache/options/negative.md).
+See [Stale](../concepts/cache/options/stale.md) and [NotFound](../concepts/cache/options/not-found.md).

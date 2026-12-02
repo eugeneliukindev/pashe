@@ -1,12 +1,13 @@
 # Stampede
 
-```python
-from pashe.options import Stampede, XFetch
-```
-
 [`Stampede`][pashe.options.Stampede] keeps your source from getting the same load many times at once.
 
-Needs: a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md).
+| | |
+| --- | --- |
+| Import | `from pashe.options import Stampede, XFetch` |
+| Needs | a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md) |
+| Extra | none |
+| Shared by | `share_loads`: one process; `lock_ttl`, `refresh_early` and `jitter`: every process over the backend |
 
 ## Basic usage
 
@@ -37,12 +38,12 @@ time      call 1          call 2                      @cache             databas
 6 s         |               |                           |                   |
 ```
 
-Ten processes are still ten loads. Give the function `lock_for`, and the processes share a load too:
+Ten processes are still ten loads. Give the function `lock_ttl`, and the processes share a load too:
 
 === "Sync"
 
     ```python
-    @cache(ttl=60, key="price:{product}", stampede=Stampede(lock_for=30))
+    @cache(ttl=60, key="price:{product}", stampede=Stampede(lock_ttl=30))
     def get_price(product: str) -> int:
         row = fetch_one("SELECT price FROM products WHERE name = ?", product)
         return row["price"]
@@ -51,7 +52,7 @@ Ten processes are still ten loads. Give the function `lock_for`, and the process
 === "Async"
 
     ```python
-    @cache(ttl=60, key="price:{product}", stampede=Stampede(lock_for=30))
+    @cache(ttl=60, key="price:{product}", stampede=Stampede(lock_ttl=30))
     async def get_price(product: str) -> int:
         row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
         return row["price"]
@@ -69,7 +70,7 @@ time    process 1       process 2                     @cache             databas
 6 s         |               |<----------- 40 -----------|<------- 40 -------|
 ```
 
-```text title="with lock_for=30"
+```text title="with lock_ttl=30"
 time    process 1       process 2                     @cache             database
             |               |                           |                   |
 0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
@@ -101,6 +102,13 @@ time    process 1       process 2                     @cache             databas
 
 ## Parameters
 
+| Parameter | Default | Change it when |
+| --- | --- | --- |
+| [`share_loads`](#share_loads) | on | calls of a key must not get one object |
+| [`lock_ttl`](#lock_ttl) | 0, off | many processes miss one key at once |
+| [`refresh_early`](#refresh_early) | 0, off | a key read often should never go stale |
+| [`jitter`](#jitter) | 0, off | many keys stored together expire together |
+
 ### `share_loads`
 
 When several calls in one process miss the same key at the same time, they share one load. The
@@ -128,15 +136,15 @@ first call loads, and the others wait for it and get its result. This is on by d
 Everyone who waited for the same load gets the same object. Copy a result before you change
 it. If your callers change what the function returns, turn `share_loads` off for it.
 
-### `lock_for`
+### `lock_ttl`
 
 `share_loads` still leaves one load per process. With ten processes, that's ten loads. Take a
-lock in the backend with [`lock_for`][pashe.options.Stampede(lock_for)], and you're down to one
+lock in the backend with [`lock_ttl`][pashe.options.Stampede(lock_ttl)], and you're down to one
 load for all of them.
 
 #### Lock time
 
-`lock_for` is the longest time the lock is held. If a process dies while it holds the lock, the
+`lock_ttl` is the longest time the lock is held. If a process dies while it holds the lock, the
 lock frees itself after that time. Set it higher than your slowest load.
 
 ### `refresh_early`
@@ -245,7 +253,7 @@ load, so it refreshes at the TTL.
 
 Entries stored together, say after a deploy or a cold start, also expire together. Then your
 source gets all their loads at once. [`jitter`][pashe.options.Stampede(jitter)] gives each entry a
-TTL of its own, a little shorter or longer. It applies to the TTL of `Negative` too.
+TTL of its own, a little shorter or longer. It applies to the TTL of `NotFound` too.
 
 With `jitter=0.1` and `ttl=60`, an entry lives between 54 and 66 seconds. Entries stored together
 now refresh over 12 seconds instead of all in the same moment.
@@ -268,7 +276,7 @@ now refresh over 12 seconds instead of all in the same moment.
 
 ## Batches
 
-A [batch](../batch.md) takes `jitter`, but it refuses `lock_for` and
+A [batch](../batch.md) takes `jitter`, but it refuses `lock_ttl` and
 `refresh_early`. Why? A batch waits for its own load and never loads in the background.
 
 ## Where it works

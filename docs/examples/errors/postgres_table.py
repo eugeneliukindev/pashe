@@ -1,9 +1,9 @@
 from psycopg_pool import ConnectionPool
 
-from pashe.contrib.psycopg import PostgresBackend
+from pashe.contrib.psycopg import PsycopgBackend
 
 pool = ConnectionPool("postgresql://localhost/shop", open=False)
-backend = PostgresBackend(pool)
+backend = PsycopgBackend(pool)
 
 
 def start() -> None:  # when the application starts

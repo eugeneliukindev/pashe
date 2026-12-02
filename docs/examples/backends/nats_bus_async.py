@@ -5,7 +5,7 @@ from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.contrib.nats import AsyncNATSBus
 from pashe.contrib.redis import AsyncRedisBackend
-from pashe.options import Invalidation
+from pashe.buses import Invalidation
 
 
 async def start() -> AsyncCache:  # when the application starts

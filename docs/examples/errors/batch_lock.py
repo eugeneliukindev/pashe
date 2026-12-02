@@ -7,8 +7,8 @@ cache = Cache(MemoryBackend())
 
 try:
 
-    @cache.batch(ttl=60, key="user:{}", stampede=Stampede(lock_for=5))  # works without stampede=
+    @cache.batch(ttl=60, key="user:{}", stampede=Stampede(lock_ttl=5))  # works without stampede=
     def get_users(user_ids: list[int]) -> dict[int, str]:
         return {}
 except InvalidOptionsError as error:
-    assert "it takes no Stampede.lock_for" in str(error)
+    assert "it takes no Stampede.lock_ttl" in str(error)

@@ -9,9 +9,9 @@
 
 ::: pashe.errors.InvalidOptionsError
 
-::: pashe.errors.WrongTypeError
+::: pashe.errors.EntryTypeError
 
-::: pashe.errors.ValueTooLargeError
+::: pashe.errors.EntryTooLargeError
 
 ::: pashe.errors.NotFoundError
 
@@ -37,7 +37,9 @@
 
 ::: pashe.errors.RateLimitedError
 
-::: pashe.errors.OverloadedError
+::: pashe.errors.LoadLimitError
+
+::: pashe.errors.PurgeError
 
 ::: pashe.errors.MissingExtraError
 

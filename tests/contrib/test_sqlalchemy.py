@@ -98,6 +98,24 @@ def test_an_error_of_the_backend_after_a_commit_is_logged(
         assert session.get_one(_User, 1).name == "Lovelace"
 
 
+def test_a_callback_that_raises_leaves_the_others_their_turn(sessions: sessionmaker[Session]) -> None:
+    ran: list[str] = []
+
+    def fail() -> None:
+        msg = "a bug of the callback"
+        raise ZeroDivisionError(msg)
+
+    with sessions() as session:
+        session.get_one(_User, 1).name = "Lovelace"
+        after_commit(session, fail)
+        after_commit(session, ran.append, "after")
+
+        with pytest.raises(ZeroDivisionError, match="a bug of the callback"):
+            session.commit()
+
+    assert ran == ["after"]
+
+
 def test_a_session_in_no_transaction_is_refused(sessions: sessionmaker[Session]) -> None:
     with sessions() as session, pytest.raises(RuntimeError, match="no transaction"):
         after_commit(session, print)

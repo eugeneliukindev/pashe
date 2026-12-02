@@ -1,12 +1,11 @@
 # LZ4Compressor
 
-```python
-from pashe.contrib.lz4 import LZ4Compressor
-```
-
 [`LZ4Compressor`][pashe.contrib.lz4.LZ4Compressor] shrinks values several times faster than zstd, and less.
 
-Needs: the `lz4` extra, which brings `cramjam`.
+| | |
+| --- | --- |
+| Import | `from pashe.contrib.lz4 import LZ4Compressor` |
+| Needs | the `lz4` extra, which brings `cramjam` |
 
 ## Basic usage
 

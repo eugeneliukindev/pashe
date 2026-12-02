@@ -48,7 +48,7 @@ query for what's missing.
 
 The view, a permission check and a template ask for the same user: three round trips. Inside [`memo`](memo.md) it's one.
 
-## Take a fast codec
+## Use a fast codec
 
 The default codec needs nothing installed, and it's not the fastest. 100 products:
 
@@ -78,7 +78,7 @@ A result the source returns in a millisecond costs a write and takes room. Keep 
 
 ## Don't let everybody load
 
-When a hot key ends, every process loads it. `Stampede(lock_for=30)` makes it one load, and `refresh_early` makes it none
+When a hot key ends, every process loads it. `Stampede(lock_ttl=30)` makes it one load, and `refresh_early` makes it none
 that anybody waits for: see [Stampede](cache/options/stampede.md).
 
 ## Invalidate by tag

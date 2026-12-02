@@ -83,7 +83,8 @@ jobs:
         run: just deps
 
   examples:
-    name: Examples of the docstrings and the docs
+    # the examples of the docs run in every session of nox, with the tests
+    name: Examples of the docstrings
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
@@ -101,12 +102,11 @@ jobs:
         run: just install --locked --python ${{ env.PYTHON_VERSION }}
       - name: Run the examples of the docstrings
         run: just doctest
-      - name: Run the examples of the docs
-        run: just examples
 
   sessions:
     # the runs of noxfile.py, each a job of nox below and each one axis: every Python, the lowest and
-    # the highest versions of the dependencies, every other server, and the Pythons without the GIL
+    # the highest versions of the dependencies, every other server, and the Pythons without the GIL. A pull request
+    # leaves out the other servers and the Pythons without the GIL: main and the weekly run take them
     name: Sessions of nox
     runs-on: ubuntu-24.04
     outputs:
@@ -122,7 +122,14 @@ jobs:
         run: uv sync --locked --only-group test
       - name: List the sessions
         id: list
-        run: echo "sessions=$(uv run --no-sync nox --list --json | jq -c 'map({session, python})')" >> "$GITHUB_OUTPUT"
+        run: |
+          filter='map({session, python})'
+          if [ "$EVENT" = pull_request ]; then
+            filter='map(select(.session | test("^(servers|free_threaded)") | not) | {session, python})'
+          fi
+          echo "sessions=$(uv run --no-sync nox --list --json | jq -c "$filter")" >> "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
 
   nox:
     name: ${{ matrix.session }}
@@ -152,11 +159,57 @@ jobs:
         env:
           SESSION: ${{ matrix.session }}  # through the environment: it is the output of another job
 
+  other-systems:
+    # the tests that need no server in Docker, as macOS and Windows runners have none
+    name: Tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: '0.13.7'
+      - name: Install dependencies
+        run: uv sync --locked --all-groups --all-extras --python ${{ env.PYTHON_VERSION }}
+      - name: Run the tests
+        run: uv run pytest -n 4 --no-cov -m "not redis and not cluster and not memcached and not postgres and not nats" tests
+
+  flaky:
+    # the tests of races and timing, many times each: what passes by luck shows up here, not in a pull request
+    name: Races, again and again
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: '0.13.7'
+      - name: Install just
+        run: uv tool install rust-just==1.59.0
+      - name: Install dependencies
+        run: just install --locked --python ${{ env.PYTHON_VERSION }}
+      - name: Run the races
+        run: just test-flaky 20
+
   check:
-    # The one check a branch protection asks for: it passes when every job above passed.
+    # The one check a branch protection asks for: it passes when every job above passed; flaky runs on the weekly
+    # schedule alone, and a skipped job passes.
     name: All checks passed
     if: always()
-    needs: [lint, types, deps, examples, sessions, nox]
+    needs: [lint, types, deps, examples, sessions, nox, other-systems, flaky]
     runs-on: ubuntu-24.04
     steps:
       - uses: re-actors/alls-green@v1.3.0

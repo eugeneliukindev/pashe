@@ -1,4 +1,4 @@
-# Core concepts
+# How it works
 
 Ten minutes here explain everything else: what happens when you call a cached function, how long its
 result answers, how you change it, and who shares it. Each section links to the guide with the details.
@@ -48,7 +48,7 @@ the return annotation of your function. So a hit gives you the same type as a mi
 Most data can be computed again: you have a function for it. Some can't: a session, a one-time code. So a
 cache stores two kinds of things:
 
-| You have | Take | When nothing is stored |
+| You have | Use | When nothing is stored |
 | --- | --- | --- |
 | a function that computes the data | [`@cache(...)`](concepts/cache/cached.md) | the function runs |
 | a function that loads many items at once | [`@cache.batch(...)`](concepts/cache/batch.md) | it runs for the missing items |
@@ -99,10 +99,26 @@ What a call gets has a name, the same in hooks, in metrics and under the example
 | `STALE_WHILE_REVALIDATE` | a stale result in `while_revalidate` | it, and a refresh runs behind | nobody |
 | `STALE_IF_SLOW` | a stale result in `if_slow`, and the load takes long | it, and the load goes on | the caller, for its `after` |
 | `STALE_IF_ERROR` | a stale result in `if_error`, and the load failed | it instead of the error | the caller |
-| `NOT_FOUND` | "there's no such data", stored by [`Negative`](concepts/cache/options/negative.md) | `NotFoundError` | nobody |
+| `NOT_FOUND` | "there's no such data", stored by [`NotFound`](concepts/cache/options/not-found.md) | `NotFoundError` | nobody |
 | `FALLBACK` | the backend is down, and the [fallback](concepts/cache/fallback.md) has a result | it | the caller, for the backend to fail |
 
 pashe decides in this order:
+
+```mermaid
+flowchart TD
+    call([a call]) --> entry{an entry whose tags weren't invalidated?}
+    entry -- no --> load[run the function: callers of the key share it]
+    entry -- yes --> fresh{fresh?}
+    fresh -- yes --> hit([HIT, or NOT_FOUND])
+    fresh -- no --> swr{within while_revalidate?}
+    swr -- yes --> stale([STALE_WHILE_REVALIDATE, and a refresh behind])
+    swr -- no --> load
+    load --> ok{returned in time?}
+    ok -- yes --> miss([store it: MISS])
+    ok -- "no: slow or raised" --> window{a stale window answers?}
+    window -- yes --> old([STALE_IF_SLOW or STALE_IF_ERROR])
+    window -- no --> error([the error is yours])
+```
 
 1. Is there an entry of this key, whose tags weren't invalidated? If not, go to 4.
 2. Is it fresh? Answer: `HIT`, or `NOT_FOUND`.
@@ -165,7 +181,7 @@ A popular entry ends, and a thousand callers miss in the same moment. That's a
 [stampede](concepts/cache/options/stampede.md), and the source gets a thousand equal queries. pashe makes it one:
 
 - In a process, callers of one key share one load. It's on by default.
-- Across processes, `Stampede(lock_for=...)` takes a lock in the backend: one loads, the others wait and read
+- Across processes, `Stampede(lock_ttl=...)` takes a lock in the backend: one loads, the others wait and read
   what it stored.
 - `Stampede(refresh_early=...)` reloads before the end, so nobody misses at all.
 
@@ -174,7 +190,7 @@ A popular entry ends, and a thousand callers miss in the same moment. That's a
 ### The source fails
 
 Without a stale window, its error reaches the caller. With `Stale(if_error=...)`, the last result answers.
-"There's no such user" isn't a failure: [`Negative`](concepts/cache/options/negative.md) stores it as an answer.
+"There's no such user" isn't a failure: [`NotFound`](concepts/cache/options/not-found.md) stores it as an answer.
 
 ### The backend fails
 
@@ -211,7 +227,7 @@ A process has its own memory, and a service runs many. So ask of everything: whe
 
 So over `MemoryBackend` an invalidation in one process isn't seen in another, and over `RedisBackend` it is.
 [Which processes share it](concepts/backends/index.md#which-processes-share-it) shows one program over three backends,
-and [What to choose](choosing.md#where-each-feature-works) lists every feature.
+and [Choosing](choosing.md#where-each-feature-works) lists every feature.
 
 A [near cache](concepts/backends/near-cache-backend/index.md) stores copies of hot entries in each process, in front of
 Redis. With an [`Invalidation`](concepts/backends/near-cache-backend/invalidation/index.md) it tells the others when a key changed.
@@ -250,3 +266,10 @@ Its imports and its database are folded: the plus opens them, and the copy butto
 runs in `python -m asyncio`, which awaits at the prompt, or in a notebook.
 
 Each word has one meaning in these docs: the [Glossary](glossary.md) lists them.
+
+## Recap
+
+- A cached function answers from an entry while it's fresh, then from a stale window if you set one, then loads.
+- Tags drop the results of a write; one call to the backend drops them all, in every process.
+- Callers of a key share one load, and a fallback and a breaker keep you up while the backend fails.
+- What lives in the backend is shared by every process over it; what lives in the cache is of one process.

@@ -11,6 +11,8 @@ from pashe.errors import EntryError
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from pashe._internal.keys.entry_key import EntryKey
+
 _FORMAT: Final = b"1 "  # the first word: an entry of another one is a miss
 _VERSION_SEPARATOR: Final = b"."
 
@@ -113,7 +115,7 @@ class NewEntry:
 class StoredEntry:
     # What is stored under a key: an entry the versions of its tags still match, or none. A load after it is
     # set with these versions, so a tag invalidated meanwhile makes it a miss.
-    key: str
+    entry_key: EntryKey
     entry: Entry | None
     tag_versions: Sequence[bytes]
     place: Place

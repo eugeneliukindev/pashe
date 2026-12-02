@@ -19,7 +19,7 @@ def fetch(sql, *args):
 
 # endregion
 
-cache = Cache(MemoryBackend(), key_secret="a secret of sixteen bytes or more")  # this process alone
+cache = Cache(MemoryBackend(), hmac_key="a secret of sixteen bytes or more")  # this process alone
 
 
 @cache(ttl=300, key="orders:{email:hmac}", tags=["orders:{email:hmac}"])
@@ -28,4 +28,4 @@ def list_orders(email: str) -> list[int]:
 
 
 def key_of(email: str) -> str:
-    return cache.fill("orders:{email:hmac}", email=email)  # the key of that call, to find it
+    return cache.format("orders:{email:hmac}", email=email)  # the key of that call, to find it

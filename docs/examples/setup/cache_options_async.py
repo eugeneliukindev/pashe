@@ -17,6 +17,6 @@ cache = AsyncCache(
     cipher=AESCipher(secret=os.environ["CACHE_SECRET"]),  # (5)!
     hooks=[LoggingHook()],  # (6)!
     fallback=Fallback(AsyncMemoryBackend(max_entries=1000), ttl=30),  # (7)!
-    key_secret=os.environ["CACHE_SECRET"],  # (8)!
+    hmac_key=os.environ["CACHE_SECRET"],  # (8)!
     clock=time.time,  # (9)!
 )

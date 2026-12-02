@@ -102,7 +102,7 @@ async def test_a_load_stores_nothing_over_a_write_that_came_while_it_read() -> N
 
 async def test_a_call_that_waited_for_a_lock_answers_what_was_written_meanwhile() -> None:
     backend = AsyncMemoryBackend()
-    get_user, _, go = await _loads_meanwhile(AsyncCache(backend), stampede=Stampede(lock_for=5))
+    get_user, _, go = await _loads_meanwhile(AsyncCache(backend), stampede=Stampede(lock_ttl=5))
     go.set()
     await backend.set(_LOCK, b"another process")
 

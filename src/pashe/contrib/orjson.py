@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import final, override
 
-from pashe._internal.json_types import validate_json_type
+from pashe._internal.types.json import validate_json_type
 from pashe.codecs import Codec
 from pashe.errors import CodecError, MissingExtraError
 

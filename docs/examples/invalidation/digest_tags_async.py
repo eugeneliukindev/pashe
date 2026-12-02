@@ -29,7 +29,7 @@ async def execute(sql, *args):
 
 cache = AsyncCache(
     AsyncRedisBackend(redis.asyncio.Redis.from_url("redis://localhost:6379")),
-    key_secret="a secret of sixteen bytes or more",
+    hmac_key="a secret of sixteen bytes or more",
 )  # every process of every machine
 
 
@@ -40,4 +40,4 @@ async def list_orders(email: str) -> list[int]:
 
 async def cancel_orders(email: str) -> None:
     await execute("DELETE FROM orders WHERE email = ?", email)
-    await cache.invalidate_tags(cache.fill("orders:{email:hmac}", email=email))  # the tag as it is stored
+    await cache.invalidate_tags(cache.format("orders:{email:hmac}", email=email))  # the tag as it is stored

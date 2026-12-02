@@ -1,12 +1,11 @@
 # @cache.batch
 
-```python
-from pashe import AsyncCache, Cache
-```
-
 [`@cache.batch(...)`][pashe.Cache.batch] caches every item of a list on its own.
 
-Needs: a [`Cache`](index.md).
+| | |
+| --- | --- |
+| Import | `from pashe import AsyncCache, Cache` |
+| Needs | a [`Cache`](index.md) |
 
 ## Basic usage
 
@@ -83,9 +82,9 @@ It takes `if_error`. It refuses `while_revalidate` and `if_slow`: a batch loads 
 
 ### `stampede`
 
-It refuses `lock_for` and `refresh_early`: a batch waits for its own load.
+It refuses `lock_ttl` and `refresh_early`: a batch waits for its own load.
 
-### `negative`
+### `not_found`
 
 A batch takes none: the function leaves out what it did not find.
 

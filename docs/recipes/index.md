@@ -9,7 +9,7 @@ Each recipe solves one problem with a program you can copy and run.
 | [Show a change at once](show-changes.md) | you change a price, and the product page and every list of its category must show it. |
 | [Load many items](many-items.md) | a page shows fifty prices, and fifty cached calls would be fifty round trips. |
 | [Keep an access token](access-token.md) | a provider hands out tokens, and tells how long each one is valid. |
-| [Cache data of one user](per-user.md) | orders of a customer are cached, and nobody should read an email in your Redis. |
+| [Cache per-user data](per-user.md) | orders of a customer are cached, and nobody should read an email in your Redis. |
 | [Warm up after a deploy](warm-up.md) | the first visitors after a deploy find an empty cache, and wait. |
 | [Survive a Redis outage](outage.md) | Redis goes down, and your service must neither stop nor flood the database. |
 | [Run a job once](cron-job.md) | every process starts the nightly job, and only one should run it. |

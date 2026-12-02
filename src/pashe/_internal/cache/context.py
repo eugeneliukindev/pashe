@@ -13,7 +13,7 @@ from pashe.hooks import CacheStatus
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable
 
-    from pashe._internal.cache.answer import NotFound
+    from pashe._internal.cache.answer import NotFoundAnswer
 
 
 _NO_CACHE: Final = contextvars.ContextVar("pashe_no_cache", default=False)
@@ -25,16 +25,16 @@ class Memo:
     __slots__ = ("_answers",)
 
     def __init__(self) -> None:
-        self._answers: dict[tuple[object, str], Answer[Any] | NotFound] = {}
+        self._answers: dict[tuple[object, str], Answer[Any] | NotFoundAnswer] = {}
 
-    def get(self, owner: object, key: str) -> Answer[Any] | NotFound | None:
+    def get(self, owner: object, key: str) -> Answer[Any] | NotFoundAnswer | None:
         return self._answers.get((owner, key))
 
     def set(
         self,
         owner: object,
         key: str,
-        answer: Answer[Any] | NotFound,
+        answer: Answer[Any] | NotFoundAnswer,
     ) -> None:
         """Keep answer as the calls after it get it: from the memo, so a hit with no load."""
         self._answers[owner, key] = (

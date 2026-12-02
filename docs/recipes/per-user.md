@@ -1,10 +1,10 @@
-# Cache data of one user
+# Cache per-user data
 
 Orders of a customer are cached, and nobody should read an email in your Redis.
 
 ## A hashed key
 
-The key holds a hash of the email under your secret. The tag does too, so the write builds it with `fill`:
+The key holds a hash of the email under your secret. The tag does too, so the write builds it with `format`:
 
 === "Sync"
 

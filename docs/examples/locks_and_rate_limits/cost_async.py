@@ -6,7 +6,7 @@ import redis.asyncio
 
 from pashe import AsyncRateLimiter
 from pashe.contrib.redis import AsyncRedisBackend
-from pashe.ratelimit import SlidingWindow
+from pashe.limits import SlidingWindow
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""

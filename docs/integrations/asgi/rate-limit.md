@@ -29,7 +29,7 @@ Too Many Requests
 ### `limit`
 
 [`limit`][pashe.asgi.RateLimitMiddleware(limit)] is how many requests pass, such as `SlidingWindow.per_minute(100)`: see
-[Which limit to take](../../concepts/rate-limiter/index.md#which-limit-to-take).
+[Which limit to take](../../concepts/rate-limiter/index.md#choosing-a-limit).
 
 ### `key`
 
@@ -51,7 +51,7 @@ It lets requests through a failing backend: see [`fail_open`](../../concepts/rat
 [Starlette](starlette.md#route), [Litestar](litestar.md#route) and
 [FastAPI](fastapi.md#route) show a limit of one route.
 
-## Which to take
+## Choosing one
 
 - [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware], from `pashe.asgi`, limits the whole
   application in any ASGI framework, or one route in Starlette or Litestar.

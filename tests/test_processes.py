@@ -15,8 +15,8 @@ import pytest
 from pashe import AsyncCache
 from pashe.compressors import GzipCompressor
 from pashe.errors import NotFoundError, RateLimitedError
-from pashe.options import Negative, Stale, Stampede
-from pashe.ratelimit import FixedWindow, SlidingWindow
+from pashe.limits import FixedWindow, SlidingWindow
+from pashe.options import NotFound, Stale, Stampede
 from tests.harness.helpers import Source, batch_function, cached_function, call, close, run_block
 
 if TYPE_CHECKING:
@@ -70,8 +70,8 @@ async def test_invalidate_drops_the_result_for_every_process(new_process_cache: 
 async def test_negative_caching_keeps_a_not_found(new_process_cache: NewCache) -> None:
     source = Source()
     source.error = UserNotFoundError()
-    negative = Negative(ttl=30, on=(UserNotFoundError,))
-    get_user = cached_function(new_process_cache(), source, ttl=60, negative=negative)
+    not_found = NotFound(ttl=30, on=(UserNotFoundError,))
+    get_user = cached_function(new_process_cache(), source, ttl=60, not_found=not_found)
 
     for _ in range(2):
         with pytest.raises(NotFoundError):
@@ -187,7 +187,7 @@ async def test_lock_for_loads_once_for_all_processes(new_process_cache: NewCache
     def cached(cache: EitherCache) -> AsyncCachedFunction[[int], int]:
         assert isinstance(cache, AsyncCache)
 
-        @cache(ttl=60, key="user:{user_id}", stampede=Stampede(lock_for=5))
+        @cache(ttl=60, key="user:{user_id}", stampede=Stampede(lock_ttl=5))
         async def get_user(user_id: int) -> int:
             nonlocal loads
             loads += 1

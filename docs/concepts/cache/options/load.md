@@ -1,12 +1,11 @@
 # Load
 
-```python
-from pashe.options import Load
-```
-
 [`Load`][pashe.options.Load] limits what a load may cost the source.
 
-Needs: a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md).
+| | |
+| --- | --- |
+| Import | `from pashe.options import Load` |
+| Needs | a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md) |
 
 ## Basic usage
 
@@ -58,7 +57,7 @@ time      call 1          call 2                      @cache             databas
 ### `max_at_once`
 
 A call over the limit waits for a free place. If there's a stale result for it, the call returns
-that result right away instead, and your hooks get an `OverloadedError`. A batch counts as one
+that result right away instead, and your hooks get an `LoadLimitError`. A batch counts as one
 load.
 
 #### Processes

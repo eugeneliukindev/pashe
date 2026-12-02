@@ -10,7 +10,10 @@ __all__ = [
     "CodecError",
     "CompressorError",
     "EntryError",
+    "EntryTooLargeError",
+    "EntryTypeError",
     "InvalidOptionsError",
+    "LoadLimitError",
     "LoadTimeoutError",
     "LockLoss",
     "LockLostError",
@@ -18,11 +21,9 @@ __all__ = [
     "MissingExtraError",
     "NotFoundError",
     "OneProcessWarning",
-    "OverloadedError",
     "PasheError",
+    "PurgeError",
     "RateLimitedError",
-    "ValueTooLargeError",
-    "WrongTypeError",
 ]
 
 
@@ -50,7 +51,7 @@ class PasheError(Exception):
         ...     except PasheError as error:
         ...         print(type(error).__name__)
         InvalidOptionsError
-        WrongTypeError
+        EntryTypeError
     """
 
 
@@ -78,7 +79,7 @@ class BackendError(PasheError):
 
         >>> from pashe.breakers import CircuitBreaker
         >>> from pashe.errors import BackendError
-        >>> breaker = CircuitBreaker(failure_threshold=1)
+        >>> breaker = CircuitBreaker(max_failures=1)
         >>> for _ in range(2):
         ...     try:
         ...         with breaker.guarding():
@@ -99,7 +100,7 @@ class CircuitOpenError(BackendError):
     Examples:
         >>> from pashe.breakers import CircuitBreaker
         >>> from pashe.errors import BackendError, CircuitOpenError
-        >>> breaker = CircuitBreaker(failure_threshold=3)
+        >>> breaker = CircuitBreaker(max_failures=3)
         >>> for _ in range(3):
         ...     try:
         ...         with breaker.guarding():
@@ -133,7 +134,7 @@ class CircuitOpenError(BackendError):
 
 
 class NotFoundError(PasheError, LookupError):
-    """A cached function raised, or negative caching stored, the answer "there is no such data".
+    """A cached function raised, or NotFound stored, the answer "there is no such data".
 
     When the function raised it, the exception of the function is the ``__cause__``. The basic API does
     not raise it: ``get`` returns None on a miss.
@@ -145,11 +146,11 @@ class NotFoundError(PasheError, LookupError):
         >>> from pashe import Cache
         >>> from pashe.backends import MemoryBackend
         >>> from pashe.errors import NotFoundError
-        >>> from pashe.options import Negative
+        >>> from pashe.options import NotFound
         >>> class UserNotFoundError(LookupError):
         ...     pass
         >>> cache = Cache(MemoryBackend(), prefix="app:")
-        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(ttl=30, on=UserNotFoundError))
+        >>> @cache(ttl=60, key="user:{user_id}", not_found=NotFound(ttl=30, on=UserNotFoundError))
         ... def get_user(user_id: int) -> dict[str, int]:
         ...     raise UserNotFoundError(user_id)
         >>> try:
@@ -243,7 +244,7 @@ class EntryError(PasheError):
     """
 
 
-class WrongTypeError(PasheError, TypeError):
+class EntryTypeError(PasheError, TypeError):
     """An entry holds data the operation cannot use, such as ``incr`` on a value that is not an integer.
 
     Examples:
@@ -253,11 +254,11 @@ class WrongTypeError(PasheError, TypeError):
         >>> backend.incr("visits", 1)
         Traceback (most recent call last):
             ...
-        pashe.errors.WrongTypeError: memory: value is not an integer
+        pashe.errors.EntryTypeError: memory: value is not an integer
     """
 
 
-class ValueTooLargeError(PasheError):
+class EntryTooLargeError(PasheError):
     """A value the backend does not store, as it does not fit even alone, such as over ``max_bytes`` of memory.
 
     A cache reports it to on_error and answers without storing; the backend is up, so it is no BackendError.
@@ -268,11 +269,11 @@ class ValueTooLargeError(PasheError):
 
     Examples:
         >>> from pashe.backends import MemoryBackend
-        >>> from pashe.errors import ValueTooLargeError
+        >>> from pashe.errors import EntryTooLargeError
         >>> backend = MemoryBackend(max_bytes=64)
         >>> try:
         ...     backend.set("report:7", b"x" * 100)
-        ... except ValueTooLargeError as error:
+        ... except EntryTooLargeError as error:
         ...     print(error.size_bytes, error.max_bytes)
         108 64
     """
@@ -435,7 +436,7 @@ class RateLimitedError(PasheError):
         >>> from pashe import RateLimiter
         >>> from pashe.backends import MemoryBackend
         >>> from pashe.errors import RateLimitedError
-        >>> from pashe.ratelimit import FixedWindow
+        >>> from pashe.limits import FixedWindow
         >>> limiter = RateLimiter(MemoryBackend())
         >>> @limiter.limited(FixedWindow(calls=1, per=60), key="login:{email}")
         ... def send_login_code(email: str) -> str:
@@ -468,7 +469,7 @@ class RateLimitedError(PasheError):
         return f"rate limited, retry after {self.retry_after_seconds:.3f}s"
 
 
-class OverloadedError(PasheError):
+class LoadLimitError(PasheError):
     """A load refused by ``Load.max_at_once``: every slot was taken and an old result can answer.
 
     Examples:
@@ -496,13 +497,48 @@ class OverloadedError(PasheError):
         ...     now = 120.0
         ...     return await asyncio.gather(get_rate("EUR"), get_rate("USD"))
         >>> asyncio.run(stale_rates())
-        OverloadedError
+        LoadLimitError
         [1.08, 1.0]
     """
 
     @override
     def __str__(self) -> str:
         return "every load slot is taken"
+
+
+class PurgeError(PasheError):
+    """A CDN did not purge: it refused, or no answer came; its copies stay until their TTL ends.
+
+    Attributes:
+        reason: why, such as ``"the CDN answered 403"``.
+        status: the status of its answer, such as 429 when there were too many requests; None when
+            none came.
+
+    Examples:
+        >>> from pashe.errors import PurgeError
+        >>> print(PurgeError("the CDN answered 429", 429))
+        not purged: the CDN answered 429
+    """
+
+    reason: str
+    status: int | None
+
+    def __init__(self, reason: str, status: int | None = None) -> None:
+        """Create the error.
+
+        Args:
+            reason: why it did not purge.
+            status: the status of its answer, None when none came.
+        """
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(reason, status)
+
+        self.reason = reason
+        self.status = status
+
+    @override
+    def __str__(self) -> str:
+        return f"not purged: {self.reason}"
 
 
 class MissingExtraError(PasheError, ModuleNotFoundError):
@@ -550,7 +586,7 @@ class OneProcessWarning(UserWarning):
     """An option that shares across processes, over a backend that lives in one process.
 
     It works, but only within this process, which a service of many processes doesn't expect:
-    ``Stampede.lock_for``, whose load ``share_loads`` already shares here, a near cache whose copies
+    ``Stampede.lock_ttl``, whose load ``share_loads`` already shares here, a near cache whose copies
     add nothing, and locks and rate limits, which hold off and count the callers of this process
     alone. A service of one process, and tests that swap the shared backend for memory, can
     silence it alone: ``filterwarnings = ["ignore::pashe.errors.OneProcessWarning"]``.
@@ -563,7 +599,7 @@ class OneProcessWarning(UserWarning):
         >>> cache = Cache(MemoryBackend())
         >>> with warnings.catch_warnings(record=True) as caught:
         ...     warnings.simplefilter("always")
-        ...     decorator = cache(ttl=60, stampede=Stampede(lock_for=30))
+        ...     decorator = cache(ttl=60, stampede=Stampede(lock_ttl=30))
         >>> [warning.category.__name__ for warning in caught]
         ['OneProcessWarning']
     """

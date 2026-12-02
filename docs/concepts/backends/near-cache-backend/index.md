@@ -30,6 +30,21 @@ A few hot keys can send most of your reads to one Redis node. Put a small memory
     cache = AsyncCache(backend)
     ```
 
+Each process keeps copies of what it read, and a bus tells the others which keys it wrote:
+
+```mermaid
+flowchart LR
+    subgraph one[process 1]
+        copies1[copies in memory]
+    end
+    subgraph two[process 2]
+        copies2[copies in memory]
+    end
+    copies1 <--> redis[(Redis: every entry)]
+    copies2 <--> redis
+    one -- "keys written" --> bus{{bus}} -- "drop those copies" --> two
+```
+
 Functions are cached as over any backend. A call that finds a copy never leaves the process:
 
 ```text title="Timeline"
@@ -135,24 +150,25 @@ shared backend.
 
 ## Locks and rate limits
 
-Every write through a near cache is published, and no one needs a copy of a lock or a count. Give them the shared
-backend itself, or each lock and each count is a message to every process:
+No one needs a copy of a lock or a count, and each write of one through a near cache would be a message to every
+process. So [`Locks`](../../locks.md), a [`RateLimiter`](../../rate-limiter/index.md) and the locks of the cache's own
+loads go past the copies, straight to the shared backend: give them the near cache, as the cache.
 
 ```python
-shared = RedisBackend(client)
-cache = Cache(NearCacheBackend(MemoryBackend(), shared, invalidation=Invalidation(RedisPubSubBus(client))))
-limiter = RateLimiter(shared)
-locks = Locks(shared)
+backend = NearCacheBackend(MemoryBackend(), RedisBackend(client), invalidation=Invalidation(RedisPubSubBus(client)))
+cache = Cache(backend)
+limiter = RateLimiter(backend)  # counts in Redis, never in a copy
+locks = Locks(backend)
 ```
 
-## Whether to take one
+## Do you need one?
 
-| You have | Take | See |
+| You have | Use | See |
 | --- | --- | --- |
 | a key read by most requests, such as settings or a catalog | `NearCacheBackend` in front of Redis | [`local` and `shared`](#local-and-shared) |
 | keys written as often as read, or no tolerance for a copy up to `local_ttl` old | no near cache | |
 | a near cache, writes only through pashe | `RedisPubSubBus` | [`RedisPubSubBus`](invalidation/redis-pubsub-bus.md) |
-| a near cache over Postgres | `PostgresBus` | [`PostgresBus`](invalidation/postgres-bus.md) |
+| a near cache over Postgres | `PsycopgBus` | [`PsycopgBus`](invalidation/postgres-bus.md) |
 | a near cache over memcached, and NATS | `AsyncNATSBus` | [`AsyncNATSBus`](invalidation/nats-bus.md) |
 | a near cache over a Redis Cluster | `RedisPubSubBus`, with `delivery=PubSubDelivery.SHARDED` on Redis 7 or later | [`delivery`](invalidation/redis-pubsub-bus.md#delivery) |
 | a near cache, and other services or people write the same keys | `RedisPubSubBus`, and they publish what they wrote | [`publish`](invalidation/redis-pubsub-bus.md#publish) |

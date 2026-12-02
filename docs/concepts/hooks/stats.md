@@ -9,7 +9,7 @@ from pashe.hooks import StatsHook
 ## Basic usage
 
 You want to know whether the cache works: how many calls hit it? In production, metrics answer
-that: see [OtelMetricsHook](otel-metrics.md) and [PrometheusMetricsHook](prometheus.md). In development or in
+that: see [OpenTelemetryMetricsHook](opentelemetry-metrics.md) and [PrometheusMetricsHook](prometheus.md). In development or in
 a test, this hook is enough.
 
 === "Sync"

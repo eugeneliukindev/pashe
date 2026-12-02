@@ -72,7 +72,7 @@ Learn more: [`if_error`](concepts/cache/options/stale.md#if_error).
 
 ## One load instead of a thousand
 
-Callers of a key that just ended share one load in their process, with nothing to set. `lock_for` shares it between
+Callers of a key that just ended share one load in their process, with nothing to set. `lock_ttl` shares it between
 processes.
 
 ```text title="share_loads=False"
@@ -151,7 +151,7 @@ Learn more: [Fallback](concepts/cache/fallback.md) and [CircuitBreaker](concepts
 `Cache` is for `def`, `AsyncCache` for `async def`. The names are the same, and you await them on the async side. A
 decorator refuses a function of the other side.
 
-Learn more: [Core concepts](concepts.md#sync-and-async).
+Learn more: [How it works](concepts.md#sync-and-async).
 
 ## The same code over memory, SQLite, Redis, Postgres and memcached
 
@@ -165,13 +165,13 @@ The same backend gives you [locks](concepts/locks.md) and [rate limits](concepts
 [near cache](concepts/backends/near-cache-backend/index.md) of hot keys, and [HTTP caching headers](integrations/asgi/cache-headers/index.md) with the
 purge of a CDN.
 
-Learn more: [What to choose](choosing.md).
+Learn more: [Choosing](choosing.md).
 
 ## You see what it does
 
 Every call tells the hooks how it was answered, and every error that was worked around.
 
-Learn more: [Hooks](concepts/hooks/index.md), [PrometheusMetricsHook](concepts/hooks/prometheus.md), [OtelMetricsHook](concepts/hooks/otel-metrics.md).
+Learn more: [Hooks](concepts/hooks/index.md), [PrometheusMetricsHook](concepts/hooks/prometheus.md), [OpenTelemetryMetricsHook](concepts/hooks/opentelemetry-metrics.md).
 
 ## Mistakes fail at import
 
@@ -180,7 +180,7 @@ sentence that tells what to do.
 
 Learn more: [Usage errors](errors/usage.md).
 
-## When not to take it
+## When not to use it
 
 One process and nothing else? `cachetools` keeps objects as they are and needs no backend. See
-[pashe and other libraries](deep-dive/comparison.md) and [What pashe does not do](deep-dive/non-goals.md).
+[pashe and other libraries](deep-dive/comparison.md) and [What pashe doesn't do](deep-dive/non-goals.md).

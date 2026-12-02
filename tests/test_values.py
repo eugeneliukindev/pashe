@@ -224,7 +224,7 @@ async def test_a_ttl_of_zero_is_taken_with_a_stale_window(side: Side) -> None:
     assert await call(flags.get, "banner") is None
 
 
-# Keys in the backend
+# Templates in the backend
 
 
 async def test_one_key_under_two_names_is_two_values(new_process_cache: NewCache) -> None:
@@ -317,3 +317,14 @@ def _load(side: Side, source: Source, user_id: int) -> Callable[[], Any]:
         return source(user_id)
 
     return load
+
+
+async def test_get_tells_a_stored_none_from_a_miss_by_its_default(side: Side) -> None:
+    missing = object()
+    values: Any = side.new_cache().values("maybe", int | None, ttl=60)  # type: ignore[arg-type]  # a union the codec reads, which type[R] cannot name
+    await call(values.set, "none", None)
+
+    stored = await call(values.get, "none", missing)
+    miss = await call(values.get, "other", missing)
+
+    assert (stored, miss) == (None, missing)

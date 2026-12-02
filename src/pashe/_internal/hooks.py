@@ -3,11 +3,10 @@ from __future__ import annotations
 import dataclasses
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.checks import validate_item_types, validate_type
 from pashe.hooks import Hook
 
 if TYPE_CHECKING:
-    from pashe.hooks import Circuit, Failure, NearRead, Outcome, RateLimitDecision
+    from pashe.hooks import CircuitChange, Failure, NearRead, Outcome, RateLimitDecision
 
 
 @final
@@ -20,9 +19,6 @@ class Hooks(Hook):
         ``key_prefix``: of a cache, put in front of the keys of failures, so the hooks see them as the
         backend keeps them.
         """
-        validate_type("hooks", hooks, list | tuple)
-        validate_item_types("hooks", hooks, Hook)
-
         self._hooks = tuple(hooks)
         self._key_prefix = key_prefix
 
@@ -59,6 +55,6 @@ class Hooks(Hook):
             hook.on_near_clear()
 
     @override
-    def on_circuit(self, circuit: Circuit, /) -> None:
+    def on_circuit(self, change: CircuitChange, /) -> None:
         for hook in self._hooks:
-            hook.on_circuit(circuit)
+            hook.on_circuit(change)

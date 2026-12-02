@@ -1,12 +1,11 @@
 # OrjsonCodec
 
-```python
-from pashe.contrib.orjson import OrjsonCodec
-```
-
 [`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec] stores JSON, fast.
 
-Needs: the `orjson` extra.
+| | |
+| --- | --- |
+| Import | `from pashe.contrib.orjson import OrjsonCodec` |
+| Needs | the `orjson` extra |
 
 ## Basic usage
 

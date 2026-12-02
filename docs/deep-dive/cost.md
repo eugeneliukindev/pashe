@@ -10,7 +10,7 @@ scripts that run in one round trip. pashe's tests count these calls, so the tabl
 | --- | --- | --- |
 | a hit | one `MGET` of the entry and its tags' versions | 1 |
 | a miss | `MGET`, then `SET` after the load; for each new tag of yours, a `SET NX` and an `EXPIRE` of its version | 2, and 2 per new tag |
-| a miss under `Stampede(lock_for=...)` | `MGET`, `SET NX` of the lock, `MGET` once it holds the lock, `SET`, the release | 5, and 2 per new tag |
+| a miss under `Stampede(lock_ttl=...)` | `MGET`, `SET NX` of the lock, `MGET` once it holds the lock, `SET`, the release | 5, and 2 per new tag |
 | a stale result under `Stale(while_revalidate=...)` | `MGET`; in the background, `SET NX` of the lock, `SET`, the release | 1 for the call, 3 in the background |
 | `get` or `delete` of a result | `MGET` or `DEL` | 1 |
 | `set` of a result | `MGET` of its tags' versions, then `SET` | 2 |
@@ -28,7 +28,7 @@ function, and of the cache.
 
 ### Waiting for a lock
 
-A load that waits under `lock_for` checks the lock again after 10 ms. Then it waits twice as long
+A load that waits under `lock_ttl` checks the lock again after 10 ms. Then it waits twice as long
 each time, up to half a second or a tenth of the lock's TTL.
 
 ### Cluster
@@ -81,7 +81,7 @@ tags, so a read is one `MGET` with their versions, as a call of a cached functio
 | --- | --- |
 | a read that its copy answers | 0 |
 | a read that makes a copy | 1 to the shared backend |
-| a write | the write, plus one `PUBLISH` with `RedisPubSubBus`, or `SPUBLISH` when sharded; one `NOTIFY` with `PostgresBus`, one message with `AsyncNATSBus` |
+| a write | the write, plus one `PUBLISH` with `RedisPubSubBus`, or `SPUBLISH` when sharded; one `NOTIFY` with `PsycopgBus`, one message with `AsyncNATSBus` |
 
 ## Entry size
 

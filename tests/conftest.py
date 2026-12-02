@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import uuid
 from typing import TYPE_CHECKING
 
@@ -9,7 +10,7 @@ from tests.harness.helpers import SIDES, Clock, call, close
 from tests.harness.stores import SERVED, STORE_PARAMS, STORES
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Callable
 
     from tests.harness.helpers import (
         EitherBackend,
@@ -60,25 +61,15 @@ async def new_process_cache(
     key_prefix: str,
 ) -> AsyncIterator[NewCache]:
     """Make caches of the side over one store of every kind, each as a process of its own."""
-    connect = STORES[request.param](request, side)
-    first = connect()
-    # a pool that opens in a test would leak from it
-    await call(first.ping)
-    caches: list[EitherCache] = []
+    async with _processes(request, side, key_prefix) as (backend, opened):
 
-    def make(**options: object) -> EitherCache:
-        backend = connect()
-        if request.param in SERVED:
-            backend = side.prefixed(backend, key_prefix)
-        cache = side.new_cache(backend, **options)
-        caches.append(cache)
-        return cache
+        def make(**options: object) -> EitherCache:
+            cache = side.new_cache(backend(), **options)
+            # a cache closes its backend
+            opened.append(cache)
+            return cache
 
-    yield make
-
-    for cache in caches:
-        await close(cache)
-    await close(first)
+        yield make
 
 
 @pytest.fixture(params=STORE_PARAMS)
@@ -88,24 +79,15 @@ async def new_process_locks(
     key_prefix: str,
 ) -> AsyncIterator[NewLocks]:
     """Make the locks of the side over one store of every kind, each as a process of its own."""
-    connect = STORES[request.param](request, side)
-    first = connect()
-    # a pool that opens in a test would leak from it
-    await call(first.ping)
-    backends: list[EitherBackend] = []
+    async with _processes(request, side, key_prefix) as (backend, opened):
 
-    def make(**options: object) -> EitherLocks:
-        backend = connect()
-        backends.append(backend)
-        if request.param in SERVED:
-            backend = side.prefixed(backend, key_prefix)
-        return side.new_locks(backend, **options)
+        def make(**options: object) -> EitherLocks:
+            given = backend()
+            # locks do not close the backend they were given
+            opened.append(given)
+            return side.new_locks(given, **options)
 
-    yield make
-
-    for backend in backends:
-        await close(backend)
-    await close(first)
+        yield make
 
 
 @pytest.fixture(params=STORE_PARAMS)
@@ -115,21 +97,36 @@ async def new_process_limiter(
     key_prefix: str,
 ) -> AsyncIterator[NewLimiter]:
     """Make rate limiters of the side over one store of every kind, each as a process of its own."""
+    async with _processes(request, side, key_prefix) as (backend, opened):
+
+        def make(**options: object) -> EitherLimiter:
+            given = backend()
+            # a rate limiter does not close the backend it was given
+            opened.append(given)
+            return side.new_limiter(given, **options)
+
+        yield make
+
+
+@contextlib.asynccontextmanager
+async def _processes(
+    request: pytest.FixtureRequest,
+    side: Side,
+    key_prefix: str,
+) -> AsyncIterator[tuple[Callable[[], EitherBackend], list[EitherBackend | EitherCache]]]:
+    """A backend of its own for each process a test makes, over the store of the param; what opened goes closed."""
     connect = STORES[request.param](request, side)
     first = connect()
     # a pool that opens in a test would leak from it
     await call(first.ping)
-    backends: list[EitherBackend] = []
+    opened: list[EitherBackend | EitherCache] = []
 
-    def make(**options: object) -> EitherLimiter:
-        backend = connect()
-        backends.append(backend)
-        if request.param in SERVED:
-            backend = side.prefixed(backend, key_prefix)
-        return side.new_limiter(backend, **options)
+    def backend() -> EitherBackend:
+        made = connect()
+        return side.prefixed(made, key_prefix) if request.param in SERVED else made
 
-    yield make
+    yield backend, opened
 
-    for backend in backends:
-        await close(backend)
+    for one in opened:
+        await close(one)
     await close(first)

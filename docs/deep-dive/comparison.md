@@ -19,7 +19,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 | Stampedes, across processes | a lock in the backend | no | a lock in the backend | a lock in the backend | a lock in Redis, Valkey or Memcached |
 | Locks and rate limits | both, with ASGI and FastAPI | no | locks marked as not for consistency | both, and a circuit breaker | no |
 | Near cache | in front of any backend, by pub/sub of Redis, NOTIFY of Postgres or NATS | no | no | Redis client-side caching | no |
-| Negative caching | the errors you name, for a TTL of their own | caches `None` | a cached `None` is a miss | caches `None` and errors | caches `None` |
+| caching "not found" | the errors you name, for a TTL of their own | caches `None` | a cached `None` is a miss | caches `None` and errors | caches `None` |
 | A failing backend | a fallback in memory, a circuit breaker | no | no | no | no |
 | Metrics | Prometheus, OpenTelemetry, Sentry, logging | hit and miss counts | plugins for timing and hit ratio | middleware, Prometheus | logging |
 | Typed | `py.typed`, the signature of your function kept | `py.typed` | no, in the release | `py.typed` | `py.typed` |
@@ -40,7 +40,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
   uses one cache and one set of options.
 - **A tag costs the same however many entries it covers.** A tag has a version, a random value,
   and every entry remembers it. An invalidation changes the version, so there's no list of
-  keys to keep, read or delete. See [Core concepts](../concepts.md#tags).
+  keys to keep, read or delete. See [How it works](../concepts.md#tags).
 - **Failure is part of the design.** You get stale results while the source fails or hangs. A
   fallback keeps loads from reaching the source while Redis is down. A circuit breaker stops
   waiting on a backend that's gone.

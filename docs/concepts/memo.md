@@ -78,7 +78,7 @@ when keys change. `memo` keeps them for one request, so it needs no bus. You can
 
 [`no_cache`][pashe.no_cache] makes the calls of a block load.
 Inside `with pashe.no_cache()`, every cached call loads, and stores what it loaded for
-the calls after the block. [`honor_no_cache`](../integrations/asgi/cache-headers/index.md#honor_no_cache) does this for a
+the calls after the block. [`bypass_when`](../integrations/asgi/cache-headers/index.md#bypass_when) does this for a
 request that asks for fresh data.
 
 === "Sync"

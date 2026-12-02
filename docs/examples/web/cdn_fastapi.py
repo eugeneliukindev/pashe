@@ -5,7 +5,8 @@ import aiosqlite
 from fastapi import FastAPI
 
 from pashe import AsyncCache
-from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware, Sharing, TagHeader
+from pashe.asgi import CacheHeadersMiddleware
+from pashe.web import CacheHeadersHook, Sharing, TagHeader
 from pashe.backends import AsyncMemoryBackend
 from pashe.options import Stale
 

@@ -5,20 +5,20 @@ from __future__ import annotations
 import contextlib
 from typing import TYPE_CHECKING, Final, final, override
 
-from pashe._internal.async_.backends.near.bus import AsyncInvalidationBus
 from pashe._internal.breakers import Breaker, NoOpBreaker
-from pashe._internal.bus_messages import IDLE_SECONDS, decode_message, encode_messages
-from pashe._internal.checks import validate_type
+from pashe._internal.buses.bus_async import AsyncInvalidationBus
+from pashe._internal.buses.messages import IDLE_SECONDS, decode_message, encode_messages
 from pashe.errors import BackendError, InvalidOptionsError, MissingExtraError
 
 try:
     from nats import errors
-    from nats.aio.client import Client
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "nats", name=error.name) from error
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator, Sequence
+
+    from nats.aio.client import Client
 
 __all__ = ["AsyncNATSBus"]
 
@@ -46,7 +46,7 @@ class AsyncNATSBus(AsyncInvalidationBus):
     Examples:
         >>> import nats
         >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
-        >>> from pashe.options import Invalidation
+        >>> from pashe.buses import Invalidation
         >>> from pashe.contrib.nats import AsyncNATSBus
         >>> async def connect(shared) -> AsyncNearCacheBackend:
         ...     client = await nats.connect("nats://localhost:4222")
@@ -73,12 +73,8 @@ class AsyncNATSBus(AsyncInvalidationBus):
             breaker: decides whether a message may be sent; NoOpBreaker, which always lets it, by default.
 
         Raises:
-            TypeError: an argument is not of the type its annotation names.
             InvalidOptionsError: subject is empty, or has a wildcard or a space.
         """
-        validate_type("client", client, Client)
-        validate_type("subject", subject, str)
-        validate_type("breaker", breaker, Breaker | None)
         if not subject or _WILDCARDS.intersection(subject):
             msg = f"subject is {subject!r}: one subject, with no wildcard and no space, such as pashe.invalidation"
             raise InvalidOptionsError(msg)

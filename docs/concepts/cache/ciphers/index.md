@@ -10,7 +10,7 @@ secret reads them.
 
 You give a cipher to a cache as its [`cipher`][pashe.Cache(cipher)], or to [one function](../cached.md#cipher).
 
-## Which cipher to take
+## Choosing a cipher
 
 | Cipher | Your values are |
 | --- | --- |

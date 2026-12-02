@@ -129,9 +129,19 @@ def test_many_values_touch_and_clear(clock: Clock) -> None:
     assert cache.get_many(["a", "b"]) == {}
 
 
+def test_delete_many_and_a_set_many_of_no_time_drop_their_keys(clock: Clock) -> None:
+    cache = _django_cache(clock)
+    cache.set_many({"a": 1, "b": 2, "c": 3, "d": 4}, timeout=10)
+
+    cache.delete_many(["a", "b", "missing"])
+    cache.set_many({"c": 5}, timeout=0)
+
+    assert cache.get_many(["a", "b", "c", "d"]) == {"d": 4}
+
+
 def test_the_hooks_of_the_pashe_cache_count_the_calls_of_django() -> None:
     stats = StatsHook()
-    cache = PasheCache("", {"OPTIONS": {"CACHE": Cache(MemoryBackend(), hooks=[stats]), "NAME": "sessions"}})
+    cache = PasheCache("", {"OPTIONS": {"CACHE": Cache(MemoryBackend(), hooks=[stats]), "VALUES_NAME": "sessions"}})
     cache.set("abc", "ada")
 
     cache.get("abc")

@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, Any, override
 import asyncpg  # type: ignore[import-untyped]  # it has no types
 import psycopg_pool
 
-from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend
-from pashe._internal.sync.backends.prefixed import PrefixedBackend
+from pashe._internal.backends.prefixed_async import AsyncPrefixedBackend
+from pashe._internal.backends.prefixed_sync import PrefixedBackend
 from pashe.contrib import asyncpg as pashe_asyncpg
 from pashe.contrib import psycopg as pashe_psycopg
 
@@ -43,7 +43,7 @@ def postgres_backends(url: str) -> Callable[[], PrefixedBackend]:
 
     def connect() -> PrefixedBackend:
         pool = psycopg_pool.ConnectionPool(url, min_size=1, max_size=10, open=True)
-        return _Owning(pashe_psycopg.PostgresBackend(pool), pool)
+        return _Owning(pashe_psycopg.PsycopgBackend(pool), pool)
 
     return connect
 
@@ -52,14 +52,14 @@ def async_postgres_backends(url: str) -> Callable[[], AsyncPrefixedBackend]:
     """Make backends of psycopg over one pool, which the first of them closes: a fixture opens it before its test."""
     pool = LazyAsyncConnectionPool(url, min_size=1, max_size=10, open=False)
     pools = iter([pool])
-    return lambda: _AsyncOwning(pashe_psycopg.AsyncPostgresBackend(pool), next(pools, None))
+    return lambda: _AsyncOwning(pashe_psycopg.AsyncPsycopgBackend(pool), next(pools, None))
 
 
 def asyncpg_backends(url: str) -> Callable[[], AsyncPrefixedBackend]:
     """As async_postgres_backends, of asyncpg."""
     pool = lazy_pool(url)
     pools = iter([pool])
-    return lambda: _AsyncOwning(pashe_asyncpg.AsyncPostgresBackend(pool), next(pools, None))
+    return lambda: _AsyncOwning(pashe_asyncpg.AsyncpgBackend(pool), next(pools, None))
 
 
 def lazy_pool(url: str) -> LazyPool:
@@ -70,10 +70,9 @@ def lazy_pool(url: str) -> LazyPool:
 
 
 class _Owning(PrefixedBackend):  # type: ignore[misc]  # a test gives it what it adds
-    def __init__(self, backend: pashe_psycopg.PostgresBackend, pool: psycopg_pool.ConnectionPool[Any]) -> None:
+    def __init__(self, backend: pashe_psycopg.PsycopgBackend, pool: psycopg_pool.ConnectionPool[Any]) -> None:
         super().__init__(backend, "")
         self._pool = pool
-        self.delete_starting_with = backend.delete_starting_with
 
     @override
     def close(self) -> None:
@@ -85,7 +84,6 @@ class _AsyncOwning(AsyncPrefixedBackend):  # type: ignore[misc]  # as above
     def __init__(self, backend: Any, pool: Any) -> None:
         super().__init__(backend, "")
         self._pool = pool
-        self.delete_starting_with = backend.delete_starting_with
 
     @override
     async def aclose(self) -> None:

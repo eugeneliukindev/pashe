@@ -1,12 +1,11 @@
 # Fallback
 
-```python
-from pashe.options import Fallback
-```
-
 [`Fallback`][pashe.options.Fallback] keeps results in memory while the backend is down.
 
-Needs: a [`Cache`](index.md) over a backend that may be down.
+| | |
+| --- | --- |
+| Import | `from pashe.options import Fallback` |
+| Needs | a [`Cache`](index.md) over a backend that may be down |
 
 ## Basic usage
 
@@ -102,9 +101,9 @@ as the error of the library: redis-py, psycopg, asyncpg or sqlite3.
 
 It serves [values](values.md#failures) too.
 
-## Which one to take
+## Choosing one
 
-| You have | Take | See |
+| You have | Use | See |
 | --- | --- | --- |
 | a Redis outage shouldn't send every call to the source | `fallback=Fallback(MemoryBackend())` | [Basic usage](#basic-usage) |
 | a Redis that's down makes every call wait for its timeout | `CircuitBreaker` given to `RedisBackend` | [CircuitBreaker](../backends/circuit-breaker/index.md) |

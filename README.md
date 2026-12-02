@@ -91,6 +91,10 @@ getting started, [what to choose](https://eugeneliukindev.github.io/pashe/choosi
 guides for every feature, [how pashe compares](https://eugeneliukindev.github.io/pashe/deep-dive/comparison/)
 with other caching libraries, and the API reference.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 MIT.

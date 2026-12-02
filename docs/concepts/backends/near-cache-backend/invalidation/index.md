@@ -1,12 +1,11 @@
 # Invalidation
 
-```python
-from pashe.options import Invalidation
-```
+[`Invalidation`][pashe.buses.Invalidation] is how the near caches of every process tell each other which keys changed.
 
-[`Invalidation`][pashe.options.Invalidation] is how the near caches of every process tell each other which keys changed.
-
-Needs: a [`NearCacheBackend`](../index.md), in several processes.
+| | |
+| --- | --- |
+| Import | `from pashe.buses import Invalidation` |
+| Needs | a [`NearCacheBackend`](../index.md), in several processes |
 
 ## Basic usage
 
@@ -124,13 +123,13 @@ Redis as it is. The next call takes the new price from there:
 
 ### `bus`
 
-[`bus`][pashe.options.Invalidation(bus)] carries the keys that changed. Only key names travel, never values. A near
-cache subscribes to it with its first read. Which one: see [Which bus to take](#which-bus-to-take).
+[`bus`][pashe.buses.Invalidation(bus)] carries the keys that changed. Only key names travel, never values. A near
+cache subscribes to it with its first read. Which one: see [Which bus to take](#choosing-a-bus).
 
 ### `resubscribe`
 
 A near cache that lost its bus reads the shared backend, and subscribes again after a wait:
-[`resubscribe`][pashe.options.Invalidation(resubscribe)], a [`Backoff`](#backoff).
+[`resubscribe`][pashe.buses.Invalidation(resubscribe)], a [`Backoff`](#backoff).
 
 #### `Backoff`
 
@@ -140,7 +139,8 @@ A near cache that lost its bus reads the shared backend, and subscribes again af
 from redis import Redis
 
 from pashe.contrib.redis import RedisPubSubBus
-from pashe.options import Backoff, Invalidation
+from pashe.buses import Invalidation
+from pashe.options import Backoff
 
 client = Redis.from_url("redis://localhost:6379")
 invalidation = Invalidation(RedisPubSubBus(client), resubscribe=Backoff(first=0.5, longest=10))
@@ -173,12 +173,12 @@ lost, so no copy of before may answer. Without a subscription every read goes to
 A publish that fails because Redis is down isn't raised, because the write itself succeeded. The
 other processes then drop their copies within `local_ttl` at the latest.
 
-## Which bus to take
+## Choosing a bus
 
 | Bus | Take it when |
 | --- | --- |
 | [`RedisPubSubBus`](redis-pubsub-bus.md) | several processes store copies of what Redis has |
 | none, the default | there's one process, or copies may live out their `local_ttl` |
-| [`PostgresBus`](postgres-bus.md) | you have Postgres and no Redis, and writes are few |
+| [`PsycopgBus`](postgres-bus.md) | you have Postgres and no Redis, and writes are few |
 | [`AsyncNATSBus`](nats-bus.md) | you have NATS, and async code |
 | [your own](invalidation-bus.md) | your messages go over another transport, such as Kafka |

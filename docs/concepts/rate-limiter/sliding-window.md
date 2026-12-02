@@ -1,12 +1,11 @@
 # SlidingWindow
 
-```python
-from pashe.ratelimit import SlidingWindow
-```
+[`SlidingWindow`][pashe.limits.SlidingWindow] limits the calls in any span of time.
 
-[`SlidingWindow`][pashe.ratelimit.SlidingWindow] limits the calls in any span of time.
-
-Needs: a [`RateLimiter`](index.md).
+| | |
+| --- | --- |
+| Import | `from pashe.limits import SlidingWindow` |
+| Needs | a [`RateLimiter`](index.md) |
 
 ## Basic usage
 
@@ -53,8 +52,8 @@ time      process 1             process 2                          limiter
 
 ### `calls`
 
-[`calls`][pashe.ratelimit.SlidingWindow(calls)] is how many calls pass.
+[`calls`][pashe.limits.SlidingWindow(calls)] is how many calls pass.
 
 ### `per`
 
-[`per`][pashe.ratelimit.SlidingWindow(per)] is the seconds of the span.
+[`per`][pashe.limits.SlidingWindow(per)] is the seconds of the span.

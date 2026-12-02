@@ -1,7 +1,7 @@
 """What the decorators and a cache take: the groups of their options, and the values those take.
 
-The groups of ``@cache(...)`` are Stale, Stampede, Load, Store and Negative, and Fallback is of a
-cache, as Invalidation, with Backoff, is of a near cache. The values are what an option takes beyond a number or a str: IfError and IfSlow for Stale,
+The groups of ``@cache(...)`` are Stale, Stampede, Load, Store and NotFound, and Fallback is of a
+cache. The values are what an option takes beyond a number or a str: IfError and IfSlow for Stale,
 XFetch for Stampede.refresh_early, and the types Duration, TTL and Tags.
 A group left out takes its defaults; a duration is seconds, or a timedelta. A group checks its
 options when it is made and raises InvalidOptionsError for options that cannot work together.
@@ -9,12 +9,13 @@ options when it is made and raises InvalidOptionsError for options that cannot w
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final, final
 
+from pashe._internal.backoff import Backoff
 from pashe._internal.checks import (
-    FUNCTION,
     parse_error_classes,
     parse_positive_seconds,
     parse_seconds,
@@ -26,7 +27,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from pashe.backends import AsyncBackend, Backend
-    from pashe.buses import AsyncInvalidationBus, InvalidationBus
 
 __all__ = [
     "TTL",
@@ -35,9 +35,8 @@ __all__ = [
     "Fallback",
     "IfError",
     "IfSlow",
-    "Invalidation",
     "Load",
-    "Negative",
+    "NotFound",
     "Stale",
     "Stampede",
     "Store",
@@ -193,7 +192,7 @@ class Stale:
             the background (RFC 5861).
         if_error: when a stale result answers an error of the function; None for never.
         if_slow: when a stale result answers a slow function; None for never.
-        refresh_for: the longest a refresh in the background runs, in seconds: a slower one is
+        refresh_timeout: the longest a refresh in the background runs, in seconds: a slower one is
             cancelled on the async side and goes to on_error, while the result stays stale; a thread
             cannot be cancelled, so the sync side lets it run out. As long, the refreshes of its key by
             other processes wait, should the process that refreshes it die.
@@ -228,7 +227,7 @@ class Stale:
     while_revalidate: float
     if_error: IfError | None
     if_slow: IfSlow | None
-    refresh_for: float
+    refresh_timeout: float
 
     def __init__(
         self,
@@ -236,7 +235,7 @@ class Stale:
         while_revalidate: Duration = 0,
         if_error: IfError | None = None,
         if_slow: IfSlow | None = None,
-        refresh_for: Duration = 60,
+        refresh_timeout: Duration = 60,
     ) -> None:
         """Check the windows and keep them in seconds.
 
@@ -244,21 +243,19 @@ class Stale:
             while_revalidate: seconds or a timedelta.
             if_error: an IfError, or None to raise every error.
             if_slow: an IfSlow, or None to wait for every load.
-            refresh_for: seconds or a timedelta, more than 0.
+            refresh_timeout: seconds or a timedelta, more than 0.
 
         Raises:
             TypeError: an option is not of the type its annotation names.
-            InvalidOptionsError: while_revalidate is negative, or refresh_for is not positive.
+            InvalidOptionsError: while_revalidate is negative, or refresh_timeout is not positive.
         """
-        validate_type("Stale.if_error", if_error, IfError | None)
-        validate_type("Stale.if_slow", if_slow, IfSlow | None)
         object.__setattr__(self, "while_revalidate", parse_seconds("Stale.while_revalidate", while_revalidate, _WINDOW))
         object.__setattr__(self, "if_error", if_error)
         object.__setattr__(self, "if_slow", if_slow)
         object.__setattr__(
             self,
-            "refresh_for",
-            parse_positive_seconds("Stale.refresh_for", refresh_for, "the longest a refresh runs"),
+            "refresh_timeout",
+            parse_positive_seconds("Stale.refresh_timeout", refresh_timeout, "the longest a refresh runs"),
         )
 
 
@@ -302,7 +299,7 @@ class XFetch:
             InvalidOptionsError: beta is not positive.
         """
         validate_type("XFetch.beta", beta, int | float)
-        if beta <= 0:
+        if not (beta > 0 and math.isfinite(beta)):
             msg = f"XFetch.beta is {beta!r}: more than 0, 1 as the paper says"
             raise InvalidOptionsError(msg)
         object.__setattr__(self, "beta", float(beta))
@@ -319,7 +316,7 @@ class Stampede:
     Attributes:
         share_loads: concurrent calls of one key in this process share one read and one
             load. They then get the same object: copy a result before you change it.
-        lock_for: when positive, a missing key loads under a lock in the backend: one caller
+        lock_ttl: when positive, a missing key loads under a lock in the backend: one caller
             loads, the others wait and take its result. It is the longest the lock is held, in
             seconds, so a holder that dies frees it.
         refresh_early: when a fresh result refreshes in the background, so a key read often never
@@ -327,7 +324,7 @@ class Stampede:
             long the load took; 0 turns it off. A number must be shorter than a fixed ttl less
             its jitter; a ttl from a function shorter than it refreshes on every call.
         jitter: spreads TTLs randomly by up to this share, from 0 to less than 1, so entries
-            stored together do not expire together: 0.1 means +-10%; the TTL of Negative too.
+            stored together do not expire together: 0.1 means +-10%; the TTL of NotFound too.
 
     Examples:
         A refresh before the TTL ends must fit into the TTL:
@@ -344,7 +341,7 @@ class Stampede:
     """
 
     share_loads: bool
-    lock_for: float
+    lock_ttl: float
     refresh_early: float | XFetch
     jitter: float
 
@@ -352,7 +349,7 @@ class Stampede:
         self,
         *,
         share_loads: bool = True,
-        lock_for: Duration = 0,
+        lock_ttl: Duration = 0,
         refresh_early: Duration | XFetch = 0,
         jitter: float = 0,
     ) -> None:
@@ -360,17 +357,16 @@ class Stampede:
 
         Args:
             share_loads: whether concurrent calls of a key share one load.
-            lock_for: seconds or a timedelta.
+            lock_ttl: seconds or a timedelta.
             refresh_early: seconds or a timedelta, or XFetch.
             jitter: a share from 0 to less than 1.
 
         Raises:
             TypeError: an option is not of the type its annotation names.
-            InvalidOptionsError: lock_for or refresh_early is negative, or jitter is not from 0
+            InvalidOptionsError: lock_ttl or refresh_early is negative, or jitter is not from 0
                 to less than 1.
         """
-        validate_type("Stampede.share_loads", share_loads, bool)
-        lock_for = parse_seconds("Stampede.lock_for", lock_for, "0 turns the lock off, more holds it that long")
+        lock_ttl = parse_seconds("Stampede.lock_ttl", lock_ttl, "0 turns the lock off, more holds it that long")
         if not isinstance(refresh_early, XFetch):
             refresh_early = parse_seconds(
                 "Stampede.refresh_early", refresh_early, "0 turns it off, more refreshes that long before the TTL"
@@ -381,7 +377,7 @@ class Stampede:
             raise InvalidOptionsError(msg)
 
         object.__setattr__(self, "share_loads", share_loads)
-        object.__setattr__(self, "lock_for", lock_for)
+        object.__setattr__(self, "lock_ttl", lock_ttl)
         object.__setattr__(self, "refresh_early", refresh_early)
         object.__setattr__(self, "jitter", float(jitter))
 
@@ -394,7 +390,7 @@ class Load:
     Attributes:
         max_at_once: how many loads of the function may run at once in this process, for every
             key; 0 means no limit. A call over it waits for a place; when a stale result can
-            answer it, that result answers at once instead, and the hooks hear an OverloadedError.
+            answer it, that result answers at once instead, and the hooks hear an LoadLimitError.
             Calls of the same function from inside its load, and from tasks the load started, wait
             for no place.
         timeout: the longest a call waits for its load, in seconds, its wait for a place under
@@ -442,12 +438,12 @@ class Load:
 
 @final
 @dataclass(frozen=True, slots=True, init=False)
-class Negative:
-    """Negative caching: errors of the function that mean "there is no such data", kept as the answer for a while.
+class NotFound:
+    """NotFound caching: errors of the function that mean "there is no such data", kept as the answer for a while.
 
     The source is not asked again for what it does not have. The cached function raises
     NotFoundError then, with the error of the function as its cause when it loaded; a stale result never
-    hides it. By default no error is stored: Negative() turns it off.
+    hides it. By default no error is stored: NotFound() turns it off.
 
     Attributes:
         ttl: how long a "not found" is kept, in seconds; positive once on names an error.
@@ -459,11 +455,11 @@ class Negative:
         >>> from pashe import Cache
         >>> from pashe.backends import MemoryBackend
         >>> from pashe.errors import NotFoundError
-        >>> from pashe.options import Negative
+        >>> from pashe.options import NotFound
         >>> class UserNotFoundError(LookupError):
         ...     pass
         >>> cache = Cache(MemoryBackend())
-        >>> @cache(ttl=60, key="user:{user_id}", negative=Negative(ttl=30, on=UserNotFoundError))
+        >>> @cache(ttl=60, key="user:{user_id}", not_found=NotFound(ttl=30, on=UserNotFoundError))
         ... def get_user(user_id: int) -> dict[str, int]:
         ...     print("load", user_id)
         ...     raise UserNotFoundError(user_id)
@@ -497,13 +493,13 @@ class Negative:
             InvalidOptionsError: ttl is negative, on names errors without a positive ttl, or ttl is
                 set without errors in on.
         """
-        seconds = parse_seconds("Negative.ttl", ttl, "how long a not found is kept")
-        errors = parse_error_classes("Negative.on", on)
+        seconds = parse_seconds("NotFound.ttl", ttl, "how long a not found is kept")
+        errors = parse_error_classes("NotFound.on", on)
         if errors and not seconds:
-            msg = f"Negative.on names {len(errors)} errors and Negative.ttl is 0: set how long a not found is kept"
+            msg = f"NotFound.on names {len(errors)} errors and NotFound.ttl is 0: set how long a not found is kept"
             raise InvalidOptionsError(msg)
         if seconds and not errors:
-            msg = "Negative.ttl is set and Negative.on is empty: name the errors of the function, such as UserNotFoundError"
+            msg = "NotFound.ttl is set and NotFound.on is empty: name the errors of the function, such as UserNotFoundError"
             raise InvalidOptionsError(msg)
 
         object.__setattr__(self, "ttl", seconds)
@@ -561,7 +557,6 @@ class Store:
             TypeError: an option is not of the type its annotation names.
             InvalidOptionsError: slower_than is negative, or max_bytes is under 1.
         """
-        validate_type("Store.when", when, FUNCTION | None)
         validate_type("Store.max_bytes", max_bytes, int | None)
         if max_bytes is not None and max_bytes < 1:
             msg = f"Store.max_bytes is {max_bytes}: the largest payload stored, 1 byte or more"
@@ -621,88 +616,3 @@ class Fallback[B: Backend | AsyncBackend]:
         object.__setattr__(
             self, "ttl", parse_positive_seconds("Fallback.ttl", ttl, "the longest a result stays in the fallback")
         )
-
-
-@final
-@dataclass(frozen=True, slots=True, init=False)
-class Backoff:
-    """How long to wait before trying again after a failure: first, then twice as long each time, up to longest.
-
-    Each wait is cut by up to a half at random, so the processes of a service do not try again
-    together; once no failure came for twice longest, the waits start over from first.
-
-    Attributes:
-        first: the first wait, in seconds.
-        longest: the longest wait, in seconds.
-
-    Examples:
-        >>> from datetime import timedelta
-        >>> from pashe.options import Backoff
-        >>> Backoff(first=0.5, longest=timedelta(minutes=1))
-        Backoff(first=0.5, longest=60.0)
-    """
-
-    first: float
-    longest: float
-
-    def __init__(self, *, first: Duration = 1, longest: Duration = 30) -> None:
-        """Check the waits and keep them in seconds.
-
-        Args:
-            first: seconds or a timedelta, more than 0.
-            longest: seconds or a timedelta, first or more.
-
-        Raises:
-            TypeError: an option is not of the type its annotation names.
-            InvalidOptionsError: a wait is not positive, or longest is shorter than first.
-        """
-        first = parse_positive_seconds("Backoff.first", first, "the first wait")
-        longest = parse_positive_seconds("Backoff.longest", longest, "the longest wait")
-        if longest < first:
-            msg = f"Backoff.longest is {longest:g} and Backoff.first is {first:g}: the longest wait is first or more"
-            raise InvalidOptionsError(msg)
-
-        object.__setattr__(self, "first", first)
-        object.__setattr__(self, "longest", longest)
-
-
-@final
-@dataclass(frozen=True, slots=True, init=False)
-class Invalidation[B: InvalidationBus | AsyncInvalidationBus]:
-    """How near caches tell each other which keys they changed: over a bus, and how it comes back to one it lost.
-
-    Attributes:
-        bus: carries the keys that changed, of the side of the near cache.
-        resubscribe: how long the near cache waits before it subscribes again after it lost the bus.
-
-    Examples:
-        >>> from pashe.backends import MemoryBackend, NearCacheBackend
-        >>> from pashe.contrib.redis import RedisBackend, RedisPubSubBus
-        >>> from pashe.options import Backoff, Invalidation
-        >>> from redis import Redis
-        >>> client = Redis.from_url("redis://localhost:6379/0", socket_timeout=1)
-        >>> near = NearCacheBackend(
-        ...     MemoryBackend(max_entries=1000),
-        ...     RedisBackend(client),
-        ...     invalidation=Invalidation(RedisPubSubBus(client), resubscribe=Backoff(first=0.5, longest=10)),
-        ... )
-    """
-
-    bus: B
-    resubscribe: Backoff
-
-    def __init__(self, bus: B, *, resubscribe: Backoff = Backoff()) -> None:  # noqa: WPS404 - frozen, safe to share
-        """Check the options.
-
-        Args:
-            bus: carries the keys that changed.
-            resubscribe: how long to wait; until it is subscribed again, the near cache has no copies and
-                reads its shared backend.
-
-        Raises:
-            TypeError: an option is not of the type its annotation names.
-        """
-        validate_type("Invalidation.resubscribe", resubscribe, Backoff)
-
-        object.__setattr__(self, "bus", bus)
-        object.__setattr__(self, "resubscribe", resubscribe)

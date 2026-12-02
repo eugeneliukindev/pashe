@@ -1,6 +1,10 @@
 # Flask
 
-Needs: Flask. It keeps its WSGI application in `app.wsgi_app`, so the middleware of [`pashe.wsgi`][pashe.wsgi] goes there.
+| | |
+| --- | --- |
+| Needs | Flask |
+
+It keeps its WSGI application in `app.wsgi_app`, so the middleware of [`pashe.wsgi`][pashe.wsgi] goes there.
 
 ## Application
 
@@ -10,7 +14,8 @@ Needs: Flask. It keeps its WSGI application in `app.wsgi_app`, so the middleware
 from flask import Flask
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware
+from pashe.wsgi import CacheHeadersMiddleware
+from pashe.web import CacheHeadersHook
 
 headers = CacheHeadersHook()
 cache = Cache(MemoryBackend(), hooks=[headers])  # this process alone

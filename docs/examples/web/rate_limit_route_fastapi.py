@@ -1,33 +1,25 @@
-import math
 import tempfile
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse
 
 from pashe import AsyncRateLimiter
 from pashe.backends import AsyncSQLiteBackend
-from pashe.contrib.fastapi import rate_limit
+from pashe.contrib.fastapi import rate_limit, rate_limited
 from pashe.errors import RateLimitedError
-from pashe.ratelimit import FixedWindow
+from pashe.limits import FixedWindow
 
 backend = AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")  # every process of the machine
 limiter = AsyncRateLimiter(backend)
 logins = FixedWindow(calls=5, per=60, ban_for=300)
 
 app = FastAPI()
-
-
-@app.exception_handler(RateLimitedError)
-async def rate_limited(request: Request, error: RateLimitedError) -> JSONResponse:
-    headers = {
-        "Retry-After": str(math.ceil(error.retry_after_seconds))
-    }  # whole seconds, rounded up: not back too early
-    return JSONResponse({"detail": str(error)}, status_code=429, headers=headers)
+app.add_exception_handler(RateLimitedError, rate_limited)  # 429 with Retry-After
 
 
 def client_key(request: Request) -> str:
-    return request.headers["x-forwarded-for"].split(",")[0]  # as your proxy sets it
+    # behind a proxy, as uvicorn --forwarded-allow-ips sets it; never the first X-Forwarded-For, which the client writes
+    return f"ip:{request.scope['client'][0]}"
 
 
 @app.get("/catalog")

@@ -13,8 +13,8 @@ from redis.exceptions import ResponseError
 from pashe import Cache
 from pashe.breakers import CircuitBreaker
 from pashe.contrib.redis import AsyncRedisBackend, RedisBackend
-from pashe.errors import BackendError, CircuitOpenError, InvalidOptionsError, WrongTypeError
-from pashe.hooks import Circuit, Hook, LoggingHook
+from pashe.errors import BackendError, CircuitOpenError, EntryTypeError, InvalidOptionsError
+from pashe.hooks import CircuitChange, Hook, LoggingHook
 from tests.harness.helpers import Clock, RecordingHook, Source, cached_function
 
 if TYPE_CHECKING:
@@ -35,9 +35,7 @@ def test_failures_in_a_row_open_it_and_then_no_call_reaches_redis(
     client: Redis, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     told = _Circuits()
-    backend = RedisBackend(
-        client, breaker=CircuitBreaker(failure_threshold=3, open_for=10, hooks=[told], clock=Clock())
-    )
+    backend = RedisBackend(client, breaker=CircuitBreaker(max_failures=3, open_for=10, hooks=[told], clock=Clock()))
     reached = _down(monkeypatch, client, redis.ConnectionError("down"))
     for _ in range(3):
         with pytest.raises(BackendError):
@@ -47,7 +45,7 @@ def test_failures_in_a_row_open_it_and_then_no_call_reaches_redis(
         backend.get("k")
 
     assert len(reached) == 3
-    assert told.circuits == [Circuit(open=True, failures=3)]
+    assert told.circuits == [CircuitChange(open=True, failures=3)]
 
 
 @pytest.mark.redis
@@ -55,7 +53,7 @@ def test_a_call_after_open_for_tries_redis_and_closes_it_if_redis_answers(
     client: Redis, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     clock, told = Clock(), _Circuits()
-    backend = RedisBackend(client, breaker=CircuitBreaker(failure_threshold=1, open_for=10, hooks=[told], clock=clock))
+    backend = RedisBackend(client, breaker=CircuitBreaker(max_failures=1, open_for=10, hooks=[told], clock=clock))
     _down(monkeypatch, client, redis.ConnectionError("down"))
     with pytest.raises(BackendError):
         backend.get("k")
@@ -64,14 +62,14 @@ def test_a_call_after_open_for_tries_redis_and_closes_it_if_redis_answers(
 
     backend.get("k")
 
-    assert told.circuits == [Circuit(open=True, failures=1), Circuit(open=False, failures=0)]
+    assert told.circuits == [CircuitChange(open=True, failures=1), CircuitChange(open=False, failures=0)]
     backend.get("k")
 
 
 @pytest.mark.redis
 def test_a_try_that_fails_opens_it_again(client: Redis, monkeypatch: pytest.MonkeyPatch) -> None:
     clock = Clock()
-    backend = RedisBackend(client, breaker=CircuitBreaker(failure_threshold=1, open_for=10, clock=clock))
+    backend = RedisBackend(client, breaker=CircuitBreaker(max_failures=1, open_for=10, clock=clock))
     reached = _down(monkeypatch, client, redis.ConnectionError("down"))
     with pytest.raises(BackendError):
         backend.get("k")
@@ -87,11 +85,11 @@ def test_a_try_that_fails_opens_it_again(client: Redis, monkeypatch: pytest.Monk
 
 @pytest.mark.redis
 def test_an_error_redis_answers_tells_it_is_up(client: Redis, monkeypatch: pytest.MonkeyPatch) -> None:
-    backend = RedisBackend(client, breaker=CircuitBreaker(failure_threshold=1, open_for=10, clock=Clock()))
+    backend = RedisBackend(client, breaker=CircuitBreaker(max_failures=1, open_for=10, clock=Clock()))
     reached = _down(monkeypatch, client, ResponseError("WRONGTYPE Operation against a key holding the wrong kind"))
 
     for _ in range(3):
-        with pytest.raises(WrongTypeError):
+        with pytest.raises(EntryTypeError):
             backend.get("k")
 
     assert len(reached) == 3
@@ -102,7 +100,7 @@ def test_a_cached_call_answers_from_the_source_while_it_is_open(client: Redis, m
     failures: list[Failure] = []
     # before the backend, which keeps the mget of client
     _down(monkeypatch, client, redis.ConnectionError("down"))
-    backend = RedisBackend(client, breaker=CircuitBreaker(failure_threshold=1, open_for=10, clock=Clock()))
+    backend = RedisBackend(client, breaker=CircuitBreaker(max_failures=1, open_for=10, clock=Clock()))
     cache = Cache(backend, hooks=[RecordingHook(failures=failures)])
     source = Source()
     get_user = cached_function(cache, source, ttl=60)
@@ -117,7 +115,7 @@ def test_a_cached_call_answers_from_the_source_while_it_is_open(client: Redis, m
 @pytest.mark.parametrize(
     ("make", "message"),
     [
-        (lambda: CircuitBreaker(failure_threshold=0), "CircuitBreaker.failure_threshold is 0"),
+        (lambda: CircuitBreaker(max_failures=0), "CircuitBreaker.max_failures is 0"),
         (lambda: CircuitBreaker(open_for=0), "CircuitBreaker.open_for is 0"),
     ],
 )
@@ -129,7 +127,7 @@ def test_options_that_cannot_work_are_refused(make: Callable[[], object], messag
 @pytest.mark.redis
 async def test_an_async_backend_skips_redis_once_it_is_open(redis_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     client = redis.asyncio.Redis.from_url(redis_url, socket_timeout=1)
-    backend = AsyncRedisBackend(client, breaker=CircuitBreaker(failure_threshold=1, open_for=10, clock=Clock()))
+    backend = AsyncRedisBackend(client, breaker=CircuitBreaker(max_failures=1, open_for=10, clock=Clock()))
 
     async def get(_key: str) -> Never:
         msg = "down"
@@ -148,8 +146,8 @@ def test_the_logging_hook_logs_when_it_opens_and_closes(caplog: pytest.LogCaptur
     hook = LoggingHook()
 
     with caplog.at_level(logging.INFO, logger="pashe"):
-        hook.on_circuit(Circuit(open=True, failures=5))
-        hook.on_circuit(Circuit(open=False, failures=0))
+        hook.on_circuit(CircuitChange(open=True, failures=5))
+        hook.on_circuit(CircuitChange(open=False, failures=0))
 
     assert [record.levelno for record in caplog.records] == [logging.WARNING, logging.INFO]
     assert "5 times in a row" in caplog.records[0].getMessage()
@@ -157,7 +155,7 @@ def test_the_logging_hook_logs_when_it_opens_and_closes(caplog: pytest.LogCaptur
 
 def test_a_breaker_knows_no_backend_only_how_calls_ended() -> None:
     clock, told = Clock(), _Circuits()
-    breaker = CircuitBreaker(failure_threshold=2, open_for=10, hooks=[told], clock=clock)
+    breaker = CircuitBreaker(max_failures=2, open_for=10, hooks=[told], clock=clock)
     breaker.on_failure()
     breaker.on_success()
     breaker.on_failure()
@@ -170,14 +168,14 @@ def test_a_breaker_knows_no_backend_only_how_calls_ended() -> None:
     breaker.before_call()
     with pytest.raises(CircuitOpenError):
         breaker.before_call()
-    assert told.circuits == [Circuit(open=True, failures=2)]
+    assert told.circuits == [CircuitChange(open=True, failures=2)]
 
 
 def test_a_probe_answered_with_an_error_of_the_server_closes_it(clock: Clock) -> None:
     breaker = _probing(clock)
 
-    answered = WrongTypeError("not an integer")
-    with pytest.raises(WrongTypeError), breaker.guarding():
+    answered = EntryTypeError("not an integer")
+    with pytest.raises(EntryTypeError), breaker.guarding():
         raise answered
 
     breaker.before_call()
@@ -198,11 +196,11 @@ class _Circuits(Hook):
     """A hook that keeps what a breaker tells it."""
 
     def __init__(self) -> None:
-        self.circuits: list[Circuit] = []
+        self.circuits: list[CircuitChange] = []
 
     @override
-    def on_circuit(self, circuit: Circuit, /) -> None:
-        self.circuits.append(circuit)
+    def on_circuit(self, change: CircuitChange, /) -> None:
+        self.circuits.append(change)
 
 
 def _down(
@@ -224,7 +222,7 @@ def _down(
 
 def _probing(clock: Clock) -> CircuitBreaker:
     """Return a breaker that one failure opened, open_for passed, so the next call is its probe."""
-    breaker = CircuitBreaker(failure_threshold=1, open_for=10, clock=clock)
+    breaker = CircuitBreaker(max_failures=1, open_for=10, clock=clock)
     down = BackendError("down")
     with pytest.raises(BackendError), breaker.guarding():
         raise down

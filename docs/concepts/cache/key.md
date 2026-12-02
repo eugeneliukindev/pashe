@@ -86,7 +86,7 @@ pashe checks a template when you decorate the function. Each of these raises
 
 1. A field that isn't a parameter, such as `{usr_id}` for `user_id`.
 2. An unknown digest, such as `{query:hsah}`.
-3. `hmac` on a cache without `key_secret`.
+3. `hmac` on a cache without `hmac_key`.
 
 ## Default key
 
@@ -139,7 +139,7 @@ they must not be readable in the backend. Put a digest of them in the key instea
 | --- | --- | --- |
 | `{query:blake2b}` | 128 bits of BLAKE2b | an argument too long for a key, or with no plain form, such as a dict of filters |
 | `{query:sha256}` | 128 bits of SHA-256 | the same, where only FIPS algorithms are allowed |
-| `{email:hmac}` | 128 bits of HMAC-SHA256 under `key_secret` | data that must not be readable in the backend |
+| `{email:hmac}` | 128 bits of HMAC-SHA256 under `hmac_key` | data that must not be readable in the backend |
 
 === "Sync"
 
@@ -157,9 +157,9 @@ they must not be readable in the backend. Put a digest of them in the key instea
     --8<-- "caching_functions/digest_keys_async.use"
     ```
 
-### `key_secret`
+### `hmac_key`
 
-`hmac` needs the cache's [`key_secret`][pashe.Cache(key_secret)], 16 bytes or more.
+`hmac` needs the cache's [`hmac_key`][pashe.Cache(hmac_key)], 16 bytes or more.
 
 !!! warning "A plain digest doesn't hide data"
 
@@ -189,9 +189,9 @@ Any other value raises `TypeError`, and so does a dataclass whose fields point b
     to the database, and they may point back to it. Put its id in the key, `key="orders:{user.id}"`.
     Better yet, pass the id itself to the cached function: `get_orders(user_id: int)`.
 
-## `fill`
+## `format`
 
-[`cache.fill`][pashe.Cache.fill] fills in a template the way the cache does, digests too.
+[`cache.format`][pashe.Cache.format] fills in a template the way the cache does, digests too.
 Use it to find an entry yourself, such as with `redis-cli`.
 
 === "Sync"

@@ -1,12 +1,11 @@
 # PydanticCodec
 
-```python
-from pashe.contrib.pydantic import PydanticCodec
-```
-
 [`PydanticCodec`][pashe.contrib.pydantic.PydanticCodec] stores pydantic models.
 
-Needs: the `pydantic` extra.
+| | |
+| --- | --- |
+| Import | `from pashe.contrib.pydantic import PydanticCodec` |
+| Needs | the `pydantic` extra |
 
 ## Basic usage
 

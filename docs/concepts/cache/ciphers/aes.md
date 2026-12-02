@@ -1,12 +1,11 @@
 # AESCipher
 
-```python
-from pashe.contrib.cryptography import AESCipher
-```
-
 [`AESCipher`][pashe.contrib.cryptography.AESCipher] encrypts values with AES-256-GCM-SIV.
 
-Needs: the `cryptography` extra.
+| | |
+| --- | --- |
+| Import | `from pashe.contrib.cryptography import AESCipher` |
+| Needs | the `cryptography` extra |
 
 ## Basic usage
 

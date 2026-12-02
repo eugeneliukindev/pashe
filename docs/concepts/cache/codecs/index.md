@@ -7,10 +7,17 @@ from pashe.codecs import BytesCodec, JSONCodec, PickleCodec
 A backend stores bytes, so every value your cache stores has to turn into bytes and back. That's a
 codec's job. The return annotation of a cached function tells the codec which type to rebuild.
 
+```mermaid
+flowchart LR
+    result([your result]) --> codec[codec] --> compressor[compressor] --> cipher[cipher] --> backend[(backend)]
+```
+
+A read goes the other way: the cipher decrypts, the compressor expands, and the codec rebuilds the type.
+
 You give a codec to a cache as its [`codec`][pashe.Cache(codec)], and every value that cache stores goes through it, or
 to [one function](../cached.md#codec).
 
-## Which codec to take
+## Choosing a codec
 
 | Codec | Your functions return | Rebuilds the type | Stored as |
 | --- | --- | --- | --- |

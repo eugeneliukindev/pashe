@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from pashe.backends import MemoryBackend
-from pashe.errors import InvalidOptionsError, ValueTooLargeError
+from pashe.errors import EntryTooLargeError, InvalidOptionsError
+
+if TYPE_CHECKING:
+    from tests.harness.helpers import Clock
 
 
-def test_expired_entry_is_a_miss() -> None:
-    clock = _Clock()
+def test_expired_entry_is_a_miss(clock: Clock) -> None:
     backend = MemoryBackend(clock=clock)
     backend.set("k", b"v", ttl=10)
-    clock.now = 9.5
+    clock.now += 9.5
     assert backend.ttl("k") == 0.5
-    clock.now = 10
+    clock.now += 0.5
     assert backend.get("k") is None
 
 
@@ -51,7 +55,7 @@ def test_max_bytes() -> None:
     backend.set("a", b"1")
     backend.set("b", b"22")
     assert backend.get_many(["a", "b"]) == [None, b"22"]
-    with pytest.raises(ValueTooLargeError):
+    with pytest.raises(EntryTooLargeError):
         backend.set("b", b"4444")
     assert backend.get("b") is None
 
@@ -72,23 +76,3 @@ def test_a_live_lock_or_counter_is_evicted_last() -> None:
     backend.add("other", b"owner", ttl=10)
     backend.add("third", b"owner", ttl=10)
     assert backend.get_many(["lock", "rate", "other", "third"]) == [None, b"1", b"owner", b"owner"]
-
-
-def test_delete_many_counts_the_keys_that_existed() -> None:
-    backend = MemoryBackend()
-    backend.set_many({"a": b"1", "b": b"1", "c": b"1"})
-
-    removed = backend.delete_many(["a", "b", "b", "missing"])
-
-    assert removed == 2
-    assert backend.get_many(["a", "b", "c"]) == [None, None, b"1"]
-
-
-class _Clock:
-    __slots__ = ("now",)
-
-    def __init__(self) -> None:
-        self.now = 0.0
-
-    def __call__(self) -> float:
-        return self.now

@@ -5,7 +5,7 @@ import aiosqlite
 
 from pashe import AsyncRateLimiter
 from pashe.backends import AsyncSQLiteBackend
-from pashe.ratelimit import SlidingWindow
+from pashe.limits import SlidingWindow
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""

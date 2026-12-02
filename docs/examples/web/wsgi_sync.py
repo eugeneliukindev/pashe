@@ -6,7 +6,8 @@ from wsgiref.types import StartResponse, WSGIEnvironment
 
 from pashe import Cache
 from pashe.backends import MemoryBackend
-from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware
+from pashe.wsgi import CacheHeadersMiddleware
+from pashe.web import CacheHeadersHook
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row

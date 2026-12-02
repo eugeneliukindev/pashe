@@ -7,11 +7,12 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from pashe import AsyncCache, AsyncRateLimiter
-from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
+from pashe.asgi import CacheHeadersMiddleware
+from pashe.web import CacheHeadersHook
 from pashe.backends import AsyncSQLiteBackend
 from pashe.contrib.fastapi import rate_limit
 from pashe.errors import RateLimitedError
-from pashe.ratelimit import SlidingWindow
+from pashe.limits import SlidingWindow
 
 headers = CacheHeadersHook()
 backend = AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")  # every process of the machine
@@ -35,7 +36,8 @@ async def rate_limited(request: Request, error: RateLimitedError) -> JSONRespons
 
 
 def client_key(request: Request) -> str:
-    return request.headers["x-forwarded-for"].split(",")[0]
+    # behind a proxy, as uvicorn --forwarded-allow-ips sets it; never the first X-Forwarded-For, which the client writes
+    return f"ip:{request.scope['client'][0]}"
 
 
 @app.get("/search", dependencies=[Depends(rate_limit(limiter, SlidingWindow.per_minute(100), key=client_key))])

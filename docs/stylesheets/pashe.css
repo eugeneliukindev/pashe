@@ -103,7 +103,7 @@ body {
 }
 
 /* A decorator in the yellow One Dark gives it */
-.md-typeset code .nd { /* codespell:ignore - nd is the class Pygments gives a decorator */
+.md-typeset code .nd { /* nd is the class Pygments gives a decorator */
   color: #e5c07b;
 }
 

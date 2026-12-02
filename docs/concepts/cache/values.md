@@ -1,12 +1,11 @@
 # values
 
-```python
-from pashe import AsyncCache, Cache
-```
-
 [`cache.values(...)`][pashe.Cache.values] stores data your code writes, under keys of your own.
 
-Needs: a [`Cache`](index.md).
+| | |
+| --- | --- |
+| Import | `from pashe import AsyncCache, Cache` |
+| Needs | a [`Cache`](index.md) |
 
 ## Basic usage
 
@@ -82,8 +81,8 @@ A key is a string. In the backend it's the cache's `prefix`, the name and your k
 `shop:login_codes:ada@example.com`. So values of two names never share a key, and a name can't
 have a colon or start with `__`. A cached function can: `key="login_codes:{email}"` is the same key
 as that value, so don't start its template with the name of your values.
-[`cache.fill`][pashe.Cache.fill] makes a key with a digest,
-such as `cache.fill("user:{email:hmac}", email=email)`.
+[`cache.format`][pashe.Cache.format] makes a key with a digest,
+such as `cache.format("user:{email:hmac}", email=email)`.
 
 ### `value_type`
 
@@ -159,9 +158,9 @@ It limits the loads that run: see [Load](options/load.md).
 
 It chooses the results to store: see [Store](options/store.md).
 
-### `negative`
+### `not_found`
 
-It stores "there's no such data": see [Negative](options/negative.md).
+It stores "there's no such data": see [NotFound](options/not-found.md).
 
 ### `codec`
 
@@ -210,7 +209,7 @@ load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get
 
 It does what a call of a cached function does: it answers from the cache, or calls the load and
 stores what it returns. It takes the same options: `stale`, `stampede`, `load`, `store` and
-`negative`, next to `ttl`. Why make the object once, and not per call? The calls of one `Values`
+`not_found`, next to `ttl`. Why make the object once, and not per call? The calls of one `Values`
 share their loads, as the calls of one cached function do. Two `Values` share nothing.
 
 !!! tip "Got a function? Cache it instead"

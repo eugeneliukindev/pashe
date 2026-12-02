@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 __all__ = ["PasheCache"]
 
 _FOREVER_SECONDS: Final = 31_536_000  # 365 days for a timeout of None, "never expires": an entry of pashe has a TTL
-_DEFAULT_NAME: Final = "django"
+_DEFAULT_VALUES_NAME: Final = "django"
 
 
 @final
@@ -45,11 +45,14 @@ class PasheCache(BaseCache):
     as Django says. The hooks count their calls; while the backend fails, a fallback of the cache
     answers and keeps them.
 
-    OPTIONS take ``CACHE``, a pashe Cache or its dotted path, and ``NAME``, what the hooks name the
-    values by and what ``clear()`` makes misses, ``"django"`` by default. Give Django a cache of its
+    OPTIONS take ``CACHE``, a pashe Cache or its dotted path, and ``VALUES_NAME``, the name of the
+    values of the cache it keeps: what the hooks name them by and what ``clear()`` makes misses,
+    ``"django"`` by default. Give Django a cache of its
     own: one with CacheHeadersHook would make a page that reads a session cacheable, and Django
     keeps objects that only a PickleCodec takes. A timeout of None keeps a value for a year.
-    ``close()``, which Django calls after every request, leaves the pashe cache open.
+    ``close()``, which Django calls after every request, leaves the pashe cache open. ``incr`` and
+    ``decr`` are those of Django, a read and a write: two processes may lose an increment, so count
+    rate limits with RateLimiter.
 
     Examples:
         >>> from pashe import Cache
@@ -87,7 +90,7 @@ class PasheCache(BaseCache):
 
         # each value goes as [value], so a cached None is told apart from a miss; every call gives its ttl
         self._values: Values[list[object]] = cache.values(
-            options.get("NAME", _DEFAULT_NAME), list, ttl=_FOREVER_SECONDS
+            options.get("VALUES_NAME", _DEFAULT_VALUES_NAME), list, ttl=_FOREVER_SECONDS
         )
 
     @override
@@ -126,8 +129,7 @@ class PasheCache(BaseCache):
         values = {self.make_and_validate_key(key, version=version): [value] for key, value in data.items()}
         seconds = self._seconds(timeout)
         if seconds is None:
-            for expired in values:
-                self._values.delete(expired)
+            self._values.delete_many(values)
         else:
             self._values.set_many(values, ttl=seconds)
         return []
@@ -163,6 +165,10 @@ class PasheCache(BaseCache):
     @override
     def delete(self, key: str, version: int | None = None) -> bool:
         return self._values.delete(self.make_and_validate_key(key, version=version))
+
+    @override
+    def delete_many(self, keys: Iterable[str], version: int | None = None) -> None:
+        self._values.delete_many([self.make_and_validate_key(key, version=version) for key in keys])
 
     @override
     def clear(self) -> None:

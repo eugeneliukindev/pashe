@@ -11,10 +11,12 @@ import httpx
 import pytest
 
 import pashe
-from pashe import Cache
+from pashe import Cache, RateLimiter
 from pashe.backends import MemoryBackend
+from pashe.limits import FixedWindow
 from pashe.options import IfError, Stale
-from pashe.wsgi import CacheHeadersHook, CacheHeadersMiddleware, Sharing, TagHeader
+from pashe.web import CacheHeadersHook, Sharing, TagHeader
+from pashe.wsgi import CacheHeadersMiddleware, RateLimitMiddleware
 from tests.harness.helpers import Source
 
 if TYPE_CHECKING:
@@ -93,7 +95,7 @@ def test_a_request_with_no_cache_it_is_allowed_refreshes_its_results(clock: Cloc
         start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
         return [body]
 
-    app = CacheHeadersMiddleware(application, hook=headers, honor_no_cache=lambda environ: "HTTP_X_ROLE" in environ)
+    app = CacheHeadersMiddleware(application, hook=headers, bypass_when=lambda environ: "HTTP_X_ROLE" in environ)
     with httpx.Client(transport=httpx.WSGITransport(app=app), base_url="http://test") as http:
         http.get("/")
 
@@ -153,7 +155,7 @@ def test_a_streamed_body_loads_past_the_stored_results_to_its_end() -> None:
         for _ in range(2):
             yield json.dumps(get_user(1)).encode()
 
-    _get(CacheHeadersMiddleware(stream, hook=headers, honor_no_cache=lambda _environ: True), CACHE_CONTROL="no-cache")
+    _get(CacheHeadersMiddleware(stream, hook=headers, bypass_when=lambda _environ: True), CACHE_CONTROL="no-cache")
 
     assert source.calls == 3
 
@@ -184,6 +186,32 @@ def test_a_tag_the_header_cannot_name_keeps_the_response_from_shared_caches(cloc
 
     assert response.headers["cache-control"].startswith("private, ")
     assert "surrogate-key" not in response.headers
+
+
+@pytest.mark.parametrize("tag", ["product:\u0416", "x" * 1025])
+def test_a_tag_no_purge_takes_keeps_the_response_from_shared_caches(clock: Clock, tag: str) -> None:
+    with _tagged_client(clock, tag, tag_header=TagHeader.CACHE_TAG) as client:
+        response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"].startswith("private, ")
+    assert "cache-tag" not in response.headers
+
+
+def test_a_response_to_an_authorized_request_is_private(clock: Clock) -> None:
+    with _tagged_client(clock, "user:1") as client:
+        response = client.get("/", headers={"Authorization": "Bearer token"})
+
+    assert response.headers["cache-control"].startswith("private, ")
+
+
+@pytest.mark.parametrize("sharing", [Sharing.PUBLIC, Sharing.CDN])
+def test_a_response_that_sets_a_cookie_is_kept_by_no_shared_cache(clock: Clock, sharing: Sharing) -> None:
+    with _tagged_client(clock, "user:1", sharing=sharing, response_headers=[("Set-Cookie", "session=1")]) as client:
+        response = client.get("/")
+
+    assert response.headers["cache-control"].startswith(("private, ", "no-cache"))
+    assert response.headers.get("cdn-cache-control", "no-store") == "no-store"
 
 
 class _FailsAtFirst:
@@ -261,6 +289,8 @@ def _get(
 def _tagged_client(
     clock: Clock,
     tag: str,
+    *,
+    response_headers: list[tuple[str, str]] | None = None,
     **options: Any,
 ) -> httpx.Client:
     """A client of an application whose response is one cached call, tagged tag, with stale windows."""
@@ -273,9 +303,39 @@ def _tagged_client(
 
     def application(environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:  # noqa: ARG001 - a WSGI application takes it
         body = json.dumps(get_user()).encode()
-        start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
+        start_response(
+            "200 OK",
+            [("Content-Type", "application/json"), ("Content-Length", str(len(body))), *(response_headers or [])],
+        )
         return [body]
 
     options.setdefault("sharing", Sharing.PUBLIC)
     middleware = CacheHeadersMiddleware(application, hook=headers, **options)
     return httpx.Client(transport=httpx.WSGITransport(app=middleware), base_url="http://test")
+
+
+def test_a_request_over_its_limit_is_answered_429_and_never_reaches_the_application(clock: Clock) -> None:
+    reached: list[str] = []
+
+    def application(environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
+        reached.append(environ["PATH_INFO"])
+        start_response("200 OK", [("Content-Type", "text/plain")])
+        return [b"ok"]
+
+    limiter = RateLimiter(MemoryBackend(clock=clock), clock=clock)
+    limited = RateLimitMiddleware(
+        application, limiter=limiter, limit=FixedWindow(calls=1, per=60), key=lambda environ: environ["REMOTE_ADDR"]
+    )
+    with httpx.Client(transport=httpx.WSGITransport(app=limited), base_url="http://test") as client:
+        allowed, refused = client.get("/a"), client.get("/b")
+
+    assert (allowed.status_code, allowed.headers["ratelimit-remaining"]) == (200, "0")
+    assert (refused.status_code, refused.headers["retry-after"], refused.text) == (429, "60", "Too Many Requests")
+    assert reached == ["/a"]
+
+
+def test_vary_names_the_headers_a_response_differs_by_after_those_of_the_application(clock: Clock) -> None:
+    with _tagged_client(clock, "user:1", vary=["Accept-Language"], response_headers=[("Vary", "Accept")]) as client:
+        response = client.get("/")
+
+    assert response.headers.get_list("vary") == ["Accept, Accept-Language"]

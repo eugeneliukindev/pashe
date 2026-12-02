@@ -1,4 +1,4 @@
-# Getting started
+# First cache
 
 In two minutes you'll see a function answered from a cache. You need [pashe installed](installation.md), and no server.
 
@@ -26,8 +26,12 @@ The imports and the database are folded: the plus opens them, and the copy butto
 async code in `python -m asyncio` after `pip install aiosqlite`.
 
 The last lines call the function: `assert` tells what a call returns, and the comment what it did. The first
-found nothing in the cache: a `MISS`. It
-asked the database, and stored the answer. The second found it there: a `HIT`, and the database wasn't asked.
+found nothing in the cache: a `MISS`. It asked the database, and stored the answer. The second found it there: a
+`HIT`, and the database wasn't asked.
+
+!!! check "You should see"
+
+    No `AssertionError`: both calls returned Ada, and the database was asked once.
 
 1. `ttl=300` keeps a result fresh for 5 minutes.
 2. `key` names the entry: `get_user(1)` is under `user:1`.
@@ -35,7 +39,7 @@ asked the database, and stored the answer. The second found it there: a `HIT`, a
 
 ## Keep it fresh
 
-Your data changes, and the cache doesn't know. Tag the results, and invalidate the tag when you write:
+Your data changes, and the cache doesn't know. Let's tell it: tag the results, and invalidate the tag when you write.
 
 === "Sync"
 
@@ -102,9 +106,16 @@ a script, use a `with` block. In an application, use it in its lifespan, as here
     --8<-- "getting_started/close_async.py"
     ```
 
+## Recap
+
+- `@cache(ttl=..., key=...)` keeps the result of a function, and its return annotation brings back its type.
+- `tags` and `invalidate_tags` drop a result when your data changes.
+- Over Redis, every process shares the results; only the line that makes the cache changes.
+- A `with` block, or the lifespan of your app, opens and closes the cache.
+
 ## Next
 
-Read [Core concepts](concepts.md) for the whole picture in a few minutes, then build something in
+Read [How it works](concepts.md) for the whole picture in a few minutes, then build something in
 the [tutorial](tutorial.md). After that the guides go in the order you'll work:
 
 1. [Using a cache](concepts/cache/cached.md): functions, keys, TTLs, writes and tags, batches
@@ -114,4 +125,4 @@ the [tutorial](tutorial.md). After that the guides go in the order you'll work:
 3. [Where entries live](concepts/cache/index.md): backends, codecs, a near cache, a fallback.
 4. [Locks and rate limits](concepts/locks.md), [the web](integrations/asgi/cache-headers/index.md) and
    [frameworks](integrations/wsgi/django.md).
-5. [In production](choosing.md): what to choose, what to watch, how to test.
+5. [In production](production/checklist.md): what to set up, what to watch, how to test.

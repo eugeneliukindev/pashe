@@ -13,8 +13,8 @@ from pashe import (
     Values,
 )
 from pashe.backends import MemoryBackend
+from pashe.limits import FixedWindow, RateLimitState
 from pashe.locks import Lock
-from pashe.ratelimit import FixedWindow, RateLimitState
 
 cache = Cache(MemoryBackend())
 locks = Locks(MemoryBackend())
@@ -75,6 +75,7 @@ def check() -> None:
 
     assert_type(names.get_or_load("user:1", load_name), str)
     assert_type(names.get("user:1"), str | None)
+    assert_type(names.get("user:1", 0), str | int)
     assert_type(names.get_many(["user:1"]), dict[str, str])
     assert_type(names.delete_many(["user:1"]), int)
     names.set(1, "user:1")  # type: ignore[arg-type]  # the key comes first, then a value of the type

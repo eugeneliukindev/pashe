@@ -1,56 +1,26 @@
-# CloudflareZone
+# Cloudflare
 
-```python
-from pashe.contrib.cdn.cloudflare import CloudflareZone
-```
+[`Cloudflare`][pashe.cdn.Cloudflare] is the API of a zone of Cloudflare, for a [`Purger`](purger.md).
 
-[`CloudflareZone`][pashe.contrib.cdn.cloudflare.CloudflareZone] purges the tags of a zone of Cloudflare.
-
-Needs: a [CDN](index.md) that keeps the responses, with `TagHeader.CACHE_TAG`. No extra.
+| | |
+| --- | --- |
+| Import | `from pashe.cdn import Cloudflare` |
+| Needs | a [CDN](index.md) that keeps the responses, with `TagHeader.CACHE_TAG`. No extra |
 
 ## Basic usage
 
-=== "Sync"
+```python
+purger = Purger(send, Cloudflare(zone_id="your zone", token="your token"))
+```
 
-    ```python hl_lines="30 38 39 49"
-    --8<-- "web/cdn_purge_sync.py"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="32 40 41 51"
-    --8<-- "web/cdn_purge_async.py"
-    ```
-
-[`AsyncCloudflareZone`][pashe.contrib.cdn.cloudflare.AsyncCloudflareZone] takes an `async def` of `send`.
+The whole example is on the page of [`Purger`](purger.md#basic-usage).
 
 ## Parameters
 
-### `send`
-
-It sends a request with your HTTP client: see [`Send`](index.md#send).
-
 ### `zone_id`
 
-[`zone_id`][pashe.contrib.cdn.cloudflare.CloudflareZone(zone_id)] is the zone.
+[`zone_id`][pashe.cdn.Cloudflare(zone_id)] is the zone.
 
 ### `token`
 
-[`token`][pashe.contrib.cdn.cloudflare.CloudflareZone(token)] is an API token with the permission Cache Purge.
-
-### `key_secret`
-
-[`key_secret`][pashe.contrib.cdn.cloudflare.CloudflareZone(key_secret)] is the one of the cache, when the tags have `{name:hmac}`.
-
-## Methods
-
-### `purges`
-
-[`@zone.purges`][pashe.contrib.cdn.cloudflare.CloudflareZone] purges the tags after every call of
-a function that writes. Put it above `@cache.invalidates`: the cache has to drop the tags first,
-or the CDN fetches the old response from it and keeps that.
-
-### `purge_tags`
-
-`zone.purge_tags(...)` purges them by hand. Not every invalidation needs it: only tags of the
-responses the CDN keeps.
+[`token`][pashe.cdn.Cloudflare(token)] is an API token with the permission Cache Purge.

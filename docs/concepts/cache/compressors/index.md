@@ -12,7 +12,7 @@ on the network, and you pay with CPU time on every read and write.
 You give a compressor to a cache as its [`compressor`][pashe.Cache(compressor)], or to
 [one function](../cached.md#compressor).
 
-## Which compressor to take
+## Choosing a compressor
 
 | Compressor | Your values are |
 | --- | --- |

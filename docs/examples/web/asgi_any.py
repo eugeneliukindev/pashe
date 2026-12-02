@@ -1,7 +1,8 @@
 import json
 
 from pashe import AsyncCache
-from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
+from pashe.asgi import CacheHeadersMiddleware
+from pashe.web import CacheHeadersHook
 from pashe.backends import AsyncMemoryBackend
 
 headers = CacheHeadersHook()  # records the cached calls of each request

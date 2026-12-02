@@ -37,7 +37,7 @@ The address is one server: pashe doesn't spread keys over several.
 A call
 waits up to [`timeout`][pashe.backends.MemcachedBackend(timeout)], 1 second by default, then
 raises `BackendError`, so a fallback or a [breaker](circuit-breaker/index.md) can step in. A value bigger than memcached
-takes, 1 MB unless it runs with `-I`, raises `ValueTooLargeError` instead: memcached is up, so the
+takes, 1 MB unless it runs with `-I`, raises `EntryTooLargeError` instead: memcached is up, so the
 breaker doesn't count it, and a cached function answers with the value and tells `on_error`.
 
 ### `breaker`

@@ -6,7 +6,7 @@ from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.buses import AsyncInvalidationBus
 from pashe.contrib.redis import AsyncRedisBackend
-from pashe.options import Invalidation
+from pashe.buses import Invalidation
 
 
 class MyBus(AsyncInvalidationBus):

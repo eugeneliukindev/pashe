@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import inspect
+import math
 import types
 from collections.abc import Callable
 from datetime import timedelta
@@ -18,9 +19,11 @@ if TYPE_CHECKING:
 
     from pashe.options import Duration
 
-# What a user gives is checked here, once, where it comes in. validate_* checks and returns None;
-# parse_* checks and returns the value in the form the code inside trusts, such as seconds. A check
-# that the lines after it rely on uses isinstance itself, which the type checkers see, and type_error.
+# What a user gives is checked here, once, where it comes in: a range or a relation of options, a form to parse, such
+# as a Duration, and a type that would fail late or quietly, such as a backend of the other side or a str where a list
+# of them goes. A type that fails at once on its first use is left to the annotations and the type checkers.
+# validate_* checks and returns None; parse_* checks and returns the value in the form the code inside trusts, such as
+# seconds.
 __all__ = [
     "DURATION",
     "FUNCTION",
@@ -28,12 +31,12 @@ __all__ = [
     "is_async",
     "parse_error_classes",
     "parse_int",
+    "parse_old_secrets",
     "parse_positive_seconds",
     "parse_seconds",
     "parse_secret",
     "parse_timeout",
     "parse_ttl",
-    "type_error",
     "validate_item_types",
     "validate_positive",
     "validate_type",
@@ -52,19 +55,12 @@ def validate_type(
     value: object,
     kind: type | types.UnionType,
 ) -> None:
-    """``kind`` is a class or a union of classes as isinstance takes it, such as str | None."""
-    if not isinstance(value, kind):
-        raise type_error(name, value, kind)
+    """``kind`` is a class or a union of classes as isinstance takes it, such as str | None.
 
-
-def type_error(
-    name: str,
-    value: object,
-    kind: type | types.UnionType,
-) -> TypeError:
-    """The error of a value that is not of kind, for the caller to raise."""
-    names = " or ".join(_name(member) for member in get_args(kind) or (kind,))
-    return TypeError(f"{name} must be {names}, not {type(value).__name__}")
+    A bool is an int to isinstance, and no number here unless kind names bool.
+    """
+    if not isinstance(value, kind) or (isinstance(value, bool) and bool not in (get_args(kind) or (kind,))):
+        raise _type_error(name, value, kind)
 
 
 def validate_item_types(
@@ -93,10 +89,10 @@ def validate_positive(
     value: object,
     meaning: str,
 ) -> None:
-    """A number more than 0; an int with a bound is parse_int."""
-    if not isinstance(value, int | float):
-        raise type_error(name, value, _NUMBER)
-    if not value > 0:
+    """A finite number more than 0; an int with a bound is parse_int."""
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        raise _type_error(name, value, _NUMBER)
+    if not (value > 0 and math.isfinite(value)):
         msg = f"{name} is {value}: {meaning}"
         raise InvalidOptionsError(msg)
 
@@ -104,7 +100,7 @@ def validate_positive(
 def parse_secret(name: str, secret: object) -> bytes:
     """A key of HMAC-SHA256, as bytes: shorter than 16 it is too easy to guess."""
     if not isinstance(secret, str | bytes):
-        raise type_error(name, secret, str | bytes)
+        raise _type_error(name, secret, str | bytes)
     key = secret.encode() if isinstance(secret, str) else secret
     if len(key) < _MIN_SECRET:
         msg = f"{name} needs at least {_MIN_SECRET} bytes"
@@ -126,8 +122,8 @@ def parse_seconds(
     """A duration as seconds, 0 or more; meaning says what it is for."""
     seconds = _seconds(value)
     if seconds is None:
-        raise type_error(name, value, DURATION)
-    if seconds < 0:
+        raise _type_error(name, value, DURATION)
+    if not math.isfinite(seconds) or seconds < 0:
         msg = f"{name} is {value!r}: {meaning}, 0 or more seconds"
         raise InvalidOptionsError(msg)
     return seconds
@@ -141,8 +137,8 @@ def parse_positive_seconds(
     """A duration as seconds, more than 0; meaning says what it is for."""
     seconds = _seconds(value)
     if seconds is None:
-        raise type_error(name, value, DURATION)
-    if seconds <= 0:
+        raise _type_error(name, value, DURATION)
+    if not math.isfinite(seconds) or seconds <= 0:
         msg = f"{name} is {value!r}: {meaning}, more than 0 seconds"
         raise InvalidOptionsError(msg)
     return seconds
@@ -168,7 +164,7 @@ def parse_ttl(
     try:
         return parse_seconds(name, value, meaning)
     except TypeError:
-        raise type_error(name, value, DURATION | FUNCTION) from None
+        raise _type_error(name, value, DURATION | FUNCTION) from None
 
 
 def parse_int(
@@ -179,9 +175,9 @@ def parse_int(
     high: int | None = None,
     meaning: str,
 ) -> int:
-    """An int from low to high; with no high, any from low up."""
-    if not isinstance(value, int):
-        raise type_error(name, value, int)
+    """An int from low to high; with no high, any from low up; a bool is no count."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise _type_error(name, value, int)
     if value < low or (high is not None and value > high):
         msg = f"{name} is {value}: {meaning}"
         raise InvalidOptionsError(msg)
@@ -189,15 +185,31 @@ def parse_int(
 
 
 def duration_seconds(duration: Duration, /) -> float:
-    """A duration as the options take it, seconds or a timedelta, in seconds; TypeError for anything else."""
+    """A duration as the options take it, seconds or a timedelta, in seconds; TypeError for anything else.
+
+    NaN or an infinity, as a function of a ttl may return, is InvalidOptionsError.
+    """
     seconds = _seconds(duration)
     if seconds is None:
-        raise type_error("duration", duration, DURATION)  # noqa: EM101 - the name of the argument, not a message
+        raise _type_error("duration", duration, DURATION)  # noqa: EM101 - the name of the argument, not a message
+    if not math.isfinite(seconds):
+        msg = f"a duration is {seconds}: a finite number of seconds"
+        raise InvalidOptionsError(msg)
     return seconds
 
 
 def is_async(function: Callable[..., object]) -> bool:
     return inspect.iscoroutinefunction(function) or inspect.iscoroutinefunction(type(function).__call__)
+
+
+def _type_error(
+    name: str,
+    value: object,
+    kind: type | types.UnionType,
+) -> TypeError:
+    """The error of a value that is not of kind, for the caller to raise."""
+    names = " or ".join(_name(member) for member in get_args(kind) or (kind,))
+    return TypeError(f"{name} must be {names}, not {type(value).__name__}")
 
 
 def _name(kind: object) -> str:
@@ -209,9 +221,9 @@ def _name(kind: object) -> str:
 
 
 def _seconds(duration: object) -> float | None:
-    """A duration in seconds, None for what is not one."""
+    """A duration in seconds, None for what is not one, such as a bool."""
     if isinstance(duration, timedelta):
         return duration.total_seconds()
-    if isinstance(duration, int | float):
+    if isinstance(duration, int | float) and not isinstance(duration, bool):
         return float(duration)
     return None

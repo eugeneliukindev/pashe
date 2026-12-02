@@ -38,7 +38,7 @@ client = Redis(
     socket_timeout=0.2,
     retry=Retry(NoBackoff(), retries=0),  # redis-py tries again for seconds by default
 )
-breaker = CircuitBreaker(failure_threshold=2, open_for=10)  # 2 failures in a row: skip Redis for 10 s
+breaker = CircuitBreaker(max_failures=2, open_for=10)  # 2 failures in a row: skip Redis for 10 s
 cache = Cache(RedisBackend(client, breaker=breaker), fallback=Fallback(MemoryBackend()))
 
 

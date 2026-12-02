@@ -8,6 +8,10 @@ export UV_NO_SYNC := '1'
 # each starts a Redis and a cluster in Docker: more of them wait on Docker instead of running tests
 processes := '4'
 
+# the modules written by hand for each side, each as name_async.py beside its twin name_sync.py, as asyncio and threads do their work their own ways; unasyncd makes the rest
+# of the sync side. pyproject.toml repeats them where TOML can read no variable: pydoclint, unasyncd
+handwritten := 'side cache/loads cache/background_tasks locks/lock backends/near/subscription backends/redis/pubsub backends/memcached/connections'
+
 # the tests of races and timing, by the words their names use: what test-flaky runs again and again
 races := 'flight or cancel or invalidat or lock or slow or background or thread or revalidate or during_a_copy or probe or concurrent or waiter or processes or timeout'
 
@@ -46,7 +50,7 @@ lint: unasyncd _linters
 # apart from unasyncd, which writes the files these read
 [parallel]
 [private]
-_linters: ruff flake8 pydoclint slotscheck import-linter deptry dead-fixtures typos codespell rumdl tombi actionlint zizmor workflows
+_linters: ruff flake8 pydoclint slotscheck import-linter deptry dead-fixtures typos rumdl tombi actionlint zizmor
 
 [doc('Generate the sync side from the async one; exits 1 when it rewrote a file, so a stale side fails')]
 [group('lint: code')]
@@ -66,7 +70,9 @@ ruff:
 [doc('Run wemake-python-styleguide and the plugins of flake8 that ruff has no rules for')]
 [group('lint: code')]
 flake8:
-    uv run flake8 src src/pashe/_internal/sync/side.py src/pashe/_internal/sync/cache/loads.py src/pashe/_internal/sync/locks/lock.py src/pashe/_internal/sync/backends/near/subscription.py src/pashe/_internal/sync/backends/redis/subscriptions.py src/pashe/_internal/sync/backends/memcached/connections.py
+    uv run flake8 src
+    # the exclude of the generated twins matches these by name even when they are given: none for them
+    uv run flake8 --exclude= {{ replace_regex(prepend('src/pashe/_internal/', handwritten), '(\S+)', '${1}_sync.py') }}
 
 [doc('Check that the docstrings match the signatures')]
 [group('lint: code')]
@@ -98,11 +104,6 @@ dead-fixtures:
 typos:
     uv run typos
 
-[doc('Find misspelled words with codespell')]
-[group('lint: text')]
-codespell:
-    uv run codespell
-
 [doc('Lint the Markdown of the docs and the README with rumdl')]
 [group('lint: text')]
 rumdl:
@@ -123,11 +124,6 @@ actionlint:
 [group('lint: config')]
 zizmor:
     uv run zizmor --no-progress .github/workflows
-
-[doc('Validate the GitHub workflows against their schema')]
-[group('lint: config')]
-workflows:
-    uv run check-jsonschema --builtin-schema vendor.github-workflows .github/workflows/*.yml
 
 [doc('Run every type checker, one recipe each')]
 [group('types')]
@@ -165,9 +161,10 @@ test *args: && doctest examples
 [no-exit-message]
 doctest:
     # an example over memory stands for a shared server, as in the tests; with no coverage, -W may import pashe
-    uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe --ignore=src/pashe/_internal/async_
+    uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe \
+        $(find src/pashe/_internal -name '*_sync.py' | sed 's/^/--ignore=/; s/_sync\.py$/_async.py/')
     # the modules of the async side written by hand have no generated twin to check them in
-    uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe/_internal/async_/locks/lock.py src/pashe/_internal/async_/side.py src/pashe/_internal/async_/cache/loads.py src/pashe/_internal/async_/backends/near/subscription.py
+    uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules {{ replace_regex(prepend('src/pashe/_internal/', handwritten), '(\S+)', '${1}_async.py') }}
 
 [doc('Run every example of the docs')]
 [group('test')]

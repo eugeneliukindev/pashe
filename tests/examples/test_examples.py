@@ -1,17 +1,23 @@
-"""Every example of the docs runs: it imports, and the calls of its main pass."""
+"""Every example of the docs runs: it imports, the calls of its main pass, and so do the lines a page shows after it."""
 
 from __future__ import annotations
 
+import ast
 import importlib
 import importlib.util
+import inspect
 import re
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Any, Final
 
 import pytest
 import redis
+import redis.asyncio
 
 from tests.harness.helpers import call
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _ROOT: Final = Path(__file__).parents[2] / "docs"
 _EXAMPLES: Final = sorted(path for path in _ROOT.glob("examples/*/*.py") if not path.name.startswith("_"))
@@ -29,6 +35,10 @@ _PAIR: Final = re.compile(
 _MOMENT: Final = re.compile(r"^(?:[\d.]+ s)?", re.MULTILINE)
 _ANSWER: Final = re.compile(r"<-+ (.+?) -")
 _VALUE: Final = re.compile(r"== (.+?)  #|# +raises (\w+)")
+_RAISES: Final = re.compile(r"# +raises (\w+)")
+# what the lines cannot be as they run one after another in one module, a moment later or another process: the rest of
+# the file is read, not run
+_NOT_RUN_FROM: Final = re.compile(r"^# (?:.*(?:later|at once)|process [2-9])$", re.MULTILINE)
 
 
 @pytest.fixture(autouse=True)
@@ -37,6 +47,20 @@ def servers(redis_url: str, memcached_address: tuple[str, int], monkeypatch: pyt
     monkeypatch.setenv("REDIS_URL", f"{redis_url}?socket_timeout=1")
     monkeypatch.setenv("MEMCACHED_HOST", host)
     monkeypatch.setenv("MEMCACHED_PORT", str(port))
+    # a page shows the Redis of a reader, on localhost: its lines run against the one of the tests
+    for client in (redis.Redis, redis.asyncio.Redis):
+        monkeypatch.setattr(client, "from_url", _to_test_redis(client.from_url, redis_url))
+    # the sync and the async page of an example share their keys, such as the counts of a rate limit
+    with redis.Redis.from_url(redis_url) as server:
+        server.flushdb()
+
+
+def _to_test_redis[C](from_url: Callable[..., C], redis_url: str) -> Callable[..., C]:
+    def to_test_redis(url: str, **options: Any) -> C:
+        options.setdefault("socket_timeout", 1)
+        return from_url(url.replace("redis://localhost:6379", redis_url.removesuffix("/0"), 1), **options)
+
+    return to_test_redis
 
 
 @pytest.mark.redis
@@ -51,6 +75,9 @@ async def test_an_example_runs(path: Path) -> None:
 
     if hasattr(example, "main"):
         await call(example.main)
+    use = path.with_suffix(".use")
+    if use.exists():
+        await _run_shown_lines(use.name, use.read_text(), vars(example))
 
 
 @pytest.mark.parametrize("page", _WITH_TIMELINES, ids=lambda page: str(page.relative_to(_ROOT)))
@@ -79,3 +106,24 @@ def test_timelines_without_and_with_an_option_have_the_same_moments(page: Path) 
     assert pairs
     for without, with_option in pairs:
         assert _MOMENT.findall(without) == _MOMENT.findall(with_option)
+
+
+async def _run_shown_lines(name: str, text: str, namespace: dict[str, Any]) -> None:
+    """Run what a page shows below an example, as a reader would in its module: each statement, awaited on the async side.
+
+    A statement whose comment says ``raises NotFoundError`` must raise it.
+    """
+    shown = _NOT_RUN_FROM.split(text, maxsplit=1)[0]
+    lines = text.splitlines()
+    for statement in ast.parse(shown).body:
+        code = compile(ast.Module([statement], type_ignores=[]), name, "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+        raises = _RAISES.search(lines[statement.end_lineno - 1])  # type: ignore[operator]  # a statement has an end
+        try:
+            ran = eval(code, namespace)  # noqa: S307 - the docs of this repository
+            if inspect.isawaitable(ran):
+                await ran
+        except Exception as error:
+            if raises is None or raises[1] not in {kind.__name__ for kind in type(error).__mro__}:
+                raise
+        else:
+            assert raises is None, f"{name}:{statement.lineno} raises nothing, and its comment says {raises}"

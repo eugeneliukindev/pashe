@@ -18,14 +18,14 @@ import pytest
 from psycopg.rows import dict_row
 
 from pashe import AsyncCache
-from pashe._internal.postgres.errors import translated
+from pashe._internal.backends.postgres.errors import translated
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend, MemoryBackend, NearCacheBackend
 from pashe.breakers import CircuitBreaker
+from pashe.buses import Invalidation
 from pashe.contrib import asyncpg as with_asyncpg
 from pashe.contrib import psycopg as with_psycopg
-from pashe.errors import BackendError, CircuitOpenError, InvalidOptionsError, ValueTooLargeError
-from pashe.options import Invalidation
-from tests.harness.helpers import call
+from pashe.errors import BackendError, CircuitOpenError, EntryTooLargeError, InvalidOptionsError
+from tests.harness.helpers import await_subscribed, call, wait_subscribed
 from tests.harness.postgres import LazyAsyncConnectionPool, lazy_pool
 
 if TYPE_CHECKING:
@@ -58,11 +58,11 @@ class _Library:
                 self.pool = psycopg_pool.ConnectionPool(url, min_size=1, max_size=8, open=True, timeout=5)
 
     def backend(self, **options: Any) -> Any:
-        name = "PostgresBackend" if self.name == "psycopg" else "AsyncPostgresBackend"
+        name = {"psycopg": "PsycopgBackend", "psycopg-async": "AsyncPsycopgBackend"}.get(self.name, "AsyncpgBackend")
         return getattr(self.module, name)(self.pool, **options)
 
     def bus(self, **options: Any) -> Any:
-        name = "PostgresBus" if self.name == "psycopg" else "AsyncPostgresBus"
+        name = {"psycopg": "PsycopgBus", "psycopg-async": "AsyncPsycopgBus"}.get(self.name, "AsyncpgBus")
         return getattr(self.module, name)(self.pool, **options)
 
     async def open(self) -> None:
@@ -96,10 +96,17 @@ async def test_a_key_may_have_a_nul_and_any_letter(library: _Library, key_prefix
     assert await call(backend.get, key) == b"1"
 
 
-async def test_an_expired_entry_is_a_miss_and_is_deleted(library: _Library, key_prefix: str) -> None:
+async def test_an_expired_entry_is_a_miss_and_is_deleted(
+    library: _Library,
+    key_prefix: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     table = f"expired_{library.name.replace('-', '_')}"
     backend = library.backend(table=table)
     await call(backend.create_table)
+    # no write cleans up on its own here: delete_expired finds every expired entry
+    for module in ("backend_async", "backend_sync"):
+        monkeypatch.setattr(f"pashe._internal.backends.postgres.{module}._DELETE_EXPIRED_CHANCE", 0)
     await call(backend.set_many, {f"{key_prefix}{i}": b"1" for i in range(2500)}, ttl=0.001)
     await call(backend.set, f"{key_prefix}live", b"1", ttl=60)
     await asyncio.sleep(0.05)
@@ -127,6 +134,18 @@ async def test_a_write_deletes_some_expired_entries(
     await call(backend.set, f"{key_prefix}new", b"1", ttl=60)
 
     monkeypatch.undo()
+    assert await call(backend.delete_expired) == 0
+
+
+async def test_a_write_of_a_thousand_rows_always_cleans_up(library: _Library, key_prefix: str) -> None:
+    table = f"cleanup_many_{library.name.replace('-', '_')}"
+    backend = library.backend(table=table)
+    await call(backend.create_table)
+    await call(backend.set, f"{key_prefix}old", b"1", ttl=0.001)
+    await asyncio.sleep(0.05)
+
+    await call(backend.set_many, {f"{key_prefix}{number}": b"1" for number in range(1000)}, ttl=60)
+
     assert await call(backend.delete_expired) == 0
 
 
@@ -181,7 +200,7 @@ async def test_a_table_not_made_yet_says_how_to_make_it(library: _Library) -> No
 async def test_a_key_past_what_an_index_takes_is_too_large(library: _Library) -> None:
     key = random.Random(1).randbytes(4500).hex()  # noqa: S311 - no secret: what compression does not shorten
 
-    with pytest.raises(ValueTooLargeError):
+    with pytest.raises(EntryTooLargeError):
         await call(library.backend().set, key, b"1", ttl=60)
     assert await call(library.backend().get, key) is None
 
@@ -198,7 +217,7 @@ async def test_the_backend_leaves_the_pool_open(library: _Library, key_prefix: s
 async def test_rows_and_bytes_do_not_depend_on_the_settings_of_the_pool(postgres_table: str, key_prefix: str) -> None:
     options = {"row_factory": dict_row}
     with psycopg_pool.ConnectionPool(postgres_table, min_size=1, kwargs=options) as pool:
-        backend = with_psycopg.PostgresBackend(pool)
+        backend = with_psycopg.PsycopgBackend(pool)
 
         backend.set(f"{key_prefix}k", b"1", ttl=60)
 
@@ -219,7 +238,7 @@ async def test_a_postgres_that_is_down_is_an_outage_and_opens_the_breaker(name: 
             library.pool = LazyAsyncConnectionPool(url, min_size=0, max_size=4, open=False, timeout=0.2)
         case _:
             library.pool = psycopg_pool.ConnectionPool(url, min_size=0, max_size=4, open=True, timeout=0.2)
-    backend = library.backend(breaker=CircuitBreaker(failure_threshold=1))
+    backend = library.backend(breaker=CircuitBreaker(max_failures=1))
 
     with pytest.raises(BackendError):
         await call(backend.get, "k")
@@ -230,20 +249,20 @@ async def test_a_postgres_that_is_down_is_an_outage_and_opens_the_breaker(name: 
 
 async def test_a_query_past_its_timeout_is_an_outage(postgres_table: str) -> None:
     with psycopg_pool.ConnectionPool(postgres_table, min_size=1, kwargs={"options": "-c statement_timeout=50"}) as pool:
-        backend = with_psycopg.PostgresBackend(pool)
+        backend = with_psycopg.PsycopgBackend(pool)
         with pytest.raises(BackendError, match="statement timeout"):
             backend._fetch("SELECT pg_sleep(5)")  # noqa: SLF001
     pool_async = asyncpg.create_pool(postgres_table, min_size=1, command_timeout=0.05)
     async with pool_async:
         with pytest.raises(BackendError):
-            await with_asyncpg.AsyncPostgresBackend(pool_async)._fetch("SELECT pg_sleep(5)")  # noqa: SLF001
+            await with_asyncpg.AsyncpgBackend(pool_async)._fetch("SELECT pg_sleep(5)")  # noqa: SLF001
 
 
 async def test_a_call_that_gets_no_connection_of_a_busy_asyncpg_pool_is_an_outage(postgres_table: str) -> None:
     async with asyncpg.create_pool(postgres_table, min_size=1, max_size=1) as pool, pool.acquire():
         with pytest.raises(BackendError):
-            await with_asyncpg.AsyncPostgresBackend(pool, timeout=0.05).get("k")
-        bus = with_asyncpg.AsyncPostgresBus(pool, timeout=0.05)
+            await with_asyncpg.AsyncpgBackend(pool, timeout=0.05).get("k")
+        bus = with_asyncpg.AsyncpgBus(pool, timeout=0.05)
         with pytest.raises(BackendError):
             await bus.publish(["k"])
         with pytest.raises(BackendError):
@@ -260,7 +279,7 @@ async def test_a_pool_nobody_awaited_is_a_bug(postgres_table: str) -> None:
     pool = asyncpg.create_pool(postgres_table, min_size=1)
 
     with pytest.raises(asyncpg.InterfaceError, match="not initialized"):
-        await with_asyncpg.AsyncPostgresBackend(pool).get("k")
+        await with_asyncpg.AsyncpgBackend(pool).get("k")
 
 
 @pytest.mark.parametrize("sqlstate", ["08006", "40P01", "53300", "55P03", "57014", "57P01", "58030", "25006", None])
@@ -278,7 +297,7 @@ def test_a_table_that_needs_quotes_is_refused(table: str) -> None:
     pool = psycopg_pool.ConnectionPool("", open=False)
 
     with pytest.raises(InvalidOptionsError, match="table is"):
-        with_psycopg.PostgresBackend(pool, table=table)
+        with_psycopg.PsycopgBackend(pool, table=table)
 
 
 async def test_a_table_may_be_in_a_schema(library: _Library) -> None:
@@ -296,16 +315,22 @@ def test_a_channel_postgres_would_cut_is_refused(channel: str) -> None:
     pool = psycopg_pool.ConnectionPool("", open=False)
 
     with pytest.raises(InvalidOptionsError, match="channel is"):
-        with_psycopg.PostgresBus(pool, channel=channel)
+        with_psycopg.PsycopgBus(pool, channel=channel)
 
 
-@pytest.mark.parametrize("made", ["PostgresBackend", "PostgresBus", "AsyncPostgresBackend", "AsyncPostgresBus"])
-def test_another_thing_than_a_pool_is_refused(made: str) -> None:
-    modules = [with_psycopg, with_asyncpg] if made.startswith("Async") else [with_psycopg]
-
-    for module in modules:
-        with pytest.raises(TypeError, match="pool must be"):
-            getattr(module, made)("postgresql://localhost")
+@pytest.mark.parametrize(
+    "made",
+    [
+        with_psycopg.PsycopgBackend,
+        with_psycopg.PsycopgBus,
+        with_psycopg.AsyncPsycopgBackend,
+        with_psycopg.AsyncPsycopgBus,
+    ],
+    ids=lambda made: f"{made.__module__.rpartition('.')[2]}.{made.__name__}",
+)
+def test_another_thing_than_a_pool_is_refused(made: Any) -> None:
+    with pytest.raises(TypeError, match="pool must be"):
+        made("postgresql://localhost")
 
 
 async def test_a_bus_drops_the_copies_of_every_library(postgres_table: str, key_prefix: str) -> None:
@@ -324,7 +349,7 @@ async def test_a_bus_drops_the_copies_of_every_library(postgres_table: str, key_
 
 
 def test_the_buses_of_every_library_share_a_channel_by_default() -> None:
-    buses = [with_psycopg.PostgresBus, with_psycopg.AsyncPostgresBus, with_asyncpg.AsyncPostgresBus]
+    buses = [with_psycopg.PsycopgBus, with_psycopg.AsyncPsycopgBus, with_asyncpg.AsyncpgBus]
 
     channels = {inspect.signature(bus).parameters["channel"].default for bus in buses}
 
@@ -388,8 +413,8 @@ async def test_a_bus_over_a_postgres_that_is_down_lets_the_cache_answer() -> Non
     pool = LazyAsyncConnectionPool("postgresql://postgres@127.0.0.1:1/postgres", open=False, timeout=0.2)
     near = AsyncNearCacheBackend(
         AsyncMemoryBackend(),
-        with_psycopg.AsyncPostgresBackend(pool),
-        invalidation=Invalidation(with_psycopg.AsyncPostgresBus(pool)),
+        with_psycopg.AsyncPsycopgBackend(pool),
+        invalidation=Invalidation(with_psycopg.AsyncPsycopgBus(pool)),
     )
     cache = AsyncCache(near)
 
@@ -485,6 +510,13 @@ async def _near_caches(url: str, channel: str) -> AsyncIterator[list[Any]]:
     for near in nears:
         await call(near.get, channel)
     await _until(lambda: _is_subscribed(url, channel, subscribers=len(nears)))
+    # subscribed as the near caches see it: only then a read keeps a copy, which the bus alone can drop
+    for near in nears:
+        await (
+            await_subscribed(near)
+            if isinstance(near, AsyncNearCacheBackend)
+            else asyncio.to_thread(wait_subscribed, near)
+        )
     yield nears
     for library, near in zip(libraries, nears, strict=True):
         await call(getattr(near, "close" if library.name == "psycopg" else "aclose"))

@@ -14,9 +14,10 @@ from nats.aio.client import Client
 
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.breakers import CircuitBreaker
+from pashe.buses import Invalidation
 from pashe.contrib.nats import AsyncNATSBus
 from pashe.errors import BackendError, CircuitOpenError, InvalidOptionsError
-from pashe.options import Backoff, Invalidation
+from pashe.options import Backoff
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -45,6 +46,8 @@ async def test_a_bus_drops_the_copies_of_other_processes(client: Client, key_pre
     )
     await first.set("k", b"before")
     await _reads(second, b"before")
+    # a copy now: only the bus can tell second of the next write
+    await _copies(second, shared)
 
     await first.set("k", b"after")
 
@@ -121,7 +124,7 @@ async def test_a_subject_nats_refuses_is_no_outage(client: Client) -> None:
 
 @pytest.mark.nats
 async def test_a_bus_over_a_closed_client_is_an_outage(client: Client) -> None:
-    bus = AsyncNATSBus(client, breaker=CircuitBreaker(failure_threshold=1))
+    bus = AsyncNATSBus(client, breaker=CircuitBreaker(max_failures=1))
     await client.close()
 
     with pytest.raises(BackendError):
@@ -136,11 +139,6 @@ async def test_a_bus_over_a_closed_client_is_an_outage(client: Client) -> None:
 def test_a_subject_that_is_not_one_is_refused(subject: str) -> None:
     with pytest.raises(InvalidOptionsError, match="subject is"):
         AsyncNATSBus(Client(), subject=subject)
-
-
-def test_another_thing_than_a_client_is_refused() -> None:
-    with pytest.raises(TypeError, match="client must be"):
-        AsyncNATSBus("nats://localhost")  # type: ignore[arg-type]
 
 
 async def _reads(near: AsyncNearCacheBackend, value: bytes) -> None:

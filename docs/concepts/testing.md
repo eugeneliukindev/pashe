@@ -23,7 +23,7 @@ in memory. You don't need Redis, and no entries leak from one test into the next
 ### `OneProcessWarning`
 
 Some options only pay off over a backend that other processes see, such as
-[`lock_for`][pashe.options.Stampede(lock_for)], or a near cache in front of shared memory. Over a
+[`lock_ttl`][pashe.options.Stampede(lock_ttl)], or a near cache in front of shared memory. Over a
 memory backend they still work, but pashe warns with
 [`OneProcessWarning`][pashe.errors.OneProcessWarning], as in production they'd mean a mistake.
 In tests that swap Redis for memory on purpose, turn that one warning off, and keep every other:

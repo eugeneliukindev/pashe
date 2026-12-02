@@ -2,6 +2,13 @@
 
 [`Cache`][pashe.Cache] joins a backend with the options its functions share.
 
+| | |
+| --- | --- |
+| Import | `from pashe import AsyncCache, Cache` |
+| Extra | none, but its backend may need one |
+| Sides | `Cache` for `def` code, `AsyncCache` for `async def` code |
+| Shared by | what lives in the backend: every process over it |
+
 ## Basic usage
 
 A cache needs a backend, the place where results live:
@@ -79,6 +86,24 @@ Every other option has a default, so you only pass the ones you need. Here they 
 
 ## Parameters
 
+| Parameter | Default | Change it when |
+| --- | --- | --- |
+| [`backend`](#backend) | required | never: it's where the results live |
+| [`prefix`](#prefix) | "" | services share one backend |
+| [`ttl`](#ttl) | none | every function should have one TTL |
+| [`stale`](#stale) | no window | every function should answer old results |
+| [`stampede`](#stampede) | one load per key and process | every function loads under a lock |
+| [`load`](#load) | no limit, no timeout | every function should spare the source |
+| [`store`](#store) | every result | every function keeps only some results |
+| [`not_found`](#not_found) | none | every function keeps "not found" |
+| [`codec`](#codec) | `JSONCodec` | your functions return dataclasses or models |
+| [`compressor`](#compressor) | none | results are large |
+| [`cipher`](#cipher) | none | results are secret |
+| [`hooks`](#hooks) | none | always: you need to see what the cache works around |
+| [`fallback`](#fallback) | none | the backend may go down |
+| [`hmac_key`](#hmac_key) | none | a template uses `{name:hmac}` |
+| [`clock`](#clock) | the wall clock | tests |
+
 ### `backend`
 
 Where the entries live: see [Backends](../backends/index.md).
@@ -87,6 +112,43 @@ Where the entries live: see [Backends](../backends/index.md).
 
 Give each service a `prefix` of its own, such as `"shop:"`, and several can share one Redis without their keys
 meeting.
+
+### `ttl`
+
+[`ttl`][pashe.Cache(ttl)] is the TTL of every function and values that give none. Without it, each gives its own.
+
+```python
+cache = Cache(backend, ttl=300, stale=Stale(while_revalidate=60))
+
+
+@cache(key="user:{user_id}")  # 300 s, and 60 s stale while it refreshes
+def get_user(user_id: int) -> User: ...
+
+
+@cache(ttl=60, key="rate:{currency}")  # its own ttl, the stale window of the cache
+def get_rate(currency: str) -> float: ...
+```
+
+### `stale`
+
+[`stale`][pashe.Cache(stale)] is the [`Stale`](options/stale.md) of every function that gives none.
+
+### `stampede`
+
+[`stampede`][pashe.Cache(stampede)] is the [`Stampede`](options/stampede.md) of every function that gives none.
+
+### `load`
+
+[`load`][pashe.Cache(load)] is the [`Load`](options/load.md) of every function that gives none.
+
+### `store`
+
+[`store`][pashe.Cache(store)] is the [`Store`](options/store.md) of every function that gives none.
+
+### `not_found`
+
+[`not_found`][pashe.Cache(not_found)] is the [`NotFound`](options/not-found.md) of every function that gives none. A batch
+takes none.
 
 ### `codec`
 
@@ -109,7 +171,7 @@ Without a hook, nobody sees a backend that's down: the calls are answered all th
 
 It keeps results while the backend fails: see [Fallback](fallback.md).
 
-### `key_secret`
+### `hmac_key`
 
 It signs the `{email:hmac}` parts of keys and tags, so an email never shows up in Redis as it is. You need it only if
 a template uses `hmac`: see [digests](key.md#digests).
@@ -148,9 +210,9 @@ It drops every result: see [`invalidate_all`](tags.md#invalidate_all).
 
 It removes the entries: see [`delete_all`](tags.md#delete_all).
 
-### `fill`
+### `format`
 
-The key of a call: see [`fill`](key.md#fill).
+The key of a call: see [`format`](key.md#format).
 
 ### `ping`
 
@@ -162,12 +224,12 @@ readiness check of your service: while Redis is down your functions still work, 
 [`open`][pashe.Cache.open] starts what the backend runs in the background, such as the subscription of a
 [near cache](../backends/near-cache-backend/index.md), and waits for it. A `with` block calls it. Without it the backend
 starts on its first call. Call it in each worker, after the fork: see
-[Getting started](../../getting-started.md#open-and-close-it).
+[First cache](../../getting-started.md#open-and-close-it).
 
 ### `close`
 
 Close the cache when your application stops: it closes its backend and its fallback. In a script, use a `with` block.
-In an application, close it in its lifespan, as [Getting started](../../getting-started.md#open-and-close-it) shows.
+In an application, close it in its lifespan, as [First cache](../../getting-started.md#open-and-close-it) shows.
 
 ## When the backend fails
 

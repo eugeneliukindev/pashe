@@ -1,13 +1,14 @@
 # Stale
 
-```python
-from pashe.options import IfError, IfSlow, Stale
-```
-
 [`Stale`][pashe.options.Stale] lets calls get a result past its TTL for a while longer. Every window is off until you
 set it.
 
-Needs: a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md).
+| | |
+| --- | --- |
+| Import | `from pashe.options import IfError, IfSlow, Stale` |
+| Needs | a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) or [values](../values.md) |
+| Extra | none |
+| Sides | sync and async; `if_slow` waits on both, and cancels a slow refresh on the async side alone |
 
 ## Basic usage
 
@@ -111,6 +112,13 @@ time      your code                     @cache                 database
 There's a window for each reason to take an old result, and you may set several. Each starts at the end of the TTL.
 
 ## Parameters
+
+| Parameter | Default | Change it when |
+| --- | --- | --- |
+| [`while_revalidate`](#while_revalidate) | 0, off | a result a little old is better than a wait |
+| [`if_error`](#if_error) | None, off | the source fails now and then |
+| [`if_slow`](#if_slow) | None, off | the source hangs now and then |
+| [`refresh_timeout`](#refresh_timeout) | 60 s | a refresh takes longer, or must give up sooner |
 
 ### `while_revalidate`
 
@@ -245,9 +253,9 @@ time      your code                     @cache                 database
 [`IfSlow`][pashe.options.IfSlow] takes [`stale_for`][pashe.options.IfSlow(stale_for)], how long past its TTL a result
 answers, and [`after`][pashe.options.IfSlow(after)], how long a call waits before it gets the old result.
 
-### `refresh_for`
+### `refresh_timeout`
 
-A refresh in the background may run for `refresh_for`, 60 seconds by default. Past it:
+A refresh in the background may run for `refresh_timeout`, 60 seconds by default. Past it:
 
 1. On the async side the refresh is cancelled and goes to `on_error`, and the result stays stale.
    A thread can't be interrupted, so the sync side lets it run out.

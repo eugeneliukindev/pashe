@@ -246,8 +246,8 @@ See [batch](batch.md).
 
 A tag with a digest, such as `user:{email:hmac}`, is stored filled in and hashed. To invalidate
 it, build the same tag with
-[`cache.fill`][pashe.Cache.fill]`("user:{email:hmac}", email=...)`. The `hmac` digest needs
-the cache's `key_secret`.
+[`cache.format`][pashe.Cache.format]`("user:{email:hmac}", email=...)`. The `hmac` digest needs
+the cache's `hmac_key`.
 
 === "Sync"
 
@@ -265,4 +265,4 @@ the cache's `key_secret`.
     --8<-- "invalidation/digest_tags_async.use"
     ```
 
-See [`fill`](key.md#digests).
+See [`format`](key.md#digests).

@@ -2,11 +2,11 @@ from redis.asyncio import Redis
 
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
-from pashe.contrib.opentelemetry import OtelMetricsHook
+from pashe.contrib.opentelemetry import OpenTelemetryMetricsHook
 from pashe.contrib.redis import AsyncRedisBackend, AsyncRedisPubSubBus
-from pashe.options import Invalidation
+from pashe.buses import Invalidation
 
-metrics = OtelMetricsHook()
+metrics = OpenTelemetryMetricsHook()
 client = Redis.from_url("redis://localhost:6379/0")
 backend = AsyncNearCacheBackend(
     AsyncMemoryBackend(max_entries=1000),

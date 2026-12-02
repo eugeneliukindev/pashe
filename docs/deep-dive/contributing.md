@@ -8,8 +8,8 @@ uv run prek install
 ```
 
 The pre-commit hook runs the linters and type checkers on every commit: unasyncd, ruff,
-wemake-python-styleguide, mypy, pyright, import-linter, deptry, slotscheck, typos,
-codespell and tombi.
+wemake-python-styleguide, mypy, pyright, import-linter, deptry, slotscheck, typos, rumdl,
+tombi, actionlint and zizmor.
 
 ## Commands
 
@@ -38,26 +38,28 @@ also writes `coverage.xml` and `junit.xml`.
 
 ## The two sides
 
-[unasyncd](https://github.com/provinzkraut/unasyncd) generates the sync side from the async
-one. Edit `src/pashe/_internal/async_` and run `just fmt`. When you add a module to `async_`, add
-it to `[tool.unasyncd.files]` in `pyproject.toml`.
+[unasyncd](https://github.com/provinzkraut/unasyncd) generates the sync side from the async one: each module of
+the async side, named with `_async`, has its twin beside it, named with `_sync`, such as `cache/cache_async.py` and
+`cache/cache_sync.py`. Edit the async one and run `just fmt`. When you add a module of the async side, add it to
+`[tool.unasyncd.files]` in `pyproject.toml`.
 
-Six modules do things that asyncio and threads each do their own way, so each side has its own
-hand-written copy:
+Seven modules do things that asyncio and threads each do their own way, so each side has its own
+hand-written copy, `_async` and `_sync`:
 
-- `side.py`: what a side is, such as which functions its decorators take;
-- `cache/loads.py`: the shared loads, the load limit and the background tasks;
-- `backends/near/subscription.py`: the subscription of a near cache's bus;
-- `locks/lock.py`: the lock of `with` blocks;
-- `backends/redis/subscriptions.py`: the streams of changes the Redis buses receive;
-- `backends/memcached/connections.py`: the connections to memcached.
+- `side`: what a side is, such as which functions its decorators take;
+- `cache/loads`: the shared loads and the load limit;
+- `cache/background_tasks`: the tasks of a cache apart from the calls that start them;
+- `backends/near/subscription`: the subscription of a near cache's bus;
+- `locks/lock`: the lock of `with` blocks;
+- `backends/redis/pubsub`: the streams of messages the Redis buses receive;
+- `backends/memcached/connections`: the connections to memcached.
 
 When you change one side, change the other too.
 
-In `async_`:
+In a module of the async side:
 
 - every import is absolute and names the object, such as
-  `from pashe._internal.async_.backends.prefixed import AsyncPrefixedBackend`;
+  `from pashe._internal.backends.prefixed_async import AsyncPrefixedBackend`;
 - an async name differs from its sync twin, the way the public `AsyncCache` and `Cache` do:
   `AsyncPrefixedBackend` and `PrefixedBackend`, `ashield` and `shield`, `AsyncSharedLoads`
   and `SharedLoads`. List it in `[tool.unasyncd.add_replacements]` in `pyproject.toml`, both bare
@@ -93,7 +95,7 @@ hand, which do not.
 ```text
 CachedFunction.__call__            the key and the tags, from the arguments
   FunctionCalls.get_or_load        memo -> shared load -> get -> [lock] -> load -> set -> report
-    CachedResults.get, set         what the cache has before a load, and what it stores after one
+    CallResults.get, set         what the cache has before a load, and what it stores after one
       Storage.get, set_loaded      the entry and the versions of its tags in one call; the fallback on an error
         Backend.get_many, set
 
@@ -103,42 +105,69 @@ CachedFunction.get, set, delete    the key and the tags, from the arguments
       Backend
 ```
 
-`FunctionCalls` and `ManualResults` do not know each other. `Changes`, one of a cache, joins them: it knows the
+`FunctionCalls` and `ManualResults` do not know each other. `LocalWrites`, one of a cache, joins them: it knows the
 last write of each key by hand and what a memo block remembers, so a load that started before a write of its
 key stores nothing over it, whichever function or values of the cache wrote.
-`Storage` knows no type of a result and no policy. `Policy` and `ResultCodec` are
-pure: they take the moment as `now`. `EntryFormat` reads it from the clock it is given; none of the three
+`Storage` knows no type of a result and no policy. `Policy` is pure: it takes the moment as `now`. `PayloadCodec`
+turns a result into bytes and back, and `EntryCodec` reads the moment from the clock it is given; none of the three
 reaches a backend, and `Storage` knows no time. import-linter holds the layers.
 
 | File of `_internal` | What it alone knows |
 | --- | --- |
-| `layout.py` | what the keys and tags of pashe itself start with |
+| `keys/layout.py` | what the keys and tags of pashe itself start with |
 | `keys/template.py` | the language of templates, the digests and the stable text of a value |
-| `keys/function.py` | how the arguments of a call fill the templates of a decorator |
+| `keys/templates.py` | how the arguments of a call fill the templates of a decorator |
+| `keys/entry_key.py` | what a call is stored under: the key of its entry and its tags |
+| `types/json.py`, `types/results.py` | which types JSON gives back, and the type of a result with its fingerprint |
 | `cache/context.py` | `no_cache` and `memo`, and under what a memo stores an answer |
 | `cache/answer.py` | what a call is answered with, and how the hooks hear of it |
-| `cache/loads.py` | what a load does at a full limit, and how long it ran |
+| `cache/loads_base.py` | what a load does at a full limit, and how long it ran |
 | `cache/policy.py` | what the options decide |
 | `cache/entry.py` | what lies under a key, and its bytes |
-| `cache/entry_format.py` | how a result becomes an entry, and how an entry answers a call |
-| `cache/encoding.py` | the codec, the compressor and the cipher of a cache, or of one of its functions |
-| `cache/result_codec.py` | how a result becomes the payload of an entry |
-| `async_/side.py` | what a side is: the functions its decorators take |
-| `async_/cache/cache.py` | the options of a cache, checked, and the parts made of them |
-| `async_/cache/cached.py`, `cached_batch.py`, `values.py` | what a user calls |
-| `async_/cache/function_calls.py`, `batch_calls.py` | the order of what one call does, or one batch |
-| `async_/cache/manual_results.py` | what is done with results by hand |
-| `async_/cache/cached_results.py` | what the cache has before a load, and what it stores after one |
-| `async_/cache/changes.py` | the writes by hand and the invalidations since a call started, and what a memo block remembers |
-| `async_/cache/storage.py` | where entries lie: the backend, under the versions of their tags, or the fallback |
-| `async_/cache/tag_versions.py` | how the version of a tag starts, lives and ends |
-| `async_/cache/fallback_storage.py` | how long the fallback stores an entry |
-| `async_/cache/background_refresh.py` | the loads apart from the call they answer, and who hears of their errors |
-| `async_/cache/loads.py` | shared loads, the limit of loads and the background tasks |
-| `async_/backends/near/backend.py` | how a read and a write go through the copies to the shared backend |
-| `async_/backends/near/copies.py` | the copies of one process, and which read is too old to be one |
-| `async_/backends/near/peers.py` | whether this process hears of every change, and how it tells of its own |
-| `async_/locks/leases.py` | how a lock is acquired, extended and released |
+| `cache/entry_codec.py` | how a result becomes an entry, and what an entry answers a call with now |
+| `cache/payload_codec.py` | the codec, the compressor and the cipher of a cache or a function, and how a result becomes the payload of an entry and back, as one type |
+| `side_async.py` | what a side is: the functions its decorators take |
+| `cache/cache_async.py` | the options of a cache, checked, and the parts made of them |
+| `cache/cached_async.py`, `cached_batch_async.py`, `values_async.py` | what a user calls |
+| `cache/function_calls_async.py`, `batch_calls_async.py` | the order of what one call does, or one batch |
+| `cache/manual_results_async.py` | what is done with results by hand |
+| `cache/call_results_async.py` | what the cache has before a load, and what it stores after one |
+| `cache/local_writes_async.py` | the writes by hand and the invalidations since a call started, and what a memo block remembers |
+| `cache/storage_async.py` | where entries lie: the backend, under the versions of their tags, or the fallback |
+| `cache/tag_versions_async.py` | how the version of a tag starts, lives and ends |
+| `cache/fallback_storage_async.py` | how long the fallback stores an entry |
+| `cache/background_refresh_async.py` | the loads apart from the call they answer, and who hears of their errors |
+| `cache/loads_async.py` | shared loads and the limit of loads |
+| `cache/background_tasks_async.py` | the tasks a cache runs apart from the calls that start them |
+| `backends/near/backend_async.py` | how a read and a write go through the copies to the shared backend |
+| `backends/near/copies_async.py` | the copies of one process, and which read is too old to be one |
+| `backends/near/peers_async.py` | whether this process hears of every change, and how it tells of its own |
+| `locks/leases_async.py` | how a lock is acquired, extended and released |
+| `buses/bus_async.py`, `buses/messages.py`, `buses/invalidation.py` | the contract of a bus, what it carries, and how a near cache comes back to one it lost |
+| `backoff.py` | how long to wait before trying again: the option `Backoff` and the waits it gives |
+| `backends/sqlite.py`, `backends/counters.py` | the backend of SQLite, both sides by hand, and the integers `incr` stores in every backend |
+| `web/headers.py`, `web/tags.py` | the headers of caching, and what a tag must be for a CDN |
+| `cdn/` | the APIs of the CDNs a `Purger` sends to |
+
+## Adding a backend, a bus or a codec
+
+Each step names the file it touches; skip the ones a part of that kind doesn't have.
+
+1. The code. A backend or a bus of both sides goes in `src/pashe/_internal/`, and its `_sync` twin is generated:
+   add the file to `[tool.unasyncd.files]`, and its class names to `[tool.unasyncd.add_replacements]` of
+   `pyproject.toml`. A codec, a compressor or a cipher is one class, in `src/pashe/contrib/<library>.py` when it needs
+   a library, raising `MissingExtraError` without it.
+2. The errors. Translate the errors of the library once, where it is called: an outage is `BackendError`, an answer
+   that shows a bug of pashe goes up as it is.
+3. The public name. Export it from its facade, such as `pashe.backends` or `pashe.contrib.<library>`, and add the
+   library as an extra in `pyproject.toml`, with a floor no older than two years.
+4. The layers. A new extra goes in the contract "Each extra stands alone" of import-linter, and its library in
+   "The core needs no extra".
+5. The tests. A backend joins `tests/harness/stores.py`, so every scenario and `tests/backends/test_contract.py` run
+   over it; a server it needs goes in `tests/harness/catalog.py`. A bus gets the test that a write drops the copy of
+   another near cache, after both are subscribed.
+6. The docs. A page by its class name under its parent in `zensical.toml`, its reference in `docs/reference/`, and a
+   row in the table "what to take" of the parent.
 
 ## Names
 
@@ -198,8 +227,59 @@ The nouns, besides those of the [glossary](../glossary.md):
 | miss | a call with no result: nothing answered a `get`, or the load failed |
 | slot, lease | one key of a lock of `max_holders`; a slot acquired, with the token that extends and releases it |
 
+What is stored takes another word at each step from the function to the backend and back, and keeps it along its path:
+
+| Word | What it is | Where |
+| --- | --- | --- |
+| result | what the function returned | `@cache` |
+| value | what code of the user wrote | `cache.values` |
+| item | one element of a batch | `@cache.batch` |
+| payload | a result after the codec, the compressor and the cipher | `PayloadCodec` |
+| entry | a payload with its header: fresh until when, what kind, under which versions | `Entry` |
+| raw | the bytes of an entry, as the backend gave them | `Storage` |
+| answer | what a call was answered with, and its status | `FunctionCalls` |
+| outcome | the same, as a hook hears of it | `Hook.on_call` |
+| copy | an entry a near cache keeps in the memory of its process | `Copies` |
+
+`data` is the word of the public contracts alone, such as `Codec.decode(data, ...)`: the core says one of the above.
+
+Time takes four words, and the unit is a rule of its own:
+
+| Word | Means | Such as |
+| --- | --- | --- |
+| `ttl` | how long what is stored lives or is held | `ttl`, `Fallback.ttl`, `NotFound.ttl`, `local_ttl`, `lock(ttl=)` |
+| `timeout` | how long a caller waits, then raises or gives up | `Load.timeout`, `lock(timeout=)`, `Stale.refresh_timeout` |
+| `..._for` | how long a state lasts | `IfError.stale_for`, `FixedWindow.ban_for`, `CircuitBreaker.open_for`, `Stampede.lock_ttl` |
+| `..._after` | a moment after which something changes | `IfSlow.after`, `RateLimitedError.retry_after_seconds` |
+
+A public option takes a `Duration` and has no unit in its name, such as `per` or `first`; inside, a number of seconds
+says so, as `lifetime_seconds` and `retry_after_seconds` do.
+
+A key takes three forms: the template of a decorator, `key="user:{user_id}"`; the key of a call, with no prefix, as
+`invalidate_tags` and `format` take it; and the key in the backend, with the prefix. What reaches the user, an error
+or a hook, names the key as the backend stores it.
+
+`tests/test_words.py` reads every function of `src/pashe` but the glue and fails on a verb of the column "Not" above.
+
 A class that only holds what its subclasses share starts with `Base`, as `BaseLock` and `_BaseMsgspecCodec`; a
 contract, such as `Codec`, does not. The word is Postgres, not PostgreSQL or PG.
+
+A public name has one or two words, as `get`, `set_many` or `Store`; a private helper is a verb and what it acts on,
+as `_load_and_set` or `_stored_entry`, not a bare `_run` or `_get`. A class is `[Async][what it speaks][role]`: the
+server, the format, the algorithm or the library, then `Backend`, `Bus`, `Codec`, `Compressor`, `Cipher`, `Hook` or
+`Error`. Where one server has two drivers, each of its classes names its driver: `PsycopgBackend`, `AsyncpgBackend`.
+The async twin is `Async` and the whole sync name: `AsyncBasePostgresBackend`. An error names its subject and its
+problem, as `EntryTooLargeError` and `LoadLimitError`, and an acronym is in capitals: `HTTPRequest`, `JSONCodec`. One
+technology has one word everywhere, constants and tests too: Postgres, OpenTelemetry, memcached.
+
+A word the system of the glue has keeps its meaning there: `incr`, `ttl` as the seconds left, `expire`, `px`. A local
+name or a private helper of the glue may take a common word in the sense of its system, such as `response` or
+`message`; a class of the glue that repeats a word of the core is private or carries its system in its name.
+
+What a user gives is checked where it comes in, in `_internal/checks.py`: a range or a relation of options, a form to
+parse, such as a `Duration`, and a type that would fail late or quietly, such as a backend of the other side or a str
+where a list of them goes. A type that fails at once on its first use is left to the annotations and the type
+checkers, as httpx, redis-py and uvicorn leave it.
 
 The default of a parameter stands in the signature as it is, such as `local_ttl: Duration = 5`, and not as a constant,
 unless nobody reads the number, such as the seconds of a month.
@@ -218,7 +298,7 @@ A file says first the words it speaks, then what it does, then the details.
 | type aliases, public and then private | `Duration`, `_Loaded` |
 | public enums | `OnError` |
 | public errors | `PurgeError` |
-| public protocols, then abstract classes | `PurgeApi`, `Codec` |
+| public protocols, then abstract classes | `PurgeAPI`, `Codec` |
 | public data: `TypedDict`, dataclasses | `Answer` |
 | public classes, the main one first | `AsyncStorage` |
 | public functions | `no_cache` |
@@ -323,16 +403,18 @@ looks up, **About** tells the rest. A parent of the menu is a page.
   `NearCacheBackend`. What several take stands beside them: a breaker is of three. So a codec
   of another library is under Codecs, its hook under Hooks, and a framework under `pashe.asgi` or `pashe.wsgi`, where its
   page shows only where to put what they give. A base class you subclass is the last page of its parent, by its name.
-  A parent that only lists begins with the table of what to take; an object ends with it. A page under another one
-  says what it needs in a line. The import stands on top, unless the first example shows it.
+  A parent that only lists begins with the table of what to choose; an object ends with it. Under its first sentence,
+  an object has a card: a table of two columns with the rows it has of Import, Needs, Extra, Sides, Shared by, in
+  that order, so pages of one kind compare row by row.
 - An example stands on one page, Why pashe and the recipes aside, and the parameters go in the order of the code.
 - Every public name has one home: a heading by that name. Elsewhere it's a link. What several
   objects take alike, such as `stale`, has a page of its own, and an object says only what differs, as a batch does.
 - A guide begins with the name it is about, a link to the reference: the first mention of a name is a link, the next
   ones are not. The reference says what a parameter is, its type and its default; a guide says when to take it and
   what comes of it, and lists none.
-- A page leads from simple to hard: what it is in a sentence, `## Basic usage`, where one example grows a step at a
-  time and stands whole at the end, folded, then `## Parameters` and `## Methods`, with no table: under each the
+- A page leads from simple to hard: what it is in a sentence, the card, `## Basic usage`, where one example grows a
+  step at a time and stands whole at the end, folded, then `## Parameters` and `## Methods`. `## Parameters` opens
+  with a table of three columns, the parameter, its default and when to change it, in a few words; under it the
   names are its headings, every one of them, so the contents on the right list them. A name that has a page of its own
   gets a sentence and a link to it. Then comes what has no name in the code, such as races, and which one to take
   at the end.
@@ -345,9 +427,22 @@ looks up, **About** tells the rest. A parent of the menu is a page.
   is the moment after which the answer changes, by the option behind it. The calls and the values are those of the
   example, in its order, which a test checks. What an option changes stands in two blocks, titled "without" and "with"
   and the option, with the same moments on the same rows. What the comments of an example already tell has no diagram.
-- A guide has no recap and no link to the next page: the footer has it. A recipe ends
-  with the guides that explain it.
+- A guide has no recap and no link to the next page: the footer has it. A page of Learn ends with `## Recap`, three
+  or four points of what the reader can do now. A recipe ends with the guides that explain it.
 - An error is a heading by its text, so a search finds it, with code that raises it and what works.
+
+### Voice
+
+The docs talk to the reader, as FastAPI's do: "you", short sentences, and what the reader gets before how it works.
+
+1. One thought, one sentence.
+2. Before an example, a line that says where it goes: "Let's make it survive an outage."
+3. After an example a reader runs, a `!!! check` block: what they should see.
+4. A pitfall stands in `!!! warning`, a hint in `!!! tip`, and what only the curious need in a folded `??? info`.
+5. "The hook's error" and "backend errors", not "the error of the hook" and "errors of backends".
+6. Use, choose and need, not take: "Choosing a backend", "Do you need one?".
+7. A heading says what the reader wants or meets, never only what the code is called, unless it is the name of the
+   object of the page.
 
 ### Examples
 
@@ -391,21 +486,25 @@ database in `shop.db`. What isn't its point, the imports and the database, stand
 `# endregion`, and the page folds it.
 
 At its end stand the calls, in `topic/name_sync.use`, which the page shows in the same block: each with what it
-returns in an `assert`, its status, and what happened, such as `# HIT: from the cache`. `# process 2` and `#
-70 seconds later`
-tell where and when. Nothing checks them: read them again when you change the example. An example speaks
-of another process only over a backend that processes share.
+returns in an `assert`, its status, and what happened, such as `# HIT: from the cache`; a call that fails says
+`# raises NotFoundError`. `# process 2` and `# 70 seconds later` tell where and when. `tests/examples` runs the calls
+in the module of the example, and checks each `raises`, up to the first `# process 2`, `# ... later` or
+`# ... at once`: the rest it cannot reach in one process, so read it again when you change the example. An example
+speaks of another process only over a backend that processes share.
 
 ## CI
 
-Every push to `main` and every pull request runs the jobs in `.github/workflows/test.yml` at
+Every push to `main`, every pull request and a weekly run take the jobs in `.github/workflows/test.yml` at
 once:
 
-- the linters, the type checkers, the dependency check and the examples, once each;
-- the tests, once per Python and server;
-- the lowest and the newest dependency versions, on every Python.
+- the linters, the type checkers, the dependency check and the examples of the docstrings, once each;
+- the tests and the examples of the docs, once per Python, with Redis, memcached, Postgres and NATS in Docker;
+- the lowest dependency versions on the oldest Python, and the newest on the newest;
+- the tests that need no server, on macOS and Windows.
 
-The job "All checks passed" gathers them all. That's the job a branch protection rule asks for.
+A pull request stops there. `main` and the weekly run add every other server, the Pythons without the GIL, and, weekly
+alone, the tests of races many times each. The job "All checks passed" gathers them all. That's the job a branch
+protection rule asks for.
 
 ## Releasing
 

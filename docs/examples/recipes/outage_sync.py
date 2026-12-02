@@ -40,7 +40,7 @@ client = Redis(
     retry=Retry(NoBackoff(), retries=0),  # redis-py tries again for seconds by default
 )
 cache = Cache(
-    RedisBackend(client, breaker=CircuitBreaker(failure_threshold=5, open_for=10)),  # then skip Redis for 10 s
+    RedisBackend(client, breaker=CircuitBreaker(max_failures=5, open_for=10)),  # then skip Redis for 10 s
     prefix="shop:",
     hooks=[LoggingHook()],  # a Redis that is down raises nothing: log it
     fallback=Fallback(MemoryBackend(max_entries=1000), ttl=30),  # answers while Redis is down

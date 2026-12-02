@@ -15,13 +15,13 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | `prefix=` on each decorator | [`prefix`][pashe.Cache(prefix)], once for the whole cache | [key](concepts/cache/key.md) |
 | `@cache.early(early_ttl=...)` | [`refresh_early`][pashe.options.Stampede(refresh_early)] | [`refresh_early`](concepts/cache/options/stampede.md#refresh_early) |
 | `@cache.soft(soft_ttl=...)`, `@cache.failover(exceptions=...)` | [`if_error`][pashe.options.Stale(if_error)] with an [`IfError`][pashe.options.IfError] | [`if_error`](concepts/cache/options/stale.md#if_error) |
-| `@cache(lock=True)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [`lock_for`](concepts/cache/options/stampede.md#lock_for) |
+| `@cache(lock=True)` | [`lock_ttl`][pashe.options.Stampede(lock_ttl)] | [`lock_ttl`](concepts/cache/options/stampede.md#lock_ttl) |
 | concurrent calls of one key share a task | [`share_loads`][pashe.options.Stampede(share_loads)], on by default | [`share_loads`](concepts/cache/options/stampede.md#share_loads) |
 | `@cache.locked(...)` | [`Locks.lock`][pashe.Locks.lock] | [Locks](concepts/locks.md) |
 | `tags=[...]` and `cache.delete_tags(...)` | [`tags`][pashe.Cache.__call__(tags)] and [`invalidate_tags`][pashe.Cache.invalidate_tags] | [tags](concepts/cache/tags.md#basic-usage) |
 | `@cache.delete("key template")` | [`@cache.invalidates(tags=[...])`][pashe.Cache.invalidates]: it drops tags, not keys | [invalidates](concepts/cache/tags.md#invalidates) |
-| `@cache.rate_limit(limit, period, ttl)` | [`RateLimiter`][pashe.RateLimiter] with a [`FixedWindow`][pashe.ratelimit.FixedWindow]; cashews' `ttl` ban is `ban_for` | [`FixedWindow`](concepts/rate-limiter/fixed-window.md) |
-| `@cache.slice_rate_limit(limit, period)` | [`SlidingWindow`][pashe.ratelimit.SlidingWindow] | [`SlidingWindow`](concepts/rate-limiter/sliding-window.md) |
+| `@cache.rate_limit(limit, period, ttl)` | [`RateLimiter`][pashe.RateLimiter] with a [`FixedWindow`][pashe.limits.FixedWindow]; cashews' `ttl` ban is `ban_for` | [`FixedWindow`](concepts/rate-limiter/fixed-window.md) |
+| `@cache.slice_rate_limit(limit, period)` | [`SlidingWindow`][pashe.limits.SlidingWindow] | [`SlidingWindow`](concepts/rate-limiter/sliding-window.md) |
 | `condition=` | [`when`][pashe.options.Store(when)] | [Storing only some results](concepts/cache/options/store.md) |
 | `time_condition=` | [`slower_than`][pashe.options.Store(slower_than)] | [`slower_than`](concepts/cache/options/store.md#slower_than) |
 | `pickle_type=` | a [`codec`][pashe.Cache(codec)], such as [`PickleCodec`][pashe.codecs.PickleCodec] | [Codecs](concepts/cache/codecs/index.md) |
@@ -44,7 +44,7 @@ shows.
 | `key=` or `key_builder=` | [`key`][pashe.Cache.__call__(key)], a template over the arguments | [key](concepts/cache/key.md) |
 | `namespace=` | [`prefix`][pashe.Cache(prefix)] | [key](concepts/cache/key.md) |
 | `noself=True` | nothing to do: `self` and `cls` stay out of the default key | [Cached function](concepts/cache/cached.md) |
-| `@cached_stampede(lease=...)` | [`lock_for`][pashe.options.Stampede(lock_for)] | [`lock_for`](concepts/cache/options/stampede.md#lock_for) |
+| `@cached_stampede(lease=...)` | [`lock_ttl`][pashe.options.Stampede(lock_ttl)] | [`lock_ttl`](concepts/cache/options/stampede.md#lock_ttl) |
 | `@multi_cached(keys_from_attr=...)` | [`@cache.batch(...)`][pashe.Cache.batch] | [batch](concepts/cache/batch.md) |
 | `skip_cache_func=` | [`when`][pashe.options.Store(when)], with the meaning flipped: it says what to store | [Storing only some results](concepts/cache/options/store.md) |
 | `serializer=` | a [`codec`][pashe.Cache(codec)] | [Codecs](concepts/cache/codecs/index.md) |
@@ -81,7 +81,7 @@ codec that fits your types: [Codecs](concepts/cache/codecs/index.md).
 
 A `None` result is a hit. aiocache reads a stored `None` as a miss, so a function that
 returns `None` reaches its source on every call. pashe stores it like any other result. For
-"there's no such thing", raise an error and keep it with [Negative caching](concepts/cache/options/negative.md).
+"there's no such thing", raise an error and keep it with [`NotFound`](concepts/cache/options/not-found.md).
 
 ### Sync code works too
 

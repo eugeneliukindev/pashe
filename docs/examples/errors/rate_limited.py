@@ -1,7 +1,7 @@
 from pashe import RateLimiter
 from pashe.backends import SQLiteBackend
 from pashe.errors import RateLimitedError
-from pashe.ratelimit import SlidingWindow
+from pashe.limits import SlidingWindow
 
 limiter = RateLimiter(SQLiteBackend("limits.db"))
 limit = SlidingWindow.per_minute(1)

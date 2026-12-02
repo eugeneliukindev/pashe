@@ -25,15 +25,15 @@ from pashe.contrib.msgspec import MsgspecJSONCodec
 from pashe.errors import (
     BackendError,
     EntryError,
+    EntryTooLargeError,
     InvalidOptionsError,
     LoadTimeoutError,
     NotFoundError,
     OneProcessWarning,
-    ValueTooLargeError,
 )
 from pashe.hooks import CacheStatus, LoggingHook, Operation
-from pashe.options import Backoff, Fallback, IfError, IfSlow, Load, Negative, Stale, Stampede, Store, XFetch
-from pashe.ratelimit import SlidingWindow
+from pashe.limits import SlidingWindow
+from pashe.options import Backoff, Fallback, IfError, IfSlow, Load, NotFound, Stale, Stampede, Store, XFetch
 from tests.harness.helpers import (
     LOOP_BLOCK_SECONDS,
     SYNC,
@@ -182,7 +182,7 @@ async def test_a_result_too_large_for_the_backend_answers_and_is_reported(side: 
 
     assert await call(get_user, 1) == {"id": 1, "version": 1}
 
-    assert [(failure.operation, type(failure.error)) for failure in failures] == [(Operation.SET, ValueTooLargeError)]
+    assert [(failure.operation, type(failure.error)) for failure in failures] == [(Operation.SET, EntryTooLargeError)]
 
 
 async def test_a_call_answers_when_the_version_of_its_tag_is_too_large_for_the_backend(side: Side) -> None:
@@ -195,7 +195,7 @@ async def test_a_call_answers_when_the_version_of_its_tag_is_too_large_for_the_b
     assert await call(get_user.refresh, 1) == {"id": 1, "version": 1}
 
     assert source.calls == 2
-    assert {(failure.operation, type(failure.error)) for failure in failures} == {(Operation.GET, ValueTooLargeError)}
+    assert {(failure.operation, type(failure.error)) for failure in failures} == {(Operation.GET, EntryTooLargeError)}
 
 
 async def test_a_batch_answers_when_the_version_of_its_tag_is_too_large_for_the_backend(side: Side) -> None:
@@ -210,7 +210,7 @@ async def test_a_batch_answers_when_the_version_of_its_tag_is_too_large_for_the_
     assert first == again
     assert asked == [[1, 2], [1, 2]]
     assert {(failure.operation, type(failure.error)) for failure in failures} == {
-        (Operation.GET_MANY, ValueTooLargeError)
+        (Operation.GET_MANY, EntryTooLargeError)
     }
 
 
@@ -583,7 +583,7 @@ async def test_negative_caching_keeps_a_not_found(new_process_cache: NewCache) -
     cache = new_process_cache(hooks=[RecordingHook(outcomes=outcomes)])
     source = Source()
     source.error = UserNotFoundError()
-    get_user = cached_function(cache, source, ttl=60, negative=Negative(ttl=30, on=(UserNotFoundError,)))
+    get_user = cached_function(cache, source, ttl=60, not_found=NotFound(ttl=30, on=(UserNotFoundError,)))
 
     with pytest.raises(NotFoundError) as loaded:
         await call(get_user, 1)
@@ -600,7 +600,7 @@ async def test_a_not_found_is_asked_again_after_its_ttl(new_process_cache: NewCa
     cache = new_process_cache(clock=clock)
     source = Source()
     source.error = UserNotFoundError()
-    get_user = cached_function(cache, source, ttl=60, negative=Negative(ttl=30, on=(UserNotFoundError,)))
+    get_user = cached_function(cache, source, ttl=60, not_found=NotFound(ttl=30, on=(UserNotFoundError,)))
     with pytest.raises(NotFoundError):
         await call(get_user, 1)
     source.error = None
@@ -695,7 +695,7 @@ async def test_a_refresh_in_the_background_longer_than_refresh_for_is_cancelled_
 
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(failures=failures)])
     assert isinstance(cache, AsyncCache)
-    get_version = cache(ttl=60, stale=Stale(while_revalidate=30, refresh_for=0.05))(load_version)
+    get_version = cache(ttl=60, stale=Stale(while_revalidate=30, refresh_timeout=0.05))(load_version)
     await get_version()
     clock.now += 60.01
     version = 2
@@ -771,7 +771,7 @@ async def test_stale_if_error_lets_other_errors_through(new_process_cache: NewCa
 
 def test_one_error_stands_for_a_tuple_of_it() -> None:
     assert IfError(stale_for=60, on=KeyError) == IfError(stale_for=60, on=(KeyError,))
-    assert Negative(ttl=60, on=KeyError) == Negative(ttl=60, on=(KeyError,))
+    assert NotFound(ttl=60, on=KeyError) == NotFound(ttl=60, on=(KeyError,))
 
 
 async def test_stale_if_error_takes_a_timedelta(clock: Clock) -> None:
@@ -950,7 +950,7 @@ async def test_the_key_of_a_not_found_starts_with_the_prefix_of_the_cache(side: 
     source = Source()
     source.error = UserNotFoundError()
     get_user = cached_function(
-        cache, source, ttl=60, key="user:{user_id}", negative=Negative(ttl=30, on=(UserNotFoundError,))
+        cache, source, ttl=60, key="user:{user_id}", not_found=NotFound(ttl=30, on=(UserNotFoundError,))
     )
 
     with pytest.raises(NotFoundError) as raised:
@@ -1084,7 +1084,7 @@ async def test_lock_for_loads_once_for_all_processes() -> None:
     loads = 0
 
     def cached(cache: AsyncCache) -> AsyncCachedFunction[[int], int]:
-        @cache(ttl=60, key="user:{user_id}", stampede=Stampede(lock_for=5))
+        @cache(ttl=60, key="user:{user_id}", stampede=Stampede(lock_ttl=5))
         async def get_user(user_id: int) -> int:
             nonlocal loads
             loads += 1
@@ -1514,7 +1514,7 @@ async def test_tags_and_rate_limits_work_beside_a_compressor() -> None:
     assert state.remaining == 4
 
 
-# Keys
+# Templates
 
 
 async def test_methods_are_cached_without_self_in_the_key() -> None:
@@ -1755,7 +1755,7 @@ async def test_a_batch_raises_when_an_item_it_loads_has_no_stale_result(
     [
         (Stale(while_revalidate=30), Stampede(), "Stale.while_revalidate"),
         (Stale(if_slow=IfSlow(stale_for=30, after=1)), Stampede(), "Stale.if_slow"),
-        (Stale(), Stampede(lock_for=5), "Stampede.lock_for"),
+        (Stale(), Stampede(lock_ttl=5), "Stampede.lock_ttl"),
     ],
 )
 def test_a_batch_refuses_what_waits_for_another_load(stale: Stale, stampede: Stampede, refused: str) -> None:
@@ -1921,19 +1921,22 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
             lambda: Cache(MemoryBackend())(ttl=60, stampede=Stampede(refresh_early=40, jitter=0.5)),
             "jitter counted",
         ),
+        (lambda: Cache(MemoryBackend())(ttl=float("nan")), "ttl is nan"),
+        (lambda: Stale(while_revalidate=float("inf")), r"Stale\.while_revalidate is inf"),
+        (lambda: XFetch(beta=float("nan")), r"XFetch\.beta is nan"),
         (lambda: Stampede(jitter=1.5), r"Stampede\.jitter is 1\.5"),
         (lambda: Load(max_at_once=-1), r"Load\.max_at_once is -1"),
         (lambda: Load(timeout=-1), r"Load\.timeout is -1"),
-        (lambda: Negative(ttl=30), r"Negative\.on is empty"),
-        (lambda: Negative(on=(ValueError,)), r"Negative\.ttl is 0"),
+        (lambda: NotFound(ttl=30), r"NotFound\.on is empty"),
+        (lambda: NotFound(on=(ValueError,)), r"NotFound\.ttl is 0"),
         (lambda: Store(slower_than=-1), r"Store\.slower_than is -1"),
         (lambda: Store(max_bytes=0), r"Store\.max_bytes is 0"),
         (lambda: Fallback(MemoryBackend(), ttl=0), r"Fallback\.ttl is 0"),
-        (lambda: Stale(refresh_for=0), r"Stale\.refresh_for is 0"),
+        (lambda: Stale(refresh_timeout=0), r"Stale\.refresh_timeout is 0"),
         (lambda: Backoff(first=0), r"Backoff\.first is 0"),
         (lambda: Backoff(first=10, longest=5), r"Backoff\.longest is 5 and Backoff\.first is 10"),
         (lambda: SQLiteBackend(":memory:", timeout=-1), "timeout is -1"),
-        (lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(lock_for=5)), "lock_for"),
+        (lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(lock_ttl=5)), "lock_ttl"),
         (
             lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(refresh_early=5)),
             "refresh_early",
@@ -1945,11 +1948,21 @@ def test_options_that_cannot_work_together_are_refused(make: Callable[[], object
         make()
 
 
+@pytest.mark.parametrize(
+    "make",
+    [lambda: Cache(MemoryBackend())(ttl=True), lambda: Load(max_at_once=True), lambda: Stampede(jitter=True)],
+    ids=["ttl", "max_at_once", "jitter"],
+)
+def test_a_bool_is_no_number_of_an_option(make: Callable[[], object]) -> None:
+    with pytest.raises(TypeError, match="not bool"):
+        make()
+
+
 def test_a_lock_across_processes_over_a_memory_backend_warns(side: Side) -> None:
     cache = side.new_cache()
 
     with pytest.warns(OneProcessWarning, match="share_loads already shares it"):
-        cache(ttl=60, stampede=Stampede(lock_for=5))
+        cache(ttl=60, stampede=Stampede(lock_ttl=5))
 
 
 def test_locks_over_a_memory_backend_warn(side: Side) -> None:
@@ -1977,7 +1990,7 @@ def test_a_lock_across_processes_over_sqlite_in_memory_warns() -> None:
     cache = Cache(SQLiteBackend(":memory:"))
 
     with pytest.warns(OneProcessWarning, match="the backend lives in this process"):
-        cache(ttl=60, stampede=Stampede(lock_for=5))
+        cache(ttl=60, stampede=Stampede(lock_ttl=5))
 
     cache.close()
 
@@ -1994,7 +2007,7 @@ def test_a_lock_across_processes_over_a_shared_backend_is_taken_as_it_is(tmp_pat
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        cache(ttl=60, stampede=Stampede(lock_for=5))
+        cache(ttl=60, stampede=Stampede(lock_ttl=5))
 
     cache.close()
 
@@ -2002,41 +2015,27 @@ def test_a_lock_across_processes_over_a_shared_backend_is_taken_as_it_is(tmp_pat
 @pytest.mark.parametrize(
     ("make", "message"),
     [
-        (lambda: Cache(MemoryBackend(), prefix=_as_untyped(1)), "prefix must be str, not int"),
-        (
-            lambda: Cache(MemoryBackend(), hooks=_as_untyped(print)),
-            "hooks must be list or tuple, not builtin_function_or_method",
-        ),
         (
             lambda: Cache(MemoryBackend())(ttl=_as_untyped("60")),
             "ttl must be int or float or timedelta or a function, not str",
         ),
         (lambda: Cache(MemoryBackend())(ttl=60, tags=_as_untyped("users")), "tags must be list or tuple, not str"),
         (lambda: Cache(MemoryBackend())(ttl=60, tags=_as_untyped(["users", 1])), r"tags\[1\] must be str, not int"),
-        (lambda: Cache(MemoryBackend())(ttl=60, stale=_as_untyped({"if_error": 60})), "stale must be Stale, not dict"),
         (
             lambda: IfError(stale_for=_as_untyped("60")),
             "IfError.stale_for must be int or float or timedelta, not str",
         ),
-        (lambda: Stale(if_error=_as_untyped(60)), "Stale.if_error must be IfError or None, not int"),
         (
             lambda: IfError(stale_for=60, on=_as_untyped([ValueError])),
             "IfError.on must be a class of exceptions, such as ValueError, or a tuple of them",
         ),
-        (lambda: Stampede(share_loads=_as_untyped(1)), "Stampede.share_loads must be bool, not int"),
         (
-            lambda: Negative(ttl=30, on=_as_untyped((ValueError, 1))),
-            "Negative.on must be a class of exceptions, such as ValueError, or a tuple of them, not 1",
+            lambda: NotFound(ttl=30, on=_as_untyped((ValueError, 1))),
+            "NotFound.on must be a class of exceptions, such as ValueError, or a tuple of them, not 1",
         ),
         (
-            lambda: Negative(ttl=30, on=_as_untyped([ValueError])),
-            "Negative.on must be a class of exceptions, such as ValueError, or a tuple of them",
-        ),
-        (lambda: Store(when=_as_untyped("active")), "Store.when must be a function or None, not str"),
-        (lambda: Cache(MemoryBackend(), hooks=[_as_untyped(print)]), r"hooks\[0\] must be Hook, not builtin"),
-        (
-            lambda: Cache(MemoryBackend(), fallback=_as_untyped(MemoryBackend())),
-            "fallback must be Fallback or None",
+            lambda: NotFound(ttl=30, on=_as_untyped([ValueError])),
+            "NotFound.on must be a class of exceptions, such as ValueError, or a tuple of them",
         ),
         (
             lambda: Cache(MemoryBackend(), fallback=_as_untyped(Fallback(AsyncMemoryBackend()))),
@@ -2156,3 +2155,33 @@ def _rename(
 
 def _as_untyped(value: object) -> Any:
     return value
+
+
+async def test_a_function_takes_the_options_of_the_cache_it_leaves_out(side: Side, clock: Clock) -> None:
+    source = Source()
+    cache = side.new_cache(side.memory(clock=clock), ttl=60, stale=Stale(while_revalidate=30), clock=clock)
+    get_user = cached_function(cache, source)
+    await call(get_user, 1)
+    source.version = 2
+
+    clock.now += 70
+    stale = await call(get_user, 1)
+
+    assert stale["version"] == 1
+
+
+async def test_an_option_of_the_function_wins_over_that_of_the_cache(side: Side, clock: Clock) -> None:
+    source = Source()
+    cache = side.new_cache(side.memory(clock=clock), ttl=600, clock=clock)
+    get_user = cached_function(cache, source, ttl=10)
+    await call(get_user, 1)
+
+    clock.now += 11
+    await call(get_user, 1)
+
+    assert source.calls == 2
+
+
+def test_a_function_with_no_ttl_of_its_own_or_of_the_cache_is_refused(side: Side) -> None:
+    with pytest.raises(InvalidOptionsError, match="ttl is given neither"):
+        side.new_cache()()

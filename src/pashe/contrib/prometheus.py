@@ -1,6 +1,6 @@
 """Metrics of caches through prometheus_client: the prometheus extra.
 
-The names and labels are those the Prometheus exporter of OpenTelemetry makes of OtelMetricsHook in
+The names and labels are those the Prometheus exporter of OpenTelemetry makes of OpenTelemetryMetricsHook in
 pashe.contrib.opentelemetry, so a dashboard reads either.
 """
 
@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.checks import validate_type
 from pashe.errors import MissingExtraError
 from pashe.hooks import Hook
 
@@ -18,7 +17,7 @@ except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "prometheus", name=error.name) from error
 
 if TYPE_CHECKING:
-    from pashe.hooks import Circuit, Failure, NearRead, Outcome, RateLimitDecision
+    from pashe.hooks import CircuitChange, Failure, NearRead, Outcome, RateLimitDecision
 
 __all__ = ["PrometheusMetricsHook"]
 
@@ -60,12 +59,7 @@ class PrometheusMetricsHook(Hook):
 
         Args:
             registry: where to register them; the global registry of prometheus_client by default.
-
-        Raises:
-            TypeError: registry is not a CollectorRegistry.
         """
-        validate_type("registry", registry, prometheus_client.CollectorRegistry)
-
         self._calls = prometheus_client.Counter(
             "pashe_calls",
             "Cached calls and items of batches, by how they were answered.",
@@ -127,5 +121,5 @@ class PrometheusMetricsHook(Hook):
         self._near_clears.inc()
 
     @override
-    def on_circuit(self, circuit: Circuit, /) -> None:
-        self._circuit_changes.labels(circuit.state).inc()
+    def on_circuit(self, change: CircuitChange, /) -> None:
+        self._circuit_changes.labels(change.state).inc()

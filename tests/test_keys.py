@@ -44,13 +44,13 @@ async def test_equal_values_give_equal_digests(side: Side, new_process_cache: Ne
 
 
 def test_the_digests_differ_and_have_one_length() -> None:
-    cache = Cache(MemoryBackend(), key_secret=_SECRET)
-    digests = {spec: cache.fill(f"{{0:{spec}}}", "ada@example.com") for spec in ("blake2b", "sha256", "hmac")}
+    cache = Cache(MemoryBackend(), hmac_key=_SECRET)
+    digests = {spec: cache.format(f"{{0:{spec}}}", "ada@example.com") for spec in ("blake2b", "sha256", "hmac")}
     assert len(set(digests.values())) == len(digests)
     assert all(len(digest) == _DIGEST_HEX for digest in digests.values())
-    other = Cache(MemoryBackend(), key_secret="another secret of sixteen bytes")
-    assert other.fill("{0:hmac}", "ada@example.com") != digests["hmac"]
-    assert other.fill("{0:blake2b}", "ada@example.com") == digests["blake2b"]
+    other = Cache(MemoryBackend(), hmac_key="another secret of sixteen bytes")
+    assert other.format("{0:hmac}", "ada@example.com") != digests["hmac"]
+    assert other.format("{0:blake2b}", "ada@example.com") == digests["blake2b"]
 
 
 def test_a_template_is_checked_when_decorated() -> None:
@@ -59,7 +59,7 @@ def test_a_template_is_checked_when_decorated() -> None:
     def get_user(email: str) -> str:
         return email
 
-    with pytest.raises(InvalidOptionsError, match="key_secret"):
+    with pytest.raises(InvalidOptionsError, match="hmac_key"):
         cache(ttl=60, key="user:{email:hmac}")(get_user)
     with pytest.raises(InvalidOptionsError, match="hsah"):
         cache(ttl=60, key="user:{email:hsah}")(get_user)
@@ -68,7 +68,7 @@ def test_a_template_is_checked_when_decorated() -> None:
     with pytest.raises(InvalidOptionsError, match="hsah"):
         cache.batch(ttl=60, key="user:{:hsah}")(lambda _: {})
     with pytest.raises(InvalidOptionsError, match="16 bytes"):
-        Cache(MemoryBackend(), key_secret="short")
+        Cache(MemoryBackend(), hmac_key="short")
 
 
 def test_a_template_names_only_parameters() -> None:
@@ -91,11 +91,11 @@ def test_a_template_names_only_parameters() -> None:
 
 def test_format_specs_of_str_format_stay() -> None:
     cache = Cache(MemoryBackend())
-    assert cache.fill("price:{0:.2f}:{1:x}:{2:>4}", 1.5, 255, "a") == "price:1.50:ff:   a"
+    assert cache.format("price:{0:.2f}:{1:x}:{2:>4}", 1.5, 255, "a") == "price:1.50:ff:   a"
 
 
 async def test_a_hashed_tag_is_made_by_cache_key(side: Side, new_process_cache: NewCache) -> None:
-    cache = new_process_cache(key_secret=_SECRET)
+    cache = new_process_cache(hmac_key=_SECRET)
     loads: list[str] = []
 
     def get_user(email: str) -> int:
@@ -104,7 +104,7 @@ async def test_a_hashed_tag_is_made_by_cache_key(side: Side, new_process_cache: 
 
     cached = cache(ttl=60, key="user:{email:hmac}", tags=["user:{email:hmac}"])(side.function(get_user))
     assert await call(cached, "ada@example.com") == 1
-    await call(cache.invalidate_tags, cache.fill("user:{email:hmac}", email="ada@example.com"))
+    await call(cache.invalidate_tags, cache.format("user:{email:hmac}", email="ada@example.com"))
     assert await call(cached, "ada@example.com") == 2
     assert await call(cached.delete, "ada@example.com")
 
@@ -125,11 +125,11 @@ def test_the_canonical_form_of_standard_types() -> None:
     cache = Cache(MemoryBackend())
     some = _Filters(colors={"red", "blue"}, since=dt.date(2026, 11, 22))
     same = _Filters(colors={"blue", "red"}, since=dt.date(2026, 11, 22))
-    assert cache.fill("{0:blake2b}", some) == cache.fill("{0:blake2b}", same)
-    assert cache.fill("{0:blake2b}", _Color.RED) == cache.fill("{0:blake2b}", "red")
-    assert cache.fill("{0:blake2b}", uuid.UUID(int=1)) == cache.fill("{0:blake2b}", str(uuid.UUID(int=1)))
+    assert cache.format("{0:blake2b}", some) == cache.format("{0:blake2b}", same)
+    assert cache.format("{0:blake2b}", _Color.RED) == cache.format("{0:blake2b}", "red")
+    assert cache.format("{0:blake2b}", uuid.UUID(int=1)) == cache.format("{0:blake2b}", str(uuid.UUID(int=1)))
     with pytest.raises(TypeError, match="no canonical form"):
-        cache.fill("{0:blake2b}", object())
+        cache.format("{0:blake2b}", object())
 
 
 def test_the_default_key_suggests_a_digest() -> None:
@@ -152,23 +152,23 @@ class _Team:
 def test_a_digest_refuses_a_cycle() -> None:
     cache = Cache(MemoryBackend())
     team = _Team("core", [_Team("infra")])
-    assert cache.fill("{0:blake2b}", team) == cache.fill(
+    assert cache.format("{0:blake2b}", team) == cache.format(
         "{0:blake2b}", {"name": "core", "members": [{"name": "infra", "members": []}]}
     )
     team.members.append(team)
     with pytest.raises(TypeError, match="Circular"):
-        cache.fill("{0:blake2b}", team)
+        cache.format("{0:blake2b}", team)
 
 
 def test_a_plain_field_takes_only_stable_text() -> None:
     cache = Cache(MemoryBackend())
     day = dt.date(2026, 11, 22)
-    assert cache.fill("{0}:{1}:{2}:{3}", day, uuid.UUID(int=1), Decimal("1.50"), _Color.RED) == (
+    assert cache.format("{0}:{1}:{2}:{3}", day, uuid.UUID(int=1), Decimal("1.50"), _Color.RED) == (
         "2026-11-22:00000000-0000-0000-0000-000000000001:1.50:_Color.RED"
     )
     for value in (object(), {"size": 3}, {"red"}, _Filters(colors=set(), since=day)):
         with pytest.raises(TypeError, match=r"\{user:blake2b\}"):
-            cache.fill("search:{0}", value)
+            cache.format("search:{0}", value)
 
 
 def test_the_default_key_takes_dates_and_ids() -> None:
@@ -202,7 +202,7 @@ def test_a_template_fills_as_str_format_does(
 ) -> None:
     cache = Cache(MemoryBackend())
 
-    filled = cache.fill(template, *args, **kwargs)
+    filled = cache.format(template, *args, **kwargs)
 
     assert filled == template.format(*args, **kwargs)
 
@@ -211,14 +211,14 @@ def test_a_field_inside_a_spec_is_refused() -> None:
     cache = Cache(MemoryBackend())
 
     with pytest.raises(InvalidOptionsError, match="puts a field into the spec"):
-        cache.fill("nested:{0:{1}}", 7, ">3")
+        cache.format("nested:{0:{1}}", 7, ">3")
 
 
 def test_a_template_that_mixes_numbered_and_bare_fields_is_refused_as_str_format_does() -> None:
     cache = Cache(MemoryBackend())
 
     with pytest.raises(ValueError, match="numbering"):
-        cache.fill("{}:{0}", 1)
+        cache.format("{}:{0}", 1)
 
 
 async def test_the_keys_and_tags_are_the_format_in_backends(side: Side) -> None:

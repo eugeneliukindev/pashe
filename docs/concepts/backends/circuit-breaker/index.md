@@ -41,7 +41,7 @@ breaker.
             |                       |-------------- SELECT -------------->|
             |<-------- Bob ---------|<--------------- Bob ----------------|
             |                       |                 |                   |
-        ==================== failure_threshold=2: it opens ====================
+        ==================== max_failures=2: it opens ====================
             |                       |                 |                   |
             |----- get_user(1) ---->|                 |                   |
             |<-------- Ada ---------|                 |                   |
@@ -53,9 +53,9 @@ breaker.
 
 ## Parameters
 
-### `failure_threshold`
+### `max_failures`
 
-After [`failure_threshold`][pashe.breakers.CircuitBreaker(failure_threshold)] failures in a row it opens, 5 by default.
+After [`max_failures`][pashe.breakers.CircuitBreaker(max_failures)] failures in a row it opens, 5 by default.
 A low one opens at a passing glitch, a high one makes more calls wait.
 
 ### `open_for`
@@ -73,6 +73,16 @@ It tells the time. A test gives a clock of its own: see [Testing](../../testing.
 
 ## States
 
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Closed
+    Closed --> Open: max_failures failures in a row
+    Open --> HalfOpen: open_for passed
+    HalfOpen --> Closed: the one call that tries succeeds
+    HalfOpen --> Open: it fails
+```
+
 With 5 failures and 10 seconds, the defaults:
 
 | Calls | What happens |
@@ -83,13 +93,13 @@ With 5 failures and 10 seconds, the defaults:
 
 ## Who takes a breaker
 
-[`RedisBackend`](../redis-backend.md#breaker), [`PostgresBackend`](../postgres-backend.md#breaker),
+[`RedisBackend`](../redis-backend.md#breaker), [`PsycopgBackend`](../postgres-backend.md#breaker),
 [`MemcachedBackend`](../memcached-backend.md) and the buses, such as
 [`RedisPubSubBus`](../near-cache-backend/invalidation/redis-pubsub-bus.md#breaker), take it as `breaker`. Give one breaker to everything
 over the same server, so all skip it together, such as a backend and the bus of its near cache. A hook hears through
 `on_circuit` when the breaker opens and closes, so you can alert when Redis is down.
 
-## Which breaker to take
+## Choosing a breaker
 
 | Breaker | Take it when |
 | --- | --- |

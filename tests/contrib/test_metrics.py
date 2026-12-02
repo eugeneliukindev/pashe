@@ -15,11 +15,11 @@ from prometheus_client import CollectorRegistry
 from pashe import Cache, RateLimiter
 from pashe.backends import MemoryBackend, NearCacheBackend
 from pashe.breakers import CircuitBreaker
-from pashe.contrib.opentelemetry import OtelMetricsHook, OtelSpanEventsHook
+from pashe.buses import Invalidation
+from pashe.contrib.opentelemetry import OpenTelemetryMetricsHook, OpenTelemetrySpanEventsHook
 from pashe.contrib.prometheus import PrometheusMetricsHook
 from pashe.errors import RateLimitedError
-from pashe.options import Invalidation
-from pashe.ratelimit import FixedWindow
+from pashe.limits import FixedWindow
 from tests.harness.helpers import Clock, FailingMemoryBackend, MemoryBus, wait_subscribed
 
 if TYPE_CHECKING:
@@ -28,11 +28,11 @@ if TYPE_CHECKING:
 _ERROR_TYPE = "pashe.errors.BackendError"
 
 
-def test_otel_metrics_count_calls_loads_and_errors() -> None:
+def test_opentelemetry_metrics_count_calls_loads_and_errors() -> None:
     reader = InMemoryMetricReader()
     meter = MeterProvider(metric_readers=[reader]).get_meter("test")
 
-    _scenario(OtelMetricsHook(meter=meter))
+    _scenario(OpenTelemetryMetricsHook(meter=meter))
 
     data = reader.get_metrics_data()
     assert data is not None
@@ -78,12 +78,12 @@ def test_prometheus_metrics_count_calls_loads_and_errors() -> None:
     assert sample("pashe_circuit_changes_total", pashe_circuit_state="closed") == 1
 
 
-def test_otel_span_events_tell_the_span_of_calls_and_errors(clock: Clock) -> None:
+def test_opentelemetry_span_events_tell_the_span_of_calls_and_errors(clock: Clock) -> None:
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     backend = FailingMemoryBackend()
-    get_rate = Cache(backend, hooks=[OtelSpanEventsHook()], clock=clock)(ttl=60, key="rate")(_rate)
+    get_rate = Cache(backend, hooks=[OpenTelemetrySpanEventsHook()], clock=clock)(ttl=60, key="rate")(_rate)
 
     with provider.get_tracer("test").start_as_current_span("request"):
         get_rate()
@@ -130,7 +130,7 @@ def _scenario(hook: Hook) -> None:
     wire.publish(None)
 
     clock = Clock()
-    breaker = CircuitBreaker(failure_threshold=1, open_for=10, hooks=[hook], clock=clock)
+    breaker = CircuitBreaker(max_failures=1, open_for=10, hooks=[hook], clock=clock)
     breaker.on_failure()
     clock.now += 10
     breaker.before_call()

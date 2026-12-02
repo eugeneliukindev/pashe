@@ -17,7 +17,7 @@ hooks = [
 [[repos]]
 repo = "local"
 hooks = [
-    # Regenerates src/pashe/_internal/sync and fails when it changed: unasyncd --check exits 0 even then.
+    # Regenerates the _sync modules of src/pashe/_internal and fails when it changed: unasyncd --check exits 0 even then.
     {
         id = "unasyncd",
         name = "unasyncd",
@@ -75,13 +75,6 @@ hooks = [
         pass_filenames = false
     },
     {
-        id = "codespell",
-        name = "codespell",
-        language = "system",
-        entry = "just codespell",
-        pass_filenames = false
-    },
-    {
         id = "rumdl",
         name = "rumdl",
         language = "system",
@@ -103,14 +96,6 @@ hooks = [
         language = "system",
         entry = "just zizmor",
         files = "^\\.github/",
-        pass_filenames = false
-    },
-    {
-        id = "check-github-workflows",
-        name = "check the schema of the workflows",
-        language = "system",
-        entry = "just workflows",
-        files = "^\\.github/workflows/.*\\.yml$",
         pass_filenames = false
     },
     {

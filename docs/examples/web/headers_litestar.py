@@ -6,7 +6,8 @@ from litestar import Litestar, get
 from litestar.middleware import DefineMiddleware
 
 from pashe import AsyncCache
-from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
+from pashe.asgi import CacheHeadersMiddleware
+from pashe.web import CacheHeadersHook
 from pashe.backends import AsyncMemoryBackend
 
 db = sqlite3.connect("shop.db", autocommit=True)

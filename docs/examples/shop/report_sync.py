@@ -35,7 +35,7 @@ cache = Cache(RedisBackend(Redis.from_url("redis://localhost:6379")))  # every p
     ttl=60,
     key="report:{status}",
     stale=Stale(while_revalidate=600),  # the old report answers at once while a new one is built
-    stampede=Stampede(lock_for=30),  # one process builds it, the others wait for it
+    stampede=Stampede(lock_ttl=30),  # one process builds it, the others wait for it
     load=Load(max_at_once=2),  # at most two reports build at once in a process
 )
 def get_report(status: str) -> int:

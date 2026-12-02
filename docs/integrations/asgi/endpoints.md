@@ -37,7 +37,7 @@ The cache's codec stores what the endpoint returns. Use
 
 ## Options
 
-`stale`, `stampede`, `negative`, tags and a `Fallback` work as for any cached function, and the
+`stale`, `stampede`, `not_found`, tags and a `Fallback` work as for any cached function, and the
 hooks see every call.
 
 ## Responses

@@ -74,4 +74,4 @@ pages.
 ## Every other choice
 
 Which backend, near cache and bus should you take? That and every other choice is on
-[What to choose](../choosing.md).
+[Choosing](../choosing.md).

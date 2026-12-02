@@ -1,7 +1,7 @@
 # PrometheusMetricsHook
 
 [`PrometheusMetricsHook`][pashe.contrib.prometheus.PrometheusMetricsHook], from the `prometheus`
-extra, records the same metrics as [`OtelMetricsHook`](otel-metrics.md#metrics) through
+extra, records the same metrics as [`OpenTelemetryMetricsHook`](opentelemetry-metrics.md#metrics) through
 `prometheus_client`, with the names from the Prometheus column.
 
 ## Basic usage

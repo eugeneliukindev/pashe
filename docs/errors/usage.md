@@ -45,9 +45,9 @@ function's parameters. Fix the name, for example to `{user_id}`.
 --8<-- "errors/key_unknown.py"
 ```
 
-## 'user:{email:hmac}' uses hmac: give the cache a key_secret
+## 'user:{email:hmac}' uses hmac: give the cache a hmac_key
 
-`hmac` signs a part of a key, so it needs a secret. Give the cache a `key_secret` of 16 bytes or more: see
+`hmac` signs a part of a key, so it needs a secret. Give the cache a `hmac_key` of 16 bytes or more: see
 [Digests](../concepts/cache/key.md#digests).
 
 ```python
@@ -73,8 +73,9 @@ Name yours without the two underscores.
 
 ## JSONCodec reads User back as another type
 
-The default `JSONCodec` reads back only what JSON can hold. So if a function returns a
-dataclass or a model, the decorator refuses it. Return a `TypedDict`, or give the cache a codec
+The default `JSONCodec` reads back only what JSON can hold. So if a function returns a dataclass or a model, the
+decorator refuses it. A tuple or a dataclass inside a list it finds on the first result instead: that result isn't
+stored, and `on_error` gets a `CodecError` with this text. Return a `TypedDict`, or give the cache a codec
 that rebuilds types from the return annotation: `MsgspecJSONCodec`, `MsgspecMsgpackCodec` or
 `PydanticCodec`. See [Recommended setup](../concepts/recommended.md).
 
@@ -114,7 +115,7 @@ stored. Give the function a positive `ttl`, or a window such as `Stale(while_rev
 
 A batch loads its missing items in one call, and that call waits for the load. So a batch
 refuses anything that waits for another load or refreshes in the background:
-`Stale(while_revalidate=...)`, `Stale(if_slow=...)`, `Stampede(lock_for=...)` and
+`Stale(while_revalidate=...)`, `Stale(if_slow=...)`, `Stampede(lock_ttl=...)` and
 `Stampede(refresh_early=...)`. The error names the ones you gave it.
 `Stale(if_error=...)` works.
 
@@ -131,7 +132,7 @@ Only `AsyncCache` takes `Load(timeout=...)`: Python can't stop a thread from out
 --8<-- "errors/load_timeout.py"
 ```
 
-## Negative.on names 1 errors and Negative.ttl is 0
+## NotFound.on names 1 errors and NotFound.ttl is 0
 
 An error stored as an answer needs to know for how long. Set both.
 
@@ -169,7 +170,7 @@ pass `socket_timeout=None`. Before version 8, a client has none.
 
 ## relation "pashe_cache" does not exist
 
-The table of a [`PostgresBackend`](../concepts/backends/postgres-backend.md) was never created: psycopg raises
+The table of a [`PsycopgBackend`](../concepts/backends/postgres-backend.md) was never created: psycopg raises
 `UndefinedTable`, asyncpg `UndefinedTableError`. Call
 [`create_table`](../concepts/backends/postgres-backend.md#create_table) when the application starts, or write the table
 in a migration.

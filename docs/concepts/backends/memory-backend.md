@@ -33,7 +33,7 @@ fewer misses than LRU on most loads. A live lock or counter goes only when nothi
 
 ### `max_bytes`
 
-A single value bigger than `max_bytes` isn't stored: it raises `ValueTooLargeError`. A cached
+A single value bigger than `max_bytes` isn't stored: it raises `EntryTooLargeError`. A cached
 function still answers with it and reports the error to `on_error`.
 
 ### `clock`

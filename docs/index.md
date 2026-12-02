@@ -13,12 +13,7 @@ social:
 <p class="pashe-hero__tagline">Caching for Python services that run as many processes.</p>
 
 [![Tests](https://github.com/eugeneliukindev/pashe/actions/workflows/test.yml/badge.svg)](https://github.com/eugeneliukindev/pashe/actions/workflows/test.yml)
-[![Docs](https://github.com/eugeneliukindev/pashe/actions/workflows/docs.yml/badge.svg)](https://github.com/eugeneliukindev/pashe/actions/workflows/docs.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-2b5b84?logo=python&logoColor=white)](https://www.python.org)
-[![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org)
-[![Checked with pyright](https://microsoft.github.io/pyright/img/pyright_badge.svg)](https://microsoft.github.io/pyright)
-[![Lint: ruff](https://img.shields.io/badge/lint-ruff-2b5b84?logo=ruff&logoColor=white)](https://docs.astral.sh/ruff)
-[![Format: ruff format](https://img.shields.io/badge/format-ruff%20format-2b5b84?logo=ruff&logoColor=white)](https://docs.astral.sh/ruff/formatter)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f7b500)](https://opensource.org/license/mit)
 
 ```sh
@@ -38,21 +33,24 @@ A cold key or a failing source won't take your service down. Callers share one l
 result is returned while the source is slow or failing, and a fallback keeps working while Redis
 is down.
 
+=== "Sync"
+
+    ```python
+    --8<-- "index/quick_start_sync.py"
+
+    --8<-- "index/quick_start_sync.use"
+    ```
+
 === "Async"
 
-    ```python hl_lines="37"
+    ```python
     --8<-- "index/quick_start_async.py"
 
     --8<-- "index/quick_start_async.use"
     ```
 
-=== "Sync"
-
-    ```python hl_lines="33"
-    --8<-- "index/quick_start_sync.py"
-
-    --8<-- "index/quick_start_sync.use"
-    ```
+Swap `MemoryBackend` for Redis, and every process of your service shares the result: [First cache](getting-started.md)
+takes you there in two minutes.
 
 <div class="grid cards" markdown>
 
@@ -86,12 +84,7 @@ is down.
 </div>
 
 There's more: near caches, a fallback for when Redis is down, distributed locks, rate limits, HTTP
-caching headers and purges of a CDN. [Core concepts](concepts.md) shows how the parts fit.
+caching headers and purges of a CDN. [How it works](concepts.md) shows how the parts fit.
 
-## LLMs support
-
-Do you write code with an AI assistant? Give it these files as context:
-
-- [`llms.txt`](llms.txt): an index with a link to every page;
-- [`llms-full.txt`](llms-full.txt): the complete docs in one file;
-- every page as Markdown: press **Copy as Markdown** next to its title.
+Writing code with an AI assistant? Give it [`llms.txt`](llms.txt) or [`llms-full.txt`](llms-full.txt), or press
+**Copy as Markdown** next to the title of any page.

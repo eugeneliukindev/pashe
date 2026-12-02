@@ -35,7 +35,7 @@ cache = AsyncCache(
 )  # every process of every machine
 
 
-@cache(ttl=60, key="price:{product}", stampede=Stampede(lock_for=30))
+@cache(ttl=60, key="price:{product}", stampede=Stampede(lock_ttl=30))
 async def get_price(product: str) -> int:
     await asyncio.sleep(5)  # a slow query
     row = await fetch_one("SELECT price FROM products WHERE name = ?", product)

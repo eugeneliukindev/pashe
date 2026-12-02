@@ -24,7 +24,7 @@ workers on one machine, a CLI from one run to the next, or a desktop app.
 
 ### `path`
 
-Expired entries are never returned, and every write drops them. Keep the file of
+Expired entries are never returned, and every write drops some of them. Keep the file of
 [`path`][pashe.backends.SQLiteBackend(path)] on a local disk:
 SQLite locks don't work over a network file system. Other machines don't see the file, so for
 several machines, use Redis.
@@ -36,6 +36,12 @@ waits up to [`timeout`][pashe.backends.SQLiteBackend(timeout)] for another proce
 seconds by default, then raises `BackendError`.
 [`AsyncSQLiteBackend`][pashe.backends.AsyncSQLiteBackend] runs every call in a thread, so that wait
 doesn't block any task.
+
+### `max_entries`
+
+[`max_entries`][pashe.backends.SQLiteBackend(max_entries)] bounds the file: past it, a write evicts the entry that
+would expire first, and an entry with no TTL last. Locks and the counts of rate limits stay. Without it, the file keeps
+every live entry, and grows with them.
 
 ### `clock`
 

@@ -1,7 +1,7 @@
 from psycopg_pool import ConnectionPool
 
 from pashe import Cache
-from pashe.contrib.psycopg import PostgresBackend
+from pashe.contrib.psycopg import PsycopgBackend
 
 pool = ConnectionPool(
     "postgresql://localhost/shop",
@@ -9,7 +9,7 @@ pool = ConnectionPool(
     timeout=1,
     kwargs={"autocommit": True, "options": "-c statement_timeout=1000"},
 )
-backend = PostgresBackend(pool)
+backend = PsycopgBackend(pool)
 cache = Cache(backend)
 
 

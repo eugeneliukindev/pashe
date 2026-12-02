@@ -7,7 +7,7 @@ from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 from pashe.errors import NotFoundError
 from pashe.hooks import Failure, Hook
-from pashe.options import Negative
+from pashe.options import NotFound
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""
@@ -34,7 +34,7 @@ class Errors(Hook):
 cache = AsyncCache(AsyncMemoryBackend(), hooks=[Errors()])  # hears of every error that is worked around
 
 
-@cache(ttl=60, key="name:{user_id}", negative=Negative(ttl=30, on=LookupError))
+@cache(ttl=60, key="name:{user_id}", not_found=NotFound(ttl=30, on=LookupError))
 async def get_name(user_id: int) -> str:
     users = await fetch("SELECT name FROM users WHERE id = ?", user_id)
     if not users:

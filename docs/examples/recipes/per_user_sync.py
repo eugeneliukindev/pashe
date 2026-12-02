@@ -26,7 +26,7 @@ def execute(sql, *args):
 # endregion
 
 cache = Cache(
-    RedisBackend(Redis.from_url("redis://localhost:6379")), key_secret="a secret of sixteen bytes or more"
+    RedisBackend(Redis.from_url("redis://localhost:6379")), hmac_key="a secret of sixteen bytes or more"
 )  # every process of every machine
 
 
@@ -37,4 +37,4 @@ def list_orders(email: str) -> list[int]:
 
 def place_order(email: str, total: int) -> None:
     execute("INSERT INTO orders (email, total, status) VALUES (?, ?, 'new')", email, total)
-    cache.invalidate_tags(cache.fill("orders:{email:hmac}", email=email))
+    cache.invalidate_tags(cache.format("orders:{email:hmac}", email=email))

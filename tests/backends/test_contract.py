@@ -11,7 +11,7 @@ from redis import Redis
 
 from pashe.backends import Backend
 from pashe.contrib.redis import RedisBackend
-from pashe.errors import InvalidOptionsError, WrongTypeError
+from pashe.errors import EntryTypeError, InvalidOptionsError
 from tests.harness.containers import Feature
 from tests.harness.helpers import call, close, open_sockets
 from tests.harness.stores import SERVED, STORE_PARAMS, STORES
@@ -169,10 +169,10 @@ async def test_incr_ttl_only_on_create(backend: AsyncBackend) -> None:
 
 async def test_incr_errors(backend: AsyncBackend) -> None:
     await backend.set("json", b'{"a":1}')
-    with pytest.raises(WrongTypeError):
+    with pytest.raises(EntryTypeError):
         await backend.incr("json", 1)
     await backend.set("padded", b"01")
-    with pytest.raises(WrongTypeError):
+    with pytest.raises(EntryTypeError):
         await backend.incr("padded", 1)
 
 
@@ -241,13 +241,6 @@ class _AwaitSync:
 
     def __getattr__(self, name: str) -> Callable[..., object]:
         method = getattr(self._backend, "close" if name == "aclose" else name)
-        if name == "scan":
-
-            async def scan(pattern: str) -> AsyncIterator[str]:
-                for key in method(pattern):
-                    yield key
-
-            return scan
 
         async def call(*args: object, **kwargs: object) -> object:
             return method(*args, **kwargs)

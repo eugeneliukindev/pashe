@@ -5,7 +5,9 @@ parameters and the same result. A stored result comes back as its type when the 
 it. The default codec, [`JSONCodec`][pashe.codecs.JSONCodec], gives back what JSON holds, so a
 `TypedDict` works as it is.
 
-Needs: a [codec](index.md), which a `Cache` has by default.
+| | |
+| --- | --- |
+| Needs | a [codec](index.md), which a `Cache` has by default |
 
 ## Return annotation
 
@@ -29,21 +31,26 @@ Needs: a [codec](index.md), which a `Cache` has by default.
 
 Your function's return annotation tells pashe what type to decode a stored result as. For a batch,
 it's the type of the values in the `dict` it returns. The codec does the decoding, so the codec
-decides which types come back whole. [Codecs](index.md#which-codec-to-take) lists them.
+decides which types come back whole. [Codecs](index.md#choosing-a-codec) lists them.
 
 ## Types a codec refuses
 
-What if the codec would give your type back as something else? Then pashe refuses it when you
-decorate the function, not when it first reads a result. For example, a dataclass under
-`JSONCodec` raises [`InvalidOptionsError`][pashe.errors.InvalidOptionsError], and the error names
-the codecs that can rebuild it.
+What if the codec would give your type back as something else? pashe tells you in one of two places:
 
-A type the codec accepts comes back as it went in. So a miss returns the result your function
-returned, and a hit returns the same thing.
+- **When you decorate**, for what the type alone shows. A dataclass under `JSONCodec` raises
+  [`InvalidOptionsError`][pashe.errors.InvalidOptionsError], and the error names the codecs that can rebuild it.
+- **On the first result it stores**, for what lies inside, such as the tuples of `list[tuple[int, int]]` or the `int`
+  keys of `dict[int, str]`. pashe reads the result back, and when it comes back different, it isn't stored: your call
+  gets it as without a cache, and `on_error` gets a [`CodecError`][pashe.errors.CodecError]. Give the cache a
+  [`LoggingHook`](../../hooks/logging.md) to see it.
+
+The first result that comes back as it went in, and isn't empty, settles it: pashe reads back no result of the function
+after it. So a miss returns the result your function returned, and a hit returns the same thing.
 
 ## Conversion table
 
-"yes" is a hit that gives back an equal value of the same type. "refused" is an error when you decorate.
+"yes" is a hit that gives back an equal value of the same type. "refused" is an error when you decorate, or, for a type
+inside a list or a dict, a first result that isn't stored.
 
 | Return type | `JSONCodec` | `OrjsonCodec` | `MsgspecMsgpackCodec` | `MsgspecJSONCodec` | `PydanticCodec` | `PickleCodec` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -72,4 +79,4 @@ An entry remembers the shape of its type: its classes, their fields and the fiel
 deploy adds a field or renames a class. The old entries then become misses, so a process never
 decodes an entry into the wrong shape. During a rolling deploy, old and new processes each treat
 the other's entries as misses and load. See
-[Core concepts](../../../concepts.md#types).
+[How it works](../../../concepts.md#types).

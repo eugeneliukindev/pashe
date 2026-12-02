@@ -57,7 +57,7 @@ def test_capture_errors_sends_each_as_an_event_of_its_own(sent: _Sent) -> None:
 
 
 def test_a_breaker_that_opened_is_a_breadcrumb_of_the_next_event(sent: _Sent) -> None:
-    breaker = CircuitBreaker(failure_threshold=1, hooks=[SentryHook()])
+    breaker = CircuitBreaker(max_failures=1, hooks=[SentryHook()])
 
     breaker.on_failure()
     sentry_sdk.capture_message("the request failed")

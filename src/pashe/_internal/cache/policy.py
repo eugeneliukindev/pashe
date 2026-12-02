@@ -7,11 +7,10 @@ from typing import TYPE_CHECKING, Any, Final, Self, final
 
 from pashe._internal.cache.answer import Answer, StaleResult, StaleWindow
 from pashe._internal.cache.entry import Place
-from pashe._internal.cache.loads import WhenFull
-from pashe._internal.checks import duration_seconds, parse_seconds, parse_ttl, validate_type
-from pashe.errors import InvalidOptionsError, NotFoundError, OverloadedError
+from pashe._internal.checks import duration_seconds, parse_seconds, parse_ttl
+from pashe.errors import InvalidOptionsError, NotFoundError
 from pashe.hooks import CacheStatus
-from pashe.options import Load, Negative, Stale, Stampede, Store, XFetch
+from pashe.options import Load, NotFound, Stale, Stampede, Store, XFetch
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -26,13 +25,15 @@ _TTL_MEANING: Final = "how long a result is fresh"
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Policy:
     # How one cached function behaves, from its options checked once, here: its function cache asks
-    # it and trusts it. Only decisions: it encodes nothing and tells no hook.
+    # it and trusts it. Only decisions: it encodes nothing and tells no hook. The moment comes with each question,
+    # and chance from draw, so a test decides both.
     ttl: Callable[[Any], Duration]
     stale: Stale
     stampede: Stampede
     load: Load
     store: Store
-    negative: Negative
+    not_found: NotFound
+    draw: Callable[[], float]  # a number from 0 to less than 1, at random: the spread of jitter and of XFetch
 
     @classmethod
     def of(
@@ -43,15 +44,11 @@ class Policy:
         stampede: Stampede,
         load: Load,
         store: Store,
-        negative: Negative,
+        not_found: NotFound,
+        draw: Callable[[], float] = random.random,
     ) -> Self:
         """The options a user gave a cached function, with the names of its arguments."""
         ttl = parse_ttl("ttl", ttl, _TTL_MEANING)
-        validate_type("stale", stale, Stale)
-        validate_type("stampede", stampede, Stampede)
-        validate_type("load", load, Load)
-        validate_type("store", store, Store)
-        validate_type("negative", negative, Negative)
 
         policy = cls(
             ttl=ttl if callable(ttl) else lambda _result: ttl,
@@ -59,48 +56,11 @@ class Policy:
             stampede=stampede,
             load=load,
             store=store,
-            negative=negative,
+            not_found=not_found,
+            draw=draw,
         )
         if not callable(ttl):
             policy._validate_ttl(ttl)
-        return policy
-
-    @classmethod
-    def of_batch(
-        cls,
-        *,
-        ttl: TTL,
-        stale: Stale,
-        stampede: Stampede,
-        load: Load,
-        store: Store,
-    ) -> Self:
-        """The options of a batch function.
-
-        It stores no "not found", shares no loads and refreshes nothing in the background.
-        """
-        policy = cls.of(
-            ttl=ttl,
-            stale=stale,
-            stampede=stampede,
-            load=load,
-            store=store,
-            negative=Negative(),
-        )
-        refused = [
-            name
-            for name, given in (
-                ("Stampede.lock_for", policy.stampede.lock_for),
-                ("Stampede.refresh_early", policy.stampede.refresh_early),
-                ("Stale.while_revalidate", policy.stale.while_revalidate),
-                ("Stale.if_slow", policy.stale.if_slow),
-            )
-            if given
-        ]
-        if refused:
-            names = ", ".join(refused)
-            msg = f"a batch shares no loads, waits for its load and refreshes nothing in the background: it takes no {names}"
-            raise InvalidOptionsError(msg)
         return policy
 
     @property
@@ -122,10 +82,10 @@ class Policy:
         jitter = self.stampede.jitter
         if jitter == 0 or seconds <= 0:
             return seconds
-        return seconds * (1 + random.uniform(-jitter, jitter))  # noqa: S311 - jitter, not a secret
+        return seconds * (1 + jitter * (2 * self.draw() - 1))
 
     def is_not_found(self, error: Exception) -> bool:
-        return isinstance(error, self.negative.on)
+        return isinstance(error, self.not_found.on)
 
     def should_store_loaded(self, result: object, load_seconds: float) -> bool:
         """A loaded result: only if its load took Store.slower_than at least."""
@@ -149,8 +109,8 @@ class Policy:
         return self.jittered(fresh)
 
     def not_found_fresh_seconds(self) -> float | None:
-        """None when Negative stores no "not found"."""
-        return self.jittered(self.negative.ttl) if self.negative.on else None
+        """None when NotFound stores no "not found"."""
+        return self.jittered(self.not_found.ttl) if self.not_found.on else None
 
     def lifetime_seconds(self, fresh_seconds: float) -> float:
         """How long the backend keeps a result: fresh, then its stale windows."""
@@ -192,7 +152,7 @@ class Policy:
             return True
         ahead = self.stampede.refresh_early
         if isinstance(ahead, XFetch):
-            ahead = -answer.stored_load_seconds * ahead.beta * math.log(1 - random.random())  # noqa: S311 - a spread, not a secret
+            ahead = -answer.stored_load_seconds * ahead.beta * math.log(1 - self.draw())
         due = answer.stale_at is not None and answer.stale_at - answer.answered_at < ahead
         return answer.status is CacheStatus.HIT and due
 
@@ -224,15 +184,8 @@ class Policy:
         now: float,
         *,
         load_seconds: float,
-        when_full: WhenFull,
     ) -> Answer[R] | None:
-        """The stale result that answers instead of error, if a window of Stale lets it.
-
-        ``when_full``: what the load that failed did at a full limit: this result answers what it refused.
-        """
-        if isinstance(error, OverloadedError) and when_full is WhenFull.REFUSE:
-            status = CacheStatus.STALE_IF_SLOW if StaleWindow.IF_SLOW in stale.windows else CacheStatus.STALE_IF_ERROR
-            return stale.answer(status, answered_at=now, load_seconds=load_seconds)
+        """The stale result that answers instead of an error of the function, if Stale.if_error lets it."""
         if_error = self.stale.if_error
         answers = if_error is not None and isinstance(error, if_error.on) and not self.is_not_found(error)
         if StaleWindow.IF_ERROR in stale.windows and answers and not isinstance(error, NotFoundError):

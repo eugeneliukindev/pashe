@@ -5,7 +5,7 @@ from redis import Redis
 
 from pashe import RateLimiter
 from pashe.contrib.redis import RedisBackend
-from pashe.ratelimit import FixedWindow
+from pashe.limits import FixedWindow
 
 db = sqlite3.connect("shop.db", autocommit=True, check_same_thread=False)
 db.row_factory = sqlite3.Row

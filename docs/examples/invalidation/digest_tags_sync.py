@@ -26,7 +26,7 @@ def execute(sql, *args):
 # endregion
 
 cache = Cache(
-    RedisBackend(Redis.from_url("redis://localhost:6379")), key_secret="a secret of sixteen bytes or more"
+    RedisBackend(Redis.from_url("redis://localhost:6379")), hmac_key="a secret of sixteen bytes or more"
 )  # every process of every machine
 
 
@@ -37,4 +37,4 @@ def list_orders(email: str) -> list[int]:
 
 def cancel_orders(email: str) -> None:
     execute("DELETE FROM orders WHERE email = ?", email)
-    cache.invalidate_tags(cache.fill("orders:{email:hmac}", email=email))  # the tag as it is stored
+    cache.invalidate_tags(cache.format("orders:{email:hmac}", email=email))  # the tag as it is stored

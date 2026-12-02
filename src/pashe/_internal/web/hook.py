@@ -23,7 +23,8 @@ class CacheHeadersHook(Hook):
     Examples:
         >>> from fastapi import FastAPI
         >>> from pashe import AsyncCache
-        >>> from pashe.asgi import CacheHeadersHook, CacheHeadersMiddleware
+        >>> from pashe.asgi import CacheHeadersMiddleware
+        >>> from pashe.web import CacheHeadersHook
         >>> from pashe.backends import AsyncMemoryBackend
         >>> headers = CacheHeadersHook()
         >>> cache = AsyncCache(AsyncMemoryBackend(), hooks=[headers])
