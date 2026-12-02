@@ -173,6 +173,11 @@ after the verb, such as `set_loaded`, and not another verb.
 To store is to put somewhere: a backend stores entries. To keep is to store for a time: `Stale` keeps a result past its
 TTL, and a CDN keeps a response. Where no time is meant, the word is store.
 
+A word of the core, as the glossary and the nouns above name it, means one thing in the whole package. A name inside
+the glue, such as a backend, a bus or a protocol, lives in its module alone and may be another one's there, but not a
+word of the core. Where a standard (RFC 9111, 9211, 5861) or caches at large have a word, such as entry, key, fresh,
+stale, load, refresh or tag, take it; where none has, the name tells what is inside, as `KeyTemplates` does.
+
 What stands where a part may be and does nothing is `NoOp` and the name of that part: `NoOpBreaker`, `NoOpCipher`. Not
 Null, Dummy, Disabled or No. A parameter of such a part is None by default, and the object takes the `NoOp` one in its
 place.

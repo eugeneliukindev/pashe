@@ -6,7 +6,7 @@ import asyncio
 import contextlib
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.memcached.protocol import Answer, read_header
+from pashe._internal.memcached.protocol import Response, read_header
 from pashe.errors import BackendError
 
 if TYPE_CHECKING:
@@ -35,26 +35,26 @@ class AsyncMemcachedConnections:
         self._idle: list[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = []
         self._closed = False
 
-    async def send(self, commands: Sequence[bytes]) -> list[Answer]:
-        """Send commands at once and read an answer for each, in their order, within the timeout.
+    async def send(self, commands: Sequence[bytes]) -> list[Response]:
+        """Send commands at once and read a response for each, in their order, within the timeout.
 
         A memcached that can't be reached, takes longer or fails a command raises BackendError; the
-        connection of a call that raised is closed, as an answer may be left unread on it.
+        connection of a call that raised is closed, as a response may be left unread on it.
         """
         reader, writer = self._reusable() or await self._open()
-        answers: list[Answer] = []
+        responses: list[Response] = []
         try:  # noqa: WPS229 - the call the except closes the connection of
             async with asyncio.timeout(self._timeout):
                 writer.write(b"".join(commands))
                 await writer.drain()
                 for _ in commands:
-                    answer, size = read_header(await reader.readline())  # noqa: WPS476
+                    response, size = read_header(await reader.readline())  # noqa: WPS476
                     if size is not None:
                         data = await reader.readexactly(size + 2)  # noqa: WPS476 - the value and its \r\n
-                        answer = Answer(code=answer.code, flags=answer.flags, value=data[:-2])
-                    answers.append(answer)
+                        response = Response(code=response.code, flags=response.flags, value=data[:-2])
+                    responses.append(response)
         except BaseException as error:
-            # a connection left in the middle of an answer would read it as the answer of the next call
+            # a connection left in the middle of a response would read it as the response of the next call
             writer.close()
             # TimeoutError is an OSError
             if isinstance(error, OSError | EOFError):
@@ -66,7 +66,7 @@ class AsyncMemcachedConnections:
             await _close(writer)
         else:
             self._idle.append((reader, writer))
-        return answers
+        return responses
 
     async def aclose(self) -> None:
         """Close every connection; one a call still holds closes as the call ends."""

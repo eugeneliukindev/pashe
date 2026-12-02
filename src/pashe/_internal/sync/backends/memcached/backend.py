@@ -62,7 +62,7 @@ class MemcachedBackend(Backend):
         Args:
             host: the name or the address of the server.
             port: its port.
-            timeout: how long to wait for memcached to connect and to answer a call, in seconds
+            timeout: how long to wait for memcached to connect and to response a call, in seconds
                 or as a timedelta, before the call raises BackendError.
             breaker: decides whether a call may reach memcached, such as a CircuitBreaker that skips
                 it for a while after it failed several times in a row; NoOpBreaker, which skips
@@ -87,15 +87,15 @@ class MemcachedBackend(Backend):
     def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         if not keys:
             return []
-        answers = self._answers([protocol.get(key, b"v") for key in keys])
-        return [answer.value for answer in answers]
+        responses = self._responses([protocol.get(key, b"v") for key in keys])
+        return [response.value for response in responses]
 
     @override
     def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
         if not values:
             return
         flags = protocol.ttl_flag(ttl, self._clock())
-        self._answers([protocol.store(key, value, flags) for key, value in values.items()])
+        self._responses([protocol.store(key, value, flags) for key, value in values.items()])
 
     @override
     def add(
@@ -108,22 +108,22 @@ class MemcachedBackend(Backend):
     ) -> bool:
         for _ in range(_TURNS):
             flags = protocol.ttl_flag(ttl, self._clock())
-            if (self._answer(protocol.store(key, value, b"%b ME" % flags))).code == protocol.DONE:
+            if (self._response(protocol.store(key, value, b"%b ME" % flags))).code == protocol.DONE:
                 return True
-            current = self._answer(protocol.get(key, b"v c"))
+            current = self._response(protocol.get(key, b"v c"))
             if current.code == protocol.MISS:
                 continue
             if current.value != value:
                 return False
-            # the key holds this very value: a repeat of a call whose answer was lost takes it again
-            taken = self._answer(protocol.store(key, value, b"%b C%d" % (flags, current.cas)))
+            # the key holds this very value: a repeat of a call whose response was lost takes it again
+            taken = self._response(protocol.store(key, value, b"%b C%d" % (flags, current.cas)))
             if taken.code == protocol.DONE:
                 return True
         raise _kept_changing(key)
 
     @override
     def delete(self, key: str, /) -> bool:
-        return (self._answer(protocol.delete(key))).code == protocol.DONE
+        return (self._response(protocol.delete(key))).code == protocol.DONE
 
     @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
@@ -146,8 +146,8 @@ class MemcachedBackend(Backend):
     def delete_many(self, keys: Sequence[str], /) -> int:
         if not keys:
             return 0
-        answers = self._answers([protocol.delete(key) for key in dict.fromkeys(keys)])
-        return sum(answer.code == protocol.DONE for answer in answers)
+        responses = self._responses([protocol.delete(key) for key in dict.fromkeys(keys)])
+        return sum(response.code == protocol.DONE for response in responses)
 
     @override
     def incr(
@@ -161,7 +161,7 @@ class MemcachedBackend(Backend):
         validate_int64("memcached.by", by)
         # the counters of memcached hold no sign and stop at 0: pashe counts itself, under a CAS token
         for _ in range(_TURNS):
-            current = self._answer(protocol.get(key, b"v c t"))
+            current = self._response(protocol.get(key, b"v c t"))
             if current.code == protocol.MISS:
                 new = by
                 flags = b"%b ME" % protocol.ttl_flag(ttl, self._clock())
@@ -172,40 +172,40 @@ class MemcachedBackend(Backend):
                 left = current.seconds_left
                 ttl_left = protocol.ttl_flag(None if math.isinf(left) else left, self._clock())
                 flags = b"%b C%d" % (ttl_left, current.cas)
-            if (self._answer(protocol.store(key, str(new).encode(), flags))).code == protocol.DONE:
+            if (self._response(protocol.store(key, str(new).encode(), flags))).code == protocol.DONE:
                 return new
         raise _kept_changing(key)
 
     @override
     def expire(self, key: str, ttl: float, /) -> bool:
-        return (self._answer(protocol.get(key, protocol.ttl_flag(ttl, self._clock())))).code == protocol.DONE
+        return (self._response(protocol.get(key, protocol.ttl_flag(ttl, self._clock())))).code == protocol.DONE
 
     @override
     def ttl(self, key: str, /) -> float | None:
-        answer = self._answer(protocol.get(key, b"t"))
-        return None if answer.code == protocol.MISS else answer.seconds_left
+        response = self._response(protocol.get(key, b"t"))
+        return None if response.code == protocol.MISS else response.seconds_left
 
     @override
     def ping(self) -> None:
-        self._answer(protocol.NO_OP)
+        self._response(protocol.NO_OP)
 
     @override
     def close(self) -> None:
         self._connections.close()
 
-    def _answers(self, commands: Sequence[bytes]) -> list[protocol.Answer]:
-        """Send commands at once through the breaker; an answer pashe doesn't know is a RuntimeError."""
+    def _responses(self, commands: Sequence[bytes]) -> list[protocol.Response]:
+        """Send commands at once through the breaker; a response pashe doesn't know is a RuntimeError."""
         with self._breaker.guarding():
-            answers = self._connections.send(commands)
-        for answer in answers:
-            if answer.code not in protocol.KNOWN:
-                msg = f"memcached answered {answer.code!r}, which pashe doesn't know"
+            responses = self._connections.send(commands)
+        for response in responses:
+            if response.code not in protocol.KNOWN:
+                msg = f"memcached answered {response.code!r}, which pashe doesn't know"
                 raise RuntimeError(msg)
-        return answers
+        return responses
 
-    def _answer(self, command: bytes) -> protocol.Answer:
-        """Send one command; as _answers."""
-        return (self._answers([command]))[0]
+    def _response(self, command: bytes) -> protocol.Response:
+        """Send one command; as _responses."""
+        return (self._responses([command]))[0]
 
     def _if_equals(
         self,
@@ -215,10 +215,10 @@ class MemcachedBackend(Backend):
     ) -> bool:
         """Send command of the CAS token of key while key holds value; whether memcached took it."""
         for _ in range(_TURNS):
-            current = self._answer(protocol.get(key, b"v c"))
+            current = self._response(protocol.get(key, b"v c"))
             if current.code == protocol.MISS or current.value != value:
                 return False
-            done = self._answer(command(current.cas))
+            done = self._response(command(current.cas))
             if done.code != protocol.EXISTS:
                 return done.code == protocol.DONE
         raise _kept_changing(key)

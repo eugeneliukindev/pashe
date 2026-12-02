@@ -35,15 +35,15 @@ async def fetch_one(sql, *args):
 
 class ChaChaCipher(Cipher):
     def __init__(self, key):
-        self.key = ChaCha20Poly1305(key)  # 32 bytes
+        self.aes = ChaCha20Poly1305(key)  # 32 bytes
 
-    def encrypt(self, data, context, /):
+    def encrypt(self, payload, key, /):
         nonce = os.urandom(12)
-        return nonce + self.key.encrypt(nonce, data, context)
+        return nonce + self.aes.encrypt(nonce, payload, key)
 
-    def decrypt(self, data, context, /):
+    def decrypt(self, payload, key, /):
         try:
-            return self.key.decrypt(data[:12], data[12:], context)
+            return self.aes.decrypt(payload[:12], payload[12:], key)
         except (InvalidTag, ValueError) as error:
             raise CipherError("of another key, or changed since") from error
 

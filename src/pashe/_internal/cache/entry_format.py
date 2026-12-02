@@ -97,7 +97,7 @@ class EntryFormat[R]:
             type_fingerprint=self._result_codec.type_fingerprint,
             payload=b"",
         )
-        return NewEntry(entry=entry, made_at=made_at, fresh_seconds=fresh_seconds, storage_seconds=fresh_seconds)
+        return NewEntry(entry=entry, made_at=made_at, fresh_seconds=fresh_seconds, lifetime_seconds=fresh_seconds)
 
     def answer_loaded(
         self,
@@ -148,5 +148,5 @@ class EntryFormat[R]:
             type_fingerprint=self._result_codec.type_fingerprint,
             payload=payload,
         )
-        storage_seconds = self._policy.storage_seconds(fresh_seconds)
-        return NewEntry(entry=entry, made_at=made_at, fresh_seconds=fresh_seconds, storage_seconds=storage_seconds)
+        lifetime_seconds = self._policy.lifetime_seconds(fresh_seconds)
+        return NewEntry(entry=entry, made_at=made_at, fresh_seconds=fresh_seconds, lifetime_seconds=lifetime_seconds)

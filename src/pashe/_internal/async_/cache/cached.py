@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
     from pashe._internal.async_.cache.function_calls import AsyncFunctionCalls, AsyncLoad
     from pashe._internal.async_.cache.manual_results import AsyncManualResults
-    from pashe._internal.keys.function import EntryKey, EntryKeys
+    from pashe._internal.keys.function import EntryKey, KeyTemplates
 
 
 class AsyncCachedFunctionDecorator(Protocol):
@@ -48,7 +48,7 @@ class AsyncCachedFunction[**P, R]:
     def __init__(
         self,
         function: Callable[P, Awaitable[R]],
-        keys: EntryKeys,
+        keys: KeyTemplates,
         *,
         manual_results: AsyncManualResults[R],
         calls: AsyncFunctionCalls[R],

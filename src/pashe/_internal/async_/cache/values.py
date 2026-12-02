@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from pashe._internal.async_.cache.function_calls import AsyncFunctionCalls
     from pashe._internal.async_.cache.manual_results import AsyncManualResults
     from pashe._internal.cache.policy import Policy
-    from pashe._internal.keys.function import EntryKey, EntryKeys
+    from pashe._internal.keys.function import EntryKey, KeyTemplates
     from pashe.options import Duration
 
 
@@ -40,7 +40,7 @@ class AsyncValues[R]:
     def __init__(
         self,
         name: str,
-        keys: EntryKeys,
+        keys: KeyTemplates,
         *,
         manual_results: AsyncManualResults[R],
         calls: AsyncFunctionCalls[R],

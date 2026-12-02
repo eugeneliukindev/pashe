@@ -56,7 +56,7 @@ class KeyFormat:
         function: Callable[..., object],
         key_template: Template | None,
         tag_templates: tuple[Template, ...],
-    ) -> EntryKeys:
+    ) -> KeyTemplates:
         """The key and the tags of a call of function; with no key_template, its name and every argument but self.
 
         Every entry carries the tag of its function and the tag of every entry too, so
@@ -77,21 +77,21 @@ class KeyFormat:
 
         arguments = _Arguments(signature, name, (*tag_templates, key_template))
         own_tags = (function_tag(function), OwnTag.ALL)
-        return EntryKeys(key_template, tag_templates, fields=arguments.fields, own_tags=own_tags)
+        return KeyTemplates(key_template, tag_templates, fields=arguments.fields, own_tags=own_tags)
 
     def item_keys(
         self,
         function: Callable[..., object],
         key_template: Template | None,
         tag_templates: tuple[Template, ...],
-    ) -> EntryKeys:
+    ) -> KeyTemplates:
         """The key and the tags of an item of a batch function, which a template names {}; by default its repr."""
         if key_template is None:
             key_template = self.parse_template(f"{key_name(function)}:{{!r}}")
         own_tags = (function_tag(function), OwnTag.ALL)
-        return EntryKeys(key_template, tag_templates, fields=_as_given, own_tags=own_tags)
+        return KeyTemplates(key_template, tag_templates, fields=_as_given, own_tags=own_tags)
 
-    def value_keys(self, name: str, tags: Tags) -> EntryKeys:
+    def value_keys(self, name: str, tags: Tags) -> KeyTemplates:
         """The key and the tags of one of the values named name; the key you give is the one field of both, {key}."""
         # a colon would make "a:b" and its key "c" the key of "a" and its "b:c"
         if not name or ":" in name or name.startswith(OWN):
@@ -106,23 +106,25 @@ class KeyFormat:
         own_tags = (OwnTag.FUNCTION + name, OwnTag.ALL)
         # a brace of the name is no field
         escaped = name.replace("{", "{{").replace("}", "}}")
-        return EntryKeys(self.parse_template(f"{escaped}:{{key}}"), tag_templates, fields=_as_given, own_tags=own_tags)
+        return KeyTemplates(
+            self.parse_template(f"{escaped}:{{key}}"), tag_templates, fields=_as_given, own_tags=own_tags
+        )
 
-    def tag_keys(self, function: Callable[..., object], tag_templates: tuple[Template, ...]) -> TagKeys:
+    def call_tags(self, function: Callable[..., object], tag_templates: tuple[Template, ...]) -> CallTags:
         arguments = _Arguments(inspect.signature(function), qualified_name(function), tag_templates)
-        return TagKeys(tag_templates, arguments)
+        return CallTags(tag_templates, arguments)
 
-    def shared_key(self, function: Callable[..., object], key_template: Template | None) -> SharedKey:
+    def lock_key(self, function: Callable[..., object], key_template: Template | None) -> LockKey:
         """The key of a lock or a limit of function: one for every call, its name, unless key_template names more."""
         template = key_template or self.parse_template(key_name(function))
-        return SharedKey(template, _Arguments(inspect.signature(function), qualified_name(function), (template,)))
+        return LockKey(template, _Arguments(inspect.signature(function), qualified_name(function), (template,)))
 
     def parse_template(self, text: str) -> Template:
         return Template(text, key_secret=self._key_secret, owner=self._owner)
 
 
 @final
-class EntryKeys:
+class KeyTemplates:
     # The key and the tags of an entry, from the arguments of a call, an item of a batch or a key of values.
     # The own tags of an entry follow those of the templates.
     __slots__ = ("_fields", "_key_template", "_own_tags", "_tag_templates")
@@ -150,7 +152,7 @@ class EntryKeys:
 
 
 @final
-class TagKeys:
+class CallTags:
     # the tags a call of a function names
     __slots__ = ("_arguments", "_tag_templates")
 
@@ -164,7 +166,7 @@ class TagKeys:
 
 
 @final
-class SharedKey:
+class LockKey:
     # the key of a lock or a limit that a call of a function takes
     __slots__ = ("_arguments", "_key_template")
 

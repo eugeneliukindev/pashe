@@ -105,7 +105,7 @@ class NewEntry:
     entry: Entry
     made_at: float
     fresh_seconds: float
-    storage_seconds: float
+    lifetime_seconds: float
 
 
 @final

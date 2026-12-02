@@ -10,7 +10,7 @@ from pashe._internal.keys.function import function_tag
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable, Mapping
 
-    from pashe._internal.keys.function import EntryKey, EntryKeys
+    from pashe._internal.keys.function import EntryKey, KeyTemplates
     from pashe._internal.sync.cache.batch_calls import BatchCalls, BatchFunction
     from pashe._internal.sync.cache.manual_results import ManualResults
 
@@ -46,7 +46,7 @@ class CachedBatchFunction[K: Hashable, R]:
     def __init__(
         self,
         function: BatchFunction[K, R],
-        keys: EntryKeys,
+        keys: KeyTemplates,
         *,
         manual_results: ManualResults[R],
         calls: BatchCalls[K, R],

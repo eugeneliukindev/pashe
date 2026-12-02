@@ -21,19 +21,19 @@ class Cipher(ABC):
     __slots__ = ()
 
     @abstractmethod
-    def encrypt(self, data: bytes, context: bytes, /) -> bytes:
-        """Return data unreadable without the secret.
+    def encrypt(self, payload: bytes, key: bytes, /) -> bytes:
+        """Return payload unreadable without the secret.
 
         Args:
-            data: the bytes to hide.
-            context: what data belongs to, such as the key of its entry: decrypt takes the bytes
-                only with the same one. It is not hidden and not in the bytes.
+            payload: the bytes to hide.
+            key: the key of the entry payload is stored under: decrypt takes the bytes only with the
+                same one, so a value moved to another key is refused. It is not hidden and not in the bytes.
 
         Returns:
             The bytes that decrypt reads back.
 
         Raises:
-            CipherError: data cannot be encrypted, as too long; its value is not stored.
+            CipherError: payload cannot be encrypted, as too long; its value is not stored.
 
         Examples:
             >>> from pashe.contrib.cryptography import AESCipher
@@ -44,18 +44,18 @@ class Cipher(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def decrypt(self, data: bytes, context: bytes, /) -> bytes:
+    def decrypt(self, payload: bytes, key: bytes, /) -> bytes:
         """Return the bytes encrypt was given.
 
         Args:
-            data: the bytes encrypt made.
-            context: the one encrypt was given.
+            payload: the bytes encrypt made.
+            key: the one encrypt was given.
 
         Returns:
             The bytes encrypt hid.
 
         Raises:
-            CipherError: data was made with another secret or context, or was changed since.
+            CipherError: payload was made with another secret or under another key, or was changed since.
 
         Examples:
             >>> from pashe.contrib.cryptography import AESCipher
@@ -79,10 +79,10 @@ class NoOpCipher(Cipher):
     __slots__ = ()
 
     @override
-    def encrypt(self, data: bytes, context: bytes, /) -> bytes:
-        return data
+    def encrypt(self, payload: bytes, key: bytes, /) -> bytes:
+        return payload
 
     @override
-    def decrypt(self, data: bytes, context: bytes, /) -> bytes:
+    def decrypt(self, payload: bytes, key: bytes, /) -> bytes:
         # what another cache encrypted then fails in the codec: a miss
-        return data
+        return payload

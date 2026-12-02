@@ -537,7 +537,7 @@ class Cache:
 
         def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
             validate_sync(function, "decorate", self)
-            keys = self._key_format.tag_keys(function, tag_templates)
+            keys = self._key_format.call_tags(function, tag_templates)
 
             @functools.wraps(function)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:

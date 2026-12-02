@@ -76,21 +76,21 @@ class AESCipher(Cipher):
         self._old_keys = [_aes_key(secret) for secret in parse_old_secrets("AESCipher.old_secrets", old_secrets)]
 
     @override
-    def encrypt(self, data: bytes, context: bytes, /) -> bytes:
+    def encrypt(self, payload: bytes, key: bytes, /) -> bytes:
         nonce = os.urandom(_NONCE_BYTES)
         try:
-            return nonce + self._key.encrypt(nonce, data, context)
+            return nonce + self._key.encrypt(nonce, payload, key)
         except OverflowError as error:
-            msg = f"AES-GCM-SIV cannot encrypt {len(data)} bytes"
+            msg = f"AES-GCM-SIV cannot encrypt {len(payload)} bytes"
             raise CipherError(msg) from error
 
     @override
-    def decrypt(self, data: bytes, context: bytes, /) -> bytes:
-        nonce, encrypted = data[:_NONCE_BYTES], data[_NONCE_BYTES:]
+    def decrypt(self, payload: bytes, key: bytes, /) -> bytes:
+        nonce, encrypted = payload[:_NONCE_BYTES], payload[_NONCE_BYTES:]
 
-        for key in (self._key, *self._old_keys):  # noqa: WPS327 - "try the next one" is said, not left to the reader
+        for aes_key in (self._key, *self._old_keys):  # noqa: WPS327 - "try the next one" is said, not left to the reader
             try:
-                return key.decrypt(nonce, encrypted, context)
+                return aes_key.decrypt(nonce, encrypted, key)
             except (InvalidTag, ValueError):
                 continue  # not this key: try the next one
 

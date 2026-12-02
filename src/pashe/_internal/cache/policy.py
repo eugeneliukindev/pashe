@@ -152,7 +152,7 @@ class Policy:
         """None when Negative stores no "not found"."""
         return self.jittered(self.negative.ttl) if self.negative.on else None
 
-    def storage_seconds(self, fresh_seconds: float) -> float:
+    def lifetime_seconds(self, fresh_seconds: float) -> float:
         """How long the backend keeps a result: fresh, then its stale windows."""
         return fresh_seconds + self.stale_seconds
 

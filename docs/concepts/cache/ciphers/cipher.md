@@ -10,7 +10,7 @@ from pashe.errors import CipherError
 ## Basic usage
 
 Subclass it and write [`encrypt`][pashe.ciphers.Cipher.encrypt] and [`decrypt`][pashe.ciphers.Cipher.decrypt].
-Both get the `context`, the key of the entry: give it to your algorithm, so a value is read under that key alone.
+Both get the `key` of the entry: give it to your algorithm, so a value is read under that key alone.
 What can't be decrypted raises [`CipherError`](../../../errors/backends.md#ciphererror), and the call takes it for a miss.
 
 === "Sync"

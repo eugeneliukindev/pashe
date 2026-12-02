@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
     from pashe._internal.async_.cache.batch_calls import AsyncBatchCalls, AsyncBatchFunction
     from pashe._internal.async_.cache.manual_results import AsyncManualResults
-    from pashe._internal.keys.function import EntryKey, EntryKeys
+    from pashe._internal.keys.function import EntryKey, KeyTemplates
 
 
 class AsyncCachedBatchFunctionDecorator(Protocol):
@@ -44,7 +44,7 @@ class AsyncCachedBatchFunction[K: Hashable, R]:
     def __init__(
         self,
         function: AsyncBatchFunction[K, R],
-        keys: EntryKeys,
+        keys: KeyTemplates,
         *,
         manual_results: AsyncManualResults[R],
         calls: AsyncBatchCalls[K, R],

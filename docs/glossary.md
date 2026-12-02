@@ -36,6 +36,7 @@ that lives in the cache works only in its own process. See
 | refresh | a load that replaces a stored result: `refresh()` does it now, and `while_revalidate`, `if_slow` and `refresh_early` do it in the background |
 | fresh, stale | an entry within its `ttl`, or past it and still kept, as `Stale` allows |
 | expire | what an entry does when its `ttl` ends: it turns stale, or a miss when no window of `Stale` keeps it |
+| lifetime | how long an entry stays in the backend: its `ttl`, then the windows of `Stale`, as Varnish counts TTL and grace |
 | stale window | how long past its `ttl` a stale result is still returned, one for each case of `Stale` |
 | tag | a name for a group of results; `invalidate_tags` turns them all into misses at once |
 | own tags | the two tags pashe gives every entry besides yours, one of its function and one of the cache, so `invalidate_all` needs no scan; they start with `__` |

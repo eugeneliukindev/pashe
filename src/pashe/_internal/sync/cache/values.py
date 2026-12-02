@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
     from pashe._internal.cache.policy import Policy
-    from pashe._internal.keys.function import EntryKey, EntryKeys
+    from pashe._internal.keys.function import EntryKey, KeyTemplates
     from pashe._internal.sync.cache.function_calls import FunctionCalls
     from pashe._internal.sync.cache.manual_results import ManualResults
     from pashe.options import Duration
@@ -42,7 +42,7 @@ class Values[R]:
     def __init__(
         self,
         name: str,
-        keys: EntryKeys,
+        keys: KeyTemplates,
         *,
         manual_results: ManualResults[R],
         calls: FunctionCalls[R],

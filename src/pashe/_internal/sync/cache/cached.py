@@ -10,7 +10,7 @@ from pashe._internal.keys.function import function_tag
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from pashe._internal.keys.function import EntryKey, EntryKeys
+    from pashe._internal.keys.function import EntryKey, KeyTemplates
     from pashe._internal.sync.cache.function_calls import FunctionCalls, Load
     from pashe._internal.sync.cache.manual_results import ManualResults
 
@@ -50,7 +50,7 @@ class CachedFunction[**P, R]:
     def __init__(
         self,
         function: Callable[P, R],
-        keys: EntryKeys,
+        keys: KeyTemplates,
         *,
         manual_results: ManualResults[R],
         calls: FunctionCalls[R],

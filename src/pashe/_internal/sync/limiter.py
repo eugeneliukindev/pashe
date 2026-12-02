@@ -200,7 +200,7 @@ class RateLimiter:
 
         def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
             validate_sync(function, "decorate", self)
-            keys = self._key_format.shared_key(function, key_template)
+            keys = self._key_format.lock_key(function, key_template)
 
             @functools.wraps(function)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:

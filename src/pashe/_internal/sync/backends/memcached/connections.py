@@ -7,7 +7,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, Final, final
 
-from pashe._internal.memcached.protocol import Answer, read_header
+from pashe._internal.memcached.protocol import Response, read_header
 from pashe.errors import BackendError
 
 if TYPE_CHECKING:
@@ -40,26 +40,26 @@ class MemcachedConnections:
         self._lock = threading.Lock()
         self._closed = False
 
-    def send(self, commands: Sequence[bytes]) -> list[Answer]:
-        """Send commands at once and read an answer for each, in their order, within the timeout.
+    def send(self, commands: Sequence[bytes]) -> list[Response]:
+        """Send commands at once and read a response for each, in their order, within the timeout.
 
         The timeout bounds the whole call, as on the async side. A memcached that can't be reached,
         takes longer or fails a command raises BackendError; the connection of a call that raised
-        is closed, as an answer may be left unread on it.
+        is closed, as a response may be left unread on it.
         """
         deadline = time.monotonic() + self._timeout
         stream = self._reusable() or self._open()
-        answers: list[Answer] = []
+        responses: list[Response] = []
         try:  # noqa: WPS229 - the call the except closes the connection of
             stream.send(b"".join(commands), deadline)
             for _ in commands:
-                answer, size = read_header(stream.read_line(deadline))
+                response, size = read_header(stream.read_line(deadline))
                 if size is not None:
                     data = stream.read_exactly(size + 2, deadline)
-                    answer = Answer(code=answer.code, flags=answer.flags, value=data[:-2])
-                answers.append(answer)
+                    response = Response(code=response.code, flags=response.flags, value=data[:-2])
+                responses.append(response)
         except BaseException as error:
-            # a connection left in the middle of an answer would read it as the answer of the next call
+            # a connection left in the middle of a response would read it as the response of the next call
             stream.close()
             # TimeoutError is an OSError
             if isinstance(error, OSError | EOFError):
@@ -69,10 +69,10 @@ class MemcachedConnections:
         with self._lock:
             if not self._closed:
                 self._idle.append(stream)
-                return answers
+                return responses
         # a call that ran on as the backend closed keeps nothing open
         stream.close()
-        return answers
+        return responses
 
     def close(self) -> None:
         """Close every connection; one a call still holds closes as the call ends."""
@@ -104,7 +104,7 @@ class MemcachedConnections:
 
 @final
 class _Connection:
-    """A socket and what it read past the last answer, each send and read bounded by one deadline."""
+    """A socket and what it read past the last response, each send and read bounded by one deadline."""
 
     __slots__ = ("_buffer", "_sock")
 
@@ -150,7 +150,7 @@ class _Connection:
         self._sock.settimeout(_left(deadline))
         chunk = self._sock.recv(_CHUNK_BYTES)
         if not chunk:
-            msg = "memcached: the connection closed in the middle of an answer"
+            msg = "memcached: the connection closed in the middle of a response"
             raise EOFError(msg)
         self._buffer += chunk
 

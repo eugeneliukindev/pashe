@@ -85,7 +85,7 @@ class Storage:
         key, tags = entry_key.key, entry_key.tags
         try:
             tag_versions = self._tag_versions.get(tags)
-            self._backend.set(key, new.entry.to_bytes(tag_versions), ttl=new.storage_seconds)
+            self._backend.set(key, new.entry.to_bytes(tag_versions), ttl=new.lifetime_seconds)
         except (BackendError, ValueTooLargeError) as error:
             self._set_in_fallback([(key, new)], Failure(Operation.SET, key, error), OnError.RAISE)
 
@@ -98,7 +98,7 @@ class Storage:
             kept = self._fallback.set_many([(key, new)])
             return kept[0]
         try:
-            self._backend.set(key, new.entry.to_bytes(stored.tag_versions), ttl=new.storage_seconds)
+            self._backend.set(key, new.entry.to_bytes(stored.tag_versions), ttl=new.lifetime_seconds)
         except (BackendError, ValueTooLargeError) as error:
             is_set = self._set_in_fallback([(key, new)], Failure(Operation.SET, key, error), OnError.IGNORE)
             return is_set[0]
@@ -114,7 +114,7 @@ class Storage:
                     entry_key.key: new.entry.to_bytes([by_tag[tag] for tag in entry_key.tags])
                     for entry_key, new in new_entries.items()
                 },
-                ttl=max(new.storage_seconds for new in new_entries.values()),
+                ttl=max(new.lifetime_seconds for new in new_entries.values()),
             )
         except (BackendError, ValueTooLargeError) as error:
             by_key = [(entry_key.key, new) for entry_key, new in new_entries.items()]
@@ -131,7 +131,7 @@ class Storage:
             return self._set_in_fallback(by_key)
         raws = {stored.key: new.entry.to_bytes(stored.tag_versions) for stored, new in loaded}
         try:
-            self._backend.set_many(raws, ttl=max(new.storage_seconds for _, new in loaded))
+            self._backend.set_many(raws, ttl=max(new.lifetime_seconds for _, new in loaded))
         except (BackendError, ValueTooLargeError) as error:
             return self._set_in_fallback(by_key, Failure(Operation.SET_MANY, "", error), OnError.IGNORE)
         return [True for _ in loaded]
@@ -154,7 +154,7 @@ class Storage:
         raw = new.entry.to_bytes(tag_versions)
 
         for _ in range(_ADD_TRIES):
-            if self._backend.add(key, raw, ttl=new.storage_seconds):  # noqa: WPS476 - a write, then one after a dead entry goes
+            if self._backend.add(key, raw, ttl=new.lifetime_seconds):  # noqa: WPS476 - a write, then one after a dead entry goes
                 return True
             held = self._backend.get(key)  # noqa: WPS476
             if held is not None and is_live(self._parse(key, held, tag_versions)):

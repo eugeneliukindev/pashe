@@ -535,7 +535,7 @@ class AsyncCache:
 
         def decorator[**P, R](function: Callable[P, Awaitable[R]], /) -> Callable[P, Awaitable[R]]:
             validate_async(function, "decorate", self)
-            keys = self._key_format.tag_keys(function, tag_templates)
+            keys = self._key_format.call_tags(function, tag_templates)
 
             @functools.wraps(function)
             async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:

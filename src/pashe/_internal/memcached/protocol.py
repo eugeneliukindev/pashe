@@ -1,4 +1,4 @@
-"""The meta commands of memcached both sides send, and how an answer reads: no I/O here.
+"""The meta commands of memcached both sides send, and how a response reads: no I/O here.
 
 Every key goes as base64 with the b flag, so any text is a key; memcached takes 250 bytes of the
 encoded key at most, so a longer key goes as a digest of it.
@@ -16,7 +16,7 @@ from pashe.errors import BackendError, ValueTooLargeError
 
 NO_OP: Final = b"mn\r\n"
 
-# The answers of memcached by their codes
+# The responses of memcached by their codes
 DONE: Final = b"HD"  # stored, deleted, or found by an mg without v
 VALUE: Final = b"VA"
 MISS: Final = b"EN"
@@ -38,8 +38,8 @@ _TICK_SECONDS: Final = 1
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class Answer:
-    """One answer of memcached: its code, such as HD or EN, its flags, and the value of a VA."""
+class Response:
+    """One response of memcached: its code, such as HD or EN, its flags, and the value of a VA."""
 
     code: bytes
     flags: dict[bytes, bytes]
@@ -89,14 +89,14 @@ def ttl_flag(ttl: float | None, now: float) -> bytes:
     return b"T%d" % seconds
 
 
-def read_header(line: bytes) -> tuple[Answer, int | None]:  # noqa: WPS238 - an error of its own for each kind of answer
-    """The answer a line starts, and the size of the value that follows it, for a VA.
+def read_header(line: bytes) -> tuple[Response, int | None]:  # noqa: WPS238 - an error of its own for each kind of response
+    """The response a line starts, and the size of the value that follows it, for a VA.
 
     A value too large is ValueTooLargeError, another SERVER_ERROR BackendError; a command memcached
     refused as malformed is a bug of pashe, a RuntimeError.
     """
     if not line.endswith(b"\r\n"):
-        msg = "memcached: the connection closed in the middle of an answer"
+        msg = "memcached: the connection closed in the middle of a response"
         raise BackendError(msg)
 
     code, *tokens = line[:-2].split(b" ")
@@ -113,8 +113,8 @@ def read_header(line: bytes) -> tuple[Answer, int | None]:  # noqa: WPS238 - an 
 
     if code == VALUE:
         size, *tokens = tokens
-        return Answer(code=code, flags=_flags(tokens)), int(size)
-    return Answer(code=code, flags=_flags(tokens)), None
+        return Response(code=code, flags=_flags(tokens)), int(size)
+    return Response(code=code, flags=_flags(tokens)), None
 
 
 def _encoded(key: str) -> bytes:
