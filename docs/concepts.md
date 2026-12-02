@@ -6,7 +6,7 @@ result answers, how you change it, and who shares it. Each section links to the 
 ## The problem
 
 A function asks a database, and the same question comes a thousand times a minute. The answer rarely
-changes, and each time you wait for it and the database works for it. A cache keeps the answer, so the
+changes, and each time you wait for it and the database works for it. A cache stores the answer, so the
 question is asked once.
 
 That brings three questions of its own, and pashe is about them:
@@ -46,7 +46,7 @@ the return annotation of your function. So a hit gives you the same type as a mi
 ### Functions and values
 
 Most data can be computed again: you have a function for it. Some can't: a session, a one-time code. So a
-cache keeps two kinds of things:
+cache stores two kinds of things:
 
 | You have | Take | When nothing is stored |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ What a call gets has a name, the same in hooks, in metrics and under the example
 | `STALE_WHILE_REVALIDATE` | a stale result in `while_revalidate` | it, and a refresh runs behind | nobody |
 | `STALE_IF_SLOW` | a stale result in `if_slow`, and the load takes long | it, and the load goes on | the caller, for its `after` |
 | `STALE_IF_ERROR` | a stale result in `if_error`, and the load failed | it instead of the error | the caller |
-| `NOT_FOUND` | "there's no such data", kept by [`Negative`](concepts/cache/options/negative.md) | `NotFoundError` | nobody |
+| `NOT_FOUND` | "there's no such data", stored by [`Negative`](concepts/cache/options/negative.md) | `NotFoundError` | nobody |
 | `FALLBACK` | the backend is down, and the [fallback](concepts/cache/fallback.md) has a result | it | the caller, for the backend to fail |
 
 pashe decides in this order:
@@ -174,7 +174,7 @@ A popular entry ends, and a thousand callers miss in the same moment. That's a
 ### The source fails
 
 Without a stale window, its error reaches the caller. With `Stale(if_error=...)`, the last result answers.
-"There's no such user" isn't a failure: [`Negative`](concepts/cache/options/negative.md) keeps it as an answer.
+"There's no such user" isn't a failure: [`Negative`](concepts/cache/options/negative.md) stores it as an answer.
 
 ### The backend fails
 
@@ -213,7 +213,7 @@ So over `MemoryBackend` an invalidation in one process isn't seen in another, an
 [Which processes share it](concepts/backends/index.md#which-processes-share-it) shows one program over three backends,
 and [What to choose](choosing.md#where-each-feature-works) lists every feature.
 
-A [near cache](concepts/backends/near-cache-backend/index.md) keeps copies of hot entries in each process, in front of
+A [near cache](concepts/backends/near-cache-backend/index.md) stores copies of hot entries in each process, in front of
 Redis. With an [`Invalidation`](concepts/backends/near-cache-backend/invalidation/index.md) it tells the others when a key changed.
 
 ## Types

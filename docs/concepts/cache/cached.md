@@ -159,11 +159,11 @@ It limits the loads that run: see [Load](options/load.md).
 
 ### `store`
 
-It chooses the results to keep: see [Store](options/store.md).
+It chooses the results to store: see [Store](options/store.md).
 
 ### `negative`
 
-It keeps "there's no such data": see [Negative](options/negative.md).
+It stores "there's no such data": see [Negative](options/negative.md).
 
 ### `codec`
 
@@ -177,7 +177,7 @@ It keeps "there's no such data": see [Negative](options/negative.md).
 | `cipher` | the function's | the cache's | [`NoOpCipher`](ciphers/index.md#noopcipher) |
 
 A function that gives a `cipher` alone still has the codec and the compressor of the cache. `None` is the same as not
-given; to switch off what the cache has, give `NoOpCompressor()` or `NoOpCipher()`. One cache may keep JSON, pages as they
+given; to switch off what the cache has, give `NoOpCompressor()` or `NoOpCipher()`. One cache may store JSON, pages as they
 are and encrypted emails:
 
 === "Sync"

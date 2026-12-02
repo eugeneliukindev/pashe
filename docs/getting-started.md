@@ -4,7 +4,7 @@ In two minutes you'll see a function answered from a cache. You need [pashe inst
 
 ## Cache a function
 
-Save this as `users.py`. The cache keeps its results in memory for now:
+Save this as `users.py`. The cache stores its results in memory for now:
 
 === "Sync"
 
@@ -27,7 +27,7 @@ async code in `python -m asyncio` after `pip install aiosqlite`.
 
 The last lines call the function: `assert` tells what a call returns, and the comment what it did. The first
 found nothing in the cache: a `MISS`. It
-asked the database, and kept the answer. The second found it there: a `HIT`, and the database wasn't asked.
+asked the database, and stored the answer. The second found it there: a `HIT`, and the database wasn't asked.
 
 1. `ttl=300` keeps a result fresh for 5 minutes.
 2. `key` names the entry: `get_user(1)` is under `user:1`.
@@ -84,11 +84,11 @@ Then change the cache, and nothing else. Open two terminals, process 1 and proce
 
 Process 2 was answered from what process 1 stored. And when it renamed the user, process 1 asked the database again.
 
-## Close it
+## Open and close it
 
-Close the cache when your application stops, or use it as a context manager. It closes its
-backend and its fallback, and it closes each one even if the other fails to close. In a script,
-use a `with` block. In an application, close the cache in its lifespan, as here with FastAPI:
+Use the cache as a context manager. It opens as the block begins: a near cache subscribes to its bus then, and not on
+its first read. It closes its backend and its fallback as the block ends, each one even if the other fails to close. In
+a script, use a `with` block. In an application, use it in its lifespan, as here with FastAPI:
 
 === "Sync"
 

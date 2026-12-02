@@ -76,7 +76,7 @@ skip it together: see [CircuitBreaker](../../circuit-breaker/index.md).
 
 A write that skips every near cache isn't published: a worker that caches without one, a script,
 a `DEL` or `FLUSHDB` by hand. The copies of those keys live out their `local_ttl`. To drop them at
-once, publish on the bus yourself, from any process: name the keys as Redis keeps them, with the
+once, publish on the bus yourself, from any process: name the keys as Redis stores them, with the
 prefix of the cache, or publish `None` to drop every copy. `AsyncRedisPubSubBus` is the async side.
 
 === "Sync"

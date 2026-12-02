@@ -1,3 +1,3 @@
-assert await get_product(1) == {"name": "Kettle", "price": 40}  # MISS: kept as JSON
-assert await render_page(1) == "<h1>Kettle</h1>"                # MISS: kept as text
-assert await get_email(1) == "ada@example.com"                  # MISS: kept encrypted
+assert await get_product(1) == {"name": "Kettle", "price": 40}  # MISS: stored as JSON
+assert await render_page(1) == "<h1>Kettle</h1>"                # MISS: stored as text
+assert await get_email(1) == "ada@example.com"                  # MISS: stored encrypted

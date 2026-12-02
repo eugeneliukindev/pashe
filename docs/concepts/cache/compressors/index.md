@@ -47,7 +47,7 @@ compressor only compresses values from its
     --8<-- "codecs/min_bytes_async.py"
     ```
 
-A compressor keeps the compressed bytes only if they're smaller. Every other value is stored as
+pashe stores the compressed bytes only if they're smaller. Every other value is stored as
 it is, in the same cache.
 
 ## Comparison

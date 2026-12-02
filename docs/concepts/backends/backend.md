@@ -5,7 +5,7 @@ from pashe.backends import AsyncBackend, AsyncScanningBackend, Backend, Scanning
 ```
 
 [`Backend`][pashe.backends.Backend] is the base class of a backend of your own.
-Yours keeps entries in any store that holds bytes.
+Yours may take any store that holds bytes.
 
 Subclass [`Backend`][pashe.backends.Backend], or [`AsyncBackend`][pashe.backends.AsyncBackend], and
 implement its abstract methods.
@@ -17,7 +17,7 @@ you can name the other parameters as you like.
 
 ## Basic usage
 
-This one keeps entries in a `dict`. No other call gets in the middle of a method: the sync one holds a lock, and the
+This one stores entries in a `dict`. No other call gets in the middle of a method: the sync one holds a lock, and the
 async one awaits nothing.
 
 === "Sync"

@@ -30,7 +30,7 @@ Some functions take many items and return a result for each:
         return {user["id"]: user["name"] for user in users}
     ```
 
-Plain `@cache(...)` would keep one entry per list, so `[1, 2]` and `[2, 3]` share nothing. A batch keeps one per item.
+Plain `@cache(...)` would store one entry per list, so `[1, 2]` and `[2, 3]` share nothing. A batch stores one per item.
 Put `@cache.batch(ttl=300, key="name:{}")` on it: the `key` is a template for one item. A call reads all the items
 at once, then calls your function with only the missing ones:
 

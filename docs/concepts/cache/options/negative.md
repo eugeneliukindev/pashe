@@ -4,7 +4,7 @@
 from pashe.options import Negative
 ```
 
-[`Negative`][pashe.options.Negative] keeps "there's no such data" as an answer.
+[`Negative`][pashe.options.Negative] stores "there's no such data" as an answer.
 
 Needs: a function under [`@cache`](../cached.md) or [values](../values.md).
 
@@ -62,7 +62,7 @@ time      your code                     @cache                 database
 
 1. The function returns a user: it's stored for 300 seconds.
 2. It raises `UserNotFoundError`: the call raises `NotFoundError`, and that answer is kept for 30 seconds.
-3. It raises another error: the call raises it, and nothing is kept.
+3. It raises another error: the call raises it, and nothing is stored.
 
 ## Parameters
 

@@ -1,6 +1,6 @@
 # MemcachedBackend
 
-[`MemcachedBackend`][pashe.backends.MemcachedBackend] keeps entries in memcached 1.6.13 or later.
+[`MemcachedBackend`][pashe.backends.MemcachedBackend] stores entries in memcached 1.6.13 or later.
 pashe speaks memcached's protocol itself, so you need no extra and no client library.
 
 ## Basic usage
@@ -53,7 +53,7 @@ It tells the time. A test gives a clock of its own: see [Testing](../testing.md#
 When memcached is full, it drops the least recently used entries. That's fine for a cached
 result: the next call loads it again. But it drops locks and rate limit counts too. A lock that
 disappears lets a second holder in, and a count that disappears lets more calls through. Give
-memcached enough memory for them, or keep locks and rate limits on Redis.
+memcached enough memory for them, or put locks and rate limits on Redis.
 
 ## Protocol
 
@@ -64,7 +64,7 @@ don't work: before 1.6.13, a delete under a CAS token always fails.
 
 ### TTLs and keys
 
-memcached keeps TTLs in whole seconds, so pashe rounds a TTL up: `ttl=0.5` lives for 1 second. A
+memcached stores TTLs in whole seconds, so pashe rounds a TTL up: `ttl=0.5` lives for 1 second. A
 key goes as base64, and one longer than 186 bytes, which base64 makes past the 250 memcached takes,
 goes in as a digest of itself, so any key works.
 

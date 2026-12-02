@@ -40,7 +40,7 @@ every copy of the others.
 1. Yield `None` once you are subscribed, as messages before it are lost, and whenever others may be. Every copy goes.
 2. Yield the keys of each message.
 3. On the sync side, yield an empty list at least once a second while nothing changes, so the near cache can stop.
-4. Raise `BackendError` when the connection is lost. The near cache subscribes again, as
+4. Raise `BackendError` when the connection is lost. The near cache has no copies then, and subscribes again, as
    [`resubscribe`](index.md#resubscribe) says, so you write no reconnects.
 
 The near cache reads it in a task or a thread of its own, so an error of your bus never mixes with one of your calls.

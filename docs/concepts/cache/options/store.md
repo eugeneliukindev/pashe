@@ -10,7 +10,7 @@ Needs: a function under [`@cache`](../cached.md), [`@cache.batch`](../batch.md) 
 
 ## Basic usage
 
-By default, pashe stores every result. Some aren't worth keeping: an order is final once it's done, and until then its
+By default, pashe stores every result. Some aren't worth storing: an order is final once it's done, and until then its
 status changes. `when` stores only the results it returns true for:
 
 === "Sync"

@@ -25,6 +25,11 @@ The near cache may be in front of any backend, such as memcached, which has no p
 [`client`][pashe.contrib.nats.AsyncNATSBus(client)] is a connected client of nats-py. It's yours: the bus never
 closes it. It reconnects on its own, and the near cache drops every copy then.
 
+!!! warning "A user who may not subscribe hears nothing"
+
+    NATS tells it to the `error_cb` of the client, and not to the bus. The near cache then takes itself for subscribed,
+    and its copies live out `local_ttl`. Give the user of the client both permissions, to publish and to subscribe.
+
 ### `subject`
 
 Give every process of one cache the same [`subject`][pashe.contrib.nats.AsyncNATSBus(subject)], `pashe.invalidation` by

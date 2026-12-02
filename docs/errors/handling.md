@@ -39,6 +39,7 @@ is.
 | the backend is down | runs your function, or answers from the fallback | `on_error`, `GET` or `SET` |
 | a stored result can't be read | runs your function | `on_error`, `DECODE`: [`CodecError`](backends.md#codecerror), [`CompressorError`](backends.md#compressorerror), [`CipherError`](backends.md#ciphererror) or [`EntryError`](backends.md#entryerror) |
 | the result can't be stored | returns it | `on_error`, `ENCODE` or `SET` |
+| the bus of a near cache is lost | reads the shared backend | `on_error`, `SUBSCRIBE` or `PUBLISH` |
 | the version of a tag is broken | raises [`EntryError`](backends.md#entryerror) | nothing |
 | Redis refuses the login or a command | raises the error of redis-py | nothing |
 
@@ -49,7 +50,7 @@ You have to know whether it was done, so these raise [`BackendError`](backends.m
 | Call | With a fallback |
 | --- | --- |
 | `get_user.get`, `values.get`, `values.get_many` | the fallback answers, and `on_error` hears it |
-| `get_user.set`, `values.set`, `values.set_many` | the fallback keeps it, and `on_error` hears it |
+| `get_user.set`, `values.set`, `values.set_many` | the fallback stores it, and `on_error` hears it; if it stores nothing, raise all the same |
 | `delete`, `invalidate_tags`, `invalidate_all`, `values.add` | raise all the same |
 | `locks.lock`, `try_lock` | raise: no fallback can promise a lock |
 | `limiter.count` | lets the call through, unless `fail_open=False` |

@@ -58,7 +58,7 @@ options that can't work together. So a mistake fails at import, not at the first
 | a source that's sometimes slow, and a deadline | `Stale(if_slow=IfSlow(...))`: calls get the old result while the slow load goes on | [`if_slow`](stale.md#if_slow) |
 | a hot key that nobody should ever see stale | `Stampede(refresh_early=...)`: it refreshes in the last seconds of its TTL | [`refresh_early`](stampede.md#refresh_early) |
 | a TTL that depends on the result, such as a token | `ttl=` a function of the result | [Function of the result](../cached.md#a-function-of-the-result) |
-| results not worth keeping, such as an order not done yet | `Store(when=...)` or `Store(slower_than=...)` | [Storing only some results](store.md) |
+| results not worth storing, such as an order not done yet | `Store(when=...)` or `Store(slower_than=...)` | [Storing only some results](store.md) |
 | a hot key whose best window you don't know | `Stampede(refresh_early=XFetch())`: it picks the moment from how long the load took | [`XFetch`](stampede.md#xfetch) |
 
 To drop results when the data changes, see

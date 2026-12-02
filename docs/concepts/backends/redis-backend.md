@@ -1,6 +1,6 @@
 # RedisBackend
 
-[`RedisBackend`][pashe.contrib.redis.RedisBackend], from the `redis` extra, keeps entries in Redis
+[`RedisBackend`][pashe.contrib.redis.RedisBackend], from the `redis` extra, stores entries in Redis
 or Valkey, on one node or in a cluster. Every process that uses the same server shares the entries.
 
 ## Basic usage

@@ -115,7 +115,7 @@ reaches a backend, and `Storage` knows no time. import-linter holds the layers.
 | `layout.py` | what the keys and tags of pashe itself start with |
 | `keys/template.py` | the language of templates, the digests and the stable text of a value |
 | `keys/function.py` | how the arguments of a call fill the templates of a decorator |
-| `cache/context.py` | `no_cache` and `memo`, and under what a memo keeps an answer |
+| `cache/context.py` | `no_cache` and `memo`, and under what a memo stores an answer |
 | `cache/answer.py` | what a call is answered with, and how the hooks hear of it |
 | `cache/loads.py` | what a load does at a full limit, and how long it ran |
 | `cache/policy.py` | what the options decide |
@@ -135,6 +135,9 @@ reaches a backend, and `Storage` knows no time. import-linter holds the layers.
 | `async_/cache/fallback_storage.py` | how long the fallback stores an entry |
 | `async_/cache/background_refresh.py` | the loads apart from the call they answer, and who hears of their errors |
 | `async_/cache/loads.py` | shared loads, the limit of loads and the background tasks |
+| `async_/backends/near/backend.py` | how a read and a write go through the copies to the shared backend |
+| `async_/backends/near/copies.py` | the copies of one process, and which read is too old to be one |
+| `async_/backends/near/peers.py` | whether this process hears of every change, and how it tells of its own |
 | `async_/locks/leases.py` | how a lock is acquired, extended and released |
 
 ## Names
@@ -161,9 +164,21 @@ after the verb, such as `set_loaded`, and not another verb.
 | `parse_*`, `validate_*` | return what was checked, or check alone | check |
 | `publish`, `subscribe`, `receive` | the keys that changed, over a bus | listen, follow, hear |
 | `drop` | remove the copy of one key from a near cache; `clear` removes every one | flush, evict |
+| `open`, `close` | of a client, such as a cache or a backend: begin what it holds or runs in the background, and release it | start, connect, init, shutdown |
+| `start`, `stop` | of a service inside, such as the task or the thread of a subscription | |
 | `purge` | the copies of a CDN, as Cloudflare and Fastly name it | |
 
 `while_revalidate` keeps the word of HTTP, `stale-while-revalidate`. memcached names its own commands.
+
+To store is to put somewhere: a backend stores entries. To keep is to store for a time: `Stale` keeps a result past its
+TTL, and a CDN keeps a response. Where no time is meant, the word is store.
+
+What stands where a part may be and does nothing is `NoOp` and the name of that part: `NoOpBreaker`, `NoOpCipher`. Not
+Null, Dummy, Disabled or No. A parameter of such a part is None by default, and the object takes the `NoOp` one in its
+place.
+
+A method of the async side has the name of its sync twin. Only `aclose` takes an `a`, as Python names it for
+`contextlib.aclosing`.
 
 The nouns, besides those of the [glossary](../glossary.md):
 
@@ -241,7 +256,7 @@ letters stand for. Pick the letter for what the type means, not for where it app
 | `S`, `**Q` | only in `__get__`: the instance a method binds to, and the parameters left after it, as `P` is the class's | `__get__[S, **Q]` |
 | `T` | any type the code passes along and knows nothing of | `Codec.decode[T]` |
 
-There's no `V`: "value" is what `cache.values` keeps, as the [glossary](../glossary.md) says. A new
+There's no `V`: "value" is what `cache.values` stores, as the [glossary](../glossary.md) says. A new
 type parameter takes a letter from this table, or adds a row to it first.
 
 ## Tests

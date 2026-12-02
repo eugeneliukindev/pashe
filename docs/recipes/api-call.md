@@ -5,7 +5,7 @@ A partner's API is slow, fails now and then, and answers the same for minutes.
 ## Keep the last answer
 
 A result is fresh for 10 minutes. When the partner fails, calls get the last answer for up to an hour. An answer that
-there is no such thing is kept too, so it isn't asked for again:
+there is no such thing is stored too, so it isn't asked for again:
 
 === "Sync"
 

@@ -5,7 +5,7 @@ cache needs around it: locks, rate limits, near caches, tags and HTTP caching he
 
 ## Scope
 
-A cache can lose what it keeps, and that's fine: a miss only costs a load. Anything that needs
+A cache can lose what it stores, and that's fine: a miss only costs a load. Anything that needs
 more than that belongs to a tool made for it.
 
 ## Use instead

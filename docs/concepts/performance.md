@@ -69,9 +69,9 @@ with zstd, for 16 us to compress and 6.5 us to restore. Small values stay as the
 ## Keep hot keys near
 
 A hit takes 93 us over Redis, nearly all of it the round trip, and 10 us in memory. A few hot keys get most of the
-reads, so keep copies of them in the process: see [NearCacheBackend](backends/near-cache-backend/index.md).
+reads, so store copies of them in the process: see [NearCacheBackend](backends/near-cache-backend/index.md).
 
-## Don't keep what is cheap
+## Don't store what is cheap
 
 A result the source returns in a millisecond costs a write and takes room. Keep only the slow ones, with
 `Store(slower_than=1)`: see [`slower_than`](cache/options/store.md#slower_than).

@@ -31,7 +31,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
   encoding them, and needs no backend.
 - **A large sync codebase on dogpile.cache:** its regions and their invalidation are mature, so
   moving away gains you little.
-- **Async code and a disk cache through `diskcache`:** use cashews. pashe keeps entries on disk
+- **Async code and a disk cache through `diskcache`:** use cashews. pashe stores entries on disk
   with its SQLite backend instead.
 
 ## Differences

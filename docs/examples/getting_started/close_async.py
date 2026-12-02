@@ -16,10 +16,8 @@ async def main() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-    try:
+    async with cache:  # opened in each worker as it starts, closed with its backend and fallback as it stops
         yield
-    finally:
-        await cache.aclose()  # the application stops: the backend and the fallback close with the cache
 
 
 app = FastAPI(lifespan=lifespan)

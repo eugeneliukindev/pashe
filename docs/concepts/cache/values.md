@@ -4,7 +4,7 @@
 from pashe import AsyncCache, Cache
 ```
 
-[`cache.values(...)`][pashe.Cache.values] keeps data your code writes, under keys of your own.
+[`cache.values(...)`][pashe.Cache.values] stores data your code writes, under keys of your own.
 
 Needs: a [`Cache`](index.md).
 
@@ -157,11 +157,11 @@ It limits the loads that run: see [Load](options/load.md).
 
 ### `store`
 
-It chooses the results to keep: see [Store](options/store.md).
+It chooses the results to store: see [Store](options/store.md).
 
 ### `negative`
 
-It keeps "there's no such data": see [Negative](options/negative.md).
+It stores "there's no such data": see [Negative](options/negative.md).
 
 ### `codec`
 
@@ -300,7 +300,7 @@ It drops every value: see [`invalidate_all`](tags.md#invalidate_all).
 
 ## Failures
 
-While the backend fails, a cache with a [fallback](fallback.md) answers `get` and keeps
+While the backend fails, a cache with a [fallback](fallback.md) answers `get` and stores
 `set` there, and the error goes to `on_error`. Without one, they raise
 [`BackendError`][pashe.errors.BackendError]. `add` raises either way: a fallback in one process can't promise one
 write across processes.

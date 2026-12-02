@@ -1,6 +1,6 @@
 # What is in Redis
 
-This page shows what a cache keeps in its backend, for when you look at Redis with `redis-cli`.
+This page shows what a cache stores in its backend, for when you look at Redis with `redis-cli`.
 Every key starts with the cache's `prefix`; the examples use `prefix="shop:"`.
 
 ## Cached result
@@ -38,7 +38,7 @@ The words of the first line, in their order:
 | format | `1` | an entry of another format is a miss |
 | `stale_at` | `1764000300.0` | when the result stops being fresh: the moment of the call plus `ttl` |
 | `load_seconds` | `0.25` | how long the load took; `Stampede(refresh_early=XFetch())` refreshes that much earlier |
-| kind | `result` | or `not_found`: it's a "not found" kept by `Negative` |
+| kind | `result` | or `not_found`: it's a "not found" stored by `Negative` |
 | packing | `plain` | or `compressed`: the payload went through the compressor, before the cipher |
 | `type_fingerprint` | `9687dfb8c0ce3423` | a hash of the return type and its fields; when a deploy changes it, the entry is a miss |
 | `tag_versions` | `0be3ab06f1d5cb80...` | each tag's version when the result was stored, between dots: of `users`, then of the function and of the cache |
@@ -56,7 +56,7 @@ stale result at once and refreshes it in the background.
 
 ## Keys
 
-The cache keeps keys of its own under `prefix + "__"`, so your keys must not start with `"__"`:
+The cache stores keys of its own under `prefix + "__"`, so your keys must not start with `"__"`:
 
 | Key | Value | What it's for |
 | --- | --- | --- |

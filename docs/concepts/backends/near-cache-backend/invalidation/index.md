@@ -125,11 +125,11 @@ Redis as it is. The next call takes the new price from there:
 ### `bus`
 
 [`bus`][pashe.options.Invalidation(bus)] carries the keys that changed. Only key names travel, never values. A near
-cache subscribes to it with the first copy it keeps. Which one: see [Which bus to take](#which-bus-to-take).
+cache subscribes to it with its first read. Which one: see [Which bus to take](#which-bus-to-take).
 
 ### `resubscribe`
 
-A near cache that lost its bus drops every copy, reads the shared backend, and subscribes again after a wait:
+A near cache that lost its bus reads the shared backend, and subscribes again after a wait:
 [`resubscribe`][pashe.options.Invalidation(resubscribe)], a [`Backoff`](#backoff).
 
 #### `Backoff`
@@ -156,28 +156,28 @@ copies back sooner.
 [`longest`][pashe.options.Backoff(longest)] is where the wait stops growing, 30 seconds by default. A longer one
 spares a server that is down from every process at once.
 
-## Lost messages
+## When there are copies
 
-A message sent while a process is disconnected never reaches it. So whenever a bus can't be sure
-it heard everything, say after a connection error, the near cache drops all its copies and subscribes
-again on its own, as [`resubscribe`](#resubscribe) says. Until then it keeps no
-copies and reads the shared backend.
+Only while the process is subscribed, and each subscription begins with none: a message sent while nobody listened is
+lost, so no copy of before may answer. Without a subscription every read goes to the shared backend. So it is:
+
+1. Before the bus has answered. [`open`](../../../cache/index.md#open) of the cache subscribes and waits for it, else
+   the first read of a process subscribes.
+2. While the bus is lost, until it answers again, as [`resubscribe`](#resubscribe) says. The hooks hear of it.
+3. In a process just forked, such as a worker of `gunicorn --preload`.
+4. In a new event loop, such as a second `asyncio.run`. While two loops run in two threads, the one that subscribed
+   has the copies.
 
 ## Failed publishes
 
 A publish that fails because Redis is down isn't raised, because the write itself succeeded. The
 other processes then drop their copies within `local_ttl` at the latest.
 
-## Forks
-
-A process forked from one that kept copies, such as a worker of `gunicorn --preload`, drops them and subscribes on its
-own.
-
 ## Which bus to take
 
 | Bus | Take it when |
 | --- | --- |
-| [`RedisPubSubBus`](redis-pubsub-bus.md) | several processes keep copies of what Redis has |
+| [`RedisPubSubBus`](redis-pubsub-bus.md) | several processes store copies of what Redis has |
 | none, the default | there's one process, or copies may live out their `local_ttl` |
 | [`PostgresBus`](postgres-bus.md) | you have Postgres and no Redis, and writes are few |
 | [`AsyncNATSBus`](nats-bus.md) | you have NATS, and async code |

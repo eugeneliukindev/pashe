@@ -4,7 +4,7 @@
 from pashe.backends import AsyncNearCacheBackend, NearCacheBackend
 ```
 
-[`NearCacheBackend`][pashe.backends.NearCacheBackend] keeps copies of hot keys in the memory of each process.
+[`NearCacheBackend`][pashe.backends.NearCacheBackend] stores copies of hot keys in the memory of each process.
 
 ## Basic usage
 
@@ -97,7 +97,8 @@ When another process writes a key and no `invalidation` tells you, your copy can
 
 Without one, the default, a copy answers for up to `local_ttl` after another process changed its key. With
 [`invalidation`][pashe.backends.NearCacheBackend(invalidation)] each process hears of the change at once: see
-[Invalidation](invalidation/index.md). `local_ttl` then only bounds how long a lost message matters, so it may be minutes.
+[Invalidation](invalidation/index.md). A process then has copies only while it is subscribed, so `local_ttl` only bounds
+how long a lost message matters, and may be minutes.
 
 ### `hooks`
 
@@ -122,17 +123,27 @@ from `pashe.contrib.opentelemetry`. A near cache with no hooks tells you nothing
 
 #### `on_near_clear`
 
-A near cache drops every copy when it subscribes to its bus, and again whenever bus messages
+A near cache drops every copy each time it subscribes to its bus, and whenever bus messages
 may have been lost. Each time, it calls [`on_near_clear`][pashe.hooks.Hook.on_near_clear].
 
 #### `Operation.SUBSCRIBE`
 
-If an error other than a lost connection happens while the near cache is subscribed to its bus, such as a
-`NOPERM` of Redis or a bug of your own bus, the near cache calls `on_error` with
-[`Operation.SUBSCRIBE`][pashe.hooks.Operation], drops every copy, as one may be stale, and calls `on_near_clear`. A lost
-connection isn't told: the near cache drops every copy and subscribes again. A hook that raises while the
-near cache drops its copies is a bug of the hook: the subscription ends, and closing the near
-cache raises the error.
+When the subscription to the bus fails, the near cache calls `on_error` with
+[`Operation.SUBSCRIBE`][pashe.hooks.Operation], and subscribes again after a wait. A `BackendError` is a lost connection;
+any other error, such as a `NOPERM` of Redis, is for you to fix. Until it is subscribed again, every read goes to the
+shared backend.
+
+## Locks and rate limits
+
+Every write through a near cache is published, and no one needs a copy of a lock or a count. Give them the shared
+backend itself, or each lock and each count is a message to every process:
+
+```python
+shared = RedisBackend(client)
+cache = Cache(NearCacheBackend(MemoryBackend(), shared, invalidation=Invalidation(RedisPubSubBus(client))))
+limiter = RateLimiter(shared)
+locks = Locks(shared)
+```
 
 ## Whether to take one
 

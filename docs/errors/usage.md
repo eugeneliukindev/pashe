@@ -133,7 +133,7 @@ Only `AsyncCache` takes `Load(timeout=...)`: Python can't stop a thread from out
 
 ## Negative.on names 1 errors and Negative.ttl is 0
 
-An error kept as an answer needs to know for how long. Set both.
+An error stored as an answer needs to know for how long. Set both.
 
 ```python
 --8<-- "errors/negative_ttl.py"

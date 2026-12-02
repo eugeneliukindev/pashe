@@ -212,7 +212,7 @@ little more often.
 
 Which window fits `refresh_early`? It depends on how long the load takes, and you pick it for
 each function. Give it [`XFetch`][pashe.options.XFetch] instead of a number, and it picks the
-moment for you, as the paper says (Vattani et al., VLDB 2015). Each entry keeps how long its load
+moment for you, as the paper says (Vattani et al., VLDB 2015). Each entry stores how long its load
 took. A call refreshes it in the background with a chance that grows as the TTL comes close, sooner
 for a slow load.
 

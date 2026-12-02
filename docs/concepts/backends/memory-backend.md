@@ -1,6 +1,6 @@
 # MemoryBackend
 
-[`MemoryBackend`][pashe.backends.MemoryBackend] keeps entries in the process's own memory.
+[`MemoryBackend`][pashe.backends.MemoryBackend] stores entries in the process's own memory.
 
 ## Basic usage
 

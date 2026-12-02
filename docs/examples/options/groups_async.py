@@ -42,7 +42,7 @@ class UserNotFoundError(LookupError):
     stampede=Stampede(jitter=0.1),  # how the callers of a key share its loads
     load=Load(max_at_once=10),  # how much a load may cost the source
     store=Store(when=lambda name: name != ""),  # which results are stored
-    negative=Negative(ttl=30, on=UserNotFoundError),  # which errors are kept as answers
+    negative=Negative(ttl=30, on=UserNotFoundError),  # which errors are stored as answers
 )
 async def get_name(user_id: int) -> str:
     user = await fetch_one("SELECT name FROM users WHERE id = ?", user_id)

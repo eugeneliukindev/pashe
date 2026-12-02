@@ -24,7 +24,7 @@ A cache needs a backend, the place where results live:
     cache = AsyncCache(AsyncMemoryBackend())  # this process alone
     ```
 
-Then decorate a function, and its results are kept there. `Cache` is for `def` functions, and `AsyncCache` for
+Then decorate a function, and its results are stored there. `Cache` is for `def` functions, and `AsyncCache` for
 `async def` ones:
 
 === "Sync"
@@ -130,7 +130,7 @@ It caches a function of many items: see [@cache.batch](batch.md).
 
 ### `values`
 
-It keeps data under keys of yours: see [values](values.md).
+It stores data under keys of yours: see [values](values.md).
 
 ### `invalidate_tags`
 
@@ -157,10 +157,17 @@ The key of a call: see [`fill`](key.md#fill).
 [`ping`][pashe.Cache.ping] returns when the backend answers, and raises `BackendError` when it doesn't. Call it in the
 readiness check of your service: while Redis is down your functions still work, so decide whether that is ready.
 
+### `open`
+
+[`open`][pashe.Cache.open] starts what the backend runs in the background, such as the subscription of a
+[near cache](../backends/near-cache-backend/index.md), and waits for it. A `with` block calls it. Without it the backend
+starts on its first call. Call it in each worker, after the fork: see
+[Getting started](../../getting-started.md#open-and-close-it).
+
 ### `close`
 
 Close the cache when your application stops: it closes its backend and its fallback. In a script, use a `with` block.
-In an application, close it in its lifespan, as [Getting started](../../getting-started.md#close-it) shows.
+In an application, close it in its lifespan, as [Getting started](../../getting-started.md#open-and-close-it) shows.
 
 ## When the backend fails
 

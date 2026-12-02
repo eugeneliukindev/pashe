@@ -1,6 +1,6 @@
 # PostgresBackend
 
-[`PostgresBackend`][pashe.contrib.psycopg.PostgresBackend] keeps entries in a table of Postgres 14 or later, for a
+[`PostgresBackend`][pashe.contrib.psycopg.PostgresBackend] stores entries in a table of Postgres 14 or later, for a
 service that has Postgres and no Redis. Every process that uses the same table shares the entries.
 
 Needs: the `psycopg` extra, or the `asyncpg` extra for async code. psycopg also needs libpq: install `psycopg[binary]`,

@@ -1,4 +1,4 @@
 assert await count_orders("done") == 1     # MISS: asks the database, keeps it for 300 s
 assert await count_orders("done") == 1     # HIT: from the cache
-assert await count_orders("pending") == 1  # MISS: asks the database, keeps nothing
-assert await count_orders("pending") == 1  # MISS: asks the database, keeps nothing
+assert await count_orders("pending") == 1  # MISS: asks the database, stores nothing
+assert await count_orders("pending") == 1  # MISS: asks the database, stores nothing

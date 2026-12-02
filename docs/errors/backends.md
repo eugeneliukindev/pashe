@@ -67,7 +67,7 @@ Redis.
 
 ## EntryError
 
-What is kept under a key of the cache is not what the cache stores there: another service writes to the same keys. An
+What is stored under a key of the cache is not what the cache stores there: another service writes to the same keys. An
 entry is a miss then. What is no version under the key of a tag is raised, as no call can tell which entries are live:
 delete that key, and give each service a [`prefix`](../concepts/cache/index.md#prefix) of its own.
 
@@ -80,7 +80,7 @@ delete that key, and give each service a [`prefix`](../concepts/cache/index.md#p
 Redis refused the login, or the user of the client lacks a permission a command needs, such
 as `EVALSHA` for locks or `SPUBLISH` for a sharded bus. No wait fixes it, so pashe doesn't
 take it for an outage: it reaches the call instead of the fallback. Fix the password or the
-ACL of the user. A near cache that meets it while it is subscribed to its bus tells `on_error` with
+ACL of the user. A near cache that meets it as it subscribes to its bus tells `on_error` with
 `Operation.SUBSCRIBE` and tries again ever less often.
 
 ## InvalidPassword and InsufficientPrivilege of psycopg

@@ -7,7 +7,7 @@ from pashe.contrib.redis import RedisBackend
 ```
 
 [`Backend`][pashe.backends.Backend] is where entries live.
-A backend stores bytes. The cache encodes values with its codec. It keeps its own keys, for tags,
+A backend stores bytes. The cache encodes values with its codec. It stores its own keys, for tags,
 locks and rate limits, under `prefix + "__"`.
 
 ## Which backend to take
@@ -17,7 +17,7 @@ locks and rate limits, under `prefix + "__"`.
 | one process, or tests | [`MemoryBackend`](memory-backend.md) |
 | several processes on one machine and no Redis, or entries that outlive a restart | [`SQLiteBackend`](sqlite-backend.md) |
 | several processes or machines | [`RedisBackend`](redis-backend.md), with `fallback=Fallback(MemoryBackend())`, so a failing Redis doesn't send every call to the source |
-| several processes or machines, and a memcached already running | [`MemcachedBackend`](memcached-backend.md), with the same fallback; keep locks and rate limits on Redis if memcached runs full |
+| several processes or machines, and a memcached already running | [`MemcachedBackend`](memcached-backend.md), with the same fallback; put locks and rate limits on Redis if memcached runs full |
 | several processes or machines, Postgres and no Redis | [`PostgresBackend`](postgres-backend.md) |
 | hot keys read by every request | [`NearCacheBackend`](near-cache-backend/index.md) in front of Redis |
 | a near cache | [`RedisPubSubBus`](near-cache-backend/invalidation/redis-pubsub-bus.md); a service that writes past pashe publishes what it wrote |
@@ -93,7 +93,7 @@ what the cache answered, `HIT` or `MISS`, and the query, if one reached the data
 
 They sound alike, and do different jobs:
 
-| What | It keeps | For how long | Take it when |
+| What | It stores | For how long | Take it when |
 | --- | --- | --- | --- |
 | [`MemoryBackend`](memory-backend.md) | the entries of a cache, in one process | their TTL | you have one process, or tests |
 | [`NearCacheBackend`](near-cache-backend/index.md) | copies of entries that live in Redis | seconds, or until the bus drops them | a few keys get most of the reads |

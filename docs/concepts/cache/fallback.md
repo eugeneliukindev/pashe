@@ -82,7 +82,7 @@ time    your code                 @cache            Redis              database
 
 ### `backend`
 
-[`backend`][pashe.options.Fallback(backend)] is where the results are kept, usually a `MemoryBackend`.
+[`backend`][pashe.options.Fallback(backend)] is where the results are stored, usually a `MemoryBackend`.
 
 ### `ttl`
 
