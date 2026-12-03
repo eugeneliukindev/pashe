@@ -66,7 +66,7 @@ Which codec fits your types: [Choosing a codec](concepts/cache/codecs/index.md#c
 | Extra | What it brings |
 | --- | --- |
 | `"pashe[opentelemetry]"` | the metrics of caches through the OpenTelemetry API: `pashe.contrib.opentelemetry` |
-| `"pashe[prometheus]"` | the same metrics through `prometheus_client`: `pashe.contrib.prometheus` |
+| `"pashe[prometheus]"` | the metrics of caches through `prometheus_client`: `pashe.contrib.prometheus` |
 | `"pashe[sentry]"` | the errors caches work around as breadcrumbs in Sentry: `pashe.contrib.sentry` |
 
 ### Everything

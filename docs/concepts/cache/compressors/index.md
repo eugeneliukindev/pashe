@@ -18,8 +18,8 @@ You give a compressor to a cache as its [`compressor`][pashe.Cache(compressor)],
 | Compressor | Your values are |
 | --- | --- |
 | [`ZstdCompressor`](zstd.md) | kilobytes or more, such as lists and pages |
-| [`LZ4Compressor`](lz4.md) | the same, and the time of a call counts more than the bytes |
-| [`GzipCompressor`](gzip.md) | the same, and you can't have zstd |
+| [`LZ4Compressor`](lz4.md) | kilobytes or more, and the time of a call counts more than the bytes |
+| [`GzipCompressor`](gzip.md) | kilobytes or more, and you can't have zstd |
 | [`NoOpCompressor`](#noopcompressor), the default | up to a kilobyte |
 | [your own](compressor.md) | better shrunk by an algorithm none of these has |
 

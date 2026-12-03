@@ -182,7 +182,7 @@ they must not be readable in the backend. Put a digest of them in the key instea
 | Template | Puts in the key | For |
 | --- | --- | --- |
 | `{query:blake2b}` | 128 bits of BLAKE2b | an argument too long for a key, or with no plain form, such as a dict of filters |
-| `{query:sha256}` | 128 bits of SHA-256 | the same, where only FIPS algorithms are allowed |
+| `{query:sha256}` | 128 bits of SHA-256 | an argument too long for a key, or with no plain form, where only FIPS algorithms are allowed |
 | `{email:hmac}` | 128 bits of HMAC-SHA256 under `hmac_key` | data that must not be readable in the backend |
 
 === "Sync"
