@@ -39,6 +39,7 @@ pip install "pashe[redis]"
       while Redis is down.
     - Tags invalidate groups of results at once; locks, rate limits and a near cache come in the box.
     - Sync and async with one API, typed to the end, tested against real servers.
+    - No dependencies of its own: the client of your server, a faster codec and the rest come as extras you pick.
 
 pashe caches the results of your functions in Redis, Postgres, Memcached, SQLite or memory. Redis here also means the
 [servers that speak its protocol](concepts/backends/index.md#supported-servers): Valkey,
@@ -152,7 +153,14 @@ takes you there in two minutes.
     ---
 
     Every backend runs its tests against the servers themselves, in Docker, on CPython and on
-    free-threaded Python. The core needs no dependency.
+    free-threaded Python.
+
+-   :material-package-variant-closed:{ .lg .middle } **No dependencies**
+
+    ---
+
+    The core is pure Python with nothing to install. The client of your server, a faster codec or
+    a framework come as [extras](installation.md#extras), only the ones you use.
 
 </div>
 

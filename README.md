@@ -25,6 +25,7 @@
   Redis is down.
 - Tags invalidate groups of results at once; locks, rate limits and a near cache come in the box.
 - Sync and async with one API, typed to the end, tested against real servers.
+- No dependencies of its own: the client of your server, a faster codec and the rest come as extras you pick.
 
 pashe caches your functions' results in Redis, Postgres, Memcached, SQLite or memory. Redis here also means the
 servers that speak its protocol: Valkey, Dragonfly, KeyDB, Garnet and Redis Cluster. Every process

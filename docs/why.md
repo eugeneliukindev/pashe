@@ -180,6 +180,13 @@ The line that makes the cache differs, and nothing else. Tests run in memory, pr
 
 Learn more: [Backends](concepts/backends/index.md#which-processes-share-it).
 
+## Nothing to install but what you use
+
+The core is pure Python and needs no package: `pip install pashe` brings pashe alone. The client of Redis or Postgres,
+msgspec, a compressor or the hook of your metrics come as extras, each when you name it.
+
+Learn more: [Installation](installation.md#extras).
+
 ## More than results
 
 The same backend gives you [locks](concepts/locks.md) and [rate limits](concepts/rate-limiter/index.md) across
