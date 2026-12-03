@@ -9,7 +9,7 @@ from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 from pashe.contrib.redis import AsyncRedisBackend
 from pashe.hooks import LoggingHook
-from pashe.options import Fallback, IfError, Stale, Stampede
+from pashe.options import Fallback, Stale, Stampede
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""
@@ -48,7 +48,7 @@ cache = AsyncCache(
     ttl=60,
     key="price:{product}",
     tags=["price:{product}"],
-    stale=Stale(while_revalidate=600, if_error=IfError(3600, on=sqlite3.OperationalError)),
+    stale=Stale(while_revalidate=600, if_error=3600),
     stampede=Stampede(lock_ttl=30),  # one process loads, the others wait and take its result
 )
 async def get_price(product: str) -> int:

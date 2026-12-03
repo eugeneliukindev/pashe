@@ -1,0 +1,8 @@
+assert get_rate("EUR") == 0.92  # MISS: asks the partner, keeps it for 60 s
+take_partner_down()             # from here on, the partner fails
+
+# 120 seconds later
+assert get_rate("EUR") == 0.92  # STALE_IF_ERROR: the source failed, the old one
+
+# 600 seconds later
+get_rate("EUR")                 # raises ConnectionError: the stale window is over
