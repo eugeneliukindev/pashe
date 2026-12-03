@@ -39,7 +39,7 @@ pip install "pashe[redis]"
     - A slow or failing source answers with a stale result, callers of one key share one load, and a fallback works
       while Redis is down.
     - Tags invalidate groups of results at once; locks, rate limits and a near cache come in the box.
-    - Sync and async with one API, typed to the end, tested against real servers.
+    - Sync and async with one API, typed to the max, tested against real servers.
     - No dependencies of its own: the client of your server, a faster codec and the rest come as extras you pick.
 
 pashe caches the results of your functions in Redis, Postgres, Memcached, SQLite or memory. Redis here also means the
@@ -72,19 +72,19 @@ takes you there in two minutes.
 
 <div class="grid cards" markdown>
 
+-   :material-database:{ .lg .middle } **The backend you already run**
+
+    ---
+
+    [Redis, Valkey, Dragonfly, KeyDB, Garnet](concepts/backends/index.md#supported-servers) and
+    their clusters, Postgres, memcached, SQLite or memory. Swap one for another in one line.
+
 -   :material-swap-horizontal:{ .lg .middle } **Sync and async, the same API**
 
     ---
 
     Use `Cache` for `def` code and `AsyncCache` for `async def` code. The methods are the same;
     on the async side you await them.
-
--   :material-history:{ .lg .middle } **Stale results on purpose**
-
-    ---
-
-    Stale-while-revalidate, stale-if-error and stale-if-slow return an old result while the
-    source refreshes, fails or hangs.
 
 -   :material-account-group:{ .lg .middle } **No stampedes**
 
@@ -93,32 +93,12 @@ takes you there in two minutes.
     Calls that miss the same key at once share one load in a process. A lock shares it across
     processes, and a result refreshes before its TTL, in its last seconds or as XFetch says.
 
--   :material-tag-multiple:{ .lg .middle } **Tags without scans**
+-   :material-history:{ .lg .middle } **Stale results on purpose**
 
     ---
 
-    Invalidating tags costs one call to the backend, no matter how many entries they cover.
-
--   :material-language-python:{ .lg .middle } **Typed to the end**
-
-    ---
-
-    A cached function keeps the type of the function it caches, checked by mypy and pyright. A
-    stored result comes back as its [return annotation](concepts/cache/codecs/types.md) says.
-
--   :material-database:{ .lg .middle } **The backend you already run**
-
-    ---
-
-    [Redis, Valkey, Dragonfly, KeyDB, Garnet](concepts/backends/index.md#supported-servers) and
-    their clusters, Postgres, memcached, SQLite or memory. Swap one for another in one line.
-
--   :material-lightning-bolt:{ .lg .middle } **A near cache**
-
-    ---
-
-    A [copy in memory](concepts/backends/near-cache-backend/index.md) answers a hit without a round
-    trip, and a bus over Redis, Postgres or NATS drops the copies every process keeps.
+    Stale-while-revalidate, stale-if-error and stale-if-slow return an old result while the
+    source refreshes, fails or hangs.
 
 -   :material-shield-check:{ .lg .middle } **Up while Redis is down**
 
@@ -126,6 +106,27 @@ takes you there in two minutes.
 
     A [fallback](concepts/cache/fallback.md) in memory serves while Redis is down, and a
     [circuit breaker](concepts/breakers/circuit-breaker.md) stops waiting on a dead server.
+
+-   :material-language-python:{ .lg .middle } **Typed to the max**
+
+    ---
+
+    A cached function keeps the type of the function it caches. A stored result comes back as its
+    [return annotation](concepts/cache/codecs/types.md) says. Three type checkers pass with no error:
+    mypy and pyrefly in strict mode over the library and its tests, pyright in strict mode over the library.
+
+-   :material-tag-multiple:{ .lg .middle } **Tags without scans**
+
+    ---
+
+    Invalidating tags costs one call to the backend, no matter how many entries they cover.
+
+-   :material-lightning-bolt:{ .lg .middle } **A near cache**
+
+    ---
+
+    A [copy in memory](concepts/backends/near-cache-backend/index.md) answers a hit without a round
+    trip, and a bus over Redis, Postgres or NATS drops the copies every process keeps.
 
 -   :material-lock:{ .lg .middle } **Locks and rate limits**
 
@@ -142,19 +143,19 @@ takes you there in two minutes.
     a request, and [purges](integrations/http-caching/cdn/index.md) of Cloudflare and Fastly.
     FastAPI, Starlette, Litestar, Flask and Django.
 
--   :material-chart-line:{ .lg .middle } **Seen in your metrics**
-
-    ---
-
-    [Hooks](concepts/hooks/index.md) for every call and error, with Prometheus, OpenTelemetry,
-    Sentry and logging out of the box.
-
 -   :material-test-tube:{ .lg .middle } **Tested against real servers**
 
     ---
 
     Every backend runs its tests against the servers themselves, in Docker, on CPython and on
     free-threaded Python.
+
+-   :material-chart-line:{ .lg .middle } **Seen in your metrics**
+
+    ---
+
+    [Hooks](concepts/hooks/index.md) for every call and error, with Prometheus, OpenTelemetry,
+    Sentry and logging out of the box.
 
 -   :material-package-variant-closed:{ .lg .middle } **No dependencies**
 

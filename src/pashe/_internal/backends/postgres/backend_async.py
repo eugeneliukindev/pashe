@@ -105,20 +105,6 @@ class AsyncBasePostgresBackend(AsyncBackend):
         return _live_count(await self._run_query(backend_base.DELETE_STARTING_WITH, start.encode(), but.encode()))
 
     @override
-    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return bool(await self._run_query(backend_base.DELETE_IF_EQUALS, key.encode(), value))
-
-    @override
-    async def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        return bool(await self._run_query(backend_base.EXPIRE_IF_EQUALS, key.encode(), value, ttl))
-
-    @override
     async def incr(
         self,
         key: str,
@@ -146,6 +132,32 @@ class AsyncBasePostgresBackend(AsyncBackend):
     async def ttl(self, key: str, /) -> float | None:
         rows = await self._run_query(backend_base.TTL, key.encode())
         return rows[0][0] if rows else None
+
+    @override
+    async def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        return bool(await self._run_query(backend_base.SET_IF_EQUALS, key.encode(), value, new_value, ttl))
+
+    @override
+    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        return bool(await self._run_query(backend_base.DELETE_IF_EQUALS, key.encode(), value))
+
+    @override
+    async def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        return bool(await self._run_query(backend_base.EXPIRE_IF_EQUALS, key.encode(), value, ttl))
 
     @override
     async def ping(self) -> None:

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from pashe._internal.cache.answer import NotFoundAnswer
     from pashe._internal.cache.storage_async import AsyncStorage
     from pashe._internal.keys.entry_key import EntryKey
+    from pashe.options import Invalidation
 
 _BUCKETS: Final = 1024
 
@@ -82,12 +83,12 @@ class AsyncLocalWrites:
 
         self.delete_remembered(written)
 
-    async def invalidate_tags(self, tags: Sequence[str]) -> None:
-        """Make the results of tags misses in the backend, and old for every load and memo answer of now."""
+    async def invalidate_tags(self, tags: Sequence[str], mode: Invalidation) -> None:
+        """Make the results of tags misses in the backend, or stale for SOFT, and old for every load and memo answer of now."""
         # names no keys: whatever a memo block keeps may be of one of the tags, of this cache or another over it
         clear_memo()
         try:
-            await self._storage.invalidate_tags(tags)
+            await self._storage.invalidate_tags(tags, mode, self._clock())
         finally:
             # counted after the write: a load that started meanwhile may have read the old data
             self._invalidations += 1

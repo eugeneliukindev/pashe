@@ -22,7 +22,7 @@ async one awaits nothing.
 
 === "Sync"
 
-    ```python hl_lines="9 35 127"
+    ```python hl_lines="9 35 133"
     --8<-- "backends/custom_sync.py"
 
     --8<-- "backends/custom_sync.use"
@@ -30,7 +30,7 @@ async one awaits nothing.
 
 === "Async"
 
-    ```python hl_lines="10 37 118"
+    ```python hl_lines="10 37 124"
     --8<-- "backends/custom_async.py"
 
     --8<-- "backends/custom_async.use"
@@ -41,7 +41,7 @@ async one awaits nothing.
 Some part of a cache uses every method:
 
 - entries need the reads and writes;
-- tags need `add`, `set_many` and `expire`;
+- tags need `add`, `set_many` and `expire`, and `set_if_equals` for a soft invalidation;
 - locks, and the load lock of [`Stampede.lock_ttl`](../cache/options/stampede.md#lock_ttl), need
   `add`, `delete_if_equals` and `expire_if_equals`;
 - rate limits need `incr`, `expire` and `ttl`.

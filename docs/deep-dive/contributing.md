@@ -185,6 +185,7 @@ after the verb, such as `set_loaded`, and not another verb.
 | `clear` | remove everything in memory | |
 | `touch` | make a value fresh again | |
 | `invalidate` | declare old by a tag | |
+| `set_if_equals` | store only over the value the caller read | swap, replace, compare_and_set |
 | `load` | call the function of the user, and nothing else | |
 | `refresh` | load and store, whatever is stored | reload, revalidate |
 | `acquire`, `extend`, `release` | a lock | take |
@@ -228,6 +229,7 @@ The nouns, besides those of the [glossary](../glossary.md):
 | stale result | a result past every window that answers on its own, for `Stale.if_error` and `Stale.if_slow` |
 | miss | a call with no result: nothing answered a `get`, or the load failed |
 | slot, lease | one key of a lock of `max_holders`; a slot acquired, with the token that extends and releases it |
+| hard, soft | how an invalidation leaves a result: a miss, or stale from the moment of the invalidation |
 | fence | the number of one hold of a lock, greater than that of every holder before; the storage refuses a lower one |
 
 What is stored takes another word at each step from the function to the backend and back, and keeps it along its path:

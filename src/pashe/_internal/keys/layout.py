@@ -26,6 +26,7 @@ class KeyPrefix(enum.StrEnum):
     LOCK_FENCE = "__lock_fence:"
     SLIDING_WINDOW = "__rate_limit:sliding:"
     FIXED_WINDOW = "__rate_limit:fixed:"
+    TOKEN_BUCKET = "__rate_limit:bucket:"  # noqa: S105 - a start of keys, no secret
 
 
 @final

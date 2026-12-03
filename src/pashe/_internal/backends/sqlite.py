@@ -91,6 +91,10 @@ _DELETE_STARTING_WITH: Final = (
     " AND (expires_at IS NULL OR expires_at > ?)"
 )
 _EXPIRE: Final = "UPDATE pashe_entries SET expires_at = ? WHERE key = ? AND (expires_at IS NULL OR expires_at > ?)"
+_SET_IF_EQUALS: Final = (
+    "UPDATE pashe_entries SET value = ?, expires_at = ?"
+    " WHERE key = ? AND (expires_at IS NULL OR expires_at > ?) AND value = ?"
+)
 _EXPIRE_IF_EQUALS: Final = (
     "UPDATE pashe_entries SET expires_at = ? WHERE key = ? AND (expires_at IS NULL OR expires_at > ?) AND value = ?"
 )
@@ -258,6 +262,21 @@ class SQLiteBackend(Backend):
         return math.inf if row[1] is None else row[1] - now
 
     @override
+    def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        with self._guarded():
+            now = self._clock()
+            arguments = (new_value, _expires_at(now, ttl), key, now, value)
+            return self._connection.execute(_SET_IF_EQUALS, arguments).rowcount > 0
+
+    @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
         with self._guarded():
             return self._connection.execute(_DELETE_IF_EQUALS, (key, self._clock(), value)).rowcount > 0
@@ -408,6 +427,18 @@ class AsyncSQLiteBackend(AsyncBackend):
     @override
     async def ttl(self, key: str, /) -> float | None:
         return await asyncio.to_thread(self._sync.ttl, key)
+
+    @override
+    async def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        return await asyncio.to_thread(self._sync.set_if_equals, key, value, new_value, ttl=ttl)
 
     @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:

@@ -75,20 +75,6 @@ class DictBackend(Backend):
                 del self.entries[key]
             return len(deleted)
 
-    def delete_if_equals(self, key, value, /):
-        with self.lock:
-            if self._live(key) != value:
-                return False
-            del self.entries[key]
-            return True
-
-    def expire_if_equals(self, key, value, ttl, /):
-        with self.lock:
-            if self._live(key) != value:
-                return False
-            self._store(key, value, ttl)
-            return True
-
     def incr(self, key, by, /, *, ttl=None):
         with self.lock:
             value = self._live(key)
@@ -116,6 +102,26 @@ class DictBackend(Backend):
             if self._live(key) is None:
                 return None
             return self.entries[key][1] - time.monotonic()
+
+    def set_if_equals(self, key, value, new_value, /, *, ttl=None):
+        if self._live(key) != value:
+            return False
+        self._store(key, new_value, ttl)
+        return True
+
+    def delete_if_equals(self, key, value, /):
+        with self.lock:
+            if self._live(key) != value:
+                return False
+            del self.entries[key]
+            return True
+
+    def expire_if_equals(self, key, value, ttl, /):
+        with self.lock:
+            if self._live(key) != value:
+                return False
+            self._store(key, value, ttl)
+            return True
 
     def ping(self):
         pass  # a dict always answers

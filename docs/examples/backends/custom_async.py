@@ -71,18 +71,6 @@ class DictBackend(AsyncBackend):
             del self.entries[key]
         return len(deleted)
 
-    async def delete_if_equals(self, key, value, /):
-        if self._live(key) != value:
-            return False
-        del self.entries[key]
-        return True
-
-    async def expire_if_equals(self, key, value, ttl, /):
-        if self._live(key) != value:
-            return False
-        self._store(key, value, ttl)
-        return True
-
     async def incr(self, key, by, /, *, ttl=None):
         value = self._live(key)
         if value is not None and not INTEGER.fullmatch(value):
@@ -107,6 +95,24 @@ class DictBackend(AsyncBackend):
         if self._live(key) is None:
             return None
         return self.entries[key][1] - time.monotonic()
+
+    async def set_if_equals(self, key, value, new_value, /, *, ttl=None):
+        if self._live(key) != value:
+            return False
+        self._store(key, new_value, ttl)
+        return True
+
+    async def delete_if_equals(self, key, value, /):
+        if self._live(key) != value:
+            return False
+        del self.entries[key]
+        return True
+
+    async def expire_if_equals(self, key, value, ttl, /):
+        if self._live(key) != value:
+            return False
+        self._store(key, value, ttl)
+        return True
 
     async def ping(self):
         pass  # a dict always answers

@@ -2,13 +2,15 @@
 
 The groups of ``@cache(...)`` are Stale, Stampede, Load, Store and NotFound, and Fallback is of a
 cache. The values are what an option takes beyond a number or a str: IfError and IfSlow for Stale,
-XFetch for Stampede.refresh_early, and the types Duration, TTL and Tags.
+XFetch for Stampede.refresh_early, Invalidation for the invalidations of a cache, and the types Duration, TTL and
+Tags.
 A group left out takes its defaults; a duration is seconds, or a timedelta. A group checks its
 options when it is made and raises InvalidOptionsError for options that cannot work together.
 """
 
 from __future__ import annotations
 
+import enum
 import math
 from dataclasses import dataclass
 from datetime import timedelta
@@ -35,6 +37,7 @@ __all__ = [
     "Fallback",
     "IfError",
     "IfSlow",
+    "Invalidation",
     "Load",
     "NotFound",
     "Stale",
@@ -99,87 +102,6 @@ Examples:
         ...
     TypeError: tags must be list or tuple, not str
 """
-
-
-@final
-@dataclass(frozen=True, slots=True, init=False)
-class IfError:
-    """A stale result answers an error of the function (RFC 5861).
-
-    Attributes:
-        stale_for: seconds past its TTL a result answers.
-        on: the errors of the function it answers; any other reaches the caller.
-
-    Examples:
-        >>> from pashe.options import IfError
-        >>> IfError(600, on=ConnectionError)
-        IfError(stale_for=600.0, on=(<class 'ConnectionError'>,))
-    """
-
-    stale_for: float
-    on: tuple[type[Exception], ...]
-
-    def __init__(
-        self,
-        stale_for: Duration,
-        *,
-        on: type[Exception] | tuple[type[Exception], ...] = Exception,
-    ) -> None:
-        """Check the window and keep it in seconds.
-
-        Args:
-            stale_for: seconds or a timedelta, more than 0.
-            on: the error of the function it answers, or a tuple of them; every Exception by default.
-
-        Raises:
-            TypeError: an option is not of the type its annotation names.
-            InvalidOptionsError: stale_for is not positive.
-        """
-        errors = parse_error_classes("IfError.on", on)
-        object.__setattr__(self, "stale_for", parse_positive_seconds("IfError.stale_for", stale_for, _WINDOW))
-        object.__setattr__(self, "on", errors)
-
-
-@final
-@dataclass(frozen=True, slots=True, init=False)
-class IfSlow:
-    """A stale result answers when the function is slow, while the load goes on in the background.
-
-    Attributes:
-        stale_for: seconds past its TTL a result answers.
-        after: how long a call waits for the function before the stale result answers it, in seconds.
-
-    Examples:
-        >>> from pashe.options import IfSlow
-        >>> IfSlow(300, after=1)
-        IfSlow(stale_for=300.0, after=1.0)
-    """
-
-    stale_for: float
-    after: float
-
-    def __init__(
-        self,
-        stale_for: Duration,
-        *,
-        after: Duration,
-    ) -> None:
-        """Check the window and the wait, and keep them in seconds.
-
-        Args:
-            stale_for: seconds or a timedelta, more than 0.
-            after: seconds or a timedelta, more than 0.
-
-        Raises:
-            TypeError: an option is not of the type its annotation names.
-            InvalidOptionsError: stale_for or after is not positive.
-        """
-        object.__setattr__(self, "stale_for", parse_positive_seconds("IfSlow.stale_for", stale_for, _WINDOW))
-        object.__setattr__(
-            self,
-            "after",
-            parse_positive_seconds("IfSlow.after", after, "how long a call waits for the function"),
-        )
 
 
 @final
@@ -259,53 +181,6 @@ class Stale:
         object.__setattr__(self, "if_error", if_error)
         object.__setattr__(self, "if_slow", if_slow)
         object.__setattr__(self, "refresh_timeout", refresh_timeout)
-
-
-@final
-@dataclass(frozen=True, slots=True, init=False)
-class XFetch:
-    """Probabilistic early expiration (Vattani et al., VLDB 2015): when a fresh result refreshes.
-
-    A call refreshes it in the background with a chance that grows as its TTL comes close, sooner
-    the longer its load took, so a key read often refreshes once, at a moment no two processes share.
-
-    Attributes:
-        beta: how early: 1 is as the paper says, more refreshes earlier.
-
-    Examples:
-        >>> from pashe import Cache
-        >>> from pashe.backends import MemoryBackend
-        >>> from pashe.options import Stampede, XFetch
-        >>> cache = Cache(MemoryBackend())
-        >>> @cache(ttl=300, key="rate:{currency}", stampede=Stampede(refresh_early=XFetch(beta=2)))
-        ... def get_rate(currency: str) -> float:
-        ...     return 1.08
-        >>> get_rate("EUR")
-        1.08
-        >>> XFetch(beta=0)
-        Traceback (most recent call last):
-            ...
-        pashe.errors.InvalidOptionsError: XFetch.beta is 0: more than 0, 1 as the paper says
-    """
-
-    beta: float
-
-    def __init__(self, *, beta: float = 1) -> None:
-        """Check beta.
-
-        Args:
-            beta: more than 0.
-
-        Raises:
-            TypeError: beta is not a number.
-            InvalidOptionsError: beta is not positive.
-        """
-        validate_type("XFetch.beta", beta, int | float)
-        if not (beta > 0 and math.isfinite(beta)):
-            msg = f"XFetch.beta is {beta!r}: more than 0, 1 as the paper says"
-            raise InvalidOptionsError(msg)
-
-        object.__setattr__(self, "beta", float(beta))
 
 
 @final
@@ -442,6 +317,71 @@ class Load:
 
 @final
 @dataclass(frozen=True, slots=True, init=False)
+class Store:
+    """Which loaded results are stored; by default every one.
+
+    Attributes:
+        when: stores a result only if it returns true, such as ``lambda user: user.active``.
+        slower_than: stores only results whose load took at least this many seconds.
+        max_bytes: stores only results whose payload, encoded and compressed, takes at most this
+            many bytes, so one huge result evicts no others; None stores any size.
+
+    Examples:
+        An inactive user is loaded on every call, as it is never stored:
+
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
+        >>> from pashe.options import Store
+        >>> cache = Cache(MemoryBackend())
+        >>> @cache(ttl=60, key="user:{user_id}", store=Store(when=lambda user: user["active"]))
+        ... def get_user(user_id: int) -> dict[str, int]:
+        ...     print("load", user_id)
+        ...     return {"id": user_id, "active": user_id == 1}
+        >>> for user_id in (1, 1, 2, 2):
+        ...     user = get_user(user_id)
+        load 1
+        load 2
+        load 2
+    """
+
+    when: Callable[[Any], bool] | None
+    slower_than: float
+    max_bytes: int | None
+
+    def __init__(
+        self,
+        *,
+        when: Callable[[Any], bool] | None = None,
+        slower_than: Duration = 0,
+        max_bytes: int | None = None,
+    ) -> None:
+        """Check the options and keep slower_than in seconds.
+
+        Args:
+            when: a function of the result, or None to store every one.
+            slower_than: seconds or a timedelta.
+            max_bytes: 1 or more, or None.
+
+        Raises:
+            TypeError: an option is not of the type its annotation names.
+            InvalidOptionsError: slower_than is negative, or max_bytes is under 1.
+        """
+        validate_type("Store.max_bytes", max_bytes, int | None)
+        if max_bytes is not None and max_bytes < 1:
+            msg = f"Store.max_bytes is {max_bytes}: the largest payload stored, 1 byte or more"
+            raise InvalidOptionsError(msg)
+
+        object.__setattr__(self, "when", when)
+        object.__setattr__(
+            self,
+            "slower_than",
+            parse_seconds("Store.slower_than", slower_than, "0 stores every result, more stores slow loads only"),
+        )
+        object.__setattr__(self, "max_bytes", max_bytes)
+
+
+@final
+@dataclass(frozen=True, slots=True, init=False)
 class NotFound:
     """NotFound caching: errors of the function that mean "there is no such data", kept as the answer for a while.
 
@@ -513,71 +453,6 @@ class NotFound:
 
 @final
 @dataclass(frozen=True, slots=True, init=False)
-class Store:
-    """Which loaded results are stored; by default every one.
-
-    Attributes:
-        when: stores a result only if it returns true, such as ``lambda user: user.active``.
-        slower_than: stores only results whose load took at least this many seconds.
-        max_bytes: stores only results whose payload, encoded and compressed, takes at most this
-            many bytes, so one huge result evicts no others; None stores any size.
-
-    Examples:
-        An inactive user is loaded on every call, as it is never stored:
-
-        >>> from pashe import Cache
-        >>> from pashe.backends import MemoryBackend
-        >>> from pashe.options import Store
-        >>> cache = Cache(MemoryBackend())
-        >>> @cache(ttl=60, key="user:{user_id}", store=Store(when=lambda user: user["active"]))
-        ... def get_user(user_id: int) -> dict[str, int]:
-        ...     print("load", user_id)
-        ...     return {"id": user_id, "active": user_id == 1}
-        >>> for user_id in (1, 1, 2, 2):
-        ...     user = get_user(user_id)
-        load 1
-        load 2
-        load 2
-    """
-
-    when: Callable[[Any], bool] | None
-    slower_than: float
-    max_bytes: int | None
-
-    def __init__(
-        self,
-        *,
-        when: Callable[[Any], bool] | None = None,
-        slower_than: Duration = 0,
-        max_bytes: int | None = None,
-    ) -> None:
-        """Check the options and keep slower_than in seconds.
-
-        Args:
-            when: a function of the result, or None to store every one.
-            slower_than: seconds or a timedelta.
-            max_bytes: 1 or more, or None.
-
-        Raises:
-            TypeError: an option is not of the type its annotation names.
-            InvalidOptionsError: slower_than is negative, or max_bytes is under 1.
-        """
-        validate_type("Store.max_bytes", max_bytes, int | None)
-        if max_bytes is not None and max_bytes < 1:
-            msg = f"Store.max_bytes is {max_bytes}: the largest payload stored, 1 byte or more"
-            raise InvalidOptionsError(msg)
-
-        object.__setattr__(self, "when", when)
-        object.__setattr__(
-            self,
-            "slower_than",
-            parse_seconds("Store.slower_than", slower_than, "0 stores every result, more stores slow loads only"),
-        )
-        object.__setattr__(self, "max_bytes", max_bytes)
-
-
-@final
-@dataclass(frozen=True, slots=True, init=False)
 class Fallback[B: Backend | AsyncBackend]:
     """Where a cache keeps the results it loads while its backend fails, and for how long.
 
@@ -621,3 +496,152 @@ class Fallback[B: Backend | AsyncBackend]:
         object.__setattr__(
             self, "ttl", parse_positive_seconds("Fallback.ttl", ttl, "the longest a result stays in the fallback")
         )
+
+
+@final
+@enum.unique
+class Invalidation(enum.Enum):
+    """What an invalidation leaves of the results of its tags.
+
+    Examples:
+        >>> import asyncio
+        >>> from pashe import AsyncCache
+        >>> from pashe.backends import AsyncMemoryBackend
+        >>> from pashe.options import Invalidation
+        >>> cache = AsyncCache(AsyncMemoryBackend())
+        >>> asyncio.run(cache.invalidate_tags("user:1", mode=Invalidation.SOFT))
+    """
+
+    HARD = enum.auto()
+    """Every result is a miss: the next call loads."""
+    SOFT = enum.auto()
+    """Every result is stale from now: within Stale.while_revalidate a call answers with it and refreshes it in the
+    background; past that, or without the window, it is a miss."""
+
+
+@final
+@dataclass(frozen=True, slots=True, init=False)
+class IfError:
+    """A stale result answers an error of the function (RFC 5861).
+
+    Attributes:
+        stale_for: seconds past its TTL a result answers.
+        on: the errors of the function it answers; any other reaches the caller.
+
+    Examples:
+        >>> from pashe.options import IfError
+        >>> IfError(600, on=ConnectionError)
+        IfError(stale_for=600.0, on=(<class 'ConnectionError'>,))
+    """
+
+    stale_for: float
+    on: tuple[type[Exception], ...]
+
+    def __init__(
+        self,
+        stale_for: Duration,
+        *,
+        on: type[Exception] | tuple[type[Exception], ...] = Exception,
+    ) -> None:
+        """Check the window and keep it in seconds.
+
+        Args:
+            stale_for: seconds or a timedelta, more than 0.
+            on: the error of the function it answers, or a tuple of them; every Exception by default.
+
+        Raises:
+            TypeError: an option is not of the type its annotation names.
+            InvalidOptionsError: stale_for is not positive.
+        """
+        errors = parse_error_classes("IfError.on", on)
+        object.__setattr__(self, "stale_for", parse_positive_seconds("IfError.stale_for", stale_for, _WINDOW))
+        object.__setattr__(self, "on", errors)
+
+
+@final
+@dataclass(frozen=True, slots=True, init=False)
+class IfSlow:
+    """A stale result answers when the function is slow, while the load goes on in the background.
+
+    Attributes:
+        stale_for: seconds past its TTL a result answers.
+        after: how long a call waits for the function before the stale result answers it, in seconds.
+
+    Examples:
+        >>> from pashe.options import IfSlow
+        >>> IfSlow(300, after=1)
+        IfSlow(stale_for=300.0, after=1.0)
+    """
+
+    stale_for: float
+    after: float
+
+    def __init__(
+        self,
+        stale_for: Duration,
+        *,
+        after: Duration,
+    ) -> None:
+        """Check the window and the wait, and keep them in seconds.
+
+        Args:
+            stale_for: seconds or a timedelta, more than 0.
+            after: seconds or a timedelta, more than 0.
+
+        Raises:
+            TypeError: an option is not of the type its annotation names.
+            InvalidOptionsError: stale_for or after is not positive.
+        """
+        object.__setattr__(self, "stale_for", parse_positive_seconds("IfSlow.stale_for", stale_for, _WINDOW))
+        object.__setattr__(
+            self,
+            "after",
+            parse_positive_seconds("IfSlow.after", after, "how long a call waits for the function"),
+        )
+
+
+@final
+@dataclass(frozen=True, slots=True, init=False)
+class XFetch:
+    """Probabilistic early expiration (Vattani et al., VLDB 2015): when a fresh result refreshes.
+
+    A call refreshes it in the background with a chance that grows as its TTL comes close, sooner
+    the longer its load took, so a key read often refreshes once, at a moment no two processes share.
+
+    Attributes:
+        beta: how early: 1 is as the paper says, more refreshes earlier.
+
+    Examples:
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
+        >>> from pashe.options import Stampede, XFetch
+        >>> cache = Cache(MemoryBackend())
+        >>> @cache(ttl=300, key="rate:{currency}", stampede=Stampede(refresh_early=XFetch(beta=2)))
+        ... def get_rate(currency: str) -> float:
+        ...     return 1.08
+        >>> get_rate("EUR")
+        1.08
+        >>> XFetch(beta=0)
+        Traceback (most recent call last):
+            ...
+        pashe.errors.InvalidOptionsError: XFetch.beta is 0: more than 0, 1 as the paper says
+    """
+
+    beta: float
+
+    def __init__(self, *, beta: float = 1) -> None:
+        """Check beta.
+
+        Args:
+            beta: more than 0.
+
+        Raises:
+            TypeError: beta is not a number.
+            InvalidOptionsError: beta is not positive.
+        """
+        validate_type("XFetch.beta", beta, int | float)
+        if not (beta > 0 and math.isfinite(beta)):
+            msg = f"XFetch.beta is {beta!r}: more than 0, 1 as the paper says"
+            raise InvalidOptionsError(msg)
+
+        object.__setattr__(self, "beta", float(beta))

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
 
-class AsyncMemoryBackend(AsyncBackend):
+class AsyncMemoryBackend(AsyncBackend):  # noqa: WPS214 - a method for each of the contract, and its own helpers
     """A backend in memory, with a TTL per entry, safe for threads; past its limits it evicts by SIEVE.
 
     SIEVE (Zhang et al., NSDI 2024) keeps entries in the order they came, and a hit only marks one
@@ -178,6 +178,14 @@ class AsyncMemoryBackend(AsyncBackend):
             return True
 
     @override
+    async def delete_many(self, keys: Sequence[str], /) -> int:
+        with self._lock:
+            live = {key for key in keys if self._live(key) is not None}
+            for key in live:
+                self._delete(key)
+            return len(live)
+
+    @override
     async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
         with self._lock:
             matching = [key for key in self._entries if key.startswith(start)]
@@ -185,6 +193,22 @@ class AsyncMemoryBackend(AsyncBackend):
             for key in live:
                 self._delete(key)
             return len(live)
+
+    async def clear(self) -> None:
+        """Remove every entry.
+
+        Examples:
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> backend = AsyncMemoryBackend()
+            >>> await backend.set("k", b"v")
+            >>> await backend.clear()
+            >>> await backend.get("k") is None
+            True
+        """
+        with self._lock:
+            self._entries.clear()
+            self._sieve = _Sieve()
+            self._used_bytes = 0
 
     @override
     async def incr(
@@ -248,6 +272,23 @@ class AsyncMemoryBackend(AsyncBackend):
             return entry.expires_at - self._clock()
 
     @override
+    async def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        with self._lock:
+            entry = self._live(key)
+            if entry is None or entry.value != value:
+                return False
+            self._set(key, new_value, self._expires_at(ttl))
+            return True
+
+    @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
         with self._lock:
             entry = self._live(key)
@@ -270,30 +311,6 @@ class AsyncMemoryBackend(AsyncBackend):
                 return False
             entry.expires_at = self._clock() + ttl
             return True
-
-    @override
-    async def delete_many(self, keys: Sequence[str], /) -> int:
-        with self._lock:
-            live = {key for key in keys if self._live(key) is not None}
-            for key in live:
-                self._delete(key)
-            return len(live)
-
-    async def clear(self) -> None:
-        """Remove every entry.
-
-        Examples:
-            >>> from pashe.backends import AsyncMemoryBackend
-            >>> backend = AsyncMemoryBackend()
-            >>> await backend.set("k", b"v")
-            >>> await backend.clear()
-            >>> await backend.get("k") is None
-            True
-        """
-        with self._lock:
-            self._entries.clear()
-            self._sieve = _Sieve()
-            self._used_bytes = 0
 
     @override
     async def ping(self) -> None:

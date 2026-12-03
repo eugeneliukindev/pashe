@@ -137,15 +137,18 @@ does.
 A call over the limit raises `RateLimitedError`. Its `retry_after_seconds` is what you put in a
 `Retry-After` header.
 
-#### `limit`
+#### Parameters
 
-A [`SlidingWindow`](sliding-window.md), or a [`FixedWindow`](fixed-window.md), which bans a client over it.
+##### `limit`
 
-#### `key`
+A [`SlidingWindow`](sliding-window.md), a [`FixedWindow`](fixed-window.md), which bans a client over it, or a
+[`TokenBucket`](token-bucket.md), which keeps a pace and allows a burst.
+
+##### `key`
 
 [`key`][pashe.RateLimiter.count(key)] says who is limited, such as an address.
 
-#### `cost`
+##### `cost`
 
 Some calls cost your source more than others, such as an exact search. Give such a call a
 [`cost`][pashe.RateLimiter.count(cost)], and it counts as that many calls.
@@ -168,7 +171,7 @@ When every call of a function is heavy, give the [`cost`][pashe.RateLimiter.limi
     --8<-- "locks_and_rate_limits/cost_async.use"
     ```
 
-#### `fail_open`
+##### `fail_open`
 
 When the backend fails, the call gets through uncounted, and the error goes to `on_error` with
 `Operation.RATE_LIMIT`. A broken rate limit shouldn't take your service down.
@@ -280,6 +283,8 @@ A limit is checked in a few calls to the backend, not at once:
 1. A sliding window adds the call to its counter, reads the last window, and takes the call back if
    it's over the limit.
 2. A fixed window adds the call, then reads or sets the time left.
+3. A token bucket reads its moment, then moves it with a compare-and-set, and reads again if another process
+   moved it first.
 
 In between, other processes already see the call counted. So under a burst right at the limit, a few
 calls may be refused that a single check would let through. Calls over the limit never get through.
@@ -300,5 +305,6 @@ and over memory one process. See [Where each feature works](../../choosing.md#wh
 | --- | --- | --- |
 | a limit such as "100 a minute", even across window edges | `SlidingWindow`, such as `SlidingWindow.per_minute(100)` | [`SlidingWindow`](sliding-window.md) |
 | a limit that bans for a while once someone goes over it, such as logins | `FixedWindow(..., ban_for=...)` | [`FixedWindow`](fixed-window.md) |
+| an even pace with a short burst, such as an API: 10 a second, 50 at once | `TokenBucket`, such as `TokenBucket.per_second(10, burst=50)` | [`TokenBucket`](token-bucket.md) |
 | a limit for a whole ASGI application | `RateLimitMiddleware` from `pashe.asgi` | [`RateLimitMiddleware`](../../integrations/rate-limit.md) |
 | a limit for a FastAPI route, per current user | `rate_limit` from `pashe.contrib.fastapi` | [FastAPI](../../integrations/frameworks/fastapi.md) |

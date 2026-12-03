@@ -186,53 +186,6 @@ class AsyncBackend(ABC):
         """
         raise NotImplementedError
 
-    @abstractmethod
-    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        """Remove key only if its value equals value, at once: locks release with it.
-
-        Args:
-            key: the key of the entry.
-            value: the value the entry must hold.
-
-        Returns:
-            Whether it removed the entry.
-
-        Examples:
-            >>> from pashe.backends import AsyncMemoryBackend
-            >>> backend = AsyncMemoryBackend()
-            >>> await backend.set("lock", b"me")
-            >>> await backend.delete_if_equals("lock", b"other"), await backend.delete_if_equals("lock", b"me")
-            (False, True)
-        """
-        raise NotImplementedError
-
-    @abstractmethod
-    async def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        """Give key a new TTL from now only if its value equals value, at once: locks extend with it.
-
-        Args:
-            key: the key of the entry.
-            value: the value the entry must hold.
-            ttl: seconds the entry lives from now, positive.
-
-        Returns:
-            Whether it gave the entry the new TTL.
-
-        Examples:
-            >>> from pashe.backends import AsyncMemoryBackend
-            >>> backend = AsyncMemoryBackend()
-            >>> await backend.set("lock", b"me", ttl=10)
-            >>> await backend.expire_if_equals("lock", b"me", 60)
-            True
-        """
-        raise NotImplementedError
-
     async def delete_many(self, keys: Sequence[str], /) -> int:
         """Remove all keys.
 
@@ -249,7 +202,31 @@ class AsyncBackend(ABC):
             >>> await backend.delete_many(["a", "b", "b", "c"])
             2
         """
-        return sum([await self.delete(key) for key in dict.fromkeys(keys)])  # noqa: WPS476
+        # each key once: one named twice counts once, even if another process stores it again between two deletes
+        return sum([await self.delete(key) for key in dict.fromkeys(keys)])  # noqa: WPS476 - one call a key
+
+    @abstractmethod
+    async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        """Remove every key that starts with start, but those that start with but.
+
+        It walks every key of the backend, a page at a time: a key written meanwhile may stay or go. A
+        backend that lists no keys by their start, such as memcached, walks every key of its server.
+
+        Args:
+            start: what the keys to remove start with; "" is every key.
+            but: what the keys to keep start with; "" keeps none.
+
+        Returns:
+            How many keys it removed.
+
+        Examples:
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> backend = AsyncMemoryBackend()
+            >>> await backend.set_many({"shop:a": b"1", "shop:__lock:b": b"2", "blog:c": b"3"})
+            >>> await backend.delete_all("shop:", but="shop:__")
+            1
+        """
+        raise NotImplementedError
 
     @abstractmethod
     async def incr(
@@ -326,25 +303,79 @@ class AsyncBackend(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
-        """Remove every key that starts with start, but those that start with but.
-
-        It walks every key of the backend, a page at a time: a key written meanwhile may stay or go. A
-        backend that lists no keys by their start, such as memcached, walks every key of its server.
+    async def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        """Store new_value under key only if its value equals value, at once, replacing its TTL.
 
         Args:
-            start: what the keys to remove start with; "" is every key.
-            but: what the keys to keep start with; "" keeps none.
+            key: the key of the entry.
+            value: the value the entry must hold.
+            new_value: the bytes to store.
+            ttl: seconds the entry lives from now, positive; None means no expiry.
 
         Returns:
-            How many keys it removed.
+            Whether it stored new_value; False for a missing key too.
 
         Examples:
             >>> from pashe.backends import AsyncMemoryBackend
             >>> backend = AsyncMemoryBackend()
-            >>> await backend.set_many({"shop:a": b"1", "shop:__lock:b": b"2", "blog:c": b"3"})
-            >>> await backend.delete_all("shop:", but="shop:__")
-            1
+            >>> await backend.set("k", b"1")
+            >>> await backend.set_if_equals("k", b"2", b"3"), await backend.set_if_equals("k", b"1", b"3")
+            (False, True)
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        """Remove key only if its value equals value, at once: locks release with it.
+
+        Args:
+            key: the key of the entry.
+            value: the value the entry must hold.
+
+        Returns:
+            Whether it removed the entry.
+
+        Examples:
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> backend = AsyncMemoryBackend()
+            >>> await backend.set("lock", b"me")
+            >>> await backend.delete_if_equals("lock", b"other"), await backend.delete_if_equals("lock", b"me")
+            (False, True)
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    async def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        """Give key a new TTL from now only if its value equals value, at once: locks extend with it.
+
+        Args:
+            key: the key of the entry.
+            value: the value the entry must hold.
+            ttl: seconds the entry lives from now, positive.
+
+        Returns:
+            Whether it gave the entry the new TTL.
+
+        Examples:
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> backend = AsyncMemoryBackend()
+            >>> await backend.set("lock", b"me", ttl=10)
+            >>> await backend.expire_if_equals("lock", b"me", 60)
+            True
         """
         raise NotImplementedError
 

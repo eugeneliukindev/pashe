@@ -5,9 +5,11 @@ from __future__ import annotations
 import secrets
 from typing import TYPE_CHECKING, Final, final
 
+from pashe._internal.cache.tag_versions_base import soft_version
 from pashe._internal.chance import RANDOM
 from pashe._internal.keys.layout import OWN, KeyPrefix
 from pashe.errors import EntryError
+from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -15,6 +17,7 @@ if TYPE_CHECKING:
     from pashe._internal.backends.backend_sync import Backend
 
 _MONTH_SECONDS: Final = 2_592_000
+_SOFT_TRIES: Final = 5
 
 
 @final
@@ -22,7 +25,8 @@ class TagVersions:
     # The version of each tag, in the backend: random, and another one after each invalidation. A tag of yours
     # may name one user, so its version lives for ttl, renewed now and then while it is read: without an end,
     # every user ever seen would keep one. The tags of pashe are few, and each covers everything: theirs stay.
-    # A version that ended starts anew, and the entries of its tag are misses.
+    # A version that ended starts anew, and the entries of its tag are misses. A soft invalidation keeps the version
+    # and adds its moment, so the entries of the tag are stale from then, not misses.
     __slots__ = ("_backend", "_renew_chance", "_ttl")
 
     def __init__(
@@ -55,8 +59,14 @@ class TagVersions:
             raise EntryError(msg)
         return versions
 
-    def invalidate(self, tags: Sequence[str]) -> None:
-        """Give each tag another version, so the entries stored before are of an older one."""
+    def invalidate(self, tags: Sequence[str], mode: Invalidation, now: float) -> None:
+        """Give each tag another version, so the entries stored before are of an older one; SOFT: stale since now."""
+        if mode is Invalidation.SOFT:
+            hard = [tag for tag in tags if not self._invalidate_softly(tag, now)]  # noqa: WPS476 - one compare-and-set a tag
+            if not hard:
+                return
+            tags = hard
+
         yours = {KeyPrefix.TAG + tag: _new_version() for tag in tags if not tag.startswith(OWN)}
         own = {KeyPrefix.TAG + tag: _new_version() for tag in tags if tag.startswith(OWN)}
 
@@ -64,6 +74,20 @@ class TagVersions:
             self._backend.set_many(yours, ttl=self._ttl)
         if own:
             self._backend.set_many(own)
+
+    def _invalidate_softly(self, tag: str, now: float) -> bool:
+        """Whether the version of tag took the moment; False when it changed under every try."""
+        key = KeyPrefix.TAG + tag
+        ttl = None if tag.startswith(OWN) else self._ttl
+        for _ in range(_SOFT_TRIES):
+            version = self._backend.get(key)  # noqa: WPS476 - read again after another process changed it
+            if version is None:
+                # no version, no entry under it: each is a miss already
+                return True
+            if self._backend.set_if_equals(key, version, soft_version(version, now), ttl=ttl):  # noqa: WPS476 - as above
+                return True
+        # another one invalidates the tag at the same time: a hard invalidation misses no change of either
+        return False
 
     def _add_version(self, tag: str) -> bytes:
         version = _new_version()

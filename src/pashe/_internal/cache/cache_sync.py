@@ -35,7 +35,7 @@ from pashe._internal.side_sync import validate_load_timeout, validate_sync
 from pashe._internal.types.results import item_result_type, return_type
 from pashe.errors import BackendError, InvalidOptionsError, OneProcessWarning
 from pashe.hooks import ErrorEvent, Operation
-from pashe.options import Fallback, Load, NotFound, Stale, Stampede, Store
+from pashe.options import Fallback, Invalidation, Load, NotFound, Stale, Stampede, Store
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Hashable
@@ -480,6 +480,114 @@ class Cache:
         """
         return self._templates.parse_template(template).format(args, kwargs)
 
+    def invalidates(
+        self,
+        *,
+        tags: Tags,
+        mode: Invalidation = Invalidation.HARD,
+    ) -> Decorator:
+        """Invalidate tags after every call of a function that writes, as invalidate_tags would.
+
+        The tags are filled from the arguments of each call, as those of ``@cache(...)``, and
+        invalidated whether the call returns or raises: a write that raised may have changed data
+        all the same, and a needless miss costs less than a stale result. An error of the backend
+        goes to on_error, so the call returns or raises as it would without the decorator.
+
+        Args:
+            tags: templates like those of ``tags=``, such as ``["user:{user_id}"]``; a list or a tuple.
+            mode: as in invalidate_tags.
+
+        Returns:
+            A decorator for a function of the side of the cache; it raises InvalidOptionsError
+            for a template that names no parameter of the function.
+
+        Raises:
+            TypeError: tags is not a list or a tuple of str, or mode is no Invalidation.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> cache = Cache(MemoryBackend())
+            >>> @cache(ttl=60, tags=["user:{user_id}"])
+            ... def get_user(user_id: int) -> dict[str, int]:
+            ...     return {"id": user_id}
+            >>> @cache.invalidates(tags=["user:{user_id}"])
+            ... def rename_user(user_id: int, name: str) -> str:
+            ...     return name
+            >>> rename_user(1, "Ada")
+            'Ada'
+        """
+        tag_templates = self._templates.parse_tags(tags)
+        validate_type("mode", mode, Invalidation)
+
+        def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
+            validate_sync(function, "decorate", self)
+            keys = self._templates.call_tags(function, tag_templates)
+
+            @functools.wraps(function)
+            def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+                filled = keys.format(args, kwargs)
+                try:
+                    return function(*args, **kwargs)
+                finally:
+                    # a write that raised may have changed data all the same
+                    self._invalidate_after_write(filled, mode)
+
+            return wrapper
+
+        return decorator
+
+    def invalidate_tags(self, *tags: str, mode: Invalidation = Invalidation.HARD) -> None:
+        """Make every result stored with one of tags a miss, or stale for SOFT: no scan.
+
+        Args:
+            *tags: the tags, as the templates of ``tags=`` filled in.
+            mode: HARD makes the results misses, in one call to the backend; SOFT makes them stale from
+                now, so a function with Stale.while_revalidate answers with them while it refreshes
+                them, in a compare-and-set a tag.
+
+        Raises:
+            TypeError: an argument is not of the type its annotation names.
+            BackendError: the backend failed: the tags are not invalidated.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> cache = Cache(MemoryBackend())
+            >>> @cache(ttl=60, tags=["user:{user_id}"])
+            ... def get_user(user_id: int) -> dict[str, int]:
+            ...     return {"id": user_id}
+            >>> cache.invalidate_tags("user:1")
+        """
+        validate_item_types("tags", tags, str)
+        validate_type("mode", mode, Invalidation)
+        self._local_writes.invalidate_tags(tags, mode)
+
+    def invalidate_all(self, *, mode: Invalidation = Invalidation.HARD) -> None:
+        """Make every result and value of the cache a miss at once, or stale for SOFT: one version in the backend, no scan.
+
+        The entries stay in the backend until their TTL ends; locks and rate limits are not entries
+        and stay as they are.
+
+        Args:
+            mode: as in invalidate_tags.
+
+        Raises:
+            TypeError: mode is no Invalidation.
+            BackendError: the backend failed.
+
+        Examples:
+            >>> from pashe import Cache
+            >>> from pashe.backends import MemoryBackend
+            >>> cache = Cache(MemoryBackend())
+            >>> @cache(ttl=60)
+            ... def get_user(user_id: int) -> dict[str, int]:
+            ...     return {"id": user_id}
+            >>> cache.invalidate_all()
+        """
+        validate_type("mode", mode, Invalidation)
+        self._local_writes.invalidate_tags((OwnTag.ALL,), mode)
+
     def delete_all(self, *, starting_with: str = "") -> int:
         """Delete every entry of the cache from the backend now, to free its space; a scan of every key.
 
@@ -515,102 +623,6 @@ class Cache:
             raise InvalidOptionsError(msg)
 
         return self._backend.delete_all(starting_with, but=OWN)
-
-    def invalidates(
-        self,
-        *,
-        tags: Tags,
-    ) -> Decorator:
-        """Invalidate tags after every call of a function that writes, as invalidate_tags would.
-
-        The tags are filled from the arguments of each call, as those of ``@cache(...)``, and
-        invalidated whether the call returns or raises: a write that raised may have changed data
-        all the same, and a needless miss costs less than a stale result. An error of the backend
-        goes to on_error, so the call returns or raises as it would without the decorator.
-
-        Args:
-            tags: templates like those of ``tags=``, such as ``["user:{user_id}"]``; a list or a tuple.
-
-        Returns:
-            A decorator for a function of the side of the cache; it raises InvalidOptionsError
-            for a template that names no parameter of the function.
-
-        Raises:
-            TypeError: tags is not a list or a tuple of str.
-
-        Examples:
-            >>> from pashe import Cache
-            >>> from pashe.backends import MemoryBackend
-            >>> cache = Cache(MemoryBackend())
-            >>> @cache(ttl=60, tags=["user:{user_id}"])
-            ... def get_user(user_id: int) -> dict[str, int]:
-            ...     return {"id": user_id}
-            >>> @cache.invalidates(tags=["user:{user_id}"])
-            ... def rename_user(user_id: int, name: str) -> str:
-            ...     return name
-            >>> rename_user(1, "Ada")
-            'Ada'
-        """
-        tag_templates = self._templates.parse_tags(tags)
-
-        def decorator[**P, R](function: Callable[P, R], /) -> Callable[P, R]:
-            validate_sync(function, "decorate", self)
-            keys = self._templates.call_tags(function, tag_templates)
-
-            @functools.wraps(function)
-            def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-                filled = keys.format(args, kwargs)
-                try:
-                    return function(*args, **kwargs)
-                finally:
-                    # a write that raised may have changed data all the same
-                    self._invalidate_after_write(filled)
-
-            return wrapper
-
-        return decorator
-
-    def invalidate_tags(self, *tags: str) -> None:
-        """Make every result stored with one of tags a miss: one call to the backend, no scan.
-
-        Args:
-            *tags: the tags, as the templates of ``tags=`` filled in.
-
-        Raises:
-            TypeError: an argument is not of the type its annotation names.
-            BackendError: the backend failed: the tags are not invalidated.
-
-        Examples:
-            >>> from pashe import Cache
-            >>> from pashe.backends import MemoryBackend
-            >>> cache = Cache(MemoryBackend())
-            >>> @cache(ttl=60, tags=["user:{user_id}"])
-            ... def get_user(user_id: int) -> dict[str, int]:
-            ...     return {"id": user_id}
-            >>> cache.invalidate_tags("user:1")
-        """
-        validate_item_types("tags", tags, str)
-        self._local_writes.invalidate_tags(tags)
-
-    def invalidate_all(self) -> None:
-        """Make every result and value of the cache a miss at once: one version in the backend, no scan.
-
-        The entries stay in the backend until their TTL ends; locks and rate limits are not entries
-        and stay as they are.
-
-        Raises:
-            BackendError: the backend failed.
-
-        Examples:
-            >>> from pashe import Cache
-            >>> from pashe.backends import MemoryBackend
-            >>> cache = Cache(MemoryBackend())
-            >>> @cache(ttl=60)
-            ... def get_user(user_id: int) -> dict[str, int]:
-            ...     return {"id": user_id}
-            >>> cache.invalidate_all()
-        """
-        self._local_writes.invalidate_tags((OwnTag.ALL,))
 
     def ping(self) -> None:
         """Check that the backend is reachable.
@@ -756,10 +768,10 @@ class Cache:
             clock=self._clock,
         )
 
-    def _invalidate_after_write(self, tags: tuple[str, ...]) -> None:
+    def _invalidate_after_write(self, tags: tuple[str, ...], mode: Invalidation) -> None:
         """A failing backend goes to on_error: the write returns or raises as it would without it."""
         try:
-            self._local_writes.invalidate_tags(tags)
+            self._local_writes.invalidate_tags(tags, mode)
         except BackendError as error:
             for tag in tags:
                 self._hooks.on_error(ErrorEvent(Operation.INVALIDATE, tag, error))

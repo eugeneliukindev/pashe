@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Final, final
 from pashe._internal.cache.entry import Entry, NewEntry, OnError, Place, StoredEntry
 from pashe._internal.cache.fallback_storage_async import AsyncFallbackStorage, AsyncNoOpFallbackStorage
 from pashe._internal.cache.tag_versions_async import AsyncTagVersions
+from pashe._internal.cache.tag_versions_base import stale_since
 from pashe.errors import BackendError, EntryError, EntryTooLargeError
 from pashe.hooks import ErrorEvent, Hook, Operation
 
@@ -14,7 +15,7 @@ if TYPE_CHECKING:
     from pashe._internal.backends.backend_async import AsyncBackend
     from pashe._internal.backends.keyspace_async import AsyncKeyspaceBackend
     from pashe._internal.keys.entry_key import EntryKey
-    from pashe.options import Fallback
+    from pashe.options import Fallback, Invalidation
 
 _ADD_TRIES: Final = 3  # a write after a dead entry goes; a third try finds a live one or gives up
 
@@ -174,8 +175,8 @@ class AsyncStorage:
     async def delete_many(self, keys: Sequence[str]) -> int:
         return await self._backend.delete_many(keys)
 
-    async def invalidate_tags(self, tags: Sequence[str]) -> None:
-        await self._tag_versions.invalidate(tags)
+    async def invalidate_tags(self, tags: Sequence[str], mode: Invalidation, now: float) -> None:
+        await self._tag_versions.invalidate(tags, mode, now)
 
     def _stored_entry(
         self,
@@ -185,7 +186,10 @@ class AsyncStorage:
         *,
         place: Place = Place.BACKEND,
     ) -> StoredEntry:
-        """An entry cut short, of another format, or of a tag invalidated after it was stored, is no entry."""
+        """An entry cut short, of another format, or of a tag invalidated after it was stored, is no entry.
+
+        One of a tag invalidated softly is stale from the moment of the invalidation.
+        """
         entry = None
         if raw is not None:
             try:
@@ -193,7 +197,10 @@ class AsyncStorage:
             except EntryError as error:
                 self._hooks.on_error(ErrorEvent(Operation.DECODE, entry_key.key, error))
             else:
-                entry = read if stored_tag_versions == tag_versions else None
+                since = stale_since(stored_tag_versions, tag_versions)
+                if since is not None:
+                    read.stale_at = min(read.stale_at, since)
+                    entry = read
 
         return StoredEntry(entry_key=entry_key, entry=entry, tag_versions=tag_versions, place=place)
 

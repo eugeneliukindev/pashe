@@ -12,7 +12,7 @@ import time
 import warnings
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any, cast, override
 
 import pytest
 
@@ -33,7 +33,19 @@ from pashe.errors import (
 )
 from pashe.hooks import CacheStatus, LoggingHook, Operation
 from pashe.limits import SlidingWindow
-from pashe.options import Backoff, Fallback, IfError, IfSlow, Load, NotFound, Stale, Stampede, Store, XFetch
+from pashe.options import (
+    Backoff,
+    Fallback,
+    IfError,
+    IfSlow,
+    Invalidation,
+    Load,
+    NotFound,
+    Stale,
+    Stampede,
+    Store,
+    XFetch,
+)
 from tests.harness.helpers import (
     LOOP_BLOCK_SECONDS,
     SYNC,
@@ -446,6 +458,122 @@ async def test_the_versions_of_pashe_have_no_end(side: Side) -> None:
     ends = [await call(backend.ttl, version) for version in versions]
 
     assert ends == [math.inf, math.inf]
+
+
+async def test_a_soft_invalidation_answers_stale_while_it_refreshes(new_process_cache: NewCache, clock: Clock) -> None:
+    events: list[CallEvent] = []
+    cache, source = new_process_cache(clock=clock, hooks=[RecordingHook(events=events)]), Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=600))
+    await call(get_user, 1)
+    source.version = 2
+
+    await call(functools.partial(cache.invalidate_tags, mode=Invalidation.SOFT), "users")
+    stale = await call(get_user, 1)
+    await settled(cache)
+    fresh = await call(get_user, 1)
+
+    assert stale == {"id": 1, "version": 1}
+    assert fresh == {"id": 1, "version": 2}
+    assert results(events) == [CacheStatus.MISS, CacheStatus.STALE_WHILE_REVALIDATE, CacheStatus.HIT]
+
+
+async def test_a_soft_invalidation_of_a_result_with_no_stale_window_is_a_miss(new_process_cache: NewCache) -> None:
+    cache, source = new_process_cache(), Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"])
+    await call(get_user, 1)
+
+    await call(functools.partial(cache.invalidate_tags, mode=Invalidation.SOFT), "users")
+    await call(get_user, 1)
+
+    assert source.calls == 2
+
+
+async def test_a_soft_invalidation_starts_the_stale_window_at_its_moment(
+    new_process_cache: NewCache, clock: Clock
+) -> None:
+    cache, source = new_process_cache(clock=clock), Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=10))
+    await call(get_user, 1)
+    await call(functools.partial(cache.invalidate_tags, mode=Invalidation.SOFT), "users")
+    clock.now += 11
+
+    await call(get_user, 1)
+
+    assert source.calls == 2
+
+
+async def test_a_hard_invalidation_after_a_soft_one_is_a_miss(new_process_cache: NewCache) -> None:
+    cache, source = new_process_cache(), Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=600))
+    await call(get_user, 1)
+    source.version = 2
+
+    await call(functools.partial(cache.invalidate_tags, mode=Invalidation.SOFT), "users")
+    await call(cache.invalidate_tags, "users")
+    answer = await call(get_user, 1)
+
+    assert answer == {"id": 1, "version": 2}
+
+
+async def test_a_soft_invalidate_all_leaves_every_result_stale(new_process_cache: NewCache) -> None:
+    events: list[CallEvent] = []
+    cache, source = new_process_cache(hooks=[RecordingHook(events=events)]), Source()
+    get_user = cached_function(cache, source, ttl=60, stale=Stale(while_revalidate=600))
+    await call(get_user, 1)
+
+    await call(cache.invalidate_all, mode=Invalidation.SOFT)
+    await call(get_user, 1)
+    await settled(cache)
+
+    assert results(events) == [CacheStatus.MISS, CacheStatus.STALE_WHILE_REVALIDATE]
+
+
+async def test_a_soft_invalidate_all_of_a_function_leaves_its_results_stale(new_process_cache: NewCache) -> None:
+    events: list[CallEvent] = []
+    cache, source = new_process_cache(hooks=[RecordingHook(events=events)]), Source()
+    get_user = cached_function(cache, source, ttl=60, stale=Stale(while_revalidate=600))
+    await call(get_user, 1)
+
+    await call(functools.partial(get_user.invalidate_all, mode=Invalidation.SOFT))
+    await call(get_user, 1)
+    await settled(cache)
+
+    assert results(events) == [CacheStatus.MISS, CacheStatus.STALE_WHILE_REVALIDATE]
+
+
+def test_a_soft_invalidation_that_loses_every_compare_and_set_is_a_hard_one() -> None:
+    class Contended(MemoryBackend):
+        @override
+        def set_if_equals(
+            self,
+            key: str,
+            value: bytes,
+            new_value: bytes,
+            /,
+            *,
+            ttl: float | None = None,
+        ) -> bool:
+            return False
+
+    with warnings.catch_warnings(action="ignore", category=OneProcessWarning):
+        cache = Cache(Contended())
+    source = Source()
+    get_user = cached_function(cache, source, ttl=60, tags=["users"], stale=Stale(while_revalidate=600))
+    get_user(1)
+
+    cache.invalidate_tags("users", mode=Invalidation.SOFT)
+    get_user(1)
+
+    assert source.calls == 2
+
+
+async def test_an_invalidation_mode_of_another_type_is_refused(side: Side) -> None:
+    cache = side.new_cache()
+
+    with pytest.raises(TypeError, match="mode"):
+        await call(
+            functools.partial(cache.invalidate_tags, mode=cast("Invalidation", "soft")), "users"
+        )  # the type it refuses
 
 
 async def test_each_invalidation_gives_a_tag_another_version(side: Side) -> None:

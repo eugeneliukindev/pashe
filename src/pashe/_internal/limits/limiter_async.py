@@ -15,9 +15,10 @@ from pashe._internal.keys.layout import KeyPrefix
 from pashe._internal.keys.templates import Templates
 from pashe._internal.limits.limiter_base import LIMIT, parse_cost
 from pashe._internal.side_async import validate_async
+from pashe._internal.units import MICROSECONDS_PER_SECOND
 from pashe.errors import BackendError, OneProcessWarning, RateLimitedError
 from pashe.hooks import ErrorEvent, Operation, RateLimitEvent
-from pashe.limits import FixedWindow, Limit, RateLimitState, SlidingWindow
+from pashe.limits import FixedWindow, Limit, RateLimitState, SlidingWindow, TokenBucket
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 _WINDOWS_KEPT: Final = 2
 _ROUNDING: Final = 1e-9  # calls: the weighted count of a sliding window is a float
 _PAST_THE_EDGE: Final = 4  # steps of the float of the clock: what now % per may be off by
+_BUCKET_TRIES: Final = 10
 
 
 @final
@@ -49,7 +51,7 @@ class AsyncRateLimiter:
         99
     """
 
-    __slots__ = ("_backend", "_clock", "_hooks", "_templates")
+    __slots__ = ("_backend", "_clock", "_hooks", "_templates")  # noqa: WPS226 - the slots of each counter
 
     def __init__(
         self,
@@ -300,6 +302,8 @@ class AsyncRateLimiter:
                 return _AsyncSlidingCounter(self._backend, limit, hooks=self._hooks, clock=self._clock)
             case FixedWindow():
                 return _AsyncFixedCounter(self._backend, limit, hooks=self._hooks)
+            case TokenBucket():
+                return _AsyncBucketCounter(self._backend, limit, clock=self._clock)
             case _:
                 assert_never(limit)
 
@@ -448,6 +452,58 @@ class _AsyncFixedCounter:
         return (
             f"{KeyPrefix.FIXED_WINDOW}{limit.calls}/{_seconds_text(limit.per)}/{_seconds_text(limit.ban_seconds)}:{key}"
         )
+
+
+@final
+class _AsyncBucketCounter:
+    # A token bucket by GCRA: one moment a key, when the bucket is full again, in microseconds; a call moves it later
+    # by its tokens, by compare-and-set, unless that is further than a full bucket holds.
+    __slots__ = ("_backend", "_clock", "_limit")
+
+    def __init__(self, backend: AsyncBackend, limit: TokenBucket, *, clock: Callable[[], float]) -> None:
+        self._backend = backend
+        self._limit = limit
+        self._clock = clock
+
+    async def count(self, key: str, cost: int) -> RateLimitState:
+        limit, bucket = self._limit, self._bucket(key)
+        for _ in range(_BUCKET_TRIES):
+            stored = await self._backend.get(bucket)  # noqa: WPS476 - read again after another process changed it
+            now = self._clock()
+            full_at = max(now, _count_of(stored) / MICROSECONDS_PER_SECOND) + cost * limit.token_seconds
+            # the tokens a full bucket holds, in seconds; past it the call waits for what it lacks
+            over = full_at - now - limit.burst * limit.token_seconds
+            if over > _ROUNDING:
+                raise RateLimitedError(over)
+
+            moment = b"%d" % math.ceil(full_at * MICROSECONDS_PER_SECOND)
+            if stored is None:
+                taken = await self._backend.add(bucket, moment, ttl=full_at - now)  # noqa: WPS476 - as above
+            else:
+                taken = await self._backend.set_if_equals(bucket, stored, moment, ttl=full_at - now)  # noqa: WPS476
+            if taken:
+                return self._state(full_at - now)
+
+        msg = f"rate limit: the bucket of {key!r} changed under each of {_BUCKET_TRIES} tries"
+        raise BackendError(msg)
+
+    async def peek(self, key: str) -> RateLimitState:
+        now = self._clock()
+        full_at = _count_of(await self._backend.get(self._bucket(key))) / MICROSECONDS_PER_SECOND
+        return self._state(max(0, full_at - now))
+
+    async def reset(self, key: str) -> None:
+        await self._backend.delete(self._bucket(key))
+
+    def _state(self, until_full: float) -> RateLimitState:
+        """What is left when the bucket is full again in until_full seconds."""
+        limit = self._limit
+        remaining = math.floor(limit.burst - until_full / limit.token_seconds + _ROUNDING)
+        return RateLimitState(limit.burst, max(0, remaining), until_full)
+
+    def _bucket(self, key: str) -> str:
+        limit = self._limit
+        return f"{KeyPrefix.TOKEN_BUCKET}{limit.calls}/{_seconds_text(limit.per)}/{limit.burst}:{key}"
 
 
 def _count_of(counter: bytes | None) -> int:

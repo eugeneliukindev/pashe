@@ -89,6 +89,7 @@ nav = [
             "concepts/rate-limiter/index.md",
             { "SlidingWindow" = "concepts/rate-limiter/sliding-window.md" },
             { "FixedWindow" = "concepts/rate-limiter/fixed-window.md" },
+            { "TokenBucket" = "concepts/rate-limiter/token-bucket.md" },
         ] },
         { "memo and no_cache" = "concepts/memo.md" },
         { "Hooks" = [
@@ -272,7 +273,7 @@ def_list = {}
 footnotes = {}
 md_in_html = {}
 toc.permalink = true
-toc.toc_depth = 3  # the contents on the right list a page down to its parameters, not what each of them holds
+toc.toc_depth = 5  # the contents on the right list a page down to the parameters of its methods
 pymdownx.betterem = {}
 pymdownx.details = {}
 pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"

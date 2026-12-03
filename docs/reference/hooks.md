@@ -19,11 +19,7 @@
 
 ::: pashe.hooks.CallEvent
 
-::: pashe.hooks.CacheStatus
-
 ::: pashe.hooks.ErrorEvent
-
-::: pashe.hooks.Operation
 
 ::: pashe.hooks.RateLimitEvent
 
@@ -32,3 +28,6 @@
 ::: pashe.hooks.NearClearEvent
 
 ::: pashe.hooks.CircuitEvent
+::: pashe.hooks.CacheStatus
+
+::: pashe.hooks.Operation

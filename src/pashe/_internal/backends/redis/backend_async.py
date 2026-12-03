@@ -23,6 +23,7 @@ from pashe._internal.backends.redis.commands import (
     DELETE_IF_EQUALS,
     EXPIRE_IF_EQUALS,
     INCR_WITH_TTL,
+    SET_IF_EQUALS,
     milliseconds,
     px,
     seconds_left,
@@ -74,6 +75,7 @@ class AsyncRedisBackend(AsyncBackend):
         "_expire_if_equals",
         "_get_many",
         "_incr_with_ttl",
+        "_set_if_equals",
     )
 
     def __init__(
@@ -106,6 +108,7 @@ class AsyncRedisBackend(AsyncBackend):
         self._add = client.register_script(ADD)
         self._delete_if_equals = client.register_script(DELETE_IF_EQUALS)
         self._expire_if_equals = client.register_script(EXPIRE_IF_EQUALS)
+        self._set_if_equals = client.register_script(SET_IF_EQUALS)
         self._incr_with_ttl = client.register_script(INCR_WITH_TTL)
 
     @override
@@ -160,6 +163,13 @@ class AsyncRedisBackend(AsyncBackend):
             return bool(await self._client.delete(key))
 
     @override
+    async def delete_many(self, keys: Sequence[str], /) -> int:
+        if not keys:
+            return 0
+        with self._guarded():
+            return await self._client.delete(*keys)
+
+    @override
     async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
         spared = but.encode() if but else None
         # the start as it is, not as a pattern
@@ -207,6 +217,19 @@ class AsyncRedisBackend(AsyncBackend):
             return seconds_left(await self._client.pttl(key))
 
     @override
+    async def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        with self._guarded():
+            return bool(await self._set_if_equals(keys=[key], args=[value, new_value, px(ttl) or ""]))
+
+    @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
         with self._guarded():
             return bool(await self._delete_if_equals(keys=[key], args=[value]))
@@ -221,13 +244,6 @@ class AsyncRedisBackend(AsyncBackend):
     ) -> bool:
         with self._guarded():
             return bool(await self._expire_if_equals(keys=[key], args=[value, milliseconds(ttl)]))
-
-    @override
-    async def delete_many(self, keys: Sequence[str], /) -> int:
-        if not keys:
-            return 0
-        with self._guarded():
-            return await self._client.delete(*keys)
 
     @override
     async def ping(self) -> None:

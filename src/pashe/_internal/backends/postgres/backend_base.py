@@ -75,6 +75,11 @@ UPDATE {table} SET expires_at = coalesce(now() + $3::float8 * interval '1 second
 WHERE key = $1::bytea AND value = $2::bytea AND expires_at > now()
 RETURNING 1
 """
+SET_IF_EQUALS: Final = """
+UPDATE {table} SET value = $3::bytea, expires_at = coalesce(now() + $4::float8 * interval '1 second', 'infinity')
+WHERE key = $1::bytea AND value = $2::bytea AND expires_at > now()
+RETURNING 1
+"""
 # no row: what is there is no integer; as in Redis, one has no leading 0 and is not -0
 INCR: Final = """
 INSERT INTO {table} AS c VALUES (

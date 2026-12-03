@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
 
-class MemoryBackend(Backend):
+class MemoryBackend(Backend):  # noqa: WPS214 - a method for each of the contract, and its own helpers
     """A backend in memory, with a TTL per entry, safe for threads; past its limits it evicts by SIEVE.
 
     SIEVE (Zhang et al., NSDI 2024) keeps entries in the order they came, and a hit only marks one
@@ -180,6 +180,14 @@ class MemoryBackend(Backend):
             return True
 
     @override
+    def delete_many(self, keys: Sequence[str], /) -> int:
+        with self._lock:
+            live = {key for key in keys if self._live(key) is not None}
+            for key in live:
+                self._delete(key)
+            return len(live)
+
+    @override
     def delete_all(self, start: str = "", /, *, but: str = "") -> int:
         with self._lock:
             matching = [key for key in self._entries if key.startswith(start)]
@@ -187,6 +195,22 @@ class MemoryBackend(Backend):
             for key in live:
                 self._delete(key)
             return len(live)
+
+    def clear(self) -> None:
+        """Remove every entry.
+
+        Examples:
+            >>> from pashe.backends import MemoryBackend
+            >>> backend = MemoryBackend()
+            >>> backend.set("k", b"v")
+            >>> backend.clear()
+            >>> backend.get("k") is None
+            True
+        """
+        with self._lock:
+            self._entries.clear()
+            self._sieve = _Sieve()
+            self._used_bytes = 0
 
     @override
     def incr(
@@ -250,6 +274,23 @@ class MemoryBackend(Backend):
             return entry.expires_at - self._clock()
 
     @override
+    def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        with self._lock:
+            entry = self._live(key)
+            if entry is None or entry.value != value:
+                return False
+            self._set(key, new_value, self._expires_at(ttl))
+            return True
+
+    @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
         with self._lock:
             entry = self._live(key)
@@ -272,30 +313,6 @@ class MemoryBackend(Backend):
                 return False
             entry.expires_at = self._clock() + ttl
             return True
-
-    @override
-    def delete_many(self, keys: Sequence[str], /) -> int:
-        with self._lock:
-            live = {key for key in keys if self._live(key) is not None}
-            for key in live:
-                self._delete(key)
-            return len(live)
-
-    def clear(self) -> None:
-        """Remove every entry.
-
-        Examples:
-            >>> from pashe.backends import MemoryBackend
-            >>> backend = MemoryBackend()
-            >>> backend.set("k", b"v")
-            >>> backend.clear()
-            >>> backend.get("k") is None
-            True
-        """
-        with self._lock:
-            self._entries.clear()
-            self._sieve = _Sieve()
-            self._used_bytes = 0
 
     @override
     def ping(self) -> None:

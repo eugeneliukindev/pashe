@@ -14,6 +14,7 @@ from pashe._internal.backends.redis.commands import (
     DELETE_IF_EQUALS,
     EXPIRE_IF_EQUALS,
     INCR_WITH_TTL,
+    SET_IF_EQUALS,
     milliseconds,
     px,
     seconds_left,
@@ -61,6 +62,7 @@ class AsyncGlideBackend(AsyncBackend):
         "_incr_with_ttl",
         "_lock",
         "_opened",
+        "_set_if_equals",
     )
 
     def __init__(
@@ -94,6 +96,7 @@ class AsyncGlideBackend(AsyncBackend):
         self._add = glide.Script(ADD)  # type: ignore[no-untyped-call]
         self._delete_if_equals = glide.Script(DELETE_IF_EQUALS)  # type: ignore[no-untyped-call]
         self._expire_if_equals = glide.Script(EXPIRE_IF_EQUALS)  # type: ignore[no-untyped-call]
+        self._set_if_equals = glide.Script(SET_IF_EQUALS)  # type: ignore[no-untyped-call]
         self._incr_with_ttl = glide.Script(INCR_WITH_TTL)  # type: ignore[no-untyped-call]
 
     @override
@@ -155,6 +158,13 @@ class AsyncGlideBackend(AsyncBackend):
             return bool(await client.delete([key]))
 
     @override
+    async def delete_many(self, keys: Sequence[str], /) -> int:
+        if not keys:
+            return 0
+        async with self._guarded() as client:
+            return await client.delete(list(keys))
+
+    @override
     async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
         spared = but.encode() if but else None
         # the start as it is, not as a pattern
@@ -196,6 +206,22 @@ class AsyncGlideBackend(AsyncBackend):
             return seconds_left(await client.pttl(key))
 
     @override
+    async def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        async with self._guarded() as client:
+            answer = await client.invoke_script(
+                self._set_if_equals, keys=[key], args=[value, new_value, str(px(ttl) or "")]
+            )
+            return bool(answer)
+
+    @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
         async with self._guarded() as client:
             return bool(await client.invoke_script(self._delete_if_equals, keys=[key], args=[value]))
@@ -213,13 +239,6 @@ class AsyncGlideBackend(AsyncBackend):
                 self._expire_if_equals, keys=[key], args=[value, str(milliseconds(ttl))]
             )
             return bool(answer)
-
-    @override
-    async def delete_many(self, keys: Sequence[str], /) -> int:
-        if not keys:
-            return 0
-        async with self._guarded() as client:
-            return await client.delete(list(keys))
 
     @override
     async def ping(self) -> None:

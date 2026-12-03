@@ -163,20 +163,6 @@ class NearCacheBackend(Backend):
         return self._change([key], functools.partial(self._shared.delete, key))
 
     @override
-    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return self._change([key], functools.partial(self._shared.delete_if_equals, key, value))
-
-    @override
-    def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        return self._shared.expire_if_equals(key, value, ttl)
-
-    @override
     def delete_many(self, keys: Sequence[str], /) -> int:
         return self._change(keys, functools.partial(self._shared.delete_many, keys))
 
@@ -207,6 +193,32 @@ class NearCacheBackend(Backend):
     @override
     def ttl(self, key: str, /) -> float | None:
         return self._shared.ttl(key)
+
+    @override
+    def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        return self._change([key], functools.partial(self._shared.set_if_equals, key, value, new_value, ttl=ttl))
+
+    @override
+    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        return self._change([key], functools.partial(self._shared.delete_if_equals, key, value))
+
+    @override
+    def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        return self._shared.expire_if_equals(key, value, ttl)
 
     @override
     def ping(self) -> None:

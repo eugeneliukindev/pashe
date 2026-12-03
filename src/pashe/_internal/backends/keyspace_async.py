@@ -79,22 +79,14 @@ class AsyncKeyspaceBackend(AsyncBackend):
         return await self._backend.delete(self._full_key(key))
 
     @override
-    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return await self._backend.delete_if_equals(self._full_key(key), value)
-
-    @override
-    async def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        return await self._backend.expire_if_equals(self._full_key(key), value, ttl)
-
-    @override
     async def delete_many(self, keys: Sequence[str], /) -> int:
         return await self._backend.delete_many([self._full_key(key) for key in keys])
+
+    @override
+    async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        """As delete_all of the backend under the prefix: start and but are under it; but "" keeps nothing."""
+        spared = self._full_key(but) if but else ""
+        return await self._backend.delete_all(self._full_key(start), but=spared)
 
     @override
     async def incr(
@@ -116,10 +108,30 @@ class AsyncKeyspaceBackend(AsyncBackend):
         return await self._backend.ttl(self._full_key(key))
 
     @override
-    async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
-        """As delete_all of the backend under the prefix: start and but are under it; but "" keeps nothing."""
-        spared = self._full_key(but) if but else ""
-        return await self._backend.delete_all(self._full_key(start), but=spared)
+    async def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        return await self._backend.set_if_equals(self._full_key(key), value, new_value, ttl=ttl)
+
+    @override
+    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        return await self._backend.delete_if_equals(self._full_key(key), value)
+
+    @override
+    async def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        return await self._backend.expire_if_equals(self._full_key(key), value, ttl)
 
     @override
     async def ping(self) -> None:
@@ -172,17 +184,7 @@ class _AsyncClosedBackend(AsyncBackend):
         raise ClosedError(self._owner)
 
     @override
-    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        raise ClosedError(self._owner)
-
-    @override
-    async def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
+    async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
         raise ClosedError(self._owner)
 
     @override
@@ -205,6 +207,32 @@ class _AsyncClosedBackend(AsyncBackend):
         raise ClosedError(self._owner)
 
     @override
+    async def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        raise ClosedError(self._owner)
+
+    @override
+    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        raise ClosedError(self._owner)
+
+    @override
+    async def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        raise ClosedError(self._owner)
+
+    @override
     async def ping(self) -> None:
         raise ClosedError(self._owner)
 
@@ -215,7 +243,3 @@ class _AsyncClosedBackend(AsyncBackend):
     @override
     async def close(self) -> None:
         """Closed already: a second close does nothing."""
-
-    @override
-    async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
-        raise ClosedError(self._owner)

@@ -126,11 +126,13 @@ a cache does.
 [`lock`][pashe.Locks.lock] gives a [`Lock`][pashe.locks.Lock] for a `with` block: entering it takes the lock, leaving it
 releases it, as in [Basic usage](#basic-usage).
 
-#### `key`
+#### Parameters
+
+##### `key`
 
 [`key`][pashe.Locks.lock(key)] names the lock.
 
-#### `ttl`
+##### `ttl`
 
 While the block runs, its lock is extended to `ttl` again, every third of it. So the block can run longer than `ttl`.
 When a process dies, nobody extends its lock, and it frees itself within `ttl`.
@@ -170,7 +172,7 @@ sequenceDiagram
     end
 ```
 
-#### `timeout`
+##### `timeout`
 
 By default, entering a lock waits as long as someone else holds it, with no limit. Set `timeout` to cap the wait: when
 it runs out, you get [`LockTimeoutError`][pashe.errors.LockTimeoutError].
@@ -218,7 +220,7 @@ sequenceDiagram
     end
 ```
 
-#### `max_holders`
+##### `max_holders`
 
 Sometimes a few at once is fine, but not more. With `max_holders=3` a lock is a semaphore across processes: a fourth
 waits while three hold it. Each holder is extended and released on its own.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+import warnings
 from typing import TYPE_CHECKING, override
 
 import pytest
@@ -17,10 +18,11 @@ from pashe.errors import (
     LockLoss,
     LockLostError,
     LockTimeoutError,
+    OneProcessWarning,
     RateLimitedError,
 )
 from pashe.hooks import Operation
-from pashe.limits import FixedWindow, Limit, SlidingWindow
+from pashe.limits import FixedWindow, Limit, SlidingWindow, TokenBucket
 from pashe.locks import Lock
 from pashe.options import Fallback
 from tests.harness.helpers import LOOP_BLOCK_SECONDS, RecordingHook, call, run_block
@@ -610,6 +612,62 @@ async def test_a_sliding_window_lets_calls_through_once_it_passed(
     assert state.remaining == 2
 
 
+async def test_a_token_bucket_lets_a_burst_through_and_refuses_past_it(
+    new_process_limiter: NewLimiter, clock: Clock
+) -> None:
+    limiter = new_process_limiter(clock=clock)
+    bucket = TokenBucket(calls=1, per=10, burst=3)
+    passed = [await call(limiter.count, bucket, "api") for _ in range(3)]
+
+    with pytest.raises(RateLimitedError) as refused:
+        await call(limiter.count, bucket, "api")
+
+    assert [state.remaining for state in passed if state is not None] == [2, 1, 0]
+    assert refused.value.retry_after_seconds == pytest.approx(10)
+
+
+async def test_a_token_bucket_gains_a_token_back_at_its_pace(new_process_limiter: NewLimiter, clock: Clock) -> None:
+    first_limiter, second_limiter = new_process_limiter(clock=clock), new_process_limiter(clock=clock)
+    bucket = TokenBucket(calls=1, per=10, burst=2)
+    await call(first_limiter.count, bucket, "api")
+    await call(second_limiter.count, bucket, "api")
+    with pytest.raises(RateLimitedError):
+        await call(first_limiter.count, bucket, "api")
+    clock.now += 10
+
+    state = await call(second_limiter.count, bucket, "api")
+
+    assert state is not None
+    assert state.remaining == 0
+    assert state.reset_after_seconds == pytest.approx(20)
+
+
+def test_a_token_bucket_that_changes_under_every_try_fails_the_call() -> None:
+    class Contended(MemoryBackend):
+        @override
+        def set_if_equals(
+            self,
+            key: str,
+            value: bytes,
+            new_value: bytes,
+            /,
+            *,
+            ttl: float | None = None,
+        ) -> bool:
+            return False
+
+    with warnings.catch_warnings(action="ignore", category=OneProcessWarning):
+        limiter = RateLimiter(Contended())
+    bucket = TokenBucket.per_minute(5)
+    limiter.count(bucket, "api")
+
+    open_state = limiter.count(bucket, "api")
+
+    assert open_state is None
+    with pytest.raises(BackendError, match="changed under each"):
+        limiter.count(bucket, "api", fail_open=False)
+
+
 async def test_limits_on_one_key_count_apart(new_process_limiter: NewLimiter, clock: Clock) -> None:
     # at the start of a window, so the last one does not weigh
     clock.now = 1_000_000.0
@@ -842,7 +900,11 @@ class _BanFails(MemoryBackend):
         raise BackendError(msg)
 
 
-@pytest.mark.parametrize("limit", [SlidingWindow.per_minute(5), FixedWindow(calls=5, per=60)], ids=["sliding", "fixed"])
+@pytest.mark.parametrize(
+    "limit",
+    [SlidingWindow.per_minute(5), FixedWindow(calls=5, per=60), TokenBucket.per_minute(5)],
+    ids=["sliding", "fixed", "bucket"],
+)
 async def test_peek_counts_nothing_and_reset_forgets_every_call(
     new_process_limiter: NewLimiter,
     clock: Clock,

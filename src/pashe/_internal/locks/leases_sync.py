@@ -10,6 +10,7 @@ from pashe._internal.backoff import Backoff, Delays
 from pashe._internal.chance import RANDOM
 from pashe._internal.keys.layout import KeyPrefix
 from pashe._internal.side_sync import shield
+from pashe._internal.units import NANOSECONDS_PER_MICROSECOND
 from pashe.errors import BackendError
 from pashe.hooks import ErrorEvent, Operation
 
@@ -23,7 +24,6 @@ _TOKEN_BYTES: Final = 16
 _FIRST_PAUSE_SECONDS: Final = 0.01
 _LONGEST_PAUSE_SECONDS: Final = 0.5
 _PAUSES_PER_TTL: Final = 10
-_NANOSECONDS_PER_MICROSECOND: Final = 1000
 
 
 @final
@@ -129,7 +129,7 @@ class Lease:
         fence = self._backend.incr(counter, 1)
         if fence == 1:
             # a new counter, or one the backend evicted: it goes on from the clock, past the fences it gave before
-            fence = self._backend.incr(counter, time.time_ns() // _NANOSECONDS_PER_MICROSECOND)
+            fence = self._backend.incr(counter, time.time_ns() // NANOSECONDS_PER_MICROSECOND)
         # still held after the incr: whoever acquires the lock next takes a greater one
         if not self.extend(ttl):
             return None

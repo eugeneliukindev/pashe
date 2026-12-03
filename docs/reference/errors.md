@@ -9,17 +9,19 @@
 
 ::: pashe.errors.InvalidOptionsError
 
-::: pashe.errors.EntryTypeError
+::: pashe.errors.ClosedError
 
-::: pashe.errors.EntryTooLargeError
-
-::: pashe.errors.NotFoundError
+::: pashe.errors.MissingExtraError
 
 ::: pashe.errors.BackendError
 
 ::: pashe.errors.CircuitOpenError
 
-::: pashe.errors.ClosedError
+::: pashe.errors.EntryError
+
+::: pashe.errors.EntryTypeError
+
+::: pashe.errors.EntryTooLargeError
 
 ::: pashe.errors.CodecError
 
@@ -27,23 +29,21 @@
 
 ::: pashe.errors.CipherError
 
-::: pashe.errors.EntryError
+::: pashe.errors.NotFoundError
+
+::: pashe.errors.LoadTimeoutError
+
+::: pashe.errors.LoadLimitError
+
+::: pashe.errors.LockTimeoutError
 
 ::: pashe.errors.LockLostError
 
 ::: pashe.errors.LockLoss
 
-::: pashe.errors.LoadTimeoutError
-
-::: pashe.errors.LockTimeoutError
-
 ::: pashe.errors.RateLimitedError
 
-::: pashe.errors.LoadLimitError
-
 ::: pashe.errors.PurgeError
-
-::: pashe.errors.MissingExtraError
 
 ## Warnings
 

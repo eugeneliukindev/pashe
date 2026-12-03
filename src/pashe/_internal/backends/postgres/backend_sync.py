@@ -107,20 +107,6 @@ class BasePostgresBackend(Backend):
         return _live_count(self._run_query(backend_base.DELETE_STARTING_WITH, start.encode(), but.encode()))
 
     @override
-    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return bool(self._run_query(backend_base.DELETE_IF_EQUALS, key.encode(), value))
-
-    @override
-    def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        return bool(self._run_query(backend_base.EXPIRE_IF_EQUALS, key.encode(), value, ttl))
-
-    @override
     def incr(
         self,
         key: str,
@@ -148,6 +134,32 @@ class BasePostgresBackend(Backend):
     def ttl(self, key: str, /) -> float | None:
         rows = self._run_query(backend_base.TTL, key.encode())
         return rows[0][0] if rows else None
+
+    @override
+    def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        return bool(self._run_query(backend_base.SET_IF_EQUALS, key.encode(), value, new_value, ttl))
+
+    @override
+    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        return bool(self._run_query(backend_base.DELETE_IF_EQUALS, key.encode(), value))
+
+    @override
+    def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        return bool(self._run_query(backend_base.EXPIRE_IF_EQUALS, key.encode(), value, ttl))
 
     @override
     def ping(self) -> None:

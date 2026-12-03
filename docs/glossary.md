@@ -50,6 +50,7 @@ names what the API calls it, and "Also called" what other libraries and standard
 | [tag](concepts/cache/tags.md) | a name for a group of results, such as `"user:1"` | [`tags`][pashe.Cache.__call__(tags)] | dependency, label |
 | own tags | the two tags pashe gives every entry, of its function and of its cache, so `invalidate_all` needs no scan; they start with `__` | | |
 | invalidate | make results misses at once, so the next calls load; their entries stay until their `ttl` ends | [`invalidate_tags`][pashe.Cache.invalidate_tags] | bust, evict |
+| hard, soft | how an invalidation leaves a result: a miss, or stale from the moment of the invalidation | [`Invalidation`][pashe.options.Invalidation] | soft purge |
 | delete | remove an entry from the backend now | [`delete_all`][pashe.Cache.delete_all] | |
 | refresh | a load that replaces a stored result, now or in the background | [`refresh`][pashe.CachedFunction.refresh] | revalidate |
 | [value](concepts/cache/values.md) | what your code stores under a key of its own; what a function returns is a result | [`values`][pashe.Cache.values] | |
@@ -92,8 +93,10 @@ names what the API calls it, and "Also called" what other libraries and standard
 | --- | --- | --- | --- |
 | [lock](concepts/locks.md) | a key in the backend that lets in one holder at a time, or `max_holders` | [`Locks`][pashe.Locks] | mutex, semaphore |
 | holder | whoever has taken a lock | | |
+| fence | the number of one hold of a lock, greater than that of every holder before; the storage refuses a write with a lower one | [`fence`][pashe.locks.Lock.fence] | fencing token |
 | [rate limit](concepts/rate-limiter/index.md) | a count of calls per key and window that refuses those over it | [`RateLimiter`][pashe.RateLimiter] | throttling |
 | window | the span of time a rate limit counts calls in, such as a minute; never a stale window | [`SlidingWindow`][pashe.limits.SlidingWindow], [`FixedWindow`][pashe.limits.FixedWindow] | |
+| [token bucket](concepts/rate-limiter/token-bucket.md) | a rate limit that keeps a pace and lets a burst through: a call takes tokens, which come back one at a time | [`TokenBucket`][pashe.limits.TokenBucket] | GCRA |
 
 ## HTTP
 

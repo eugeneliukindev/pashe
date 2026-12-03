@@ -7,20 +7,19 @@ stands here.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, Self, final
+from typing import TYPE_CHECKING, Self, final
 
 from pashe._internal.checks import parse_int, parse_seconds, validate_positive
+from pashe._internal.units import HOUR_SECONDS, MINUTE_SECONDS
 
 if TYPE_CHECKING:
     from pashe.options import Duration
 
-__all__ = ["FixedWindow", "Limit", "RateLimitState", "SlidingWindow"]
+__all__ = ["FixedWindow", "Limit", "RateLimitState", "SlidingWindow", "TokenBucket"]
 
-_MINUTE: Final = 60.0
-_HOUR: Final = 3600.0
 
-type Limit = SlidingWindow | FixedWindow
-"""A limit: a SlidingWindow or a FixedWindow."""
+type Limit = SlidingWindow | FixedWindow | TokenBucket
+"""A limit: a SlidingWindow, a FixedWindow or a TokenBucket."""
 
 
 @final
@@ -112,7 +111,7 @@ class SlidingWindow:
             >>> SlidingWindow.per_minute(100)
             SlidingWindow(calls=100, per=60.0)
         """
-        return cls(calls=calls, per=_MINUTE)
+        return cls(calls=calls, per=MINUTE_SECONDS)
 
     @classmethod
     def per_hour(cls, calls: int, /) -> Self:
@@ -133,7 +132,7 @@ class SlidingWindow:
             >>> SlidingWindow.per_hour(100)
             SlidingWindow(calls=100, per=3600.0)
         """
-        return cls(calls=calls, per=_HOUR)
+        return cls(calls=calls, per=HOUR_SECONDS)
 
 
 @final
@@ -243,7 +242,7 @@ class FixedWindow:
             >>> FixedWindow.per_minute(5, ban_for=300)
             FixedWindow(calls=5, per=60.0, ban_for=300.0)
         """
-        return cls(calls=calls, per=_MINUTE, ban_for=ban_for)
+        return cls(calls=calls, per=MINUTE_SECONDS, ban_for=ban_for)
 
     @classmethod
     def per_hour(cls, calls: int, /, *, ban_for: Duration | None = None) -> Self:
@@ -265,7 +264,7 @@ class FixedWindow:
             >>> FixedWindow.per_hour(5, ban_for=300)
             FixedWindow(calls=5, per=3600.0, ban_for=300.0)
         """
-        return cls(calls=calls, per=_HOUR, ban_for=ban_for)
+        return cls(calls=calls, per=HOUR_SECONDS, ban_for=ban_for)
 
     @property
     def ban_seconds(self) -> float:
@@ -274,15 +273,149 @@ class FixedWindow:
 
 
 @final
+@dataclass(frozen=True, slots=True, init=False)
+class TokenBucket:
+    """Allows ``calls`` calls per ``per`` seconds at an even pace, and a burst of up to ``burst`` at once.
+
+    A full bucket holds burst tokens; a call takes as many as its cost, and the bucket gains one back
+    every per / calls seconds. It stores one moment per key, when the bucket is full again (GCRA), and
+    changes it by compare-and-set. Refused calls take nothing.
+
+    Attributes:
+        calls: how many calls pass per ``per`` seconds, over time.
+        per: the seconds calls are counted over.
+        burst: how many calls pass at once with a full bucket.
+
+    Examples:
+        >>> from pashe import RateLimiter
+        >>> from pashe.backends import MemoryBackend
+        >>> from pashe.limits import TokenBucket
+        >>> limiter = RateLimiter(MemoryBackend())
+        >>> api = TokenBucket(calls=1, per=1, burst=2)
+        >>> limiter.count(api, "user:ada").remaining
+        1
+        >>> limiter.count(api, "user:ada").remaining
+        0
+        >>> limiter.count(api, "user:ada")
+        Traceback (most recent call last):
+            ...
+        pashe.errors.RateLimitedError: rate limited, retry after ...s
+    """
+
+    calls: int
+    per: float
+    burst: int
+
+    def __init__(
+        self,
+        *,
+        calls: int,
+        per: Duration,
+        burst: int | None = None,
+    ) -> None:
+        """Check the limit and keep per in seconds.
+
+        Args:
+            calls: how many calls pass per ``per``, 1 or more.
+            per: seconds or a timedelta, more than 0.
+            burst: how many calls pass at once, 1 or more; None means calls.
+
+        Raises:
+            TypeError: an option is not of the type its annotation names.
+            InvalidOptionsError: calls, per or burst is not positive.
+        """
+        parse_int("TokenBucket.calls", calls, low=1, meaning="how many calls pass per per, 1 or more")
+        seconds = parse_seconds("TokenBucket.per", per, "the seconds calls are counted over")
+        validate_positive("TokenBucket.per", seconds, "the seconds calls are counted over, more than 0")
+        if burst is not None:
+            parse_int("TokenBucket.burst", burst, low=1, meaning="how many calls pass at once, 1 or more")
+
+        object.__setattr__(self, "calls", calls)
+        object.__setattr__(self, "per", seconds)
+        object.__setattr__(self, "burst", calls if burst is None else burst)
+
+    @classmethod
+    def per_second(cls, calls: int, /, *, burst: int | None = None) -> Self:
+        """Allow ``calls`` calls a second, and a burst of ``burst``.
+
+        Args:
+            calls: how many calls pass a second.
+            burst: how many calls pass at once; None means calls.
+
+        Returns:
+            A token bucket that fills in one second.
+
+        Raises:
+            TypeError: calls or burst is not an int.
+            InvalidOptionsError: calls or burst is not positive.
+
+        Examples:
+            >>> from pashe.limits import TokenBucket
+            >>> TokenBucket.per_second(10, burst=50)
+            TokenBucket(calls=10, per=1.0, burst=50)
+        """
+        return cls(calls=calls, per=1, burst=burst)
+
+    @classmethod
+    def per_minute(cls, calls: int, /, *, burst: int | None = None) -> Self:
+        """Allow ``calls`` calls a minute, and a burst of ``burst``.
+
+        Args:
+            calls: how many calls pass a minute.
+            burst: how many calls pass at once; None means calls.
+
+        Returns:
+            A token bucket that fills in one minute.
+
+        Raises:
+            TypeError: calls or burst is not an int.
+            InvalidOptionsError: calls or burst is not positive.
+
+        Examples:
+            >>> from pashe.limits import TokenBucket
+            >>> TokenBucket.per_minute(60, burst=10)
+            TokenBucket(calls=60, per=60.0, burst=10)
+        """
+        return cls(calls=calls, per=MINUTE_SECONDS, burst=burst)
+
+    @classmethod
+    def per_hour(cls, calls: int, /, *, burst: int | None = None) -> Self:
+        """Allow ``calls`` calls an hour, and a burst of ``burst``.
+
+        Args:
+            calls: how many calls pass an hour.
+            burst: how many calls pass at once; None means calls.
+
+        Returns:
+            A token bucket that fills in one hour.
+
+        Raises:
+            TypeError: calls or burst is not an int.
+            InvalidOptionsError: calls or burst is not positive.
+
+        Examples:
+            >>> from pashe.limits import TokenBucket
+            >>> TokenBucket.per_hour(1000, burst=100)
+            TokenBucket(calls=1000, per=3600.0, burst=100)
+        """
+        return cls(calls=calls, per=HOUR_SECONDS, burst=burst)
+
+    @property
+    def token_seconds(self) -> float:
+        """The seconds the bucket takes to gain one token back."""
+        return self.per / self.calls
+
+
+@final
 @dataclass(frozen=True, slots=True)
 class RateLimitState:
     """What is left of a limit after a counted call, for headers such as ``RateLimit``.
 
     Attributes:
-        calls: how many calls the limit allows per window.
+        calls: how many calls the limit allows per window; of a TokenBucket, its burst.
         remaining: how many more calls of cost 1 pass now.
         reset_after_seconds: seconds until the current window ends: of a FixedWindow, its counter; of
-            a SlidingWindow, the fixed window it counts in.
+            a SlidingWindow, the fixed window it counts in; of a TokenBucket, until the bucket is full.
 
     Examples:
         >>> from pashe import RateLimiter

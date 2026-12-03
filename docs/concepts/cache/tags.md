@@ -51,9 +51,40 @@ They belong to [`Cache`](index.md). A single result goes by its arguments instea
 [`cache.invalidate_tags("user:1")`][pashe.Cache.invalidate_tags] takes the tags filled in. It writes one key of the
 backend for each, however many entries carry them, and reaches every process over it.
 
+#### Parameters
+
+##### `mode`
+
+A miss after each write sends every caller of a popular tag to the database at once. With
+[`mode=Invalidation.SOFT`][pashe.options.Invalidation.SOFT] the results of the tags are stale from now instead: a
+function with [`Stale(while_revalidate=...)`](options/stale.md#while_revalidate) answers with the old result at once
+and loads the new one in the background, as it does past its TTL. The window counts from the invalidation; past it,
+or without the window, a result is a miss, as with the default `Invalidation.HARD`.
+
+=== "Sync"
+
+    ```python hl_lines="6 35 44"
+    --8<-- "invalidation/soft_sync.py"
+
+    --8<-- "invalidation/soft_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="8 38 47"
+    --8<-- "invalidation/soft_async.py"
+
+    --8<-- "invalidation/soft_async.use"
+    ```
+
+A soft invalidation reads the version of each tag and replaces it only if no one changed it meanwhile, so it costs
+two calls to the backend a tag. A hard invalidation of the same tag at the same moment wins: the soft one gives way to
+it.
+
 ### `invalidates`
 
-[`@cache.invalidates(...)`][pashe.Cache.invalidates] invalidates results after a write.
+[`@cache.invalidates(...)`][pashe.Cache.invalidates] invalidates results after a write. It takes
+[`mode`](#mode) as `invalidate_tags` does.
 
 A write changes the data, so the results about it must go. You can call
 `cache.invalidate_tags(...)` after each write by hand, or let the write do it.
@@ -183,7 +214,8 @@ rollback.
 
 ### `invalidate_all`
 
-[`invalidate_all`][pashe.Cache.invalidate_all] makes every result of a function, or of a cache, a miss.
+[`invalidate_all`][pashe.Cache.invalidate_all] makes every result of a function, or of a cache, a miss. Each takes
+[`mode`](#mode) as `invalidate_tags` does.
 
 Sometimes a tag is too narrow. You fixed a bug in how reports are built, and every stored report
 is wrong, whatever its day. Invalidate them all.

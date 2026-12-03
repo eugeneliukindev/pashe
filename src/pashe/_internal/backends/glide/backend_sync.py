@@ -16,6 +16,7 @@ from pashe._internal.backends.redis.commands import (
     DELETE_IF_EQUALS,
     EXPIRE_IF_EQUALS,
     INCR_WITH_TTL,
+    SET_IF_EQUALS,
     milliseconds,
     px,
     seconds_left,
@@ -63,6 +64,7 @@ class GlideBackend(Backend):
         "_incr_with_ttl",
         "_lock",
         "_opened",
+        "_set_if_equals",
     )
 
     def __init__(
@@ -98,6 +100,7 @@ class GlideBackend(Backend):
         self._add = glide_sync.Script(ADD)  # type: ignore[no-untyped-call]
         self._delete_if_equals = glide_sync.Script(DELETE_IF_EQUALS)  # type: ignore[no-untyped-call]
         self._expire_if_equals = glide_sync.Script(EXPIRE_IF_EQUALS)  # type: ignore[no-untyped-call]
+        self._set_if_equals = glide_sync.Script(SET_IF_EQUALS)  # type: ignore[no-untyped-call]
         self._incr_with_ttl = glide_sync.Script(INCR_WITH_TTL)  # type: ignore[no-untyped-call]
 
     @override
@@ -159,6 +162,13 @@ class GlideBackend(Backend):
             return bool(client.delete([key]))
 
     @override
+    def delete_many(self, keys: Sequence[str], /) -> int:
+        if not keys:
+            return 0
+        with self._guarded() as client:
+            return client.delete(list(keys))
+
+    @override
     def delete_all(self, start: str = "", /, *, but: str = "") -> int:
         spared = but.encode() if but else None
         # the start as it is, not as a pattern
@@ -202,6 +212,20 @@ class GlideBackend(Backend):
             return seconds_left(client.pttl(key))
 
     @override
+    def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        with self._guarded() as client:
+            answer = client.invoke_script(self._set_if_equals, keys=[key], args=[value, new_value, str(px(ttl) or "")])
+            return bool(answer)
+
+    @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
         with self._guarded() as client:
             return bool(client.invoke_script(self._delete_if_equals, keys=[key], args=[value]))
@@ -217,13 +241,6 @@ class GlideBackend(Backend):
         with self._guarded() as client:
             answer = client.invoke_script(self._expire_if_equals, keys=[key], args=[value, str(milliseconds(ttl))])
             return bool(answer)
-
-    @override
-    def delete_many(self, keys: Sequence[str], /) -> int:
-        if not keys:
-            return 0
-        with self._guarded() as client:
-            return client.delete(list(keys))
 
     @override
     def ping(self) -> None:

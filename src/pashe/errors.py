@@ -28,13 +28,6 @@ __all__ = [
 ]
 
 
-class LockLoss(enum.StrEnum):
-    """Why a held lock was lost."""
-
-    EXPIRED = "expired"
-    NOT_EXTENDED = "not_extended"
-
-
 class PasheError(Exception):
     """The base of every error pashe raises.
 
@@ -68,6 +61,85 @@ class InvalidOptionsError(PasheError, ValueError):
             ...
         pashe.errors.InvalidOptionsError: IfError.stale_for is 0: a window, more than 0 seconds
     """
+
+
+class ClosedError(PasheError):
+    """A call of a cache, locks or a rate limiter after its close: a closed one opens no more, as a client of httpx.
+
+    One opens on its first call, or before it with ``async with``, ``with`` or ``open()``, and serves
+    until ``close()``.
+
+    Attributes:
+        owner: what is closed, such as ``"Cache"``.
+
+    Examples:
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
+        >>> with Cache(MemoryBackend()) as cache:
+        ...     cache.ping()
+        >>> cache.ping()
+        Traceback (most recent call last):
+            ...
+        pashe.errors.ClosedError: Cache is closed: a closed one opens no more, make a new one
+    """
+
+    owner: str
+
+    def __init__(self, owner: str) -> None:
+        """Create the error.
+
+        Args:
+            owner: what is closed, such as ``"Cache"``.
+        """
+        # the argument, not the message: pickle calls it again with it
+        super().__init__(owner)
+
+        self.owner = owner
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.owner} is closed: a closed one opens no more, make a new one"
+
+
+class MissingExtraError(PasheError, ModuleNotFoundError):
+    """A module of pashe.contrib imported without its extra; the message says how to install it.
+
+    Attributes:
+        module: the module of pashe that needs the extra.
+        extra: the extra of pashe the module needs.
+
+    Examples:
+        >>> from pashe.errors import MissingExtraError
+        >>> print(MissingExtraError("pashe.contrib.orjson", "orjson", name="orjson"))
+        pashe.contrib.orjson needs the orjson extra: pip install "pashe[orjson]" or uv add "pashe[orjson]"
+    """
+
+    module: str
+    extra: str
+
+    def __init__(
+        self,
+        module: str,
+        extra: str,
+        *,
+        name: str | None = None,
+    ) -> None:
+        """Create the error.
+
+        Args:
+            module: the module of pashe that needs the extra.
+            extra: the extra of pashe the module needs.
+            name: the dependency that failed to import, as ModuleNotFoundError has it.
+        """
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(module, extra, name=name)
+
+        self.module = module
+        self.extra = extra
+
+    @override
+    def __str__(self) -> str:
+        return f'{self.module} needs the {self.extra} extra: pip install "pashe[{self.extra}]" or uv add "pashe[{self.extra}]"'
 
 
 class BackendError(PasheError):
@@ -132,94 +204,6 @@ class CircuitOpenError(BackendError):
     @override
     def __str__(self) -> str:
         return f"the backend is skipped: it failed {self.failures} times in a row"
-
-
-class NotFoundError(PasheError, LookupError):
-    """A cached function raised, or NotFound stored, the answer "there is no such data".
-
-    When the function raised it, the exception of the function is the ``__cause__``. The basic API does
-    not raise it: ``get`` returns None on a miss.
-
-    Attributes:
-        key: the key of the call, with the prefix of the cache, as the backend stores it.
-
-    Examples:
-        >>> from pashe import Cache
-        >>> from pashe.backends import MemoryBackend
-        >>> from pashe.errors import NotFoundError
-        >>> from pashe.options import NotFound
-        >>> class UserNotFoundError(LookupError):
-        ...     pass
-        >>> cache = Cache(MemoryBackend(), prefix="app:")
-        >>> @cache(ttl=60, key="user:{user_id}", not_found=NotFound(30, on=UserNotFoundError))
-        ... def get_user(user_id: int) -> dict[str, int]:
-        ...     raise UserNotFoundError(user_id)
-        >>> try:
-        ...     get_user(7)
-        ... except NotFoundError as error:
-        ...     print(error.key, repr(error.__cause__))
-        app:user:7 UserNotFoundError(7)
-    """
-
-    key: str
-
-    def __init__(self, key: str) -> None:
-        """Create the error.
-
-        Args:
-            key: the key of the call, with the prefix of the cache, as the backend stores it.
-        """
-        # the arguments, not the message: pickle calls it again with them
-        super().__init__(key)
-
-        self.key = key
-
-    @override
-    def __str__(self) -> str:
-        return f"{self.key!r} was not found"
-
-
-class CodecError(PasheError):
-    """A value could not be turned into bytes, or bytes into a value of the asked type.
-
-    Examples:
-        >>> from pashe.codecs import JSONCodec
-        >>> from pashe.errors import CodecError
-        >>> try:
-        ...     JSONCodec().encode({"opened": object()})
-        ... except CodecError as error:
-        ...     print(error.__cause__)
-        Object of type object is not JSON serializable
-    """
-
-
-class CompressorError(PasheError):
-    """Bytes could not be compressed, or what was stored is not what the compressor made.
-
-    Examples:
-        >>> from pashe.compressors import GzipCompressor
-        >>> from pashe.errors import CompressorError
-        >>> try:
-        ...     GzipCompressor().decompress(b"pashe")
-        ... except CompressorError as error:
-        ...     print(error)
-        not gzip data
-    """
-
-
-class CipherError(PasheError):
-    """Bytes could not be encrypted, or what was stored is not what the cipher made for this key with its secrets.
-
-    Examples:
-        >>> from pashe.contrib.cryptography import AESCipher
-        >>> from pashe.errors import CipherError
-        >>> cipher = AESCipher(secret="a secret of sixteen bytes or more")
-        >>> try:
-        ...     cipher.decrypt(b"pashe", b"user:1")
-        ... except CipherError as error:
-        ...     print(error)
-        encrypted with another secret, changed, or moved from another key
-    """
 
 
 class EntryError(PasheError):
@@ -302,46 +286,92 @@ class EntryTooLargeError(PasheError):
         return f"{self.size_bytes} bytes do not fit into max_bytes {self.max_bytes}"
 
 
-class LockTimeoutError(PasheError, TimeoutError):
-    """A lock stayed busy for the whole timeout of the wait.
-
-    Attributes:
-        key: the name of the lock.
-        timeout_seconds: the seconds the wait took; only a wait with a timeout ends with this error.
+class CodecError(PasheError):
+    """A value could not be turned into bytes, or bytes into a value of the asked type.
 
     Examples:
-        >>> from pashe import Locks
-        >>> from pashe.backends import MemoryBackend
-        >>> from pashe.errors import LockTimeoutError
-        >>> locks = Locks(MemoryBackend())
-        >>> held = locks.try_lock("report", ttl=30)
+        >>> from pashe.codecs import JSONCodec
+        >>> from pashe.errors import CodecError
         >>> try:
-        ...     with locks.lock("report", ttl=30, timeout=0.01):
-        ...         pass
-        ... except LockTimeoutError as error:
-        ...     print(error.key, error.timeout_seconds)
-        report 0.01
+        ...     JSONCodec().encode({"opened": object()})
+        ... except CodecError as error:
+        ...     print(error.__cause__)
+        Object of type object is not JSON serializable
+    """
+
+
+class CompressorError(PasheError):
+    """Bytes could not be compressed, or what was stored is not what the compressor made.
+
+    Examples:
+        >>> from pashe.compressors import GzipCompressor
+        >>> from pashe.errors import CompressorError
+        >>> try:
+        ...     GzipCompressor().decompress(b"pashe")
+        ... except CompressorError as error:
+        ...     print(error)
+        not gzip data
+    """
+
+
+class CipherError(PasheError):
+    """Bytes could not be encrypted, or what was stored is not what the cipher made for this key with its secrets.
+
+    Examples:
+        >>> from pashe.contrib.cryptography import AESCipher
+        >>> from pashe.errors import CipherError
+        >>> cipher = AESCipher(secret="a secret of sixteen bytes or more")
+        >>> try:
+        ...     cipher.decrypt(b"pashe", b"user:1")
+        ... except CipherError as error:
+        ...     print(error)
+        encrypted with another secret, changed, or moved from another key
+    """
+
+
+class NotFoundError(PasheError, LookupError):
+    """A cached function raised, or NotFound stored, the answer "there is no such data".
+
+    When the function raised it, the exception of the function is the ``__cause__``. The basic API does
+    not raise it: ``get`` returns None on a miss.
+
+    Attributes:
+        key: the key of the call, with the prefix of the cache, as the backend stores it.
+
+    Examples:
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
+        >>> from pashe.errors import NotFoundError
+        >>> from pashe.options import NotFound
+        >>> class UserNotFoundError(LookupError):
+        ...     pass
+        >>> cache = Cache(MemoryBackend(), prefix="app:")
+        >>> @cache(ttl=60, key="user:{user_id}", not_found=NotFound(30, on=UserNotFoundError))
+        ... def get_user(user_id: int) -> dict[str, int]:
+        ...     raise UserNotFoundError(user_id)
+        >>> try:
+        ...     get_user(7)
+        ... except NotFoundError as error:
+        ...     print(error.key, repr(error.__cause__))
+        app:user:7 UserNotFoundError(7)
     """
 
     key: str
-    timeout_seconds: float | None
 
-    def __init__(self, key: str, timeout_seconds: float | None) -> None:
+    def __init__(self, key: str) -> None:
         """Create the error.
 
         Args:
-            key: the name of the lock.
-            timeout_seconds: the seconds the wait took.
+            key: the key of the call, with the prefix of the cache, as the backend stores it.
         """
         # the arguments, not the message: pickle calls it again with them
-        super().__init__(key, timeout_seconds)
+        super().__init__(key)
 
         self.key = key
-        self.timeout_seconds = timeout_seconds
 
     @override
     def __str__(self) -> str:
-        return f"the lock {self.key!r} stayed busy for {self.timeout_seconds}s"
+        return f"{self.key!r} was not found"
 
 
 class LoadTimeoutError(PasheError, TimeoutError):
@@ -389,6 +419,92 @@ class LoadTimeoutError(PasheError, TimeoutError):
         return f"the load of {self.key!r} ran past its timeout of {self.timeout_seconds}s"
 
 
+class LoadLimitError(PasheError):
+    """A load refused by ``Load.max_at_once``: every slot was taken and an old result can answer.
+
+    Examples:
+        The call is not refused: the stale result answers it, and the hooks hear the error:
+
+        >>> import asyncio
+        >>> from pashe import AsyncCache
+        >>> from pashe.backends import AsyncMemoryBackend
+        >>> from pashe.hooks import ErrorEvent, Hook
+        >>> from pashe.options import IfError, Load, Stale
+        >>> class PrintErrors(Hook):
+        ...     def on_error(self, event: ErrorEvent, /) -> None:
+        ...         print(type(event.error).__name__)
+        >>> now = 0.0
+        >>> cache = AsyncCache(AsyncMemoryBackend(clock=lambda: now), hooks=[PrintErrors()], clock=lambda: now)
+        >>> stale = Stale(if_error=600)
+        >>> @cache(ttl=60, key="rate:{currency}", stale=stale, load=Load(max_at_once=1))
+        ... async def get_rate(currency: str) -> float:
+        ...     await asyncio.sleep(0.01)
+        ...     return {"EUR": 1.08, "USD": 1.0}[currency]
+        >>> async def stale_rates() -> list[float]:
+        ...     await get_rate("EUR")
+        ...     await get_rate("USD")
+        ...     global now
+        ...     now = 120.0
+        ...     return await asyncio.gather(get_rate("EUR"), get_rate("USD"))
+        >>> asyncio.run(stale_rates())
+        LoadLimitError
+        [1.08, 1.0]
+    """
+
+    @override
+    def __str__(self) -> str:
+        return "every load slot is taken"
+
+
+class LockTimeoutError(PasheError, TimeoutError):
+    """A lock stayed busy for the whole timeout of the wait.
+
+    Attributes:
+        key: the name of the lock.
+        timeout_seconds: the seconds the wait took; only a wait with a timeout ends with this error.
+
+    Examples:
+        >>> from pashe import Locks
+        >>> from pashe.backends import MemoryBackend
+        >>> from pashe.errors import LockTimeoutError
+        >>> locks = Locks(MemoryBackend())
+        >>> held = locks.try_lock("report", ttl=30)
+        >>> try:
+        ...     with locks.lock("report", ttl=30, timeout=0.01):
+        ...         pass
+        ... except LockTimeoutError as error:
+        ...     print(error.key, error.timeout_seconds)
+        report 0.01
+    """
+
+    key: str
+    timeout_seconds: float | None
+
+    def __init__(self, key: str, timeout_seconds: float | None) -> None:
+        """Create the error.
+
+        Args:
+            key: the name of the lock.
+            timeout_seconds: the seconds the wait took.
+        """
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(key, timeout_seconds)
+
+        self.key = key
+        self.timeout_seconds = timeout_seconds
+
+    @override
+    def __str__(self) -> str:
+        return f"the lock {self.key!r} stayed busy for {self.timeout_seconds}s"
+
+
+class LockLoss(enum.StrEnum):
+    """Why a held lock was lost."""
+
+    EXPIRED = "expired"
+    NOT_EXTENDED = "not_extended"
+
+
 class LockLostError(PasheError):
     """A lock expired before its holder extended it; someone else may hold it now.
 
@@ -424,44 +540,6 @@ class LockLostError(PasheError):
         if self.reason is LockLoss.EXPIRED:
             return f"the lock {self.key!r} expired"
         return f"the lock {self.key!r} could not be extended"
-
-
-class ClosedError(PasheError):
-    """A call of a cache, locks or a rate limiter after its close: a closed one opens no more, as a client of httpx.
-
-    One opens on its first call, or before it with ``async with``, ``with`` or ``open()``, and serves
-    until ``close()``.
-
-    Attributes:
-        owner: what is closed, such as ``"Cache"``.
-
-    Examples:
-        >>> from pashe import Cache
-        >>> from pashe.backends import MemoryBackend
-        >>> with Cache(MemoryBackend()) as cache:
-        ...     cache.ping()
-        >>> cache.ping()
-        Traceback (most recent call last):
-            ...
-        pashe.errors.ClosedError: Cache is closed: a closed one opens no more, make a new one
-    """
-
-    owner: str
-
-    def __init__(self, owner: str) -> None:
-        """Create the error.
-
-        Args:
-            owner: what is closed, such as ``"Cache"``.
-        """
-        # the argument, not the message: pickle calls it again with it
-        super().__init__(owner)
-
-        self.owner = owner
-
-    @override
-    def __str__(self) -> str:
-        return f"{self.owner} is closed: a closed one opens no more, make a new one"
 
 
 class RateLimitedError(PasheError):
@@ -508,43 +586,6 @@ class RateLimitedError(PasheError):
         return f"rate limited, retry after {self.retry_after_seconds:.3f}s"
 
 
-class LoadLimitError(PasheError):
-    """A load refused by ``Load.max_at_once``: every slot was taken and an old result can answer.
-
-    Examples:
-        The call is not refused: the stale result answers it, and the hooks hear the error:
-
-        >>> import asyncio
-        >>> from pashe import AsyncCache
-        >>> from pashe.backends import AsyncMemoryBackend
-        >>> from pashe.hooks import ErrorEvent, Hook
-        >>> from pashe.options import IfError, Load, Stale
-        >>> class PrintErrors(Hook):
-        ...     def on_error(self, event: ErrorEvent, /) -> None:
-        ...         print(type(event.error).__name__)
-        >>> now = 0.0
-        >>> cache = AsyncCache(AsyncMemoryBackend(clock=lambda: now), hooks=[PrintErrors()], clock=lambda: now)
-        >>> stale = Stale(if_error=600)
-        >>> @cache(ttl=60, key="rate:{currency}", stale=stale, load=Load(max_at_once=1))
-        ... async def get_rate(currency: str) -> float:
-        ...     await asyncio.sleep(0.01)
-        ...     return {"EUR": 1.08, "USD": 1.0}[currency]
-        >>> async def stale_rates() -> list[float]:
-        ...     await get_rate("EUR")
-        ...     await get_rate("USD")
-        ...     global now
-        ...     now = 120.0
-        ...     return await asyncio.gather(get_rate("EUR"), get_rate("USD"))
-        >>> asyncio.run(stale_rates())
-        LoadLimitError
-        [1.08, 1.0]
-    """
-
-    @override
-    def __str__(self) -> str:
-        return "every load slot is taken"
-
-
 class PurgeError(PasheError):
     """A CDN did not purge: it refused, or no answer came; its copies stay until their TTL ends.
 
@@ -578,47 +619,6 @@ class PurgeError(PasheError):
     @override
     def __str__(self) -> str:
         return f"not purged: {self.reason}"
-
-
-class MissingExtraError(PasheError, ModuleNotFoundError):
-    """A module of pashe.contrib imported without its extra; the message says how to install it.
-
-    Attributes:
-        module: the module of pashe that needs the extra.
-        extra: the extra of pashe the module needs.
-
-    Examples:
-        >>> from pashe.errors import MissingExtraError
-        >>> print(MissingExtraError("pashe.contrib.orjson", "orjson", name="orjson"))
-        pashe.contrib.orjson needs the orjson extra: pip install "pashe[orjson]" or uv add "pashe[orjson]"
-    """
-
-    module: str
-    extra: str
-
-    def __init__(
-        self,
-        module: str,
-        extra: str,
-        *,
-        name: str | None = None,
-    ) -> None:
-        """Create the error.
-
-        Args:
-            module: the module of pashe that needs the extra.
-            extra: the extra of pashe the module needs.
-            name: the dependency that failed to import, as ModuleNotFoundError has it.
-        """
-        # the arguments, not the message: pickle calls it again with them
-        super().__init__(module, extra, name=name)
-
-        self.module = module
-        self.extra = extra
-
-    @override
-    def __str__(self) -> str:
-        return f'{self.module} needs the {self.extra} extra: pip install "pashe[{self.extra}]" or uv add "pashe[{self.extra}]"'
 
 
 class OneProcessWarning(UserWarning):

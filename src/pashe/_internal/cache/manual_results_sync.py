@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from pashe._internal.cache.local_writes_sync import LocalWrites
     from pashe._internal.cache.storage_sync import Storage
     from pashe._internal.keys.entry_key import EntryKey
+    from pashe.options import Invalidation
 
 
 @final
@@ -137,8 +138,8 @@ class ManualResults[R]:
         self._local_writes.mark_written(keys)
         return self._storage.delete_many(keys)
 
-    def invalidate(self, tag: str) -> None:
-        self._local_writes.invalidate_tags((tag,))
+    def invalidate(self, tag: str, mode: Invalidation) -> None:
+        self._local_writes.invalidate_tags((tag,), mode)
 
 
 def _fresh_answer[R](cached: CachedResult[R]) -> Answer[R] | NotFoundAnswer | Miss:

@@ -25,7 +25,7 @@
 - A slow or failing source answers with a stale result, callers of one key share one load, and a fallback works while
   Redis is down.
 - Tags invalidate groups of results at once; locks, rate limits and a near cache come in the box.
-- Sync and async with one API, typed to the end, tested against real servers.
+- Sync and async with one API, typed to the max, tested against real servers.
 - No dependencies of its own: the client of your server, a faster codec and the rest come as extras you pick.
 
 pashe caches your functions' results in Redis, Postgres, Memcached, SQLite or memory. Redis here also means the
@@ -77,21 +77,21 @@ For `def` code, use `Cache`: it has the same methods, without `await`.
 
 - **Sync and async, one API.** Use `Cache` for `def` code and `AsyncCache` for `async def`
   code. They have the same methods; on the async side you await them.
-- **Stale results on purpose.** Stale-while-revalidate, stale-if-error and stale-if-slow return
-  an old result while the source refreshes, fails or hangs.
 - **No stampedes.** Concurrent calls for one key share one load in a process, and a lock shares
   it across processes. A result refreshes before its TTL, in a window you pick or as XFetch says.
+- **Stale results on purpose.** Stale-while-revalidate, stale-if-error and stale-if-slow return
+  an old result while the source refreshes, fails or hangs.
 - **A source that stays up.** `Load` bounds how many loads run at once and how long a call waits,
   and a fallback in memory answers while the backend is down.
+- **Typed to the max.** A cached function keeps your function's signature, and its result decodes
+  as its return annotation. pashe ships `py.typed`; mypy and pyrefly check it and its tests in strict
+  mode, and pyright checks it in strict mode too, with no error.
 - **Tags without scans.** Invalidating tags costs one backend call, however many entries they
   cover. Drop every result of a function or of the cache at once, the same way.
 - **Near caches.** A small cache in process memory sits in front of Redis. Pub/sub, classic or
   sharded, keeps it coherent, on one node and on a cluster.
 - **Locks, rate limits, web.** You get distributed locks, sliding and fixed window limits, and
   HTTP caching headers for ASGI, WSGI and FastAPI, with the headers and tags a CDN purges by.
-- **Typed to the end.** A cached function keeps your function's signature, and its result decodes
-  as its return annotation. pashe ships `py.typed`, and mypy and pyright check it in
-  strict mode.
 - **Tested against real servers.** Every scenario runs over memory, SQLite, Redis 6.2 to 8, Valkey,
   Dragonfly, KeyDB, Garnet and a cluster of each, Postgres and Memcached, sync and async. Every docs
   example runs too.

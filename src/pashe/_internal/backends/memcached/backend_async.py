@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from pashe.options import Duration
 
 _MAX_PORT: Final = 65535
+_IF_CAS: Final = b"%b C%d"  # the flags, then the CAS token the entry must hold
 
 # A key that changes under every turn of a CAS loop: a server that keeps answering EX, as memcached
 # before 1.6.13 does to a delete under a CAS token, fails the call instead of holding it forever
@@ -113,7 +114,7 @@ class AsyncMemcachedBackend(AsyncBackend):
                 return False
 
             # the key holds this very value: a repeat of a call whose response was lost takes it again
-            taken = await self._response(protocol.store(key, value, b"%b C%d" % (flags, current.cas)))
+            taken = await self._response(protocol.store(key, value, _IF_CAS % (flags, current.cas)))
             if taken.code == protocol.Code.DONE:
                 return True
         raise _contention_error(key)
@@ -121,23 +122,6 @@ class AsyncMemcachedBackend(AsyncBackend):
     @override
     async def delete(self, key: str, /) -> bool:
         return (await self._response(protocol.delete(key))).code == protocol.Code.DONE
-
-    @override
-    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return await self._if_equals(key, value, lambda cas: protocol.delete(key, b"C%d" % cas))
-
-    @override
-    async def expire_if_equals(
-        self,
-        key: str,
-        value: bytes,
-        ttl: float,
-        /,
-    ) -> bool:
-        # memcached has no touch under a CAS token: the same value again, with the new TTL
-        return await self._if_equals(
-            key, value, lambda cas: protocol.store(key, value, b"%b C%d" % (protocol.ttl_flag(ttl, time.time()), cas))
-        )
 
     @override
     async def delete_many(self, keys: Sequence[str], /) -> int:
@@ -189,7 +173,7 @@ class AsyncMemcachedBackend(AsyncBackend):
                 # the TTL the counter has goes with the new value
                 left = current.seconds_left
                 ttl_left = protocol.ttl_flag(None if math.isinf(left) else left, time.time())
-                flags = b"%b C%d" % (ttl_left, current.cas)
+                flags = _IF_CAS % (ttl_left, current.cas)
 
             if (await self._response(protocol.store(key, str(new).encode(), flags))).code == protocol.Code.DONE:
                 return new
@@ -203,6 +187,39 @@ class AsyncMemcachedBackend(AsyncBackend):
     async def ttl(self, key: str, /) -> float | None:
         response = await self._response(protocol.get(key, b"t"))
         return None if response.code == protocol.Code.MISS else response.seconds_left
+
+    @override
+    async def set_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        new_value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        return await self._if_equals(
+            key,
+            value,
+            lambda cas: protocol.store(key, new_value, _IF_CAS % (protocol.ttl_flag(ttl, time.time()), cas)),
+        )
+
+    @override
+    async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        return await self._if_equals(key, value, lambda cas: protocol.delete(key, b"C%d" % cas))
+
+    @override
+    async def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        # memcached has no touch under a CAS token: the same value again, with the new TTL
+        return await self._if_equals(
+            key, value, lambda cas: protocol.store(key, value, _IF_CAS % (protocol.ttl_flag(ttl, time.time()), cas))
+        )
 
     @override
     async def ping(self) -> None:

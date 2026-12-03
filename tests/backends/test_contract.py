@@ -236,6 +236,20 @@ async def test_expire_if_equals(backend: AsyncBackend) -> None:
     assert 60 < left <= 3600
 
 
+async def test_set_if_equals(backend: AsyncBackend) -> None:
+    assert not await backend.set_if_equals("bucket", b"1", b"2", ttl=60)
+    await backend.set("bucket", b"1", ttl=60)
+    assert not await backend.set_if_equals("bucket", b"other", b"2", ttl=3600)
+    assert await backend.get("bucket") == b"1"
+
+    assert await backend.set_if_equals("bucket", b"1", b"2", ttl=3600)
+
+    assert await backend.get("bucket") == b"2"
+    left = await backend.ttl("bucket")
+    assert left is not None
+    assert 60 < left <= 3600
+
+
 _KEYS = strategies.sampled_from(["a", "b", "c", "n"])
 _VALUES = strategies.sampled_from([b"", b"x", b"1", b"-2", b"01", b'{"a":1}'])
 _TTLS = strategies.sampled_from([None, 3600.0, 7200.0])  # long: the model never waits for real time
@@ -303,6 +317,14 @@ async def test_a_backend_keeps_its_contract_in_any_order_of_calls(backend: Async
             assert run(backend.expire_if_equals(key, value, ttl)) == equal
             if equal:
                 self.entries[key] = (value, ttl)
+
+        @rule(key=_KEYS, value=_VALUES, new_value=_VALUES, ttl=_TTLS)
+        def set_if_equals(self, key: str, value: bytes, new_value: bytes, ttl: float | None) -> None:
+            equal = key in self.entries and self.entries[key][0] == value
+
+            assert run(backend.set_if_equals(key, value, new_value, ttl=ttl)) == equal
+            if equal:
+                self.entries[key] = (new_value, ttl or math.inf)
 
         @rule(key=_KEYS, by=_BY, ttl=_TTLS)
         def incr(self, key: str, by: int, ttl: float | None) -> None:

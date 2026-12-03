@@ -9,26 +9,28 @@ The groups of options of `@cache(...)` and of a cache.
 
 ::: pashe.options.Stale
 
+::: pashe.options.Stampede
+
+::: pashe.options.Load
+
+::: pashe.options.Store
+
+::: pashe.options.NotFound
+
+::: pashe.options.Fallback
+
+::: pashe.options.Invalidation
+
 ::: pashe.options.IfError
 
 ::: pashe.options.IfSlow
 
-::: pashe.options.Stampede
-
 ::: pashe.options.XFetch
-
-::: pashe.options.Load
-
-::: pashe.options.NotFound
-
-::: pashe.options.Store
-
-::: pashe.options.Fallback
 
 ::: pashe.options.Backoff
 
-::: pashe.options.Tags
+::: pashe.options.Duration
 
 ::: pashe.options.TTL
 
-::: pashe.options.Duration
+::: pashe.options.Tags

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final, overload, override
 
+from pashe._internal.checks import validate_type
 from pashe._internal.keys.layout import parse_entry_key
+from pashe.options import Invalidation
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
@@ -342,10 +344,14 @@ class Values[R]:
         """
         return self._manual_results.delete_many([self._entry_key(key).key for key in keys])
 
-    def invalidate_all(self) -> None:
+    def invalidate_all(self, *, mode: Invalidation = Invalidation.HARD) -> None:
         """Make every one of these values a miss at once, whatever its key; no scan.
 
+        Args:
+            mode: as in Cache.invalidate_tags: SOFT leaves the results stale from now, not misses.
+
         Raises:
+            TypeError: mode is no Invalidation.
             BackendError: the backend failed.
 
         Examples:
@@ -364,7 +370,8 @@ class Values[R]:
             >>> teams.get("1")
             {'id': 7}
         """
-        self._manual_results.invalidate(self._keys.own_tag)
+        validate_type("mode", mode, Invalidation)
+        self._manual_results.invalidate(self._keys.own_tag, mode)
 
     @override
     def __repr__(self) -> str:

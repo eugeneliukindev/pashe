@@ -5,6 +5,9 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, Protocol, final, override
 
+from pashe._internal.checks import validate_type
+from pashe.options import Invalidation
+
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterable, Mapping
 
@@ -204,10 +207,14 @@ class CachedBatchFunction[K: Hashable, R]:
         """
         return self._manual_results.delete_many([entry_key.key for entry_key in self._entry_keys(items).values()])
 
-    def invalidate_all(self) -> None:
+    def invalidate_all(self, *, mode: Invalidation = Invalidation.HARD) -> None:
         """Make the cached result of every item a miss at once; no scan, the entries go with their TTL.
 
+        Args:
+            mode: as in Cache.invalidate_tags: SOFT leaves the results stale from now, not misses.
+
         Raises:
+            TypeError: mode is no Invalidation.
             BackendError: the backend failed.
 
         Examples:
@@ -221,7 +228,8 @@ class CachedBatchFunction[K: Hashable, R]:
             {1: {'id': 1}}
             >>> get_users.invalidate_all()
         """
-        self._manual_results.invalidate(self._keys.own_tag)
+        validate_type("mode", mode, Invalidation)
+        self._manual_results.invalidate(self._keys.own_tag, mode)
 
     @override
     def __repr__(self) -> str:
