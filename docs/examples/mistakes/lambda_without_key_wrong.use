@@ -1,0 +1,1 @@
+get_rate = cache(ttl=60)(lambda currency: 0.92)  # raises InvalidOptionsError

@@ -36,10 +36,24 @@ The FastAPI dependency [`rate_limit`](frameworks/fastapi.md#rate_limit) takes th
 
 ### `key`
 
-!!! warning "[`key`][pashe.asgi.RateLimitMiddleware(key)] is required"
+[`key`][pashe.asgi.RateLimitMiddleware(key)] is required: it tells whose the request is. Behind a proxy, the
+connection's address is the proxy's address, so take the client from what your proxy sets.
 
-    Behind a proxy, the connection's address is the proxy's address. Take the client from a
-    header your proxy sets.
+!!! failure "Don't: take the first address of X-Forwarded-For"
+
+    ```python hl_lines="10"
+    --8<-- "mistakes/forwarded_for_wrong.py"
+
+    --8<-- "mistakes/forwarded_for_wrong.use"
+    ```
+
+!!! success "Do: take the address your proxy gives"
+
+    ```python hl_lines="10"
+    --8<-- "mistakes/forwarded_for_right.py"
+
+    --8<-- "mistakes/forwarded_for_right.use"
+    ```
 
 ### `cost`
 

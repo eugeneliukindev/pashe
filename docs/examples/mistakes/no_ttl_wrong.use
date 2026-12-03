@@ -1,0 +1,3 @@
+@cache(key="user:{user_id}")  # raises InvalidOptionsError
+def get_user(user_id: int) -> str:  # and none here
+    return "Ada"

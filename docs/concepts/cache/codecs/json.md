@@ -35,3 +35,25 @@ inside: a dataclass, a pydantic model, a `tuple`, a `set`, a `list[User]`, a `Us
 a `dict[int, str]`. Then the decorator raises `InvalidOptionsError` when your app starts,
 because the results wouldn't be the type the function promises. Give that cache
 `MsgspecJSONCodec` or `PydanticCodec`: they rebuild the type.
+
+!!! failure "Don't: return a dataclass under the default JSONCodec"
+
+    ```python hl_lines="13 16"
+    --8<-- "mistakes/json_dataclass_wrong.py"
+
+    --8<-- "mistakes/json_dataclass_wrong.use"
+    ```
+
+    It fails as the function is decorated, when your app starts, not at the first hit:
+
+    ```text
+    InvalidOptionsError: JSONCodec reads User back as another type: return dict, list, str, numbers, bool or None, or give the cache MsgspecJSONCodec or PydanticCodec, which rebuild it
+    ```
+
+!!! success "Do: give the cache a codec that rebuilds it"
+
+    ```python hl_lines="5 14"
+    --8<-- "mistakes/json_dataclass_right.py"
+
+    --8<-- "mistakes/json_dataclass_right.use"
+    ```

@@ -92,6 +92,26 @@ pashe checks a template when you decorate the function. Each of these raises
 2. An unknown digest, such as `{query:hsah}`.
 3. `hmac` on a cache without `hmac_key`.
 
+!!! failure "Don't: name a field that is no parameter"
+
+    ```python hl_lines="6"
+    --8<-- "mistakes/key_unknown_field_wrong.py"
+
+    --8<-- "mistakes/key_unknown_field_wrong.use"
+    ```
+
+    ```text
+    InvalidOptionsError: 'user:{id}' names {id}: app.get_user has no such parameter
+    ```
+
+!!! success "Do: name the parameter"
+
+    ```python hl_lines="7"
+    --8<-- "mistakes/key_unknown_field_right.py"
+
+    --8<-- "mistakes/key_unknown_field_right.use"
+    ```
+
 ## Default key
 
 Without `key=`, the key is the module and the function's qualified name, then each argument as
@@ -114,6 +134,26 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
     --8<-- "caching_functions/default_key_async.py"
 
     --8<-- "caching_functions/default_key_async.use"
+    ```
+
+!!! failure "Don't: cache a lambda with no key"
+
+    ```python hl_lines="6"
+    --8<-- "mistakes/lambda_without_key_wrong.py"
+
+    --8<-- "mistakes/lambda_without_key_wrong.use"
+    ```
+
+    ```text
+    InvalidOptionsError: app.<lambda> is a lambda, and every lambda of its module would share its keys: pass key=
+    ```
+
+!!! success "Do: give it a key of its own"
+
+    ```python hl_lines="5"
+    --8<-- "mistakes/lambda_without_key_right.py"
+
+    --8<-- "mistakes/lambda_without_key_right.use"
     ```
 
 ### Arguments

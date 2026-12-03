@@ -197,6 +197,22 @@ load for all of them.
 `lock_ttl` is the longest time the lock is held. If a process dies while it holds the lock, the
 lock frees itself after that time. Set it higher than your slowest load.
 
+!!! failure "Don't: set lock_ttl shorter than the load"
+
+    ```python hl_lines="21"
+    --8<-- "mistakes/short_lock_ttl_wrong.py"
+
+    --8<-- "mistakes/short_lock_ttl_wrong.use"
+    ```
+
+!!! success "Do: set it longer than the slowest load"
+
+    ```python hl_lines="21"
+    --8<-- "mistakes/short_lock_ttl_right.py"
+
+    --8<-- "mistakes/short_lock_ttl_right.use"
+    ```
+
 ### `refresh_early`
 
 Even a key you read all the time expires, and the calls right after that miss or get a stale

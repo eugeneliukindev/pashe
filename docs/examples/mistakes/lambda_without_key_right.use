@@ -1,0 +1,1 @@
+assert get_rate("EUR") == 0.92  # MISS: stored under "rate:EUR"

@@ -60,11 +60,24 @@ Decorate the function: `ttl` is how long a result stays fresh, and `key` names t
 You call it as before. The first call finds nothing and runs the function: a `MISS`. The next one finds the result: a
 `HIT`, and the database isn't asked.
 
-!!! warning "Don't change a result in place"
+!!! failure "Don't: change a result in place"
 
-    When several calls miss the same key at once, they share one load and get the same object.
-    So if one caller changes it, the others see the change. Copy a result before you change it.
-    See [`share_loads`](options/stampede.md#share_loads).
+    Calls that miss one key at once share one load, and so one object: see
+    [`share_loads`](options/stampede.md#share_loads).
+
+    ```python hl_lines="15"
+    --8<-- "mistakes/shared_result_wrong.py"
+
+    --8<-- "mistakes/shared_result_wrong.use"
+    ```
+
+!!! success "Do: change a copy"
+
+    ```python hl_lines="15"
+    --8<-- "mistakes/shared_result_right.py"
+
+    --8<-- "mistakes/shared_result_right.use"
+    ```
 
 ## Parameters
 
@@ -91,6 +104,26 @@ when the cache's `Stale` has one.
     --8<-- "caching_functions/ttl_async.py"
 
     --8<-- "caching_functions/ttl_async.use"
+    ```
+
+!!! failure "Don't: leave out the ttl everywhere"
+
+    ```python hl_lines="4 6"
+    --8<-- "mistakes/no_ttl_wrong.py"
+
+    --8<-- "mistakes/no_ttl_wrong.use"
+    ```
+
+    ```text
+    InvalidOptionsError: ttl is given neither to the decorator nor to the cache: give one, such as ttl=60
+    ```
+
+!!! success "Do: give it to the function, or to the cache for every function"
+
+    ```python hl_lines="4"
+    --8<-- "mistakes/no_ttl_right.py"
+
+    --8<-- "mistakes/no_ttl_right.use"
     ```
 
 #### TTL from the result
@@ -368,11 +401,23 @@ With more than one process, invalidate after a write to the source:
 
 You can cache a method too.
 
-!!! warning "Cached methods share one entry across instances"
+!!! failure "Don't: leave the instance out of the key of a method"
 
-    The default key leaves out `self` and `cls`, so all instances share one entry for the same
-    arguments. If the result depends on the instance, put it in the template, such as
-    `key="user:{self.id}"`.
+    The default key leaves out `self` and `cls` too, so every instance shares one entry for the same arguments.
+
+    ```python hl_lines="12"
+    --8<-- "mistakes/method_key_wrong.py"
+
+    --8<-- "mistakes/method_key_wrong.use"
+    ```
+
+!!! success "Do: put what the result depends on in the key"
+
+    ```python hl_lines="12"
+    --8<-- "mistakes/method_key_right.py"
+
+    --8<-- "mistakes/method_key_right.use"
+    ```
 
 ## Choosing a method
 

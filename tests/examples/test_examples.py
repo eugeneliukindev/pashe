@@ -151,13 +151,15 @@ def _included_lines(body: str, indent: str) -> list[str]:
 async def _run_shown_lines(name: str, text: str, namespace: dict[str, Any]) -> None:
     """Run what a page shows below an example, as a reader would in its module: each statement, awaited on the async side.
 
-    A statement whose comment says ``raises NotFoundError`` must raise it.
+    A statement whose comment says ``raises NotFoundError``, on its last line or on that of its decorator, must raise it.
     """
     shown = _NOT_RUN_FROM.split(text, maxsplit=1)[0]
     lines = text.splitlines()
     for statement in ast.parse(shown).body:
         code = compile(ast.Module([statement], type_ignores=[]), name, "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
-        raises = _RAISES.search(lines[statement.end_lineno - 1])  # type: ignore[operator]  # a statement has an end
+        # on its last line, or on the line of its decorator, which raises as the function is decorated
+        first = min([statement.lineno, *(decorator.lineno for decorator in getattr(statement, "decorator_list", []))])
+        raises = _RAISES.search(lines[statement.end_lineno - 1]) or _RAISES.search(lines[first - 1])  # type: ignore[operator]  # a statement has an end
         try:
             ran = eval(code, namespace)  # noqa: S307 - the docs of this repository
             if inspect.isawaitable(ran):

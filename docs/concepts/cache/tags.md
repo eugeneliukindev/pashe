@@ -148,6 +148,22 @@ get the old data until its TTL ends:
 
 [Show a change at once](../../recipes/show-changes.md) is a whole program.
 
+!!! failure "Don't: invalidate before the commit"
+
+    ```python hl_lines="24"
+    --8<-- "mistakes/invalidate_before_commit_wrong.py"
+
+    --8<-- "mistakes/invalidate_before_commit_wrong.use"
+    ```
+
+!!! success "Do: invalidate after the commit"
+
+    ```python hl_lines="26"
+    --8<-- "mistakes/invalidate_before_commit_right.py"
+
+    --8<-- "mistakes/invalidate_before_commit_right.use"
+    ```
+
 #### Where it commits
 
 `@cache.invalidates` invalidates when the function returns. That fits a function whose

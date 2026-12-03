@@ -452,6 +452,10 @@ went wrong, **API** looks up, **About** tells the rest. A parent of the menu is 
   The calls and the values are those of the example, in its order. What an option changes stands in two diagrams,
   "without" and "with" the option, in two tabs, with no title inside. What the comments of an example already tell has
   no diagram. The build does not check a diagram: look at the page in `just docs-serve`.
+- A mistake readers often make stands where they make it, as two admonitions: `failure` titled "Don't: ..." with the
+  code and the error it raises, or what then happens, in its comments, then `success` titled "Do: ..." with the fix.
+  Each shows a whole example of `docs/examples/mistakes/`, `name_wrong` and `name_right`, with its `.use`: the line of
+  the wrong one that raises says `# raises`, on its decorator if it is one, and the test of the examples runs both.
 - A diagram that joins several parts lives on the page of what joins them, and the pages of the parts link to it, as
   the codec, the compressor and the cipher link to the How it works of `Cache`.
 - A guide has no recap and no link to the next page: the footer has it. A page of Learn ends with `## Recap`, three

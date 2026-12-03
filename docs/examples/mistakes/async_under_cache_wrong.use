@@ -1,0 +1,3 @@
+@cache(ttl=60, key="user:{user_id}")  # raises TypeError
+async def get_user(user_id: int) -> str:
+    return "Ada"

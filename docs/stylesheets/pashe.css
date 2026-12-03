@@ -430,10 +430,11 @@ body {
   color: #ff7b72;
 }
 
-/* A highlighted line of an example, such as the one that turns an option on: seen on the dark code */
+/* A highlighted line of an example, such as the one that turns an option on: seen on the dark code, in the blue of
+   One Dark, apart from the red and the green of a Don't and a Do below */
 .md-typeset .highlight .hll {
-  background-color: #f7b50024;
-  box-shadow: inset 0.2rem 0 0 #f7b500;
+  background-color: var(--pashe-hl-color--light, #61afef26);
+  box-shadow: inset 0.2rem 0 0 var(--pashe-hl-color, #61afef);
 }
 
 /* A wider page than the theme's 61rem: tables of four or five columns get room to keep a cell on
@@ -501,4 +502,17 @@ body {
   --md-mermaid-sequence-loop-border-color: var(--md-default-fg-color--lighter);
   --md-mermaid-sequence-note-bg-color: var(--md-default-bg-color);
   --md-mermaid-sequence-note-border-color: var(--md-default-fg-color--lighter);
+}
+
+/* A highlighted line takes the color of its admonition: the wrong one red in a Don't, the fix green in a Do */
+.md-typeset .admonition.failure,
+.md-typeset details.failure {
+  --pashe-hl-color: #ef4444;
+  --pashe-hl-color--light: #ef44443d;
+}
+
+.md-typeset .admonition.success,
+.md-typeset details.success {
+  --pashe-hl-color: #22c55e;
+  --pashe-hl-color--light: #22c55e33;
 }

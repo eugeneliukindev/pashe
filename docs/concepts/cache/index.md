@@ -74,6 +74,30 @@ flowchart LR
 Each step is an option of the cache: [`codec`](#codec), [`compressor`](#compressor) and [`cipher`](#cipher), or of one
 function.
 
+## Sync and async
+
+`Cache` caches `def` functions, `AsyncCache` `async def` ones, with the same methods.
+
+!!! failure "Don't: decorate an async def with a Cache"
+
+    ```python hl_lines="4 7"
+    --8<-- "mistakes/async_under_cache_wrong.py"
+
+    --8<-- "mistakes/async_under_cache_wrong.use"
+    ```
+
+    ```text
+    TypeError: get_user is async: cache it with AsyncCache
+    ```
+
+!!! success "Do: use an AsyncCache"
+
+    ```python hl_lines="1 4"
+    --8<-- "mistakes/async_under_cache_right.py"
+
+    --8<-- "mistakes/async_under_cache_right.use"
+    ```
+
 ## Parameters
 
 Every other option has a default, so you only pass the ones you need. Here they all are:

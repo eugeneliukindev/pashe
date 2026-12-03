@@ -1,0 +1,2 @@
+assert get_user(1) == User(1, "Ada")  # MISS: asks the source
+assert get_user(1) == User(1, "Ada")  # HIT: a User again, rebuilt from the backend

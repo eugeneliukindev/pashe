@@ -89,6 +89,24 @@ what the cache answered, `HIT` or `MISS`, and the query, if one reached the data
         --8<-- "backends/shared_redis_async.use"
         ```
 
+!!! failure "Don't: keep a service of several processes in MemoryBackend"
+
+    Each process has its memory, and an invalidation reaches its own alone.
+
+    ```python hl_lines="15 16"
+    --8<-- "mistakes/memory_across_processes_wrong.py"
+
+    --8<-- "mistakes/memory_across_processes_wrong.use"
+    ```
+
+!!! success "Do: share a backend between the processes"
+
+    ```python hl_lines="19 20"
+    --8<-- "mistakes/memory_across_processes_right.py"
+
+    --8<-- "mistakes/memory_across_processes_right.use"
+    ```
+
 ## Four kinds of memory
 
 They sound alike, and do different jobs:
