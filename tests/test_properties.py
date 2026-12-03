@@ -8,8 +8,9 @@ import math
 
 import pytest
 from hypothesis import assume, given, strategies
+from hypothesis.stateful import RuleBasedStateMachine, rule
 
-from pashe import RateLimiter
+from pashe import Cache, CachedFunction, RateLimiter
 from pashe._internal.backoff import Delays
 from pashe._internal.cache.entry import Entry, EntryKind, Packing
 from pashe._internal.keys.template import canonical_bytes
@@ -177,6 +178,8 @@ def test_equal_values_give_one_canonical_form(values: dict[str, object]) -> None
     reversed_order = dict(reversed(values.items()))
     assert canonical_bytes(values) == canonical_bytes(reversed_order)
     assert canonical_bytes(set(values)) == canonical_bytes(set(reversed_order))
+    # a set of mixed types has no order of its own: its members sort by their canonical form
+    assert canonical_bytes(set(values.values())) == canonical_bytes(set(reversed_order.values()))
 
 
 @pytest.mark.parametrize("raw", [b"", b"2 x", b"1 1764000300.0 0.25", b"1 soon 0.25 result plain 96 0b\n{}"])
@@ -218,3 +221,100 @@ def test_a_memory_backend_keeps_its_limit_and_the_entry_set_last(operations: lis
             case _:
                 backend.add(key, b"owner", ttl=10)
         assert sum(value is not None for value in backend.get_many(list("abcdef"))) <= 3
+
+
+_ITEMS = strategies.sampled_from([1, 2, 3])
+_FUNCTIONS = strategies.sampled_from(["price", "label"])
+
+
+class _CacheModel(RuleBasedStateMachine):
+    """Random runs of calls, writes and invalidations agree with a dict of what each function has stored.
+
+    Two functions share the tag of an item, so a tag reaches both, and invalidate_all one of them.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.source = {1: 10, 2: 20, 3: 30}
+        self.stored: dict[str, dict[int, int]] = {"price": {}, "label": {}}
+
+        self.held: dict[str, set[int]] = {"price": set(), "label": set()}  # in the backend, valid or not
+
+        source = self.source
+        cache = Cache(MemoryBackend())
+
+        @cache(ttl=3600, key="price:{item}", tags=["item:{item}", "all"])
+        def price(item: int) -> int:
+            return source[item]
+
+        @cache(ttl=3600, key="label:{item}", tags=["item:{item}"])
+        def label(item: int) -> int:
+            return -source[item]
+
+        self.price, self.label, self.cache = price, label, cache
+
+    def _function(self, name: str) -> CachedFunction[[int], int]:
+        return self.price if name == "price" else self.label
+
+    def _loaded(self, name: str, item: int) -> int:
+        return self.source[item] if name == "price" else -self.source[item]
+
+    @rule(item=_ITEMS, value=strategies.integers(0, 99))
+    def write_the_source(self, item: int, value: int) -> None:
+        self.source[item] = value
+
+    @rule(name=_FUNCTIONS, item=_ITEMS)
+    def call(self, name: str, item: int) -> None:
+        expected = self.stored[name].setdefault(item, self._loaded(name, item))
+        self.held[name].add(item)
+
+        assert self._function(name)(item) == expected
+
+    @rule(name=_FUNCTIONS, item=_ITEMS)
+    def get(self, name: str, item: int) -> None:
+        assert self._function(name).get(item) == self.stored[name].get(item)
+
+    @rule(name=_FUNCTIONS, item=_ITEMS, value=strategies.integers(100, 199))
+    def set(self, name: str, item: int, value: int) -> None:
+        self._function(name).set(value, item)
+
+        self.stored[name][item] = value
+        self.held[name].add(item)
+
+    @rule(name=_FUNCTIONS, item=_ITEMS)
+    def refresh(self, name: str, item: int) -> None:
+        self.stored[name][item] = self._loaded(name, item)
+        self.held[name].add(item)
+
+        assert self._function(name).refresh(item) == self.stored[name][item]
+
+    @rule(name=_FUNCTIONS, item=_ITEMS)
+    def delete(self, name: str, item: int) -> None:
+        self.stored[name].pop(item, None)
+
+        # an invalidated entry stays in the backend until its TTL, so it was there to delete
+        assert self._function(name).delete(item) == (item in self.held[name])
+        self.held[name].discard(item)
+
+    @rule(item=_ITEMS)
+    def invalidate_the_tag_of_an_item(self, item: int) -> None:
+        self.cache.invalidate_tags(f"item:{item}")
+
+        for stored in self.stored.values():
+            stored.pop(item, None)
+
+    @rule()
+    def invalidate_the_tag_of_one_function(self) -> None:
+        self.cache.invalidate_tags("all")
+
+        self.stored["price"].clear()
+
+    @rule(name=_FUNCTIONS)
+    def invalidate_all(self, name: str) -> None:
+        self._function(name).invalidate_all()
+
+        self.stored[name].clear()
+
+
+test_a_cache_agrees_with_a_model_in_any_order_of_calls = _CacheModel.TestCase

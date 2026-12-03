@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from pashe import Cache, Locks
+from pashe._internal.keys.template import canonical_bytes
 from pashe.backends import MemoryBackend
 from pashe.errors import InvalidOptionsError
 from tests.harness.helpers import RecordingHook, call
@@ -256,3 +257,11 @@ class _Filters:
 
 def _keys(cache_outcomes: list[CallEvent]) -> list[str]:
     return [event.key for event in cache_outcomes]
+
+
+def test_a_value_with_no_canonical_form_names_its_type() -> None:
+    class Point:
+        pass
+
+    with pytest.raises(TypeError, match="Point has no canonical form"):
+        canonical_bytes(Point())

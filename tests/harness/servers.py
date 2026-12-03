@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from tests.harness.catalog import CLUSTERS, DEFAULT, MEMCACHED, NATS, POSTGRES, REDIS
+from tests.harness.toxiproxy import Toxiproxy, running_toxiproxy
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -83,3 +84,10 @@ def nats_url() -> Iterator[str]:
     with NATS["nats-2"].running() as endpoint:
         host, port = endpoint.address
         yield f"nats://{host}:{port}"
+
+
+@pytest.fixture(scope="session")
+def toxiproxy() -> Iterator[Toxiproxy]:
+    """The Toxiproxy of this test process, for a network that fails as a real one does."""
+    with running_toxiproxy() as running:
+        yield running
