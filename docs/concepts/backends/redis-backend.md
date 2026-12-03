@@ -6,7 +6,8 @@ node or in a cluster. Every process that uses the same server shares the entries
 
 !!! note ""
 
-    Needs the [`redis` extra](../../installation.md#backends-and-buses).
+    Needs the [`redis` extra](../../installation.md#backends-and-buses), or the [`glide`
+    extra](../../installation.md#backends-and-buses) for Valkey GLIDE.
     Shared by every process of every machine.
     It finds its keys, so `delete_all` works.
 
@@ -24,6 +25,18 @@ Make a client of redis-py, and give it to the backend:
 
     ```python hl_lines="3 5"
     --8<-- "backends/redis_async.py"
+    ```
+
+=== "Sync, GLIDE"
+
+    ```python hl_lines="3 5"
+    --8<-- "backends/glide_sync.py"
+    ```
+
+=== "Async, GLIDE"
+
+    ```python hl_lines="3 5"
+    --8<-- "backends/glide_async.py"
     ```
 
 ## Parameters
@@ -86,6 +99,20 @@ client when to drop them.
 
 redis-py has no such cache for async clients: there, a [near cache](near-cache-backend/index.md) does the job.
 
+### `configuration`
+
+[`GlideBackend`][pashe.contrib.glide.GlideBackend] and [`AsyncGlideBackend`][pashe.contrib.glide.AsyncGlideBackend]
+of [Valkey GLIDE](https://glide.valkey.io/) take the
+[`configuration`][pashe.contrib.glide.GlideBackend(configuration)] of a client in place of a client: a
+`GlideClientConfiguration` of one node, or a `GlideClusterClientConfiguration` of a cluster. The backend creates the
+client when the cache opens, as in `async with AsyncCache(...)`, or else on its first command, so it's made without
+a server, and closes it when it's done.
+
+GLIDE ends a command after `request_timeout`, 250 ms by default, and connects again on its own. On a cluster it splits
+the commands of many keys by node itself, as redis-py does for pashe.
+
+GLIDE has no build for Python 3.15 nor for a Python without the GIL yet: there the `glide` extra installs nothing.
+
 ### `breaker`
 
 When Redis is down, a cached call loads from the source, and the error goes to `on_error`.
@@ -94,3 +121,11 @@ When Redis is down, a cached call loads from the source, and the error goes to `
 Every call waits for the timeout meanwhile. [`breaker`][pashe.contrib.redis.RedisBackend(breaker)] skips Redis for a
 while after it failed several times in a row, so calls don't wait for its timeout:
 see [CircuitBreaker](../breakers/circuit-breaker.md).
+
+## Choosing a library
+
+| You have | Use |
+| --- | --- |
+| Redis or a server that speaks its protocol | `RedisBackend` or `AsyncRedisBackend` of `pashe.contrib.redis` |
+| Valkey GLIDE in your service already, such as on Amazon ElastiCache | `GlideBackend` or `AsyncGlideBackend` of `pashe.contrib.glide` |
+| copies in each process | `RedisBackend` behind a [near cache](near-cache-backend/index.md), with [`RedisPubSubBus`](near-cache-backend/invalidation/redis-pubsub-bus.md) |

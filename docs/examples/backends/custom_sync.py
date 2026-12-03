@@ -113,6 +113,9 @@ class DictBackend(Backend):
     def ping(self):
         pass  # a dict always answers
 
+    def open(self):
+        pass  # a dict needs nothing started
+
     def close(self):
         pass  # a dict holds nothing to release
 

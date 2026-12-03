@@ -36,6 +36,7 @@ pip install "pashe[redis,msgspec]"
 | Extra | What it brings |
 | --- | --- |
 | `"pashe[redis]"` | :simple-redis:{ .brand-redis } backends and invalidation buses over Redis, Valkey, Dragonfly, KeyDB and Garnet: `pashe.contrib.redis` |
+| `"pashe[glide]"` | backends over Redis and Valkey through Valkey GLIDE: `pashe.contrib.glide`; on Python 3.12 to 3.14 with the GIL, as GLIDE has no other builds yet |
 | `"pashe[psycopg]"` | Postgres backends and invalidation buses, sync and async, through psycopg 3: `pashe.contrib.psycopg` |
 | `"pashe[asyncpg]"` | an async Postgres backend and invalidation bus, through asyncpg: `pashe.contrib.asyncpg` |
 | `"pashe[nats]"` | an async invalidation bus over NATS: `pashe.contrib.nats` |

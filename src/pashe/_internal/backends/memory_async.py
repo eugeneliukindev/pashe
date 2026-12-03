@@ -300,6 +300,10 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         """Do nothing: memory is always reachable."""
 
     @override
+    async def open(self) -> None:
+        """Do nothing: memory needs nothing started."""
+
+    @override
     async def close(self) -> None:
         """Do nothing: entries stay readable."""
 

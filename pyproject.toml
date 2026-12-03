@@ -75,7 +75,7 @@ Repository = "https://github.com/eugeneliukindev/pashe"
 
 [project.optional-dependencies]
 all = [
-    "pashe[asyncpg,cryptography,django,fastapi,lz4,msgspec,nats,opentelemetry,orjson,prometheus,psycopg,pydantic,redis,sentry,sqlalchemy,zstd]"
+    "pashe[asyncpg,cryptography,django,fastapi,glide,lz4,msgspec,nats,opentelemetry,orjson,prometheus,psycopg,pydantic,redis,sentry,sqlalchemy,zstd]"
 ]
 asyncpg = [
     "asyncpg>=0.30.0,<1; python_version < '3.14'",
@@ -85,6 +85,12 @@ asyncpg = [
 cryptography = ["cryptography>=46.0.0,<51"]  # before it AES-GCM-SIV refuses to encrypt no bytes
 django = ["django>=5.2.0,<7"]  # 5.2 LTS, April 2025: the oldest of the last two years
 fastapi = ["fastapi>=0.124.0,<1"]
+glide = [  # no wheels for Windows, Python 3.15 nor one without the GIL yet: building one needs Rust
+    "valkey-glide>=2.1.0,<3; python_version < '3.14' and sys_platform != 'win32'",
+    "valkey-glide-sync>=2.1.0,<3; python_version < '3.14' and sys_platform != 'win32'",
+    "valkey-glide>=2.2.0,<3; python_version == '3.14' and sys_platform != 'win32'",
+    "valkey-glide-sync>=2.2.0,<3; python_version == '3.14' and sys_platform != 'win32'",
+]
 lz4 = [  # cramjam: the lz4 package has no wheels for Python 3.15 nor for one without the GIL
     "cramjam>=2.9.1,<3; python_version < '3.14'",
     "cramjam>=2.11.0,<3; python_version == '3.14'",
@@ -204,6 +210,8 @@ data_file = "coverage/.coverage"
 output = "coverage/coverage.xml"
 
 [tool.deptry.package_module_name_map]
+"valkey-glide" = "glide"
+"valkey-glide-sync" = "glide_sync"
 "backports.zstd" = "backports"
 "psycopg" = ["psycopg", "psycopg_pool"]  # psycopg-pool is its extra pool
 
@@ -581,6 +589,7 @@ modules = [
     "pashe.contrib.cryptography",
     "pashe.contrib.django",
     "pashe.contrib.fastapi",
+    "pashe.contrib.glide",
     "pashe.contrib.lz4",
     "pashe.contrib.msgspec",
     "pashe.contrib.nats",
@@ -627,6 +636,8 @@ forbidden_modules = [
     "cryptography",
     "django",
     "fastapi",
+    "glide",
+    "glide_sync",
     "msgspec",
     "nats",
     "opentelemetry",
@@ -645,6 +656,8 @@ forbidden_modules = [
 
 [tool.mypy]
 python_version = "3.12"
+# over GLIDE, which the Python of the checks lacks: nox -s glide checks them where it installs
+exclude = ['^src/pashe/contrib/glide\.py$', "^src/pashe/_internal/backends/glide/"]
 strict = true
 extra_checks = true
 strict_equality_for_none = true
@@ -671,6 +684,15 @@ module = ["pyperf"]  # it ships no types
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = ["glide", "glide.*", "glide_sync", "glide_sync.*"]  # Valkey GLIDE installs only before Python 3.15
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# over GLIDE, which the Python of the checks lacks: nox -s glide checks them where it installs
+module = ["pashe.contrib.glide", "pashe._internal.backends.glide.*"]
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
 module = ["backports.*"]  # backports.zstd installs only before Python 3.14
 ignore_missing_imports = true
 
@@ -689,6 +711,8 @@ allow-init-docstring = true  # the Args of a constructor are in __init__
 venvPath = "."
 venv = ".venv"
 include = ["src", "tests", "benchmarks", "noxfile.py"]
+# over GLIDE, which the Python of the checks lacks: nox -s glide checks their types with mypy where it installs
+ignore = ["src/pashe/contrib/glide.py", "src/pashe/_internal/backends/glide"]
 # The tests in standard mode: mypy checks them strictly, and strict here flags every value of the
 # untyped redis-py and every lambda.
 typeCheckingMode = "standard"
@@ -705,7 +729,11 @@ addopts = [
     "--durations=5",
 ]
 doctest_optionflags = ["ELLIPSIS"]
-filterwarnings = ["error"]  # a warning is a bug the tests found; tests/conftest.py lets OneProcessWarning by
+filterwarnings = [
+    "error",  # a warning is a bug the tests found; tests/conftest.py lets OneProcessWarning by
+    # GLIDE puts proxies of its old modules in sys.modules, which warn when Hypothesis reads the constants of every module
+    "ignore:Importing from 'glide\\.:DeprecationWarning",
+]
 markers = [
     "cluster: takes the Redis Cluster of the run, started in Docker",
     "memcached: takes the memcached of the run, started in Docker",
@@ -817,6 +845,7 @@ allowed-elements = [
 
 [tool.slotscheck]
 strict-imports = true
+exclude-modules = '^pashe\.(contrib\.glide|_internal\.backends\.glide\..*)$'  # over GLIDE, which Python 3.15 lacks
 require-subclass = true
 
 [tool.tombi]
@@ -942,6 +971,8 @@ AsyncMemcachedConnections = "MemcachedConnections"
 "pashe._internal.backends.memcached.connections_async.AsyncMemcachedConnections" = "pashe._internal.backends.memcached.connections_sync.MemcachedConnections"
 AsyncRedisBackend = "RedisBackend"
 "pashe._internal.backends.redis.backend_async.AsyncRedisBackend" = "pashe._internal.backends.redis.backend_sync.RedisBackend"
+AsyncGlideBackend = "GlideBackend"
+"pashe._internal.backends.glide.backend_async.AsyncGlideBackend" = "pashe._internal.backends.glide.backend_sync.GlideBackend"
 AsyncRedisPubSubBus = "RedisPubSubBus"
 AsyncClient = "Client"
 "pashe._internal.backends.redis.clients.AsyncClient" = "pashe._internal.backends.redis.clients.Client"
@@ -964,6 +995,7 @@ AsyncCache = "Cache"
 # Every module of the async side but those written by hand for each side, as `handwritten` of the justfile lists them:
 # they do what asyncio and threads do their own ways. A new module of the async side goes here, its twin beside it.
 [tool.unasyncd.files]
+"src/pashe/_internal/backends/glide/backend_async.py" = "src/pashe/_internal/backends/glide/backend_sync.py"
 "src/pashe/_internal/backends/backend_async.py" = "src/pashe/_internal/backends/backend_sync.py"
 "src/pashe/_internal/backends/memcached/backend_async.py" = "src/pashe/_internal/backends/memcached/backend_sync.py"
 "src/pashe/_internal/backends/memory_async.py" = "src/pashe/_internal/backends/memory_sync.py"
@@ -996,6 +1028,23 @@ AsyncCache = "Cache"
 "src/pashe/_internal/locks/locks_async.py" = "src/pashe/_internal/locks/locks_sync.py"
 
 # The client of redis-py only in the modules that take one; elsewhere a Redis is not a name to rename.
+[tool.unasyncd.per_file_add_replacements."src/pashe/_internal/backends/glide/backend_async.py"]
+"glide.Batch" = "glide_sync.Batch"
+"glide.ClusterBatch" = "glide_sync.ClusterBatch"
+"glide.ClusterScanCursor" = "glide_sync.ClusterScanCursor"
+"glide.ConfigurationError" = "glide_sync.ConfigurationError"
+"glide.ExecAbortError" = "glide_sync.ExecAbortError"
+"glide.ExpirySet" = "glide_sync.ExpirySet"
+"glide.ExpiryType" = "glide_sync.ExpiryType"
+"glide.GlideClient" = "glide_sync.GlideClient"
+"glide.GlideClientConfiguration" = "glide_sync.GlideClientConfiguration"
+"glide.GlideClusterClient" = "glide_sync.GlideClusterClient"
+"glide.GlideClusterClientConfiguration" = "glide_sync.GlideClusterClientConfiguration"
+"glide.GlideError" = "glide_sync.GlideError"
+"glide.NodeAddress" = "glide_sync.NodeAddress"
+"glide.Script" = "glide_sync.Script"
+"glide.TEncodable" = "glide_sync.TEncodable"
+
 [tool.unasyncd.per_file_add_replacements."src/pashe/_internal/backends/redis/backend_async.py"]
 "redis.asyncio.Redis" = "redis.Redis"
 "redis.asyncio.cluster.RedisCluster" = "redis.cluster.RedisCluster"

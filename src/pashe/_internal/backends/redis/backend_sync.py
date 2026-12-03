@@ -22,17 +22,19 @@ import redis.cluster
 
 from pashe._internal.backends.backend_sync import ScanningBackend
 from pashe._internal.backends.counters import validate_int64
-from pashe._internal.backends.redis.clients import (  # noqa: WPS235 - what both sides share about Redis is one module, read whole
+from pashe._internal.backends.redis.clients import (
+    disconnect_cluster_pools,
+    translated_errors,
+    validate_client,
+)
+from pashe._internal.backends.redis.commands import (
     ADD,
     DELETE_IF_EQUALS,
     EXPIRE_IF_EQUALS,
     INCR_WITH_TTL,
-    disconnect_cluster_pools,
     milliseconds,
     px,
     seconds_left,
-    translated_errors,
-    validate_client,
 )
 from pashe._internal.breakers import Breaker, NoOpBreaker
 from pashe._internal.checks import validate_type
@@ -236,6 +238,10 @@ class RedisBackend(ScanningBackend):
     def ping(self) -> None:
         with self._guarded():
             self._client.ping()
+
+    @override
+    def open(self) -> None:
+        """Do nothing: redis-py connects on the first command."""
 
     @override
     def close(self) -> None:

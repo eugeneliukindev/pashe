@@ -161,8 +161,10 @@ test *args: && doctest examples
 [no-exit-message]
 doctest:
     # an example over memory stands for a shared server, as in the tests; with no coverage, -W may import pashe
+    # GLIDE installs only before Python 3.15: nox -s glide runs its examples
     uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe \
-        $(find src/pashe/_internal -name '*_sync.py' | sed 's/^/--ignore=/; s/_sync\.py$/_async.py/')
+        $(find src/pashe/_internal -name '*_sync.py' | sed 's/^/--ignore=/; s/_sync\.py$/_async.py/') \
+        --ignore=src/pashe/contrib/glide.py --ignore=src/pashe/_internal/backends/glide
     # the modules of the async side written by hand have no generated twin to check them in
     uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules {{ replace_regex(prepend('src/pashe/_internal/', handwritten), '(\S+)', '${1}_async.py') }}
 

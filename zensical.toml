@@ -183,6 +183,7 @@ nav = [
         { "pashe.errors" = "reference/errors.md" },
         { "pashe.contrib" = [
             { "redis" = "reference/contrib/redis.md" },
+            { "glide" = "reference/contrib/glide.md" },
             { "psycopg" = "reference/contrib/psycopg.md" },
             { "asyncpg" = "reference/contrib/asyncpg.md" },
             { "nats" = "reference/contrib/nats.md" },

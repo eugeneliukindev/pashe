@@ -339,16 +339,19 @@ class AsyncBackend(ABC):
         """
         raise NotImplementedError
 
-    async def open(self) -> None:  # noqa: B027 - most backends start nothing: none has to write it
-        """Start what the backend runs in the background, such as the subscription of a near cache, and wait for it.
+    @abstractmethod
+    async def open(self) -> None:
+        """Start what the backend needs, such as a client or the subscription of a near cache, and wait for it.
 
-        Nothing by default: a backend that needs it starts it on its first call too, so it may never be called.
+        A backend that needs it starts it on its first call too, so it may never be called; one that
+        needs nothing does nothing.
 
         Examples:
             >>> from pashe.backends import AsyncMemoryBackend
             >>> backend = AsyncMemoryBackend()
             >>> await backend.open()
         """
+        raise NotImplementedError
 
     @abstractmethod
     async def close(self) -> None:

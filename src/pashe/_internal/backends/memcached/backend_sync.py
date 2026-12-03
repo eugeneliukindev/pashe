@@ -188,6 +188,10 @@ class MemcachedBackend(Backend):
         self._response(protocol.NO_OP)
 
     @override
+    def open(self) -> None:
+        """Do nothing: a connection opens with the command that needs it."""
+
+    @override
     def close(self) -> None:
         self._connections.close()
 

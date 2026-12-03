@@ -23,6 +23,7 @@ _ROOT: Final = Path(__file__).parents[2] / "docs"
 _EXAMPLES: Final = sorted(path for path in _ROOT.glob("examples/*/*.py") if not path.name.startswith("_"))
 _WITHOUT_TIMEOUT: Final = [path for path in _EXAMPLES if 'from_url("' in path.read_text()]
 _HAS_ORJSON: Final = importlib.util.find_spec("orjson") is not None  # it has no build for a Python without the GIL
+_HAS_GLIDE: Final = importlib.util.find_spec("glide") is not None  # no build for Python 3.15 nor one without the GIL
 _HAS_TIMEOUT: Final = int(redis.__version__.partition(".")[0]) >= 8  # a client of redis-py before has none
 
 # a tab of a diagram with an option, as === "with while_revalidate=30" and its Mermaid block
@@ -78,6 +79,8 @@ def _to_test_redis[C](from_url: Callable[..., C], redis_url: str) -> Callable[..
 async def test_an_example_runs(path: Path) -> None:
     if path.stem.startswith("orjson") and not _HAS_ORJSON:
         pytest.skip("orjson is not installed")
+    if path.stem.startswith("glide") and not _HAS_GLIDE:
+        pytest.skip("GLIDE is not installed")
     if path in _WITHOUT_TIMEOUT and not _HAS_TIMEOUT:
         pytest.skip("before redis-py 8 a page tells to pass socket_timeout")
     example = importlib.import_module(".".join(path.relative_to(_ROOT).with_suffix("").parts))

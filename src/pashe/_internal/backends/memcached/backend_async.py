@@ -188,6 +188,10 @@ class AsyncMemcachedBackend(AsyncBackend):
         await self._response(protocol.NO_OP)
 
     @override
+    async def open(self) -> None:
+        """Do nothing: a connection opens with the command that needs it."""
+
+    @override
     async def close(self) -> None:
         await self._connections.close()
 

@@ -154,6 +154,10 @@ class BasePostgresBackend(ScanningBackend):
         self._run("SELECT 1")
 
     @override
+    def open(self) -> None:
+        """Open nothing: the pool belongs to whoever made it."""
+
+    @override
     def close(self) -> None:
         """Close nothing: the pool belongs to whoever made it."""
 

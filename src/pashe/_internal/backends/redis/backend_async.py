@@ -17,17 +17,15 @@ import redis.asyncio.cluster  # noqa: WPS301 - it names redis.asyncio and its cl
 
 from pashe._internal.backends.backend_async import AsyncScanningBackend
 from pashe._internal.backends.counters import validate_int64
-from pashe._internal.backends.redis.clients import (  # noqa: WPS235 - what both sides share about Redis is one module, read whole
+from pashe._internal.backends.redis.clients import adisconnect_cluster_pools, translated_errors, validate_client
+from pashe._internal.backends.redis.commands import (
     ADD,
     DELETE_IF_EQUALS,
     EXPIRE_IF_EQUALS,
     INCR_WITH_TTL,
-    adisconnect_cluster_pools,
     milliseconds,
     px,
     seconds_left,
-    translated_errors,
-    validate_client,
 )
 from pashe._internal.breakers import Breaker, NoOpBreaker
 from pashe._internal.checks import validate_type
@@ -235,6 +233,10 @@ class AsyncRedisBackend(AsyncScanningBackend):
     async def ping(self) -> None:
         with self._guarded():
             await self._client.ping()
+
+    @override
+    async def open(self) -> None:
+        """Do nothing: redis-py connects on the first command."""
 
     @override
     async def close(self) -> None:

@@ -105,6 +105,9 @@ class DictBackend(AsyncBackend):
     async def ping(self):
         pass  # a dict always answers
 
+    async def open(self):
+        pass  # a dict needs nothing started
+
     async def close(self):
         pass  # a dict holds nothing to release
 

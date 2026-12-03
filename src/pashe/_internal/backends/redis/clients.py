@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import inspect
-import math
 from typing import TYPE_CHECKING, Final
 
 import redis.asyncio  # noqa: WPS301 - it names redis and its asyncio package too
@@ -18,34 +17,6 @@ from pashe.errors import BackendError, EntryTypeError, InvalidOptionsError
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-# Compare-and-delete and compare-and-expire: only the owner of a lock releases or extends it.
-DELETE_IF_EQUALS: Final = """
-if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) end
-return 0
-"""
-EXPIRE_IF_EQUALS: Final = """
-if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("PEXPIRE", KEYS[1], ARGV[2]) end
-return 0
-"""
-
-# SET NX, but a key that holds this very value takes it again: a client retries a SET whose answer
-# a dropped connection lost, and NX alone would answer that the key is taken, by the caller itself.
-ADD: Final = """
-local current = redis.call("GET", KEYS[1])
-if current and current ~= ARGV[1] then return 0 end
-if ARGV[2] == "" then redis.call("SET", KEYS[1], ARGV[1]) else redis.call("SET", KEYS[1], ARGV[1], "PX", ARGV[2]) end
-return 1
-"""
-
-# Count in a key made with a TTL when it is missing: one key, so on a cluster one node runs it whole.
-INCR_WITH_TTL: Final = """
-redis.call("SET", KEYS[1], "0", "PX", ARGV[2], "NX")
-return redis.call("INCRBY", KEYS[1], ARGV[1])
-"""
-
-_MILLISECONDS_PER_SECOND: Final = 1000
-_NO_KEY: Final = -2  # what PTTL answers for a missing key
-_NO_EXPIRY: Final = -1  # what PTTL answers for a key without a TTL
 # ConnectionError covers a lost connection, a full pool and a Redis that loads its data, TryAgainError and
 # ClusterDownError a cluster that moves slots, ReadOnlyError a replica a failover left behind
 _OUTAGES: Final = (
@@ -104,22 +75,6 @@ def translated_errors() -> Generator[None]:
 def is_outage(error: redis.exceptions.RedisError) -> bool:
     """Whether Redis is down, busy or failing over: the same call may work later, unlike a refused login."""
     return isinstance(error, _OUTAGES) and not isinstance(error, _REFUSED_LOGINS)
-
-
-def px(ttl: float | None) -> int | None:
-    return None if ttl is None else milliseconds(ttl)
-
-
-def milliseconds(ttl: float) -> int:
-    return max(1, math.ceil(ttl * _MILLISECONDS_PER_SECOND))
-
-
-def seconds_left(pttl: int) -> float | None:
-    if pttl == _NO_KEY:
-        return None
-    if pttl == _NO_EXPIRY:
-        return math.inf
-    return pttl / _MILLISECONDS_PER_SECOND
 
 
 def disconnect_cluster_pools(client: Client) -> None:

@@ -280,6 +280,10 @@ class SQLiteBackend(ScanningBackend):
             self._connection.execute("SELECT 1")
 
     @override
+    def open(self) -> None:
+        """Do nothing: the file opens when the backend is made."""
+
+    @override
     def close(self) -> None:
         with self._lock:
             self._connection.close()
@@ -422,6 +426,10 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
     @override
     async def ping(self) -> None:
         await asyncio.to_thread(self._sync.ping)
+
+    @override
+    async def open(self) -> None:
+        """Do nothing: the file opens when the backend is made."""
 
     @override
     async def close(self) -> None:

@@ -302,6 +302,10 @@ class MemoryBackend(ScanningBackend):
         """Do nothing: memory is always reachable."""
 
     @override
+    def open(self) -> None:
+        """Do nothing: memory needs nothing started."""
+
+    @override
     def close(self) -> None:
         """Do nothing: entries stay readable."""
 

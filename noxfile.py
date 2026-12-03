@@ -5,6 +5,7 @@
    Python, and the newest versions past the lock, on the highest one.
 3. ``servers``: each other server of tests/harness/catalog.py, a cluster being one, with uv.lock.
 4. ``free_threaded``: each Python without the GIL, with uv.lock.
+5. ``glide``: the types and the examples of the modules over GLIDE, on the newest Python it has a build for.
 
 Each axis varies alone, the others at their base. None touches .venv or uv.lock: nox makes each
 environment under .nox and installs into it. Run a session for all of its runs, such as
@@ -32,6 +33,11 @@ nox.options.error_on_external_run = True
 _PYPROJECT: Final = nox.project.load_toml("pyproject.toml")
 _PYTHONS: Final = nox.project.python_versions(_PYPROJECT)
 _TESTS: Final = ("tests",)
+_GLIDE_MODULES: Final = (  # the checks of the other Pythons leave them out
+    "src/pashe/contrib/glide.py",
+    "src/pashe/_internal/backends/glide/backend_async.py",
+    "src/pashe/_internal/backends/glide/backend_sync.py",
+)
 _PROCESSES: Final = "4"  # as processes in the justfile
 _OTHERS: Final = [
     nox.param(option, server, id=server)
@@ -91,9 +97,27 @@ def servers(session: nox.Session, option: str, server: str) -> None:
 @nox.session(python=["3.14t", "3.15t"])
 def free_threaded(session: nox.Session) -> None:
     """Run the tests on a Python without the GIL, with the locked versions."""
-    # neither has a build for a Python without the GIL; psycopg then takes the libpq of the system
-    _sync(session, "--no-install-package", "orjson", "--no-install-package", "psycopg-binary")
+    # none has a build for a Python without the GIL; psycopg then takes the libpq of the system
+    _sync(
+        session,
+        "--no-install-package",
+        "orjson",
+        "--no-install-package",
+        "psycopg-binary",
+        "--no-install-package",
+        "valkey-glide",
+        "--no-install-package",
+        "valkey-glide-sync",
+    )
     _pytest(session, DEFAULT, env={"PYTHON_GIL": "0"})
+
+
+@nox.session(python="3.14")
+def glide(session: nox.Session) -> None:
+    """Check the types and run the examples of the modules over GLIDE, which has no build for Python 3.15."""
+    _sync(session)
+    session.run("mypy", *_GLIDE_MODULES)
+    session.run("pytest", "-n", "0", "--no-cov", "-p", "no:randomly", "--doctest-modules", *_GLIDE_MODULES)
 
 
 def _sync(session: nox.Session, *args: str) -> None:
