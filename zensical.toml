@@ -235,6 +235,7 @@ features = [
     "navigation.top",
     "navigation.tracking",
     "search.highlight",
+    "toc.follow",
 ]
 
 # Python blue and a warm yellow of a cache hit; the hex values live in stylesheets/pashe.css.
