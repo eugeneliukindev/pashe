@@ -47,6 +47,7 @@ classifiers = [
     "Framework :: Pydantic",
     "Framework :: Pydantic :: 2",
     "Intended Audience :: Developers",
+    "Natural Language :: English",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
@@ -184,18 +185,18 @@ typing = [
 requires = ["uv-build>=0.13.9,<0.14"]
 build-backend = "uv_build"
 
-[tool.coverage.run]
-plugins = ["covdefaults"]
-source = ["pashe"]
-data_file = "coverage/.coverage"
+[tool.coverage.html]
+directory = "coverage/html"
+title = "pashe coverage"
 
 [tool.coverage.report]
 fail_under = 93  # covdefaults asks for 100; the run is at 94.05 and the bar may only go up
 exclude_also = ["@abstractmethod"]
 
-[tool.coverage.html]
-directory = "coverage/html"
-title = "pashe coverage"
+[tool.coverage.run]
+plugins = ["covdefaults"]
+source = ["pashe"]
+data_file = "coverage/.coverage"
 
 [tool.coverage.xml]
 output = "coverage/coverage.xml"
@@ -751,14 +752,6 @@ extend-safe-fixes = [
 ]  # every module has future annotations: moving an annotation-only import is safe
 typing-extensions = false
 
-[tool.ruff.lint.per-file-ignores]
-# the sync side is made of the async one, which has no yield from: a loop that yields stays
-"src/pashe/_internal/buses/bus_sync.py" = ["UP028"]
-# The helpers of tests drive both sides of one call, so they take and return Any.
-"tests/**" = ["ANN401", "PLR0917", "PLR2004", "S101", "S105", "S106"]
-# The benchmarks: scripts of pyperf that print their tables.
-"benchmarks/**" = ["PLR0917", "S106", "T201"]
-
 [tool.ruff.lint.flake8-bugbear]
 # The groups of options are frozen: one made as a default is safe to share.
 extend-immutable-calls = [
@@ -779,6 +772,14 @@ examples.msg = "an example is a whole program: a reader copies it and runs it"
 
 [tool.ruff.lint.isort]
 
+[tool.ruff.lint.per-file-ignores]
+# the sync side is made of the async one, which has no yield from: a loop that yields stays
+"src/pashe/_internal/buses/bus_sync.py" = ["UP028"]
+# The helpers of tests drive both sides of one call, so they take and return Any.
+"tests/**" = ["ANN401", "PLR0917", "PLR2004", "S101", "S105", "S106"]
+# The benchmarks: scripts of pyperf that print their tables.
+"benchmarks/**" = ["PLR0917", "S106", "T201"]
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
@@ -794,11 +795,6 @@ line-length = 120  # as ruff: prose wraps before it
 # the strict build checks the links
 disable = ["MD051"]
 
-[tool.rumdl.per-file-ignores]
-"README.md" = ["MD033", "MD041"]  # a centered head of HTML, as GitHub renders it
-"docs/index.md" = ["MD025", "MD057"]
-"docs/reference/**" = ["MD066"]  # a filter such as "!^_[^_]" of mkdocstrings reads as a footnote
-
 [tool.rumdl.MD013]
 tables = false
 code-blocks = false
@@ -811,6 +807,11 @@ allowed-elements = [
     "p",
     "span"
 ]  # the head of the README, the cards of the home page, the marks of the benchmarks
+
+[tool.rumdl.per-file-ignores]
+"README.md" = ["MD033", "MD041"]  # a centered head of HTML, as GitHub renders it
+"docs/index.md" = ["MD025", "MD057"]
+"docs/reference/**" = ["MD066"]  # a filter such as "!^_[^_]" of mkdocstrings reads as a footnote
 
 [tool.slotscheck]
 strict-imports = true
@@ -835,40 +836,6 @@ add_editors_note = true
 transform_docstrings = true
 ruff_fix = true
 ruff_format = true
-
-# Every module of the async side but those written by hand for each side, as `handwritten` of the justfile lists them:
-# they do what asyncio and threads do their own ways. A new module of the async side goes here, its twin beside it.
-[tool.unasyncd.files]
-"src/pashe/_internal/backends/backend_async.py" = "src/pashe/_internal/backends/backend_sync.py"
-"src/pashe/_internal/backends/memcached/backend_async.py" = "src/pashe/_internal/backends/memcached/backend_sync.py"
-"src/pashe/_internal/backends/memory_async.py" = "src/pashe/_internal/backends/memory_sync.py"
-"src/pashe/_internal/backends/near/backend_async.py" = "src/pashe/_internal/backends/near/backend_sync.py"
-"src/pashe/_internal/backends/near/copies_async.py" = "src/pashe/_internal/backends/near/copies_sync.py"
-"src/pashe/_internal/backends/near/peers_async.py" = "src/pashe/_internal/backends/near/peers_sync.py"
-"src/pashe/_internal/backends/postgres/backend_async.py" = "src/pashe/_internal/backends/postgres/backend_sync.py"
-"src/pashe/_internal/backends/postgres/bus_async.py" = "src/pashe/_internal/backends/postgres/bus_sync.py"
-"src/pashe/_internal/backends/postgres/psycopg_async.py" = "src/pashe/_internal/backends/postgres/psycopg_sync.py"
-"src/pashe/_internal/backends/prefixed_async.py" = "src/pashe/_internal/backends/prefixed_sync.py"
-"src/pashe/_internal/backends/redis/backend_async.py" = "src/pashe/_internal/backends/redis/backend_sync.py"
-"src/pashe/_internal/backends/redis/bus_async.py" = "src/pashe/_internal/backends/redis/bus_sync.py"
-"src/pashe/_internal/buses/bus_async.py" = "src/pashe/_internal/buses/bus_sync.py"
-"src/pashe/_internal/cache/background_refresh_async.py" = "src/pashe/_internal/cache/background_refresh_sync.py"
-"src/pashe/_internal/cache/batch_calls_async.py" = "src/pashe/_internal/cache/batch_calls_sync.py"
-"src/pashe/_internal/cache/cache_async.py" = "src/pashe/_internal/cache/cache_sync.py"
-"src/pashe/_internal/cache/cached_async.py" = "src/pashe/_internal/cache/cached_sync.py"
-"src/pashe/_internal/cache/cached_batch_async.py" = "src/pashe/_internal/cache/cached_batch_sync.py"
-"src/pashe/_internal/cache/call_results_async.py" = "src/pashe/_internal/cache/call_results_sync.py"
-"src/pashe/_internal/cache/fallback_storage_async.py" = "src/pashe/_internal/cache/fallback_storage_sync.py"
-"src/pashe/_internal/cache/function_calls_async.py" = "src/pashe/_internal/cache/function_calls_sync.py"
-"src/pashe/_internal/cache/local_writes_async.py" = "src/pashe/_internal/cache/local_writes_sync.py"
-"src/pashe/_internal/cache/manual_results_async.py" = "src/pashe/_internal/cache/manual_results_sync.py"
-"src/pashe/_internal/cache/storage_async.py" = "src/pashe/_internal/cache/storage_sync.py"
-"src/pashe/_internal/cache/tag_versions_async.py" = "src/pashe/_internal/cache/tag_versions_sync.py"
-"src/pashe/_internal/cache/values_async.py" = "src/pashe/_internal/cache/values_sync.py"
-"src/pashe/_internal/cdn/purger_async.py" = "src/pashe/_internal/cdn/purger_sync.py"
-"src/pashe/_internal/limits/limiter_async.py" = "src/pashe/_internal/limits/limiter_sync.py"
-"src/pashe/_internal/locks/leases_async.py" = "src/pashe/_internal/locks/leases_sync.py"
-"src/pashe/_internal/locks/locks_async.py" = "src/pashe/_internal/locks/locks_sync.py"
 
 [tool.unasyncd.add_replacements]
 # A sibling has a name of its own on each side, as the public classes do: unasyncd renames it bare
@@ -994,6 +961,40 @@ AsyncBatchFunction = "BatchFunction"
 AsyncCache = "Cache"
 "pashe._internal.cache.cache_async.AsyncCache" = "pashe._internal.cache.cache_sync.Cache"
 
+# Every module of the async side but those written by hand for each side, as `handwritten` of the justfile lists them:
+# they do what asyncio and threads do their own ways. A new module of the async side goes here, its twin beside it.
+[tool.unasyncd.files]
+"src/pashe/_internal/backends/backend_async.py" = "src/pashe/_internal/backends/backend_sync.py"
+"src/pashe/_internal/backends/memcached/backend_async.py" = "src/pashe/_internal/backends/memcached/backend_sync.py"
+"src/pashe/_internal/backends/memory_async.py" = "src/pashe/_internal/backends/memory_sync.py"
+"src/pashe/_internal/backends/near/backend_async.py" = "src/pashe/_internal/backends/near/backend_sync.py"
+"src/pashe/_internal/backends/near/copies_async.py" = "src/pashe/_internal/backends/near/copies_sync.py"
+"src/pashe/_internal/backends/near/peers_async.py" = "src/pashe/_internal/backends/near/peers_sync.py"
+"src/pashe/_internal/backends/postgres/backend_async.py" = "src/pashe/_internal/backends/postgres/backend_sync.py"
+"src/pashe/_internal/backends/postgres/bus_async.py" = "src/pashe/_internal/backends/postgres/bus_sync.py"
+"src/pashe/_internal/backends/postgres/psycopg_async.py" = "src/pashe/_internal/backends/postgres/psycopg_sync.py"
+"src/pashe/_internal/backends/prefixed_async.py" = "src/pashe/_internal/backends/prefixed_sync.py"
+"src/pashe/_internal/backends/redis/backend_async.py" = "src/pashe/_internal/backends/redis/backend_sync.py"
+"src/pashe/_internal/backends/redis/bus_async.py" = "src/pashe/_internal/backends/redis/bus_sync.py"
+"src/pashe/_internal/buses/bus_async.py" = "src/pashe/_internal/buses/bus_sync.py"
+"src/pashe/_internal/cache/background_refresh_async.py" = "src/pashe/_internal/cache/background_refresh_sync.py"
+"src/pashe/_internal/cache/batch_calls_async.py" = "src/pashe/_internal/cache/batch_calls_sync.py"
+"src/pashe/_internal/cache/cache_async.py" = "src/pashe/_internal/cache/cache_sync.py"
+"src/pashe/_internal/cache/cached_async.py" = "src/pashe/_internal/cache/cached_sync.py"
+"src/pashe/_internal/cache/cached_batch_async.py" = "src/pashe/_internal/cache/cached_batch_sync.py"
+"src/pashe/_internal/cache/call_results_async.py" = "src/pashe/_internal/cache/call_results_sync.py"
+"src/pashe/_internal/cache/fallback_storage_async.py" = "src/pashe/_internal/cache/fallback_storage_sync.py"
+"src/pashe/_internal/cache/function_calls_async.py" = "src/pashe/_internal/cache/function_calls_sync.py"
+"src/pashe/_internal/cache/local_writes_async.py" = "src/pashe/_internal/cache/local_writes_sync.py"
+"src/pashe/_internal/cache/manual_results_async.py" = "src/pashe/_internal/cache/manual_results_sync.py"
+"src/pashe/_internal/cache/storage_async.py" = "src/pashe/_internal/cache/storage_sync.py"
+"src/pashe/_internal/cache/tag_versions_async.py" = "src/pashe/_internal/cache/tag_versions_sync.py"
+"src/pashe/_internal/cache/values_async.py" = "src/pashe/_internal/cache/values_sync.py"
+"src/pashe/_internal/cdn/purger_async.py" = "src/pashe/_internal/cdn/purger_sync.py"
+"src/pashe/_internal/limits/limiter_async.py" = "src/pashe/_internal/limits/limiter_sync.py"
+"src/pashe/_internal/locks/leases_async.py" = "src/pashe/_internal/locks/leases_sync.py"
+"src/pashe/_internal/locks/locks_async.py" = "src/pashe/_internal/locks/locks_sync.py"
+
 # The client of redis-py only in the modules that take one; elsewhere a Redis is not a name to rename.
 [tool.unasyncd.per_file_add_replacements."src/pashe/_internal/backends/redis/backend_async.py"]
 "redis.asyncio.Redis" = "redis.Redis"
@@ -1006,3 +1007,5 @@ aclose = "close"
 
 [tool.uv]
 add-bounds = "major"
+# uv add, remove and run sync every group, as just setup does: else they drop the tools of the docs from .venv
+default-groups = "all"
