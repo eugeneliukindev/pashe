@@ -25,7 +25,8 @@ _WITHOUT_TIMEOUT: Final = [path for path in _EXAMPLES if 'from_url("' in path.re
 _HAS_ORJSON: Final = importlib.util.find_spec("orjson") is not None  # it has no build for a Python without the GIL
 _HAS_TIMEOUT: Final = int(redis.__version__.partition(".")[0]) >= 8  # a client of redis-py before has none
 
-_WITH_OPTION: Final = re.compile(r'^```text title="with (.+)"\n((?:.*\n)+?)```$', re.MULTILINE)
+# a tab of a diagram with an option, as === "with while_revalidate=30" and its Mermaid block
+_WITH_OPTION: Final = re.compile(r'^=== "with (.+)"\n\n    ```mermaid\n((?:.*\n)+?)    ```$', re.MULTILINE)
 _WITH_TIMELINES: Final = sorted(
     page for page in _ROOT.glob("concepts/**/*.md") if _WITH_OPTION.search(page.read_text())
 )
@@ -34,10 +35,13 @@ _HIGHLIGHTED: Final = re.compile(
 )
 _WITH_HIGHLIGHTS: Final = sorted(page for page in _ROOT.rglob("*.md") if _HIGHLIGHTED.search(page.read_text()))
 _PAIR: Final = re.compile(
-    r'^```text title="without"\n((?:.*\n)+?)```\n\n```text title="with .+"\n((?:.*\n)+?)```$', re.MULTILINE
+    r'^=== "with .+"\n\n    ```mermaid\n((?:.*\n)+?)    ```\n\n=== "without"\n\n    ```mermaid\n((?:.*\n)+?)    ```$',
+    re.MULTILINE,
 )
-_MOMENT: Final = re.compile(r"^(?:[\d.]+ s)?", re.MULTILINE)
-_ANSWER: Final = re.compile(r"<-+ (.+?) -")
+# the second a moment where the answer changes is at, as Note over code,db: 60 s, ttl=60 ends
+_MOMENT: Final = re.compile(r"^\s*Note over \w+,\w+: ([\d.]+) s, ", re.MULTILINE)
+# what the cache answers whoever asks, without the time it starts with or the words after it, as "70 s, 40, at once"
+_ANSWER: Final = re.compile(r"^\s*cache-->>\w+: (?:[\d.]+ s, )?(.+?)(?:, [a-z][a-z ]*)?$", re.MULTILINE)
 _VALUE: Final = re.compile(r"== (.+?)  #|# +raises (\w+)")
 _RAISES: Final = re.compile(r"# +raises (\w+)")
 # what the lines cannot be as they run one after another in one module, a moment later or another process: the rest of
@@ -92,10 +96,8 @@ def test_a_timeline_answers_as_the_example_beside_it(page: Path) -> None:
         _VALUE.findall((_ROOT / "examples" / name).read_text()) for name in re.findall(r'--8<-- "(.+_sync\.use)"', text)
     ]
 
-    for option, timeline in _WITH_OPTION.findall(text):
-        head, *rows = timeline.splitlines()
-        calls = slice(head.index("@cache"))  # what is left of the cache: who asks
-        answers = [answer for row in rows for answer in _ANSWER.findall(row[calls])]
+    for option, diagram in _WITH_OPTION.findall(text):
+        answers = _ANSWER.findall(diagram)
 
         assert any(
             len(answers) == len(values)
@@ -105,12 +107,13 @@ def test_a_timeline_answers_as_the_example_beside_it(page: Path) -> None:
 
 
 @pytest.mark.parametrize("page", _WITH_TIMELINES, ids=lambda page: str(page.relative_to(_ROOT)))
-def test_timelines_without_and_with_an_option_have_the_same_moments(page: Path) -> None:
+def test_a_diagram_with_an_option_keeps_the_moments_of_the_one_without_it(page: Path) -> None:
+    """The option adds a moment of its own, such as where its window ends; it moves none of the others."""
     pairs = _PAIR.findall(page.read_text())
 
     assert pairs
-    for without, with_option in pairs:
-        assert _MOMENT.findall(without) == _MOMENT.findall(with_option)
+    for with_option, without in pairs:
+        assert set(_MOMENT.findall(without)) <= set(_MOMENT.findall(with_option))
 
 
 @pytest.mark.parametrize("page", _WITH_HIGHLIGHTS, ids=lambda page: str(page.relative_to(_ROOT)))
