@@ -21,6 +21,7 @@ nav = [
         { "Migration" = "migration.md" },
     ] },
     { "User guide" = [
+        { "Find by name" = "concepts/find-by-name.md" },
         { "Caching functions" = [
             { "The cache" = "concepts/cache/index.md" },
             { "Functions" = "concepts/cache/cached.md" },

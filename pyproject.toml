@@ -870,6 +870,7 @@ allowed-elements = [
 "README.md" = ["MD033", "MD041"]  # a centered head of HTML, as GitHub renders it
 "docs/index.md" = ["MD025", "MD057"]
 "docs/reference/**" = ["MD066"]  # a filter such as "!^_[^_]" of mkdocstrings reads as a footnote
+"docs/concepts/find-by-name.md" = ["MD052"]  # an autoref of a parameter in a table; the strict build checks it
 
 [tool.slotscheck]
 strict-imports = true
