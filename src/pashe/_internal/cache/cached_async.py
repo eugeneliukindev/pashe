@@ -196,7 +196,7 @@ class AsyncCachedFunction[**P, R]:
             **kwargs: the keyword arguments of the function.
 
         Returns:
-            Whether there was a stored result.
+            Whether there was a stored result, one a tag invalidated too: it stays in the backend until its TTL.
 
         Raises:
             BackendError: the backend failed.

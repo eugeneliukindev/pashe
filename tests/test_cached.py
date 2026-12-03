@@ -303,6 +303,22 @@ async def test_invalidate_all_of_a_function_makes_every_result_load_again(new_pr
     assert source.calls == 4
 
 
+async def test_invalidate_all_spares_a_function_of_the_same_name_with_another_key(new_process_cache: NewCache) -> None:
+    cache = new_process_cache()
+    users, admins = Source(), Source()
+    # one factory makes both: one __qualname__, two key templates
+    get_user = cached_function(cache, users, ttl=60, key="user:{user_id}")
+    get_admin = cached_function(cache, admins, ttl=60, key="admin:{user_id}")
+    await call(get_user, 1)
+    await call(get_admin, 1)
+
+    await call(get_user.invalidate_all)
+    await call(get_user, 1)
+    await call(get_admin, 1)
+
+    assert (users.calls, admins.calls) == (2, 1)
+
+
 async def test_invalidate_all_of_a_cache_makes_every_result_load_again(new_process_cache: NewCache) -> None:
     cache = new_process_cache()
     source = Source()

@@ -114,6 +114,10 @@ class Template:
         text.append(self._tail)
         return "".join(text)
 
+    @property
+    def text(self) -> str:
+        return self._text
+
     @override
     def __str__(self) -> str:
         return repr(self._text)

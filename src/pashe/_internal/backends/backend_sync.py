@@ -149,7 +149,7 @@ class Backend(ABC):
     ) -> bool:
         """Store value unless key holds another live value.
 
-        A key that already holds this very value takes it again, as a repeat of a call whose
+        A key that already holds this very value takes it again, with this TTL, as a repeat of a call whose
         answer was lost, such as one a client retried after a dropped connection, must not see
         its own write as someone else's; callers that compete make their values unique.
 

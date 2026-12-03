@@ -61,7 +61,7 @@ The cache stores keys of its own under `prefix + "__"`, so your keys must not st
 | Key | Value | What it's for |
 | --- | --- | --- |
 | `shop:__tag:users` | 16 random hex digits | the version of the tag `users`; `invalidate_tags("users")` sets another one, and every entry stored with the old one turns into a miss, without scanning keys |
-| `shop:__tag:__function:shop.get_user` | 16 random hex digits | the version every entry of `get_user` carries; `get_user.invalidate_all()` changes it |
+| `shop:__tag:__function:user:{user_id}` | 16 random hex digits | the version every entry of `get_user` carries, named by its `key` template, or by `shop.get_user` when it has none; `get_user.invalidate_all()` changes it |
 | `shop:__tag:__all` | 16 random hex digits | the version every entry of the cache carries; `cache.invalidate_all()` changes it |
 | `shop:__load_lock:user:1` | its owner's token | the `Stampede.lock_ttl` lock while one caller loads `user:1` |
 | `shop:__refresh_lock:user:1` | its owner's token | the lock for the single background refresh of `user:1` |

@@ -60,6 +60,7 @@ class Templates:
         no parameter of function is refused here, as it is decorated.
         """
         name = key_name(function) if key_template is None else qualified_name(function)
+        own_tag = _own_tag(function, key_template)
         signature = inspect.signature(function)
 
         # no self or cls: every instance of a class shares the results of its method
@@ -76,7 +77,7 @@ class Templates:
             tag_templates,
             fields=arguments.fields,
             prefix=self._prefix,
-            own_tag=OwnTag.FUNCTION + qualified_name(function),
+            own_tag=own_tag,
         )
 
     def for_items(
@@ -86,6 +87,7 @@ class Templates:
         tag_templates: tuple[Template, ...],
     ) -> KeyTemplates:
         """The key and the tags of an item of a batch function, which a template names {}; by default its repr."""
+        own_tag = _own_tag(function, key_template)
         if key_template is None:
             key_template = self.parse_template(f"{key_name(function)}:{{!r}}")
 
@@ -94,7 +96,7 @@ class Templates:
             tag_templates,
             fields=_as_given,
             prefix=self._prefix,
-            own_tag=OwnTag.FUNCTION + qualified_name(function),
+            own_tag=own_tag,
         )
 
     def for_values(self, name: str, tags: Tags) -> KeyTemplates:
@@ -113,12 +115,13 @@ class Templates:
 
         # a brace of the name is no field
         escaped = name.replace("{", "{{").replace("}", "}}")
+        key_template = self.parse_template(f"{escaped}:{{key}}")
         return KeyTemplates(
-            self.parse_template(f"{escaped}:{{key}}"),
+            key_template,
             tag_templates,
             fields=_as_given,
             prefix=self._prefix,
-            own_tag=OwnTag.FUNCTION + name,
+            own_tag=OwnTag.FUNCTION + key_template.text,
         )
 
     def call_tags(self, function: Callable[..., object], tag_templates: tuple[Template, ...]) -> CallTags:
@@ -192,6 +195,17 @@ class CallKey:
 
     def key(self, args: Sequence[object], kwargs: Mapping[str, object]) -> str:
         return self._key_template.format(*self._arguments.fields(args, kwargs))
+
+
+def _own_tag(function: Callable[..., object], key_template: Template | None) -> str:
+    """The tag every result of function carries: of its key template when it has one, else of its name.
+
+    Functions of one name, such as the lambdas of one line or the functions a factory makes, share a name but not a
+    template; functions of one template share their entries, and so the tag of them too.
+    """
+    if key_template is None:
+        return OwnTag.FUNCTION + qualified_name(function)
+    return OwnTag.FUNCTION + key_template.text
 
 
 def key_name(function: Callable[..., object]) -> str:
