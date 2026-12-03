@@ -43,7 +43,7 @@ time      your code                     @cache                 database
               |<--- UserNotFoundError ----|<------ no rows -------|
 ```
 
-```text title="with NotFound(ttl=30, on=UserNotFoundError)"
+```text title="with NotFound(30, on=UserNotFoundError)"
 time      your code                     @cache                 database
               |                           |                       |
 0 s           |------ get_name(404) ----->|------- SELECT ------->|

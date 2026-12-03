@@ -150,7 +150,7 @@ time      your code                     @cache                     partner
               |<---- ConnectionError -----|<---- ConnectionError -----|
 ```
 
-```text title="with IfError(stale_for=600)"
+```text title="with IfError(600)"
 time      your code                     @cache                     partner
               |                           |                           |
 0 s           |----- get_rate("EUR") ---->|----------- GET ---------->|
@@ -216,7 +216,7 @@ time      your code                     @cache                 database
               |<----------- 40 -----------|                       |
 ```
 
-```text title="with IfSlow(stale_for=300, after=1)"
+```text title="with IfSlow(300, after=1)"
 time      your code                     @cache                 database
               |                           |                       |
 0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
@@ -265,7 +265,7 @@ Give a slow function a longer one.
 
 ## Several windows
 
-Windows compose. With `Stale(while_revalidate=30, if_error=IfError(stale_for=600, on=ConnectionError))`, the old
+Windows compose. With `Stale(while_revalidate=30, if_error=IfError(600, on=ConnectionError))`, the old
 result answers at once for 30 seconds, and only instead of an error for 10 minutes:
 
 | After the TTL | The source answers | The source fails |

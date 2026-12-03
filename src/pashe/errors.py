@@ -62,7 +62,7 @@ class InvalidOptionsError(PasheError, ValueError):
         It is raised where the options are made, before any call, and is a ValueError too:
 
         >>> from pashe.options import IfError
-        >>> IfError(stale_for=0)
+        >>> IfError(0)
         Traceback (most recent call last):
             ...
         pashe.errors.InvalidOptionsError: IfError.stale_for is 0: a window, more than 0 seconds
@@ -150,7 +150,7 @@ class NotFoundError(PasheError, LookupError):
         >>> class UserNotFoundError(LookupError):
         ...     pass
         >>> cache = Cache(MemoryBackend(), prefix="app:")
-        >>> @cache(ttl=60, key="user:{user_id}", not_found=NotFound(ttl=30, on=UserNotFoundError))
+        >>> @cache(ttl=60, key="user:{user_id}", not_found=NotFound(30, on=UserNotFoundError))
         ... def get_user(user_id: int) -> dict[str, int]:
         ...     raise UserNotFoundError(user_id)
         >>> try:

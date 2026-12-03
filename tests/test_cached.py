@@ -581,7 +581,7 @@ async def test_negative_caching_keeps_a_not_found(new_process_cache: NewCache) -
     cache = new_process_cache(hooks=[RecordingHook(events=events)])
     source = Source()
     source.error = UserNotFoundError()
-    get_user = cached_function(cache, source, ttl=60, not_found=NotFound(ttl=30, on=(UserNotFoundError,)))
+    get_user = cached_function(cache, source, ttl=60, not_found=NotFound(30, on=(UserNotFoundError,)))
 
     with pytest.raises(NotFoundError) as loaded:
         await call(get_user, 1)
@@ -598,7 +598,7 @@ async def test_a_not_found_is_asked_again_after_its_ttl(new_process_cache: NewCa
     cache = new_process_cache(clock=clock)
     source = Source()
     source.error = UserNotFoundError()
-    get_user = cached_function(cache, source, ttl=60, not_found=NotFound(ttl=30, on=(UserNotFoundError,)))
+    get_user = cached_function(cache, source, ttl=60, not_found=NotFound(30, on=(UserNotFoundError,)))
     with pytest.raises(NotFoundError):
         await call(get_user, 1)
     source.error = None
@@ -709,7 +709,7 @@ async def test_stale_if_error_answers_a_failing_function(new_process_cache: NewC
     events: list[CallEvent] = []
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(events=events, errors=errors)])
     source = Source()
-    get_user = cached_function(cache, source, ttl=60, stale=Stale(if_error=IfError(stale_for=600, on=(RuntimeError,))))
+    get_user = cached_function(cache, source, ttl=60, stale=Stale(if_error=IfError(600, on=(RuntimeError,))))
     await call(get_user, 1)
     clock.now += 61
     source.error = RuntimeError("down")
@@ -758,7 +758,7 @@ async def test_a_stale_result_whose_window_ends_while_the_load_fails_still_answe
 async def test_stale_if_error_lets_other_errors_through(new_process_cache: NewCache, clock: Clock) -> None:
     cache = new_process_cache(clock=clock)
     source = Source()
-    get_user = cached_function(cache, source, ttl=60, stale=Stale(if_error=IfError(stale_for=600, on=(RuntimeError,))))
+    get_user = cached_function(cache, source, ttl=60, stale=Stale(if_error=IfError(600, on=(RuntimeError,))))
     await call(get_user, 1)
     clock.now += 61
     source.error = ValueError("not a event it answers")
@@ -768,8 +768,8 @@ async def test_stale_if_error_lets_other_errors_through(new_process_cache: NewCa
 
 
 def test_one_error_stands_for_a_tuple_of_it() -> None:
-    assert IfError(stale_for=60, on=KeyError) == IfError(stale_for=60, on=(KeyError,))
-    assert NotFound(ttl=60, on=KeyError) == NotFound(ttl=60, on=(KeyError,))
+    assert IfError(60, on=KeyError) == IfError(60, on=(KeyError,))
+    assert NotFound(60, on=KeyError) == NotFound(60, on=(KeyError,))
 
 
 async def test_stale_if_error_takes_a_timedelta(clock: Clock) -> None:
@@ -794,7 +794,7 @@ async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: C
     if side is SYNC:
         cache = sync_cache = Cache(MemoryBackend(), hooks=[RecordingHook(events=events)], clock=clock)
 
-        @sync_cache(ttl=60, stale=Stale(if_slow=IfSlow(stale_for=600, after=0.05)))
+        @sync_cache(ttl=60, stale=Stale(if_slow=IfSlow(600, after=0.05)))
         def load_user(user_id: int) -> int:
             if slow:
                 time.sleep(0.3)
@@ -804,7 +804,7 @@ async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: C
     else:
         cache = async_cache = AsyncCache(AsyncMemoryBackend(), hooks=[RecordingHook(events=events)], clock=clock)
 
-        @async_cache(ttl=60, stale=Stale(if_slow=IfSlow(stale_for=600, after=0.05)))
+        @async_cache(ttl=60, stale=Stale(if_slow=IfSlow(600, after=0.05)))
         async def aload_user(user_id: int) -> int:
             if slow:
                 await asyncio.sleep(0.3)
@@ -948,7 +948,7 @@ async def test_the_key_of_a_not_found_starts_with_the_prefix_of_the_cache(side: 
     source = Source()
     source.error = UserNotFoundError()
     get_user = cached_function(
-        cache, source, ttl=60, key="user:{user_id}", not_found=NotFound(ttl=30, on=(UserNotFoundError,))
+        cache, source, ttl=60, key="user:{user_id}", not_found=NotFound(30, on=(UserNotFoundError,))
     )
 
     with pytest.raises(NotFoundError) as raised:
@@ -1149,7 +1149,7 @@ async def test_a_load_that_started_before_invalidate_is_neither_shared_nor_store
 
 @pytest.mark.parametrize(
     "stale",
-    [Stale(if_error=60), Stale(if_slow=IfSlow(stale_for=60, after=30))],
+    [Stale(if_error=60), Stale(if_slow=IfSlow(60, after=30))],
     ids=["if_error", "if_slow"],
 )
 def test_a_stale_result_answers_at_once_while_every_place_is_taken(clock: Clock, stale: Stale) -> None:
@@ -1750,7 +1750,7 @@ async def test_a_batch_raises_when_an_item_it_loads_has_no_stale_result(
     ("stale", "stampede", "refused"),
     [
         (Stale(while_revalidate=30), Stampede(), "Stale.while_revalidate"),
-        (Stale(if_slow=IfSlow(stale_for=30, after=1)), Stampede(), "Stale.if_slow"),
+        (Stale(if_slow=IfSlow(30, after=1)), Stampede(), "Stale.if_slow"),
         (Stale(), Stampede(lock_ttl=5), "Stampede.lock_ttl"),
     ],
 )
@@ -1906,9 +1906,9 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
     [
         (lambda: Cache(MemoryBackend())(ttl=-1), "ttl is -1"),
         (lambda: Cache(MemoryBackend())(ttl=0), "no result would ever be stored"),
-        (lambda: IfSlow(stale_for=600, after=0), r"IfSlow\.after is 0"),
-        (lambda: IfSlow(stale_for=0, after=1), r"IfSlow\.stale_for is 0"),
-        (lambda: IfError(stale_for=-1), r"IfError\.stale_for is -1"),
+        (lambda: IfSlow(600, after=0), r"IfSlow\.after is 0"),
+        (lambda: IfSlow(0, after=1), r"IfSlow\.stale_for is 0"),
+        (lambda: IfError(-1), r"IfError\.stale_for is -1"),
         (lambda: Stale(if_error=0), r"IfError\.stale_for is 0"),
         (lambda: Stale(while_revalidate=-1), r"Stale\.while_revalidate is -1"),
         (lambda: Stampede(refresh_early=-1), r"Stampede\.refresh_early is -1"),
@@ -1924,7 +1924,7 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: Stampede(jitter=1.5), r"Stampede\.jitter is 1\.5"),
         (lambda: Load(max_at_once=-1), r"Load\.max_at_once is -1"),
         (lambda: Load(timeout=-1), r"Load\.timeout is -1"),
-        (lambda: NotFound(ttl=30), r"NotFound\.on is empty"),
+        (lambda: NotFound(30), r"NotFound\.on is empty"),
         (lambda: NotFound(on=(ValueError,)), r"NotFound\.ttl is 0"),
         (lambda: Store(slower_than=-1), r"Store\.slower_than is -1"),
         (lambda: Store(max_bytes=0), r"Store\.max_bytes is 0"),
@@ -1948,7 +1948,7 @@ def test_options_that_cannot_work_together_are_refused(make: Callable[[], object
 def test_a_duration_as_if_error_answers_every_error_for_that_long() -> None:
     stale = Stale(if_error=timedelta(minutes=10))
 
-    assert stale.if_error == IfError(stale_for=600)
+    assert stale.if_error == IfError(600)
 
 
 @pytest.mark.parametrize(
@@ -2025,19 +2025,19 @@ def test_a_lock_across_processes_over_a_shared_backend_is_taken_as_it_is(tmp_pat
         (lambda: Cache(MemoryBackend())(ttl=60, tags=_as_untyped("users")), "tags must be list or tuple, not str"),
         (lambda: Cache(MemoryBackend())(ttl=60, tags=_as_untyped(["users", 1])), r"tags\[1\] must be str, not int"),
         (
-            lambda: IfError(stale_for=_as_untyped("60")),
+            lambda: IfError(_as_untyped("60")),
             "IfError.stale_for must be int or float or timedelta, not str",
         ),
         (
-            lambda: IfError(stale_for=60, on=_as_untyped([ValueError])),
+            lambda: IfError(60, on=_as_untyped([ValueError])),
             "IfError.on must be a class of exceptions, such as ValueError, or a tuple of them",
         ),
         (
-            lambda: NotFound(ttl=30, on=_as_untyped((ValueError, 1))),
+            lambda: NotFound(30, on=_as_untyped((ValueError, 1))),
             "NotFound.on must be a class of exceptions, such as ValueError, or a tuple of them, not 1",
         ),
         (
-            lambda: NotFound(ttl=30, on=_as_untyped([ValueError])),
+            lambda: NotFound(30, on=_as_untyped([ValueError])),
             "NotFound.on must be a class of exceptions, such as ValueError, or a tuple of them",
         ),
         (

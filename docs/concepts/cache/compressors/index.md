@@ -53,4 +53,4 @@ it is, in the same cache.
 ## Comparison
 
 100 products as MessagePack take 8 693 bytes. They shrink to 631 bytes with zstd, 844 with
-gzip and 1 707 with LZ4. zstd is three times faster than gzip, and LZ4 three times faster than zstd. See [Benchmarks](../../../deep-dive/benchmarks.md#compressors).
+gzip and 1 707 with LZ4. zstd is three times faster than gzip, and LZ4 four times faster than zstd. See [Benchmarks](../../../deep-dive/benchmarks.md#compressors).

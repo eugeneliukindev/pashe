@@ -99,7 +99,7 @@ To drop results when the data changes, see
 | a source that may hang, and a call that must end | `Load(timeout=...)`, on `AsyncCache` | [`timeout`](load.md#timeout) |
 | a request that reads the same keys in several places | `with pashe.memo():` around it | [memo and no_cache](../../memo.md) |
 | many entries stored at once, such as after a deploy | `Stampede(jitter=0.1)`, so they don't expire together | [`jitter`](stampede.md#jitter) |
-| the same "not found" asked for again and again, such as for unknown ids | `NotFound(ttl=..., on=UserNotFoundError)` | [`NotFound`](not-found.md) |
+| the same "not found" asked for again and again, such as for unknown ids | `NotFound(..., on=UserNotFoundError)` | [`NotFound`](not-found.md) |
 
 ### Run less at once
 

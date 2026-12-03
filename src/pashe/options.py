@@ -55,7 +55,7 @@ Examples:
 
     >>> from datetime import timedelta
     >>> from pashe.options import IfError
-    >>> IfError(stale_for=timedelta(minutes=10)).stale_for, IfError(stale_for=600).stale_for
+    >>> IfError(timedelta(minutes=10)).stale_for, IfError(600).stale_for
     (600.0, 600.0)
 """
 
@@ -112,7 +112,7 @@ class IfError:
 
     Examples:
         >>> from pashe.options import IfError
-        >>> IfError(stale_for=600, on=ConnectionError)
+        >>> IfError(600, on=ConnectionError)
         IfError(stale_for=600.0, on=(<class 'ConnectionError'>,))
     """
 
@@ -121,8 +121,8 @@ class IfError:
 
     def __init__(
         self,
-        *,
         stale_for: Duration,
+        *,
         on: type[Exception] | tuple[type[Exception], ...] = Exception,
     ) -> None:
         """Check the window and keep it in seconds.
@@ -151,7 +151,7 @@ class IfSlow:
 
     Examples:
         >>> from pashe.options import IfSlow
-        >>> IfSlow(stale_for=300, after=1)
+        >>> IfSlow(300, after=1)
         IfSlow(stale_for=300.0, after=1.0)
     """
 
@@ -160,8 +160,8 @@ class IfSlow:
 
     def __init__(
         self,
-        *,
         stale_for: Duration,
+        *,
         after: Duration,
     ) -> None:
         """Check the window and the wait, and keep them in seconds.
@@ -206,7 +206,7 @@ class Stale:
         >>> now = 0.0
         >>> cache = Cache(MemoryBackend(clock=lambda: now), clock=lambda: now)
         >>> rates = iter([1.08])
-        >>> stale = Stale(if_error=IfError(stale_for=600, on=ConnectionError))
+        >>> stale = Stale(if_error=IfError(600, on=ConnectionError))
         >>> @cache(ttl=60, key="rate:{currency}", stale=stale)
         ... def get_rate(currency: str) -> float:
         ...     for rate in rates:
@@ -252,7 +252,7 @@ class Stale:
         """
         object.__setattr__(self, "while_revalidate", parse_seconds("Stale.while_revalidate", while_revalidate, _WINDOW))
         if if_error is not None and not isinstance(if_error, IfError):
-            if_error = IfError(stale_for=if_error)
+            if_error = IfError(if_error)
         object.__setattr__(self, "if_error", if_error)
         object.__setattr__(self, "if_slow", if_slow)
         object.__setattr__(
@@ -462,7 +462,7 @@ class NotFound:
         >>> class UserNotFoundError(LookupError):
         ...     pass
         >>> cache = Cache(MemoryBackend())
-        >>> @cache(ttl=60, key="user:{user_id}", not_found=NotFound(ttl=30, on=UserNotFoundError))
+        >>> @cache(ttl=60, key="user:{user_id}", not_found=NotFound(30, on=UserNotFoundError))
         ... def get_user(user_id: int) -> dict[str, int]:
         ...     print("load", user_id)
         ...     raise UserNotFoundError(user_id)
@@ -481,8 +481,8 @@ class NotFound:
 
     def __init__(
         self,
-        *,
         ttl: Duration = 0,
+        *,
         on: type[Exception] | tuple[type[Exception], ...] = (),
     ) -> None:
         """Check the options and keep ttl in seconds.

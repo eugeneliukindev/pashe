@@ -14,7 +14,7 @@ One line for each task. The links lead to the page that explains it.
 | [answer with an old result while the source fails](../concepts/cache/options/stale.md#if_error) | `stale=Stale(if_error=600)` |
 | [load a key once across processes](../concepts/cache/options/stampede.md#lock_ttl) | `stampede=Stampede(lock_ttl=10)` |
 | [refresh before the TTL ends](../concepts/cache/options/stampede.md) | `stampede=Stampede(refresh_early=XFetch())` |
-| [keep "not found" for a while](../concepts/cache/options/not-found.md) | `not_found=NotFound(ttl=30, on=UserNotFoundError)` |
+| [keep "not found" for a while](../concepts/cache/options/not-found.md) | `not_found=NotFound(30, on=UserNotFoundError)` |
 | [keep working while Redis is down](../concepts/cache/fallback.md) | `Cache(backend, fallback=Fallback(MemoryBackend()))` |
 | [stop asking a server that's down](../concepts/breakers/circuit-breaker.md) | `RedisBackend(client, breaker=CircuitBreaker())` |
 | [keep hot keys in memory](../concepts/backends/near-cache-backend/index.md) | `NearCacheBackend(MemoryBackend(), RedisBackend(client), bus=RedisPubSubBus(client))` |

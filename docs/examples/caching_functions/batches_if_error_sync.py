@@ -20,7 +20,7 @@ def ask_partner(path):
 cache = Cache(MemoryBackend())  # this process alone
 
 
-@cache.batch(ttl=60, key="rate:{}", stale=Stale(if_error=IfError(stale_for=600, on=ConnectionError)))
+@cache.batch(ttl=60, key="rate:{}", stale=Stale(if_error=IfError(600, on=ConnectionError)))
 def get_rates(currencies: list[str]) -> dict[str, float]:
     return {currency: ask_partner(f"/rates/{currency}") for currency in currencies}
 

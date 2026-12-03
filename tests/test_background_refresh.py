@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 
 _LOCK = "__refresh_lock:user"
 _IN_BACKGROUND = Stale(while_revalidate=600)
-_IF_SLOW = Stale(if_slow=IfSlow(stale_for=600, after=0.05))
-_PROMPT = Stale(if_slow=IfSlow(stale_for=600, after=5))
+_IF_SLOW = Stale(if_slow=IfSlow(600, after=0.05))
+_PROMPT = Stale(if_slow=IfSlow(600, after=5))
 
 
 @pytest.fixture

@@ -27,8 +27,8 @@ class UnknownCurrencyError(LookupError):
 @cache(
     ttl=600,
     key="rate:{currency}",
-    stale=Stale(if_error=IfError(stale_for=3600, on=ConnectionError)),
-    not_found=NotFound(ttl=600, on=UnknownCurrencyError),
+    stale=Stale(if_error=IfError(3600, on=ConnectionError)),
+    not_found=NotFound(600, on=UnknownCurrencyError),
 )
 def get_rate(currency: str) -> float:
     answer = ask_partner(f"/rates/{currency}")

@@ -20,7 +20,7 @@ async def ask_partner(path):
 cache = AsyncCache(AsyncMemoryBackend())  # this process alone
 
 
-@cache.batch(ttl=60, key="rate:{}", stale=Stale(if_error=IfError(stale_for=600, on=ConnectionError)))
+@cache.batch(ttl=60, key="rate:{}", stale=Stale(if_error=IfError(600, on=ConnectionError)))
 async def get_rates(currencies: list[str]) -> dict[str, float]:
     return {currency: await ask_partner(f"/rates/{currency}") for currency in currencies}
 

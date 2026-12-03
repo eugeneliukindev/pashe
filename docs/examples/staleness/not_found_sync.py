@@ -27,7 +27,7 @@ class UserNotFoundError(LookupError):
     pass
 
 
-@cache(ttl=300, key="user:{user_id}", not_found=NotFound(ttl=30, on=UserNotFoundError))
+@cache(ttl=300, key="user:{user_id}", not_found=NotFound(30, on=UserNotFoundError))
 def get_name(user_id: int) -> str:
     users = fetch("SELECT name FROM users WHERE id = ?", user_id)
     if not users:

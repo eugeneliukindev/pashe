@@ -246,13 +246,16 @@ Time takes four words, and the unit is a rule of its own:
 
 | Word | Means | Such as |
 | --- | --- | --- |
-| `ttl` | how long what is stored lives or is held | `ttl`, `Fallback.ttl`, `NotFound.ttl`, `local_ttl`, `lock(ttl=)` |
+| `ttl` | how long what is stored lives or is held | `ttl`, `Fallback.ttl`, `NotFound.ttl`, `local_ttl`, `lock(ttl=)`, `Stampede.lock_ttl` |
 | `timeout` | how long a caller waits, then raises or gives up | `Load.timeout`, `lock(timeout=)`, `Stale.refresh_timeout` |
-| `..._for` | how long a state lasts | `IfError.stale_for`, `FixedWindow.ban_for`, `CircuitBreaker.open_for`, `Stampede.lock_ttl` |
+| `..._for` | how long a state lasts | `IfError.stale_for`, `FixedWindow.ban_for`, `CircuitBreaker.open_for` |
 | `..._after` | a moment after which something changes | `IfSlow.after`, `RateLimitedError.retry_after_seconds` |
 
 The windows of `Stale` keep the names of RFC 5861 instead: `while_revalidate` and `if_error` are
 `stale-while-revalidate` and `stale-if-error` of HTTP, and take a `Duration` as they do.
+
+The duration of a group goes first and may go without its name, as `IfError(600, on=...)`, `IfSlow(300, after=1)`
+and `NotFound(300, on=...)`; what qualifies it is named.
 
 A public option takes a `Duration` and has no unit in its name, such as `per` or `first`; inside, a number of seconds
 says so, as `lifetime_seconds` and `retry_after_seconds` do.

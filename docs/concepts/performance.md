@@ -54,9 +54,9 @@ The default codec needs nothing installed, and it's not the fastest. 100 product
 
 | Codec | Bytes | Encode | Decode |
 | --- | ---: | ---: | ---: |
-| `JSONCodec`, the default | 11 715 | 67 us | 86 us |
-| `MsgspecMsgpackCodec` | 8 693 | 18 us | 41 us |
-| `OrjsonCodec` | 11 715 | 11 us | 38 us |
+| `JSONCodec`, the default | 11 715 | 70 us | 87 us |
+| `MsgspecMsgpackCodec` | 8 693 | 18 us | 40 us |
+| `OrjsonCodec` | 11 715 | 10 us | 37 us |
 
 msgspec gives you your types back too: see [msgspec](cache/codecs/msgspec-msgpack.md).
 
@@ -68,7 +68,7 @@ with zstd, for 16 us to compress and 6.5 us to restore. Small values stay as the
 
 ## Keep hot keys near
 
-A hit takes 93 us over Redis, nearly all of it the round trip, and 10 us in memory. A few hot keys get most of the
+A hit takes 110 us over Redis, nearly all of it the round trip, and 16 us in memory. A few hot keys get most of the
 reads, so store copies of them in the process: see [NearCacheBackend](backends/near-cache-backend/index.md).
 
 ## Don't store what is cheap

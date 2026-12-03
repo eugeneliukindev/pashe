@@ -29,7 +29,7 @@ def fetch_one(sql, *args):
 cache = Cache(MemoryBackend())  # this process alone
 
 
-@cache(ttl=60, key="price:{product}", stale=Stale(if_slow=IfSlow(stale_for=300, after=1)))
+@cache(ttl=60, key="price:{product}", stale=Stale(if_slow=IfSlow(300, after=1)))
 def get_price(product: str) -> int:
     time.sleep(5)  # the database is slow today
     row = fetch_one("SELECT price FROM products WHERE name = ?", product)
