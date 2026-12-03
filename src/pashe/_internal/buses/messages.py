@@ -30,7 +30,7 @@ def decode_message(data: object) -> Changes:
         return None
 
     match decoded:
-        case {"keys": list() as keys} if all(isinstance(key, str) for key in keys):  # pyright: ignore[reportUnknownVariableType] - each a str: just checked
+        case {"keys": list() as keys} if all(isinstance(key, str) for key in keys):  # pyright: ignore[reportUnknownVariableType] - each a str: just checked  # pyrefly: ignore[not-callable]  # a mapping pattern of an object: pyrefly reads it as Never
             return keys  # pyright: ignore[reportUnknownVariableType]
         case _:
             return None

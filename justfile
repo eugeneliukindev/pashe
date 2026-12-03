@@ -128,7 +128,7 @@ zizmor:
 [doc('Run every type checker, one recipe each')]
 [group('types')]
 [parallel]
-types: mypy pyright
+types: mypy pyright pyrefly
 
 [doc('Check the types with mypy, strict')]
 [group('types')]
@@ -139,6 +139,11 @@ mypy:
 [group('types')]
 pyright:
     uv run pyright
+
+[doc('Check the types with pyrefly, strict')]
+[group('types')]
+pyrefly:
+    uv run pyrefly check
 
 [doc('Validate the lock file and the installed dependencies, and look for known vulnerabilities in them')]
 [group('dependencies')]

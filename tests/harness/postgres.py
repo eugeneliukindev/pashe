@@ -14,7 +14,7 @@ from pashe.contrib import asyncpg as pashe_asyncpg
 from pashe.contrib import psycopg as pashe_psycopg
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable
+    from collections.abc import AsyncGenerator, Callable
 
 
 class LazyPool(asyncpg.Pool):  # type: ignore[misc, no-any-unimported]  # asyncpg has no types
@@ -22,6 +22,7 @@ class LazyPool(asyncpg.Pool):  # type: ignore[misc, no-any-unimported]  # asyncp
 
     __slots__ = ()
 
+    @override
     async def fetch(self, *args: Any, **kwargs: Any) -> Any:
         await self
         return await super().fetch(*args, **kwargs)
@@ -32,7 +33,7 @@ class LazyAsyncConnectionPool(psycopg_pool.AsyncConnectionPool[Any]):
 
     @override
     @contextlib.asynccontextmanager
-    async def connection(self, timeout: float | None = None) -> AsyncIterator[Any]:
+    async def connection(self, timeout: float | None = None) -> AsyncGenerator[Any]:
         await self.open()
         async with super().connection(timeout) as connection:
             yield connection

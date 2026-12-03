@@ -12,7 +12,7 @@ import httpx
 from testcontainers.core.container import DockerContainer
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 _IMAGE = "ghcr.io/shopify/toxiproxy:2.12.0"
 
@@ -29,7 +29,7 @@ class Proxy:
         self.address = address
 
     @contextlib.contextmanager
-    def toxic(self, kind: str, /, *, stream: str = "downstream", **attributes: int) -> Iterator[None]:
+    def toxic(self, kind: str, /, *, stream: str = "downstream", **attributes: int) -> Generator[None]:
         """Add a toxic of Toxiproxy, such as latency or reset_peer, until the block ends."""
         name = f"{kind}-{uuid.uuid4().hex}"
         body = {"name": name, "type": kind, "stream": stream, "attributes": attributes}
@@ -51,7 +51,7 @@ class Toxiproxy:
         self._api = api
 
     @contextlib.contextmanager
-    def proxy(self, upstream: tuple[str, int]) -> Iterator[Proxy]:
+    def proxy(self, upstream: tuple[str, int]) -> Generator[Proxy]:
         """A proxy to upstream, removed when the block ends."""
         name = uuid.uuid4().hex
         body = {"name": name, "listen": "127.0.0.1:0", "upstream": f"{upstream[0]}:{upstream[1]}"}
@@ -66,7 +66,7 @@ class Toxiproxy:
 
 
 @contextlib.contextmanager
-def running_toxiproxy() -> Iterator[Toxiproxy]:
+def running_toxiproxy() -> Generator[Toxiproxy]:
     """Run Toxiproxy until the block ends, its API on a free port: each process of xdist runs its own."""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))

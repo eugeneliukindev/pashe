@@ -44,7 +44,7 @@ class _Falsy(Codec):
 async def _payload(backend: MemoryBackend | AsyncMemoryBackend, key: str) -> bytes:
     raw = await call(backend.get, key)
     assert raw is not None
-    return bytes(raw.partition(b"\n")[2])
+    return raw.partition(b"\n")[2]
 
 
 async def _store(side: Side, kind: str, backend: Any, options: Any, override: Any) -> tuple[bytes, object]:

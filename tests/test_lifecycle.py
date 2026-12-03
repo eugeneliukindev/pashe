@@ -6,13 +6,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from pashe import AsyncCache, AsyncLocks, AsyncRateLimiter, Cache, Locks, RateLimiter
+from pashe import AsyncCache
 from pashe.errors import ClosedError
 from pashe.limits import SlidingWindow
 from tests.harness.helpers import Source, cached_function, call, close
 
 if TYPE_CHECKING:
-    from tests.harness.helpers import EitherCache, EitherLimiter, EitherLocks, Side
+    from tests.harness.helpers import Side
 
 
 async def test_a_cache_serves_with_no_open(side: Side) -> None:
@@ -45,7 +45,7 @@ async def test_a_second_close_does_nothing(side: Side) -> None:
 
 
 async def test_a_with_block_opens_and_closes(side: Side) -> None:
-    cache: EitherCache = AsyncCache(side.memory()) if side.is_async else Cache(side.memory())  # type: ignore[arg-type]
+    cache = side.new_cache()
     get_user = cached_function(cache, Source(), ttl=60)
 
     if isinstance(cache, AsyncCache):
@@ -61,8 +61,8 @@ async def test_a_with_block_opens_and_closes(side: Side) -> None:
 
 async def test_closed_locks_and_rate_limiter_refuse_and_leave_the_backend_open(side: Side) -> None:
     backend = side.memory()
-    locks: EitherLocks = AsyncLocks(backend) if side.is_async else Locks(backend)  # type: ignore[arg-type]
-    limiter: EitherLimiter = AsyncRateLimiter(backend) if side.is_async else RateLimiter(backend)  # type: ignore[arg-type]
+    locks = side.new_locks(backend)
+    limiter = side.new_limiter(backend)
     await call(locks.close)
     await call(limiter.close)
 

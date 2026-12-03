@@ -11,7 +11,7 @@ from tests.harness.helpers import SIDES, Clock, call, close
 from tests.harness.stores import SERVED, STORE_PARAMS, STORES
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable
+    from collections.abc import AsyncGenerator, AsyncIterator, Callable
 
     from tests.harness.helpers import (
         EitherBackend,
@@ -118,7 +118,7 @@ async def _processes(
     request: pytest.FixtureRequest,
     side: Side,
     key_prefix: str,
-) -> AsyncIterator[tuple[Callable[[], EitherBackend], list[EitherBackend | EitherCache]]]:
+) -> AsyncGenerator[tuple[Callable[[], EitherBackend], list[EitherBackend | EitherCache]]]:
     """A backend of its own for each process a test makes, over the store of the param; what opened goes closed."""
     connect = STORES[request.param](request, side)
     first = connect()

@@ -57,7 +57,8 @@ class _TooLongToEncrypt(Cipher):
 
 
 def _cache(backend: Any, **options: Any) -> AsyncCache:
-    return AsyncCache(backend, **{"cipher": AESCipher(secret=_SECRET), **options})
+    options.setdefault("cipher", AESCipher(secret=_SECRET))
+    return AsyncCache(backend, **options)
 
 
 def _get_email(cache: AsyncCache, loads: list[int]) -> Any:

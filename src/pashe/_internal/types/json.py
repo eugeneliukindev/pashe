@@ -39,7 +39,7 @@ def validate_json_type(codec_name: str, form: object) -> None:
     if origin is Literal or not inspect.isclass(kind) or is_typeddict(kind) or kind in _JSON_TYPES:
         return
     # a class one of them is, such as Sequence, which a list is
-    if not any(issubclass(read, kind) for read in _JSON_VALUES):
+    if not any(issubclass(read, kind) for read in _JSON_VALUES):  # pyrefly: ignore[implicit-any-type-argument]  # the classes issubclass takes, not a type to parameterize
         msg = (
             f"{codec_name} reads {kind.__name__} back as another type: return dict, list, str, numbers,"
             " bool or None, or give the cache MsgspecJSONCodec or PydanticCodec, which rebuild it"

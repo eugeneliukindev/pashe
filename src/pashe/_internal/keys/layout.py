@@ -48,7 +48,7 @@ def parse_entry_key(key: str) -> str:
 
 def parse_entry_tags(tags: Tags) -> tuple[str, ...]:
     """Tags of yours, or their templates: a list or a tuple of str, none like a tag of pashe's own."""
-    validate_type("tags", tags, list | tuple)
+    validate_type("tags", tags, list | tuple)  # pyrefly: ignore[implicit-any-type-argument]  # the classes isinstance takes, not a type to parameterize
     validate_item_types("tags", tags, str)
 
     own = next((tag for tag in tags if tag.startswith(OWN)), None)

@@ -67,9 +67,9 @@ class Cloudflare(PurgeAPI):
             answer = None
 
         match answer:
-            case {"success": True} if response.status == HTTPStatus.OK:
+            case {"success": True} if response.status == HTTPStatus.OK:  # pyrefly: ignore[not-callable]  # a mapping pattern of an object: pyrefly reads it as Never
                 return
-            case {"errors": object() as errors} if errors:
+            case {"errors": object() as errors} if errors:  # pyrefly: ignore[not-callable]  # as above
                 reason = f"Cloudflare answered {response.status}: {errors}"
             case _:
                 reason = f"Cloudflare answered {response.status}"

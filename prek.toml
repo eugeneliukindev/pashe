@@ -59,6 +59,14 @@ hooks = [
         pass_filenames = false
     },
     {
+        id = "pyrefly",
+        name = "pyrefly",
+        language = "system",
+        entry = "just pyrefly",
+        types = ["python"],
+        pass_filenames = false
+    },
+    {
         id = "import-linter",
         name = "import-linter",
         language = "system",

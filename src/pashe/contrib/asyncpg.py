@@ -186,7 +186,7 @@ def _translated_errors() -> Generator[None]:  # noqa: WPS231, WPS238 - one answe
     try:
         yield
     except asyncpg.PostgresError as error:
-        own = translated(error, error.sqlstate)
+        own = translated(error, error.sqlstate)  # pyrefly: ignore[missing-attribute]  # asyncpg sets sqlstate on each of its errors
         if own is None:
             raise
         raise own from error

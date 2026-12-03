@@ -29,7 +29,7 @@ from tests.harness.helpers import await_subscribed, call, wait_subscribed
 from tests.harness.postgres import LazyAsyncConnectionPool, lazy_pool
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable
+    from collections.abc import AsyncGenerator, AsyncIterator, Callable
 
 pytestmark = pytest.mark.postgres
 
@@ -483,7 +483,7 @@ async def _is_not_subscribed(url: str, channel: str) -> bool:
 
 
 @contextlib.asynccontextmanager
-async def _each(url: str) -> AsyncIterator[list[Any]]:
+async def _each(url: str) -> AsyncGenerator[list[Any]]:
     libraries = [_Library(name, url) for name in _LIBRARIES]
     for library in libraries:
         await library.open()
@@ -493,7 +493,7 @@ async def _each(url: str) -> AsyncIterator[list[Any]]:
 
 
 @contextlib.asynccontextmanager
-async def _near_caches(url: str, channel: str) -> AsyncIterator[list[Any]]:
+async def _near_caches(url: str, channel: str) -> AsyncGenerator[list[Any]]:
     libraries = [_Library(name, url) for name in _LIBRARIES]
     nears: list[Any] = []
     for library in libraries:

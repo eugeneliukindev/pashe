@@ -115,7 +115,7 @@ class _Pending:
     def after_commit(self, session: Session) -> None:
         """Fired for a savepoint released too: after_transaction_end decides by the transaction."""
         transaction = session.get_nested_transaction() or session.get_transaction()
-        if transaction in self._callbacks:
+        if transaction is not None and transaction in self._callbacks:
             self._committed.add(transaction)
 
     def after_transaction_end(self, session: Session, transaction: SessionTransaction) -> None:  # noqa: ARG002 - SQLAlchemy passes it
