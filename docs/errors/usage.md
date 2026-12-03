@@ -111,18 +111,6 @@ stored. Give the function a positive `ttl`, or a stale window such as `Stale(whi
 --8<-- "errors/ttl_zero.py"
 ```
 
-## a batch shares no loads, waits for its load and refreshes nothing in the background
-
-A batch loads its missing items in one call, and that call waits for the load. So a batch
-refuses anything that waits for another load or refreshes in the background:
-`Stale(while_revalidate=...)`, `Stale(if_slow=...)`, `Stampede(lock_ttl=...)` and
-`Stampede(refresh_early=...)`. The error names the ones you gave it.
-`Stale(if_error=...)` works.
-
-```python hl_lines="10"
---8<-- "errors/batch_lock.py"
-```
-
 ## Load.timeout is 2: a def load cannot be stopped in its thread
 
 Only `AsyncCache` takes `Load(timeout=...)`: Python can't stop a thread from outside it. On

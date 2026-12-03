@@ -41,7 +41,7 @@ from pashe.contrib.redis import AsyncRedisBackend, RedisBackend
 from pashe.errors import BackendError
 from pashe.hooks import Hook
 from pashe.locks import AsyncLock, Lock
-from pashe.options import Stale
+from pashe.options import Stale, Stampede
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
@@ -486,6 +486,7 @@ def batch_function(
     left_out: frozenset[int] = frozenset(),
     tags: tuple[str, ...] = (),
     stale: Stale = Stale(),
+    stampede: Stampede = Stampede(),
     errors: list[Exception] | None = None,
 ) -> CachedBatchFunction[int, int]: ...
 
@@ -498,6 +499,7 @@ def batch_function(
     left_out: frozenset[int] = frozenset(),
     tags: tuple[str, ...] = (),
     stale: Stale = Stale(),
+    stampede: Stampede = Stampede(),
     errors: list[Exception] | None = None,
 ) -> AsyncCachedBatchFunction[int, int]: ...
 
@@ -509,6 +511,7 @@ def batch_function(
     left_out: frozenset[int] = frozenset(),
     tags: tuple[str, ...] = (),
     stale: Stale = Stale(),
+    stampede: Stampede = Stampede(),
     errors: list[Exception] | None = None,
 ) -> CachedBatchFunction[int, int] | AsyncCachedBatchFunction[int, int]:
     """Return a cached batch function of the side of cache.
@@ -525,13 +528,13 @@ def batch_function(
 
     if isinstance(cache, Cache):
 
-        @cache.batch(ttl=60, key="item:{}", tags=tags, stale=stale)
+        @cache.batch(ttl=60, key="item:{}", tags=tags, stale=stale, stampede=stampede)
         def load_items(ids: list[int]) -> dict[int, int]:
             return answer(ids)
 
         return load_items
 
-    @cache.batch(ttl=60, key="item:{}", tags=tags, stale=stale)
+    @cache.batch(ttl=60, key="item:{}", tags=tags, stale=stale, stampede=stampede)
     async def aload_items(ids: list[int]) -> dict[int, int]:
         return answer(ids)
 

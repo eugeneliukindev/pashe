@@ -1,0 +1,6 @@
+assert await get_rates(["EUR", "GBP"]) == {"EUR": 0.92, "GBP": 0.79}  # MISS 2: asks the partner
+change_the_rates()                                              # the partner has new rates
+
+# 70 seconds later
+assert await get_rates(["EUR", "GBP"]) == {"EUR": 0.92, "GBP": 0.79}  # STALE_WHILE_REVALIDATE 2: the old ones at once
+assert await get_rates(["EUR", "GBP"]) == {"EUR": 0.93, "GBP": 0.8}  # HIT 2: one load of both refreshed them behind

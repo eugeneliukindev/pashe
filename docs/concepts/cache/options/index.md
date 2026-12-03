@@ -44,7 +44,7 @@ Each group is optional: one you leave out takes its defaults. Every duration is 
 | --- | --- | --- | --- | --- |
 | `ttl` | default | yes | yes | yes |
 | [`stale`](stale.md) | default | yes | yes | yes |
-| [`stampede`](stampede.md) | default | yes | yes, without `lock_ttl` | yes |
+| [`stampede`](stampede.md) | default | yes | yes, without `share_loads` | yes |
 | [`load`](load.md) | default | yes | yes | yes |
 | [`store`](store.md) | default | yes | yes | yes |
 | [`not_found`](not-found.md) | default | yes | no | yes |

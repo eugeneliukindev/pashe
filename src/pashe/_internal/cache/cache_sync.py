@@ -14,7 +14,7 @@ from pashe._internal.backends.prefixed_sync import PrefixedBackend
 from pashe._internal.cache.answer import CallReporter
 from pashe._internal.cache.background_refresh_sync import BackgroundRefresh
 from pashe._internal.cache.background_tasks_sync import BackgroundTasks
-from pashe._internal.cache.batch_calls_sync import BatchCalls, validate_batch_policy
+from pashe._internal.cache.batch_calls_sync import BatchCalls
 from pashe._internal.cache.cached_batch_sync import CachedBatchFunction
 from pashe._internal.cache.cached_sync import CachedFunction
 from pashe._internal.cache.call_results_sync import CallResults
@@ -307,11 +307,10 @@ class Cache:
                 qualified name of the function and the repr of the item.
             tags: templates over the item like key, such as ``["user:{}"]``: invalidate_tags of
                 one makes the result of its item a miss, as of ``@cache(...)``.
-            stale: its if_error, that of the cache when left out: when the batch function raises, the stale results of its items
-                answer, if each item has one, and the error goes to on_error. A batch waits for its
-                load and refreshes nothing in the background: while_revalidate and if_slow are refused.
-            stampede: its jitter. A batch shares no loads and refreshes nothing in the background:
-                lock_ttl and refresh_early are refused, share_loads unused.
+            stale: as in ``@cache(...)``, per item: the due items of a call refresh in one load in the
+                background; if_error and if_slow answer only when every missing item has a stale result.
+            stampede: as in ``@cache(...)``, per item: lock_ttl locks each missing item that has no
+                stale result, so another process loads it once; share_loads is unused.
             load: as in ``@cache(...)``; a batch is one load.
             store: as in ``@cache(...)``; slower_than is of the load of the whole batch.
             codec: as in ``@cache(...)``.
@@ -341,7 +340,6 @@ class Cache:
                 ttl=ttl, stale=stale, stampede=stampede, load=load, store=store, not_found=NotFound()
             )
         )
-        validate_batch_policy(policy)
         validate_load_timeout(policy.load.timeout)
         encoding = self._encoding.override(codec=codec, compressor=compressor, cipher=cipher)
 
@@ -358,6 +356,13 @@ class Cache:
                 policy,
                 call_results=parts.call_results,
                 local_writes=self._local_writes,
+                leases=self._leases,
+                background_refresh=BackgroundRefresh(
+                    leases=self._leases,
+                    background=self._background,
+                    refresh_timeout=policy.stale.refresh_timeout,
+                    hooks=self._hooks,
+                ),
                 reporter=parts.reporter,
                 hooks=self._hooks,
                 clock=self._clock,

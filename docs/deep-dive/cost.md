@@ -60,6 +60,8 @@ tags, so a read is one `MGET` with their versions, as a call of a cached functio
 | `invalidate_all`, of a function or of the cache | 1, as one tag |
 | `delete_all` | one `SCAN` per 1000 keys of the backend, and one `UNLINK` per 1000 keys it removes |
 | a batch | one `MGET` of every item and their tags' versions, then one `SET` per loaded item, in one pipeline |
+| a batch with stale items under `Stale(while_revalidate=...)` or due by `Stampede(refresh_early=...)` | one `MGET` for the call; in the background, one `SET NX` of the lock of each item to refresh, one `SET` per item in one pipeline, one release per item |
+| a batch under `Stampede(lock_ttl=...)` | `MGET`, one `SET NX` of the lock of each missing item with no stale result, in the order of their keys, `MGET` of them once it holds the locks, one `SET` per loaded item in one pipeline, one release per item |
 | `get` of a batch | one `MGET` of every item and their tags' versions |
 | `set` of a batch | 2: `MGET` of the tags' versions, then one `SET` per item, in one pipeline |
 | `refresh` of a batch | 2: `MGET` of every item and their tags' versions, then one `SET` per item, in one pipeline; 1 more, a `DEL`, when the function leaves items out |

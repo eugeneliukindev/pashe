@@ -343,8 +343,12 @@ now refresh over 12 seconds instead of all in the same moment.
 
 ## Batches
 
-A [batch](../batch.md) takes `jitter`, but it refuses `lock_ttl` and
-`refresh_early`. Why? A batch waits for its own load and never loads in the background.
+A [batch](../batch.md) takes every option per item, but `share_loads`:
+
+- `refresh_early` refreshes the items a call finds due, in one load in the background.
+- `lock_ttl` locks each missing item with no stale result before the load. A batch that waited for another process's
+  lock reads what it stored, and loads only what is still missing. The locks are taken in the order of their keys, so
+  two batches never wait for each other.
 
 ## Where it works
 

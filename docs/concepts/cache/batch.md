@@ -87,12 +87,14 @@ It takes what [`@cache`](cached.md#parameters) takes, with these differences.
 
 ### `stale`
 
-[`stale`][pashe.Cache.batch(stale)]: it takes `if_error`. It refuses `while_revalidate` and `if_slow`: a batch loads
-nothing in the background.
+[`stale`][pashe.Cache.batch(stale)]: every window, as of a function, per item. The items a call finds due refresh in
+one load in the background; `if_error` and `if_slow` answer only when every missing item has a stale result: see
+[Batches](options/stale.md#batches).
 
 ### `stampede`
 
-[`stampede`][pashe.Cache.batch(stampede)]: it refuses `lock_ttl` and `refresh_early`: a batch waits for its own load.
+[`stampede`][pashe.Cache.batch(stampede)]: every option but `share_loads`, per item. `lock_ttl` locks each missing
+item with no stale result, so another process loads it once: see [Batches](options/stampede.md#batches).
 
 ### `not_found`
 

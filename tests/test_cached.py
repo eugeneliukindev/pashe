@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, override
 import pytest
 
 import pashe
-from pashe import AsyncCache, AsyncRateLimiter, Cache, Locks, RateLimiter
+from pashe import AsyncCache, AsyncCachedBatchFunction, AsyncRateLimiter, Cache, Locks, RateLimiter
 from pashe._internal.chance import RANDOM
 from pashe.backends import AsyncMemoryBackend, MemoryBackend, SQLiteBackend
 from pashe.compressors import Compressor, GzipCompressor
@@ -1762,17 +1762,100 @@ async def test_a_batch_raises_when_an_item_it_loads_has_no_stale_result(
         await call(get_items, [1, 2])
 
 
-@pytest.mark.parametrize(
-    ("stale", "stampede", "refused"),
-    [
-        (Stale(while_revalidate=30), Stampede(), "Stale.while_revalidate"),
-        (Stale(if_slow=IfSlow(30, after=1)), Stampede(), "Stale.if_slow"),
-        (Stale(), Stampede(lock_ttl=5), "Stampede.lock_ttl"),
-    ],
-)
-def test_a_batch_refuses_what_waits_for_another_load(stale: Stale, stampede: Stampede, refused: str) -> None:
-    with pytest.raises(InvalidOptionsError, match=refused):
-        Cache(MemoryBackend()).batch(ttl=60, stale=stale, stampede=stampede)
+async def test_a_batch_answers_stale_while_revalidate_at_once_and_refreshes_its_items_in_one_load(
+    new_process_cache: NewCache,
+    clock: Clock,
+) -> None:
+    events: list[CallEvent] = []
+    asked: list[list[int]] = []
+    cache = new_process_cache(clock=clock, hooks=[RecordingHook(events=events)])
+    get_items = batch_function(cache, asked, stale=Stale(while_revalidate=600))
+    await call(get_items, [1, 2])
+    clock.now += 61
+
+    answered = await call(get_items, [1, 2])
+    await close(cache)  # waits for the refresh in the background
+
+    assert answered == {1: 10, 2: 20}
+    assert asked == [[1, 2], [1, 2]]
+    assert results(events)[2:] == [CacheStatus.STALE_WHILE_REVALIDATE] * 2
+
+
+async def test_a_batch_refreshes_early_the_items_in_the_last_seconds_of_their_ttl(
+    new_process_cache: NewCache,
+    clock: Clock,
+) -> None:
+    asked: list[list[int]] = []
+    cache = new_process_cache(clock=clock)
+    get_items = batch_function(cache, asked, stampede=Stampede(refresh_early=10))
+    await call(get_items, [1])
+    clock.now += 30
+    await call(get_items, [1, 2])
+    clock.now += 25
+
+    await call(get_items, [1, 2])
+    await close(cache)
+
+    # 1 was due at 55 s, 2 not yet: stored at 30 s
+    assert asked == [[1], [2], [1]]
+
+
+@pytest.mark.no_leaks(threads=False, blocking_threshold=LOOP_BLOCK_SECONDS)
+@pytest.mark.parametrize("side", ["async"], indirect=True)
+async def test_a_slow_batch_answers_with_stale_results_and_stores_its_load_later(
+    new_process_cache: NewCache,
+    clock: Clock,
+) -> None:
+    events: list[CallEvent] = []
+    cache = new_process_cache(clock=clock, hooks=[RecordingHook(events=events)])
+    assert isinstance(cache, AsyncCache)
+    version = 0
+
+    @cache.batch(ttl=60, key="item:{}", stale=Stale(if_slow=IfSlow(600, after=0.05)))
+    async def get_items(ids: list[int]) -> dict[int, int]:
+        if version:
+            await asyncio.sleep(0.3)
+        return {item_id: item_id * 10 + version for item_id in ids}
+
+    await get_items([1, 2])
+    clock.now += 61
+    version = 1
+
+    answered = await get_items([1, 2])
+    await cache.close()  # waits for the load in the background
+    later = new_process_cache(clock=clock)
+    assert isinstance(later, AsyncCache)
+
+    @later.batch(ttl=60, key="item:{}")
+    async def read_items(ids: list[int]) -> dict[int, int]:  # noqa: ARG001 - the signature of a batch function
+        return {}
+
+    stored = await read_items.get([1, 2])
+
+    assert answered == {1: 10, 2: 20}
+    assert results(events)[2:] == [CacheStatus.STALE_IF_SLOW] * 2
+    assert stored == {1: 11, 2: 21}
+
+
+async def test_a_batch_under_lock_ttl_loads_once_for_all_processes() -> None:
+    backend = AsyncMemoryBackend()
+    asked: list[list[int]] = []
+
+    def cached(cache: AsyncCache) -> AsyncCachedBatchFunction[int, int]:
+        @cache.batch(ttl=60, key="item:{}", stampede=Stampede(lock_ttl=5))
+        async def get_items(ids: list[int]) -> dict[int, int]:
+            asked.append(ids)
+            await asyncio.sleep(0.05)
+            return {item_id: item_id * 10 for item_id in ids}
+
+        return get_items
+
+    first, second = cached(AsyncCache(backend)), cached(AsyncCache(backend))
+
+    answers = await asyncio.gather(first([1, 2]), second([2, 1]))
+
+    assert list(answers) == [{1: 10, 2: 20}, {2: 20, 1: 10}]
+    assert asked == [[1, 2]]
 
 
 def test_batch_items_must_be_hashable() -> None:
@@ -1949,11 +2032,6 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: Backoff(first=0), r"Backoff\.first is 0"),
         (lambda: Backoff(first=10, longest=5), r"Backoff\.longest is 5 and Backoff\.first is 10"),
         (lambda: SQLiteBackend(":memory:", timeout=-1), "timeout is -1"),
-        (lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(lock_ttl=5)), "lock_ttl"),
-        (
-            lambda: Cache(MemoryBackend()).batch(ttl=60, stampede=Stampede(refresh_early=5)),
-            "refresh_early",
-        ),
     ],
 )
 def test_options_that_cannot_work_together_are_refused(make: Callable[[], object], message: str) -> None:

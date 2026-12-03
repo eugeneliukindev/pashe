@@ -2,25 +2,29 @@
 # src/pashe/_internal/cache/batch_calls_async.py
 from __future__ import annotations
 
+import dataclasses
 import functools
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.cache.answer import Answer, Miss
+from pashe._internal.cache.answer import Answer, Miss, StaleWindow
 from pashe._internal.cache.context import in_no_cache
 from pashe._internal.cache.entry import OnError
 from pashe._internal.cache.loads_base import Stopwatch, WhenFull
 from pashe._internal.cache.loads_sync import LoadLimit
-from pashe.errors import InvalidOptionsError
-from pashe.hooks import ErrorEvent, Operation
+from pashe._internal.keys.layout import KeyPrefix
+from pashe.errors import BackendError, LoadLimitError
+from pashe.hooks import CacheStatus, ErrorEvent, Operation
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Hashable, Mapping
+    from collections.abc import Callable, Hashable, Mapping, Sequence
 
     from pashe._internal.cache.answer import CachedResult, CallReporter
+    from pashe._internal.cache.background_refresh_sync import BackgroundRefresh
     from pashe._internal.cache.call_results_sync import CallResults
     from pashe._internal.cache.local_writes_sync import LocalWrites
     from pashe._internal.cache.policy import Policy
     from pashe._internal.keys.entry_key import EntryKey
+    from pashe._internal.locks.leases_sync import Lease, Leases
     from pashe.hooks import Hook
 
 type BatchFunction[K: Hashable, R] = Callable[[list[K]], Mapping[K, R]]
@@ -29,34 +33,20 @@ type _Answers[K: Hashable, R] = dict[K, Answer[R]]
 type _Cached[K: Hashable, R] = dict[K, CachedResult[R]]
 
 
-def validate_batch_policy(policy: Policy) -> None:
-    """InvalidOptionsError for an option a batch cannot serve.
-
-    A batch shares no loads, waits for its load and refreshes nothing in the background.
-    """
-    refused = [
-        name
-        for name, given in (
-            ("Stampede.lock_ttl", policy.stampede.lock_ttl),
-            ("Stampede.refresh_early", policy.stampede.refresh_early),
-            ("Stale.while_revalidate", policy.stale.while_revalidate),
-            ("Stale.if_slow", policy.stale.if_slow),
-        )
-        if given
-    ]
-
-    if refused:
-        names = ", ".join(refused)
-        msg = (
-            f"a batch shares no loads, waits for its load and refreshes nothing in the background: it takes no {names}"
-        )
-        raise InvalidOptionsError(msg)
-
-
 @final
 class BatchCalls[K: Hashable, R]:
     # The calls of one batch function: reads every item at once, loads the missing ones in one call.
-    __slots__ = ("_call_results", "_clock", "_hooks", "_load_limit", "_local_writes", "_policy", "_reporter")
+    __slots__ = (
+        "_background_refresh",
+        "_call_results",
+        "_clock",
+        "_hooks",
+        "_leases",
+        "_load_limit",
+        "_local_writes",
+        "_policy",
+        "_reporter",
+    )
 
     def __init__(
         self,
@@ -64,6 +54,8 @@ class BatchCalls[K: Hashable, R]:
         *,
         call_results: CallResults[R],
         local_writes: LocalWrites,
+        leases: Leases,
+        background_refresh: BackgroundRefresh[R],
         reporter: CallReporter,
         hooks: Hook,
         clock: Callable[[], float],
@@ -71,6 +63,8 @@ class BatchCalls[K: Hashable, R]:
         self._policy = policy
         self._call_results = call_results
         self._local_writes = local_writes
+        self._leases = leases
+        self._background_refresh = background_refresh
         self._reporter = reporter
         self._hooks = hooks
         self._clock = clock
@@ -109,22 +103,30 @@ class BatchCalls[K: Hashable, R]:
 
     def _answer(self, entry_keys: Mapping[K, EntryKey], load: BatchFunction[K, R]) -> _Answers[K, R]:
         """The answers of the items that have one, reported: cached, or loaded in one call."""
-        answers, missing = self._split_answered(entry_keys)
+        answers, missing, due = self._split_answered(entry_keys)
         for answered in answers:
             self._reporter.report(entry_keys[answered], answers[answered])
+        if due:
+            self._refresh_in_background(due, load)
 
         if not missing:
             return answers
 
         stopwatch = Stopwatch()
-        loaded = self._load_and_set(missing, load, stopwatch)
+        loaded = self._load_missing(missing, load, stopwatch)
         for missed in missing:
             self._reporter.report(entry_keys[missed], loaded.get(missed, Miss(load_seconds=stopwatch.seconds)))
 
         return answers | loaded
 
-    def _split_answered(self, entry_keys: Mapping[K, EntryKey]) -> tuple[_Answers[K, R], _Cached[K, R]]:
-        """The answers of the items that have one, and what the others have instead, such as a stale result."""
+    def _split_answered(  # noqa: WPS210, WPS231 - one read of every item, and what each answer is
+        self,
+        entry_keys: Mapping[K, EntryKey],
+    ) -> tuple[_Answers[K, R], _Cached[K, R], _Cached[K, R]]:
+        """The answers of the items that have one, what the others have instead, and the items due for a refresh.
+
+        An answer is due by Stale.while_revalidate or Stampede.refresh_early; the others have a stale result or none.
+        """
         answers: dict[K, Answer[R]] = {}
         if self._local_writes.remembers:
             for item, entry_key in entry_keys.items():
@@ -134,9 +136,10 @@ class BatchCalls[K: Hashable, R]:
 
         asked = {unknown: entry_keys[unknown] for unknown in entry_keys if unknown not in answers}
         if not asked:
-            return answers, {}
+            return answers, {}, {}
 
         missing: dict[K, CachedResult[R]] = {}
+        due: dict[K, CachedResult[R]] = {}
         # inside no_cache nothing stored answers: every item loads, and what it loads is stored
         if in_no_cache():
             every = self._call_results.get_many_stored(list(asked.values()))
@@ -146,27 +149,171 @@ class BatchCalls[K: Hashable, R]:
         for asked_item, cached in zip(asked, every, strict=True):
             if isinstance(cached.answer, Answer):
                 answers[asked_item] = cached.answer
+                if self._policy.should_refresh(cached.answer):
+                    due[asked_item] = cached
             else:
                 missing[asked_item] = cached
 
-        return answers, missing
+        return answers, missing, due
 
-    def _load_and_set(
+    def _refresh_in_background(self, due: Mapping[K, CachedResult[R]], load: BatchFunction[K, R]) -> None:
+        """One load in the background of the due items no other call refreshes already."""
+        items = list(due)
+
+        def refresh(positions: list[int]) -> _Answers[K, R]:  # noqa: WPS430 - over the due items of this call
+            held = {items[position]: due[items[position]] for position in positions}
+            return self._load_and_set(held, load, Stopwatch(), when_full=WhenFull.REFUSE)
+
+        self._background_refresh.start_many([cached.stored.entry_key.key for cached in due.values()], refresh)
+
+    def _load_missing(
         self,
         missing: Mapping[K, CachedResult[R]],
         load: BatchFunction[K, R],
         stopwatch: Stopwatch,
-    ) -> dict[K, Answer[R]]:
-        """Load the missing items in one call and set what it returned; an item it left out has no answer."""
-        load_missing = functools.partial(load, list(missing))
+    ) -> _Answers[K, R]:
+        """Load the missing items in one call, or answer with their stale results as Stale lets them."""
+        if_slow = self._policy.stale.if_slow
+        every_slow_stale = all(
+            cached.stale is not None and StaleWindow.IF_SLOW in cached.stale.windows for cached in missing.values()
+        )
+        if if_slow is not None and every_slow_stale:
+            return self._load_or_serve_stale(missing, load, stopwatch, slow_after=if_slow.after)
+
+        if self._policy.stampede.lock_ttl > 0 and any(cached.stale is None for cached in missing.values()):
+            return self._load_under_locks(missing, load, stopwatch)
+
+        return self._load_or_stale_if_error(missing, load, stopwatch)
+
+    def _load_or_serve_stale(  # noqa: WPS210, WPS231 - one load, and each way a stale result answers for it
+        self,
+        missing: Mapping[K, CachedResult[R]],
+        load: BatchFunction[K, R],
+        stopwatch: Stopwatch,
+        *,
+        slow_after: float,
+    ) -> _Answers[K, R]:
+        """Every item has a stale result in Stale.if_slow: the load runs in the background.
+
+        The stale results answer what it has not loaded after slow_after, or what another call refreshes already.
+        """
+        items = list(missing)
+        loading: set[K] = set()
+
+        def load_held(positions: list[int]) -> _Answers[K, R]:  # noqa: WPS430 - over the items of this call
+            held = {items[position]: missing[items[position]] for position in positions}
+            loading.update(held)
+            return self._load_and_set(held, load, stopwatch, when_full=WhenFull.REFUSE)
+
+        keys = [cached.stored.entry_key.key for cached in missing.values()]
         try:
-            loaded = self._load_limit.run(load_missing, stopwatch, key="", when_full=WhenFull.WAIT)
+            loaded = self._background_refresh.start_many_and_wait(keys, load_held, slow_after=slow_after)
+        except LoadLimitError as error:
+            # the load refused at a full limit, as the stale results answer what it refused
+            self._hooks.on_error(ErrorEvent(Operation.LOAD, "", error))
+            loaded = None
         except Exception as error:
             stale = self._stale_answers(missing, error, load_seconds=stopwatch.seconds)
             if stale is None:
                 raise
             self._hooks.on_error(ErrorEvent(Operation.LOAD, "", error))
             return stale
+
+        # an item the finished load left out has no answer; a stale result answers one it has not loaded yet
+        answered_by_load: set[K] = set() if loaded is None else loading
+        now = self._clock()
+        answers: dict[K, Answer[R]] = dict(loaded or {})
+        for item, cached in missing.items():
+            if item not in answered_by_load and cached.stale is not None:
+                answers[item] = cached.stale.answer(
+                    CacheStatus.STALE_IF_SLOW, answered_at=now, load_seconds=stopwatch.seconds
+                )
+        return answers
+
+    def _load_under_locks(
+        self,
+        missing: Mapping[K, CachedResult[R]],
+        load: BatchFunction[K, R],
+        stopwatch: Stopwatch,
+    ) -> _Answers[K, R]:
+        """One load across processes of each item with no stale result: one another process loaded meanwhile is read.
+
+        The locks are taken in the order of their keys, so two batches that wait for each other's never hold one each.
+        Without the locks, as the backend fails, the batch loads on its own.
+        """
+        cold = {item: cached for item, cached in missing.items() if cached.stale is None}
+        order = sorted(cold, key=lambda item: cold[item].stored.entry_key.key)
+        leases: list[Lease] = []
+        try:  # noqa: WPS229 - the locks go back whatever the read and the load do
+            if not self._lock_loads([cold[item].stored.entry_key.key for item in order], leases):
+                return self._load_or_stale_if_error(missing, load, stopwatch)
+
+            # what the loads this batch waited for left: an answer is a hit, the rest still loads
+            again = dict(zip(order, self._get_again([cold[item] for item in order]), strict=True))
+            hits = {
+                item: dataclasses.replace(cached.answer, status=CacheStatus.HIT)
+                for item, cached in again.items()
+                if isinstance(cached.answer, Answer)
+            }
+            still = {item: again.get(item, cached) for item, cached in missing.items() if item not in hits}
+
+            if not still:
+                return hits
+            return hits | self._load_or_stale_if_error(still, load, stopwatch)
+        finally:
+            for lease in leases:
+                lease.release()  # noqa: WPS476 - each lock its own call
+
+    def _lock_loads(self, keys: Sequence[str], leases: list[Lease]) -> bool:
+        """Take the load lock of each key into leases, waiting while another load holds it; False if the backend failed."""
+        try:
+            for key in keys:
+                # with no timeout, a lease always comes
+                lease = self._leases.acquire(  # noqa: WPS476 - in order, one after another
+                    (KeyPrefix.LOAD_LOCK + key,), self._policy.stampede.lock_ttl, key=key
+                )
+                if lease is not None:
+                    leases.append(lease)
+        except BackendError as error:
+            self._hooks.on_error(ErrorEvent(Operation.LOAD_LOCK, "", error))
+            return False
+        return True
+
+    def _get_again(self, cached: Sequence[CachedResult[R]]) -> Sequence[CachedResult[R]]:
+        """What the loads a batch waited for left; a backend that fails now leaves cached as it was."""
+        try:
+            return self._call_results.get_many([one.stored.entry_key for one in cached], on_error=OnError.RAISE)
+        except BackendError as error:
+            self._hooks.on_error(ErrorEvent(Operation.GET, "", error))
+            return cached
+
+    def _load_or_stale_if_error(
+        self,
+        missing: Mapping[K, CachedResult[R]],
+        load: BatchFunction[K, R],
+        stopwatch: Stopwatch,
+    ) -> _Answers[K, R]:
+        """Load the missing items in one call and set what it returned; if it fails, their stale results answer."""
+        try:
+            return self._load_and_set(missing, load, stopwatch, when_full=WhenFull.WAIT)
+        except Exception as error:
+            stale = self._stale_answers(missing, error, load_seconds=stopwatch.seconds)
+            if stale is None:
+                raise
+            self._hooks.on_error(ErrorEvent(Operation.LOAD, "", error))
+            return stale
+
+    def _load_and_set(
+        self,
+        missing: Mapping[K, CachedResult[R]],
+        load: BatchFunction[K, R],
+        stopwatch: Stopwatch,
+        *,
+        when_full: WhenFull,
+    ) -> _Answers[K, R]:
+        """Load the items in one call and set what it returned; an item it left out has no answer."""
+        load_missing = functools.partial(load, list(missing))
+        loaded = self._load_limit.run(load_missing, stopwatch, key="", when_full=when_full)
 
         returned = [item for item in missing if item in loaded]
         answers = self._call_results.set_many_loaded(

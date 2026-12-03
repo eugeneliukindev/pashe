@@ -347,7 +347,11 @@ The backend keeps a result for its TTL and the longest stale window: here for 11
 
 ## Batches
 
-When a [batch](../batch.md) function raises, the items are one call:
+A [batch](../batch.md) takes every window, per item.
+
+### `if_error` of a batch
+
+When a batch function raises, the items are one call:
 
 1. If every item the function loads has a stale result within `if_error`, the call gets them.
 2. If even one item has none, the call raises.
@@ -368,8 +372,34 @@ When a [batch](../batch.md) function raises, the items are one call:
     --8<-- "caching_functions/batches_if_error_async.use"
     ```
 
-A batch waits for its load and never loads in the background. So it refuses `while_revalidate` and
-`if_slow`.
+### `while_revalidate` of a batch
+
+The call answers at once with the stale items, and they refresh in the background together, in one load:
+
+=== "Sync"
+
+    ```python hl_lines="5 23"
+    --8<-- "caching_functions/batches_while_revalidate_sync.py"
+
+    --8<-- "caching_functions/batches_while_revalidate_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="5 23"
+    --8<-- "caching_functions/batches_while_revalidate_async.py"
+
+    --8<-- "caching_functions/batches_while_revalidate_async.use"
+    ```
+
+An item that another call refreshes already isn't loaded twice: each item takes the lock of its refresh, as a function
+does.
+
+### `if_slow` of a batch
+
+The batch waits `after` for its load only when every missing item has a stale result in the window: an item with none
+has nothing to answer with, so then the call waits for the load. An item the function leaves out has no answer, not a
+stale one.
 
 ## With a circuit breaker
 

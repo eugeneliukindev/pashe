@@ -6,14 +6,14 @@ import concurrent.futures
 import contextlib
 import enum
 import functools
-from typing import TYPE_CHECKING, final
+from typing import TYPE_CHECKING, Any, final
 
 from pashe._internal.keys.layout import KeyPrefix
 from pashe.errors import BackendError
 from pashe.hooks import ErrorEvent, Operation
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from pashe._internal.cache.answer import Answer
     from pashe._internal.cache.background_tasks_sync import BackgroundTasks
@@ -48,11 +48,51 @@ class BackgroundRefresh[R]:
         if isinstance(lease, _NotAcquired):
             return
 
-        task = self._background.spawn(self._load_and_release, load, lease, timeout_seconds=self._refresh_timeout)
+        task = self._background.spawn(self._load_and_release, load, [lease], timeout_seconds=self._refresh_timeout)
         if task is None:
             lease.release()
         else:
             self._on_done(key, task)
+
+    def start_many[T](self, keys: Sequence[str], load: Callable[[list[int]], T]) -> None:
+        """Refresh in the background, in one load, the keys no other call refreshes already; the call answers at once.
+
+        ``load``: of the positions in keys whose lock this refresh holds.
+        """
+        held = self._acquire_many(keys, take_unavailable=False)
+        if not held:
+            return
+
+        positions = list(held)
+        leases = [lease for lease in held.values() if lease is not None]
+        task = self._background.spawn(
+            self._load_and_release, lambda: load(positions), leases, timeout_seconds=self._refresh_timeout
+        )
+        if task is None:
+            for lease in leases:
+                lease.release()  # noqa: WPS476 - each lock its own call
+        else:
+            self._on_done("", task)
+
+    def start_many_and_wait[T](
+        self,
+        keys: Sequence[str],
+        load: Callable[[list[int]], T],
+        *,
+        slow_after: float,
+    ) -> T | None:
+        """The load of the keys no other call refreshes already, if it ends within slow_after.
+
+        ``load``: of the positions in keys it loads. None when it is slower or every key is
+        refreshed already, and the stale results answer; a slower load goes on in the background.
+        """
+        held = self._acquire_many(keys, take_unavailable=True)
+        if not held:
+            return None
+
+        positions = list(held)
+        leases = [lease for lease in held.values() if lease is not None]
+        return self._wait_for("", lambda: load(positions), leases, slow_after=slow_after)
 
     def start_and_wait(
         self,
@@ -70,11 +110,22 @@ class BackgroundRefresh[R]:
         if acquired is _NotAcquired.BUSY:
             return None
         # the backend failed: no lock to take, but the call still needs its load
-        lease = None if isinstance(acquired, _NotAcquired) else acquired
+        leases = [] if isinstance(acquired, _NotAcquired) else [acquired]
 
-        task = self._background.spawn(self._load_and_release, load, lease, timeout_seconds=self._refresh_timeout)
+        return self._wait_for(key, load, leases, slow_after=slow_after)
+
+    def _wait_for[T](
+        self,
+        key: str,
+        load: Callable[[], T],
+        leases: list[Lease],
+        *,
+        slow_after: float,
+    ) -> T | None:
+        """Run load in the background and wait for it slow_after at most: None when it is slower."""
+        task = self._background.spawn(self._load_and_release, load, leases, timeout_seconds=self._refresh_timeout)
         if task is None:
-            return self._load_and_release(load, lease, timeout_seconds=None)
+            return self._load_and_release(load, leases, timeout_seconds=None)
 
         read = False
         try:
@@ -86,6 +137,29 @@ class BackgroundRefresh[R]:
 
         return task.result() if read else None
 
+    def _acquire_many(
+        self,
+        keys: Sequence[str],
+        *,
+        take_unavailable: bool,
+    ) -> dict[int, Lease | None]:
+        """The locks of the refreshes of keys, by their position, the busy ones left out.
+
+        ``take_unavailable``: whether a key whose lock the failing backend could not give is
+        refreshed anyway, with no lock, as None.
+        """
+        held: dict[int, Lease | None] = {}
+        for position, key in enumerate(keys):
+            acquired = self._acquire(key)  # noqa: WPS476 - each lock in turn: a set of locks is no one call
+            if acquired is _NotAcquired.BUSY:
+                continue
+            if isinstance(acquired, _NotAcquired):
+                if take_unavailable:
+                    held[position] = None
+                continue
+            held[position] = acquired
+        return held
+
     def _acquire(self, key: str) -> Lease | _NotAcquired:
         """The lock of the refresh of key: held as long as a load apart may take, so a slow load still stores."""
         try:
@@ -95,26 +169,26 @@ class BackgroundRefresh[R]:
             return _NotAcquired.UNAVAILABLE
         return _NotAcquired.BUSY if lease is None else lease
 
-    def _load_and_release(
+    def _load_and_release[T](
         self,
-        load: LoadAndSet[R],
-        lease: Lease | None,
+        load: Callable[[], T],
+        leases: list[Lease],
         *,
         timeout_seconds: float | None,
-    ) -> Answer[R]:
+    ) -> T:
         try:
             # A background load must not outlive its lock; a thread cannot be interrupted, so the sync side waits.
             with contextlib.nullcontext(timeout_seconds):
                 return load()
         finally:
-            if lease is not None:
-                lease.release()
+            for lease in leases:
+                lease.release()  # noqa: WPS476 - each lock its own call
 
-    def _on_done(self, key: str, task: concurrent.futures.Future[Answer[R]]) -> None:
+    def _on_done(self, key: str, task: concurrent.futures.Future[Any]) -> None:
         """Let task go on with nobody to wait for it: the hooks hear of its error, which no call gets."""
         task.add_done_callback(functools.partial(self._report_unread, key))
 
-    def _report_unread(self, key: str, task: concurrent.futures.Future[Answer[R]]) -> None:
+    def _report_unread(self, key: str, task: concurrent.futures.Future[Any]) -> None:
         if task.cancelled():
             return
 

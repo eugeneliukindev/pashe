@@ -841,8 +841,6 @@ ruff_format = true
 # A sibling has a name of its own on each side, as the public classes do: unasyncd renames it bare
 # and by its full name, and ruff drops the import of the async one, which is then unused.
 AsyncBatchCalls = "BatchCalls"
-avalidate_batch_policy = "validate_batch_policy"
-"pashe._internal.cache.batch_calls_async.avalidate_batch_policy" = "pashe._internal.cache.batch_calls_sync.validate_batch_policy"
 "pashe._internal.cache.batch_calls_async.AsyncBatchCalls" = "pashe._internal.cache.batch_calls_sync.BatchCalls"
 AsyncCachedFunctionDecorator = "CachedFunctionDecorator"
 "pashe._internal.cache.cached_async.AsyncCachedFunctionDecorator" = "pashe._internal.cache.cached_sync.CachedFunctionDecorator"
