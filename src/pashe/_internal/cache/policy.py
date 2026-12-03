@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import math
-import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Self, final
 
 from pashe._internal.cache.answer import Answer, StaleResult, StaleWindow
 from pashe._internal.cache.entry import Place
+from pashe._internal.chance import RANDOM
 from pashe._internal.checks import duration_seconds, parse_seconds, parse_ttl
 from pashe.errors import InvalidOptionsError, NotFoundError
 from pashe.hooks import CacheStatus
@@ -24,9 +24,8 @@ _TTL_MEANING: Final = "how long a result is fresh"
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Policy:
-    # How one cached function behaves, from its options checked once, here: its function cache asks
-    # it and trusts it. Only decisions: it encodes nothing and tells no hook. The moment comes with each question,
-    # and chance from draw, so a test decides both.
+    # How one cached function behaves, from its options checked once, here. Only decisions: it encodes nothing and
+    # tells no hook. The moment comes with each question and chance from draw, so a test decides both.
     ttl: Callable[[Any], Duration]
     stale: Stale
     stampede: Stampede
@@ -45,7 +44,7 @@ class Policy:
         load: Load,
         store: Store,
         not_found: NotFound,
-        draw: Callable[[], float] = random.random,
+        draw: Callable[[], float] = RANDOM.random,
     ) -> Self:
         """The options a user gave a cached function, with the names of its arguments."""
         ttl = parse_ttl("ttl", ttl, _TTL_MEANING)
@@ -59,6 +58,7 @@ class Policy:
             not_found=not_found,
             draw=draw,
         )
+
         if not callable(ttl):
             policy._validate_ttl(ttl)
         return policy
@@ -82,6 +82,7 @@ class Policy:
         jitter = self.stampede.jitter
         if jitter == 0 or seconds <= 0:
             return seconds
+
         return seconds * (1 + jitter * (2 * self.draw() - 1))
 
     def is_not_found(self, error: Exception) -> bool:
@@ -104,6 +105,7 @@ class Policy:
         if fresh < 0:
             msg = f"ttl returned {fresh}; leave a result out with Store(when=...)"
             raise InvalidOptionsError(msg)
+
         if fresh + self.stale_seconds <= 0:
             return None
         return self.jittered(fresh)
@@ -134,6 +136,7 @@ class Policy:
             status = CacheStatus.STALE_WHILE_REVALIDATE
         else:
             return None
+
         return Answer(
             result=result,
             status=status,
@@ -150,6 +153,7 @@ class Policy:
         """
         if answer.status is CacheStatus.STALE_WHILE_REVALIDATE:
             return True
+
         ahead = self.stampede.refresh_early
         if isinstance(ahead, XFetch):
             ahead = -answer.stored_load_seconds * ahead.beta * math.log(1 - self.draw())
@@ -170,6 +174,7 @@ class Policy:
             windows |= StaleWindow.IF_ERROR
         if if_slow is not None and since < if_slow.stale_for:
             windows |= StaleWindow.IF_SLOW
+
         return StaleResult(
             result=result,
             stale_at=entry.stale_at,

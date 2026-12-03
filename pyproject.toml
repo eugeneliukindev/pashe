@@ -1,7 +1,7 @@
 [project]
 name = "pashe"
 version = "0.1.0"
-description = "Caching for Python services: stale results, stampede protection, tags, locks and rate limits"
+description = "Caching for Python services, sync and async: stale results, no stampedes, tags, near caches, locks and rate limits over Redis, Postgres, memcached, SQLite or memory"
 readme = "README.md"
 requires-python = ">=3.12,<3.16"  # each new Python is added once the tests pass on it
 license = "MIT"
@@ -13,18 +13,25 @@ keywords = [
     "async",
     "cache",
     "caching",
+    "circuit-breaker",
     "distributed-lock",
     "django",
     "fastapi",
+    "flask",
+    "litestar",
     "memcached",
     "nats",
+    "near-cache",
     "postgres",
     "rate-limit",
     "redis",
     "sqlalchemy",
     "sqlite",
+    "stale-while-revalidate",
     "stampede",
+    "starlette",
     "valkey",
+    "wsgi",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -33,6 +40,12 @@ classifiers = [
     "Framework :: Django :: 5.2",
     "Framework :: Django :: 6.0",
     "Framework :: FastAPI",
+    "Framework :: Flask",
+    "Framework :: Litestar",
+    "Framework :: Litestar :: 2",
+    "Framework :: OpenTelemetry",
+    "Framework :: Pydantic",
+    "Framework :: Pydantic :: 2",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
@@ -41,6 +54,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Free Threading :: 2 - Beta",
     "Programming Language :: Python :: Implementation :: CPython",
     "Topic :: Database",
     "Topic :: Internet :: WWW/HTTP",
@@ -52,6 +66,7 @@ classifiers = [
 dependencies = []
 
 [project.urls]
+Changelog = "https://eugeneliukindev.github.io/pashe/deep-dive/changelog/"
 Documentation = "https://eugeneliukindev.github.io/pashe/"
 Homepage = "https://eugeneliukindev.github.io/pashe/"
 Issues = "https://github.com/eugeneliukindev/pashe/issues"
@@ -113,11 +128,7 @@ dev = [
     { include-group = "test" },
     { include-group = "typing" },
 ]
-bench = [  # just bench: pashe, and the same call with cashews and aiocache
-    "aiocache[redis]>=0.12.3,<0.13",  # its last release, of September 2024
-    "cashews>=7.4.1,<8",
-    "pyperf>=2.9.0,<3",
-]
+bench = ["pyperf>=2.9.0,<3"]
 docs = [
     "griffe-inherited-docstrings>=1.1.4,<2",
     "lychee-bin>=0.24.2,<0.25",
@@ -653,7 +664,7 @@ enable_error_code = [
 ]
 
 [[tool.mypy.overrides]]
-module = ["aiocache", "aiocache.*", "pyperf"]  # the libraries of just bench ship no types
+module = ["pyperf"]  # it ships no types
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

@@ -6,8 +6,8 @@ One line for each task. The links lead to the page that explains it.
 | --- | --- |
 | [cache a function](../concepts/cache/cached.md) | `@cache(ttl=300, key="user:{user_id}")` |
 | [give every function the same options](../concepts/cache/index.md#ttl) | `Cache(backend, ttl=300, stale=Stale(while_revalidate=60))` |
-| [drop the results of a tag](../concepts/cache/tags.md) | `cache.invalidate_tags("user:1")` |
-| [drop them after every write](../concepts/cache/tags.md) | `@cache.invalidates(tags=["user:{user_id}"])` |
+| [invalidate the results of a tag](../concepts/cache/tags.md) | `cache.invalidate_tags("user:1")` |
+| [invalidate them after every write](../concepts/cache/tags.md) | `@cache.invalidates(tags=["user:{user_id}"])` |
 | [store values by your keys](../concepts/cache/values.md) | `codes = cache.values("codes", str, ttl=600)` |
 | [load many items in one call](../concepts/cache/batch.md) | `@cache.batch(ttl=60, key="price:{}")` |
 | [answer with an old result while it refreshes](../concepts/cache/options/stale.md) | `stale=Stale(while_revalidate=30)` |

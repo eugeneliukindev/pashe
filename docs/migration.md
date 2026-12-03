@@ -19,7 +19,7 @@ lists the differences that bite during a move. The tables follow cashews 7.6.0 a
 | concurrent calls of one key share a task | [`share_loads`][pashe.options.Stampede(share_loads)], on by default | [`share_loads`](concepts/cache/options/stampede.md#share_loads) |
 | `@cache.locked(...)` | [`Locks.lock`][pashe.Locks.lock] | [Locks](concepts/locks.md) |
 | `tags=[...]` and `cache.delete_tags(...)` | [`tags`][pashe.Cache.__call__(tags)] and [`invalidate_tags`][pashe.Cache.invalidate_tags] | [tags](concepts/cache/tags.md#basic-usage) |
-| `@cache.delete("key template")` | [`@cache.invalidates(tags=[...])`][pashe.Cache.invalidates]: it drops tags, not keys | [invalidates](concepts/cache/tags.md#invalidates) |
+| `@cache.delete("key template")` | [`@cache.invalidates(tags=[...])`][pashe.Cache.invalidates]: it invalidates tags, not keys | [invalidates](concepts/cache/tags.md#invalidates) |
 | `@cache.rate_limit(limit, period, ttl)` | [`RateLimiter`][pashe.RateLimiter] with a [`FixedWindow`][pashe.limits.FixedWindow]; cashews' `ttl` ban is `ban_for` | [`FixedWindow`](concepts/rate-limiter/fixed-window.md) |
 | `@cache.slice_rate_limit(limit, period)` | [`SlidingWindow`][pashe.limits.SlidingWindow] | [`SlidingWindow`](concepts/rate-limiter/sliding-window.md) |
 | `condition=` | [`when`][pashe.options.Store(when)] | [Storing only some results](concepts/cache/options/store.md) |

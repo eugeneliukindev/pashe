@@ -29,4 +29,5 @@ def parse_purge_tags(tags: Sequence[str], *, separator: str) -> list[str]:
                 f"tag {tag!r} cannot be purged: 1 to {TAG_BYTES} printable ASCII characters, no space, no {separator!r}"
             )
             raise InvalidOptionsError(msg)
+
     return list(dict.fromkeys(tags))

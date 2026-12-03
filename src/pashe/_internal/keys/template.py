@@ -28,8 +28,7 @@ _STABLE_TYPES: Final = (str, int, float, bool, type(None), dt.date, dt.time, uui
 
 @final
 class Template:
-    # A str.format template of a key or a tag. It is read into its fields once, when it is made, and
-    # checked there: each becomes a function of its value. Rendering calls them, in plain Python.
+    # A str.format template of a key or a tag, read and checked once, when it is made.
     __slots__ = ("_fields", "_tail", "_text", "names")
 
     def __init__(  # noqa: WPS210, WPS231, WPS238 - one read of a template: each field checked and numbered in place
@@ -101,8 +100,7 @@ class Template:
         """The key or the tag: args fill {} and {0}, kwargs the fields by name."""
         text: list[str] = []
         for field in self._fields:
-            # The value of the field: an argument, or a part of it along its path, such as
-            # user.id, which str.format's own parser reads.
+            # a path, such as user.id, is read by the parser of str.format
             if field.has_path:
                 value = _PARSER.get_field(field.field_name, args, kwargs)[0]
             elif isinstance(field.argument, int):
@@ -112,6 +110,7 @@ class Template:
 
             text.append(field.literal)
             text.append(field.to_text(value))
+
         text.append(self._tail)
         return "".join(text)
 
@@ -140,7 +139,6 @@ class _Digest(enum.StrEnum):
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class _Field:
-    # one {field} of a template, as Template read it
     literal: str
     field_name: str
     name: str
@@ -188,6 +186,7 @@ def _value_text(  # noqa: WPS231 - one choice of how a field writes its value, e
                     " such as {user.id}, or hash it, such as {user:blake2b}"
                 )
             raise TypeError(msg)
+
         if conversion == "s":
             return format(str(value), spec)
         if conversion == "r":

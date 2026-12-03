@@ -5,7 +5,7 @@ from pashe.contrib.django import PasheCache
 ```
 
 [`PasheCache`][pashe.contrib.django.PasheCache] puts pashe under the cache of Django, which sessions,
-`cache_page` and template fragments use. pashe also drops the results of your cached functions when a row changes.
+`cache_page` and template fragments use. pashe also invalidates the results of your cached functions when a row changes.
 
 ## `PasheCache`
 

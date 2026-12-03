@@ -17,8 +17,7 @@ _UNIONS: Final = (types.UnionType, Union)  # the origins of X | Y and of Optiona
 def validate_json_type(codec_name: str, form: object) -> None:
     """Refuse a return type JSON reads back as another one, such as a dataclass as a dict.
 
-    Only the type itself, and each member of a union: what lies inside a list or a dict, the cache tells from the first
-    result it stores, which it reads back.
+    Only the type itself, and each member of a union: what lies inside a list or a dict is not checked here.
     """
     if isinstance(form, TypeAliasType):
         validate_json_type(codec_name, form.__value__)
@@ -26,6 +25,7 @@ def validate_json_type(codec_name: str, form: object) -> None:
     if isinstance(form, NewType):
         validate_json_type(codec_name, form.__supertype__)
         return
+
     origin = get_origin(form)
     if origin is Annotated:
         validate_json_type(codec_name, get_args(form)[0])
@@ -34,6 +34,7 @@ def validate_json_type(codec_name: str, form: object) -> None:
         for member in get_args(form):
             validate_json_type(codec_name, member)
         return
+
     kind = form if origin is None else origin
     if origin is Literal or not inspect.isclass(kind) or is_typeddict(kind) or kind in _JSON_TYPES:
         return

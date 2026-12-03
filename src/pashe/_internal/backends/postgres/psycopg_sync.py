@@ -55,8 +55,9 @@ class PsycopgBackend(BasePostgresBackend):
             TypeError: an argument is not of the type its annotation names.
             InvalidOptionsError: table is not a name Postgres takes with no quotes.
         """
-        validate_type("pool", pool, ConnectionPool)
         super().__init__(table=table, breaker=breaker)
+
+        validate_type("pool", pool, ConnectionPool)
 
         self._pool = pool
 

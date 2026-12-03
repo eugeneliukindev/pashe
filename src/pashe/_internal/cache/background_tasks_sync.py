@@ -28,6 +28,7 @@ class BackgroundTasks:
         with self._lock:
             if self._stopped:
                 return None
+
             if self._executor is None:
                 self._executor = futures.ThreadPoolExecutor(thread_name_prefix="pashe")
             return self._executor.submit(work, *args, **kwargs)
@@ -36,5 +37,6 @@ class BackgroundTasks:
         with self._lock:
             self._stopped = True
             executor = self._executor
+
         if executor is not None:
             executor.shutdown(wait=True)

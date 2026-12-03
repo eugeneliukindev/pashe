@@ -116,6 +116,7 @@ class Breaker(ABC):
             pashe.errors.CircuitOpenError: the backend is skipped: it failed 1 times in a row
         """
         self.before_call()
+
         try:
             yield
         except BackendError:
@@ -129,6 +130,7 @@ class Breaker(ABC):
             # such as a cancelled task: the server told nothing
             self.on_cancel()
             raise
+
         self.on_success()
 
 
@@ -228,6 +230,7 @@ class CircuitBreaker(Breaker):
             self._consecutive_failures = 0
             self._opened_at = None
             self._trial_running = False
+
         if closes:
             self._hooks.on_circuit(CircuitEvent(open=False, failures=0))
 
@@ -247,6 +250,7 @@ class CircuitBreaker(Breaker):
                 self._opened_at = self._clock()
                 self._trial_running = False
             consecutive_failures = self._consecutive_failures
+
         if opens:
             self._hooks.on_circuit(CircuitEvent(open=True, failures=consecutive_failures))
 

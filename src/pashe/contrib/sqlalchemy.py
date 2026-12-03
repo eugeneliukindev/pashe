@@ -95,6 +95,7 @@ def after_commit[*Ts](
         sync_session.info[_PENDING] = pending
         event.listen(sync_session, "after_commit", pending.after_commit)
         event.listen(sync_session, "after_transaction_end", pending.after_transaction_end)
+
     pending.add(transaction, lambda: callback(*args))
 
 
@@ -123,10 +124,12 @@ class _Pending:
         self._committed.discard(transaction)
         if not committed:
             return
+
         # a savepoint released: its parent may still roll back
         if transaction.parent is not None:
             self._callbacks.setdefault(transaction.parent, []).extend(callbacks)
             return
+
         _run(callbacks)
 
 
@@ -143,6 +146,7 @@ def _run(callbacks: list[_Callback]) -> None:  # noqa: WPS231 - every callback, 
             _logger.exception("pashe: a callback failed after a commit: what it would change stays as it was")
         except Exception as error:  # noqa: BLE001 - not dropped: raised once every callback ran
             failed.append(error)
+
     if len(failed) == 1:
         raise failed[0]
     if failed:

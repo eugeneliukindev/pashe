@@ -19,9 +19,6 @@ if TYPE_CHECKING:
 
     from pashe.options import Duration
 
-# What a user gives is checked here, once, where it comes in: a range or a relation of options, a form to parse, such
-# as a Duration, and a type that would fail late or quietly, such as a backend of the other side or a str where a list
-# of them goes. A type that fails at once on its first use is left to the annotations and the type checkers.
 # validate_* checks and returns None; parse_* checks and returns the value in the form the code inside trusts, such as
 # seconds.
 __all__ = [
@@ -81,6 +78,7 @@ def parse_error_classes(name: str, value: object) -> tuple[type[Exception], ...]
             msg = f"{name} must be a class of exceptions, such as ValueError, or a tuple of them, not {error!r}"
             raise TypeError(msg)
         errors.append(error)
+
     return tuple(errors)
 
 
@@ -101,6 +99,7 @@ def parse_secret(name: str, secret: object) -> bytes:
     """A key of HMAC-SHA256, as bytes: shorter than 16 it is too easy to guess."""
     if not isinstance(secret, str | bytes):
         raise _type_error(name, secret, str | bytes)
+
     key = secret.encode() if isinstance(secret, str) else secret
     if len(key) < _MIN_SECRET:
         msg = f"{name} needs at least {_MIN_SECRET} bytes"
@@ -187,7 +186,7 @@ def parse_int(
 def duration_seconds(duration: Duration, /) -> float:
     """A duration as the options take it, seconds or a timedelta, in seconds; TypeError for anything else.
 
-    NaN or an infinity, as a function of a ttl may return, is InvalidOptionsError.
+    NaN or an infinity is InvalidOptionsError.
     """
     seconds = _seconds(duration)
     if seconds is None:

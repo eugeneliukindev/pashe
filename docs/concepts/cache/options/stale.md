@@ -1,15 +1,15 @@
 # Stale
 
 A result is fresh for its `ttl`. Then it's gone, and the next call waits for the source.
-[`Stale`][pashe.options.Stale] lets calls get a result past its TTL for a while longer. Every window is off until you
-set it.
+[`Stale`][pashe.options.Stale] lets calls get a result past its TTL for a while longer. Every stale window is off until
+you set it.
 
 Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for one: see
 [where each option goes](index.md#where-each-option-goes).
 
 ## Basic usage
 
-Often a price a few seconds old is better than a wait. Give the function a window, and the old result answers in it:
+Often a price a few seconds old is better than a wait. Give the function a stale window, and the old result answers in it:
 
 === "Sync"
 
@@ -94,7 +94,7 @@ time      your code                     @cache                 database
 
 ## Parameters
 
-There's a window for each reason to take an old result, and you may set several. Each starts at the end of the TTL.
+There's a stale window for each reason to take an old result, and you may set several. Each starts at the end of the TTL.
 
 | Parameter | Default | Change it when |
 | --- | --- | --- |
@@ -105,8 +105,8 @@ There's a window for each reason to take an old result, and you may set several.
 
 ### `while_revalidate`
 
-Within `while_revalidate`, as in [How it works](#how-it-works), no caller waits for the source. After the window, the
-next call waits for a load, as with no window at all.
+Within `while_revalidate`, as in [How it works](#how-it-works), no caller waits for the source. After the stale window, the
+next call waits for a load, as with no stale window at all.
 
 Want to refresh before the result goes stale, so nobody gets an old one? See
 [`refresh_early`](stampede.md#refresh_early).
@@ -263,7 +263,7 @@ Give a slow function a longer one.
     --8<-- "options/refresh_for_async.use"
     ```
 
-## Several windows
+## Several stale windows
 
 Windows compose. With `Stale(while_revalidate=30, if_error=IfError(600, on=ConnectionError))`, the old
 result answers at once for 30 seconds, and only instead of an error for 10 minutes:
@@ -274,7 +274,7 @@ result answers at once for 30 seconds, and only instead of an error for 10 minut
 | up to 600 s | the call waits for the new one | the old result |
 | later | the call waits for the new one | the error |
 
-The backend keeps a result for its TTL and the longest window: here for 11 minutes, at a `ttl` of 60.
+The backend keeps a result for its TTL and the longest stale window: here for 11 minutes, at a `ttl` of 60.
 
 ## Batches
 

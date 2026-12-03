@@ -105,7 +105,7 @@ calling an async one without awaiting it, would fail later and less clearly.
 ## ttl is 0 and no Stale window is set
 
 `ttl=0` keeps a result only for its stale windows. Without any window, nothing would ever be
-stored. Give the function a positive `ttl`, or a window such as `Stale(while_revalidate=30)`.
+stored. Give the function a positive `ttl`, or a stale window such as `Stale(while_revalidate=30)`.
 
 ```python hl_lines="9"
 --8<-- "errors/ttl_zero.py"

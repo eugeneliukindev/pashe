@@ -50,6 +50,7 @@ async def asharded_changes(client: AsyncClient, channel: str) -> AsyncGenerator[
         # with the messages of subscribing: the sunsubscribe of a moved slot is one of them
         async with client.pubsub() as pubsub:
             await pubsub.ssubscribe(channel)
+
             cluster = isinstance(pubsub, redis.asyncio.cluster.ClusterPubSub)
             read = pubsub.get_sharded_message if cluster else pubsub.get_message
             while True:  # noqa: WPS457 - as in classic_changes

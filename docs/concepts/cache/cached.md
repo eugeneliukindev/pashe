@@ -140,7 +140,7 @@ It names the entry of a call: see [key](key.md).
 
 ### `tags`
 
-What drops the result after a write: see [tags](tags.md).
+What invalidates the result after a write: see [tags](tags.md).
 
 ### `stale`
 
@@ -307,7 +307,7 @@ One write makes several results wrong? [Tags](tags.md#basic-usage) find them all
 
 ### `invalidate_all`
 
-It drops every result of the function: see [`invalidate_all`](tags.md#invalidate_all).
+It invalidates every result of the function: see [`invalidate_all`](tags.md#invalidate_all).
 
 ## Delete or invalidate
 

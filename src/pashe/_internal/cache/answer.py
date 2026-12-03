@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from pashe._internal.keys.entry_key import EntryKey
     from pashe.options import Stale
 
-# A context variable: the threads a request starts, such as of a sync endpoint, record into it too
+# a context variable, so that the threads a request starts, such as of a sync endpoint, record into it too
 _RECORDED: Final = contextvars.ContextVar[list[CallEvent] | None]("pashe_recorded_calls", default=None)
 
 
@@ -106,7 +106,6 @@ class CachedResult[R]:
 
 @final
 class CallReporter:
-    # tells the hooks how every call of one cached function was answered
     __slots__ = ("_hooks", "_name", "_stale")
 
     def __init__(
@@ -128,11 +127,11 @@ class CallReporter:
         recording = _RECORDED.get()
         if self._hooks.empty and recording is None:
             return
+
         seconds_left = None
         if isinstance(answer, Answer) and answer.stale_at is not None:
             seconds_left = answer.stale_at - answer.answered_at
         if_error = self._stale.if_error
-        # an event leaves the own tags of pashe out
         event = CallEvent(
             self._name,
             entry_key.stored_key,
@@ -143,6 +142,7 @@ class CallReporter:
             stale_while_revalidate_seconds=self._stale.while_revalidate,
             stale_if_error_seconds=0 if if_error is None else if_error.stale_for,
         )
+
         if recording is not None:
             recording.append(event)
         self._hooks.on_call(event)
@@ -152,8 +152,7 @@ class CallReporter:
 def recorded_calls() -> Generator[Sequence[CallEvent]]:
     """Collect the CallEvent of every cached call in the block, of every cache.
 
-    A middleware of pashe.asgi or pashe.wsgi records the calls of each request so, and sets the
-    headers of its response from them. A call outside the block costs a single lookup.
+    A call outside the block costs a single lookup.
 
     Yields:
         The events of the calls, filled while the block runs.

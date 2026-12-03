@@ -168,6 +168,7 @@ class RedisBackend(ScanningBackend):
         # the start as it is, not as a pattern
         escaped = _GLOB_SPECIAL.sub(r"\\\g<0>", start)
         match = f"{escaped}*"
+
         removed = 0
         page: list[bytes] = []
         with self._guarded():
@@ -192,6 +193,7 @@ class RedisBackend(ScanningBackend):
         ttl: float | None = None,
     ) -> int:
         validate_int64("redis.by", by)
+
         with self._guarded():
             if ttl is None:
                 return self._client.incrby(key, by)

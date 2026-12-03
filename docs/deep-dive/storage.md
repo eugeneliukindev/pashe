@@ -50,7 +50,7 @@ shrank it and the [cipher](../concepts/cache/ciphers/index.md) encrypted it. It 
 
 ### TTL
 
-The key lives 360 seconds in Redis: 300 for `ttl` plus 60 for the longest `Stale` window. During
+The key lives 360 seconds in Redis: 300 for `ttl` plus 60 for the longest stale window. During
 the last 60 seconds the key is still there, but `stale_at` has passed. The cache returns the
 stale result at once and refreshes it in the background.
 

@@ -79,7 +79,7 @@ What knows how long a value is fresh decides where you give the time.
 
 Take the first that fits: a time given with each call is a time spread over your code. `set`,
 `set_many`, `add` and `touch` take it, and refuse what `values(...)` refuses, such as `0` with no
-window of `Stale`.
+stale window of `Stale`.
 
 === "Sync"
 
@@ -102,7 +102,7 @@ window of `Stale`.
 Give the [`tags`][pashe.Cache.values(tags)] once, when you make the values. Each is a template, and
 `{key}` is its only field. So `tags=["users", "user:{key}"]` gives the value of the key `1` the tags
 `users` and `user:1`, and you never repeat a tag in `get` and `set`. Then
-[`cache.invalidate_tags("user:1")`](tags.md#basic-usage) drops that value, and every cached
+[`cache.invalidate_tags("user:1")`](tags.md#basic-usage) invalidates that value, and every cached
 result with the tag `user:1` too.
 
 === "Sync"
@@ -274,7 +274,7 @@ is `False` when there is none.
 
 ### `invalidate_all`
 
-It drops every value: see [`invalidate_all`](tags.md#invalidate_all).
+It invalidates every value: see [`invalidate_all`](tags.md#invalidate_all).
 
 ## Failures
 

@@ -13,7 +13,7 @@ That brings three questions of its own, and pashe is about them:
 
 1. **How old may an answer be?** Nobody tells the cache that a row changed. You set a time, and say what
    happens when it's over: [Freshness](#freshness).
-2. **How do I drop an answer that's wrong?** The one you know, or every one about a user:
+2. **How do I invalidate an answer that's wrong?** The one you know, or every one about a user:
    [Changing what is stored](#changing-what-is-stored).
 3. **What if something fails?** Many callers at once, a source that's down, a cache that's down:
    [When things go wrong](#when-things-go-wrong).
@@ -78,7 +78,7 @@ A result is **fresh** for its [`ttl`](concepts/cache/cached.md#ttl), and answers
 default a stale result is gone, and the next call loads again and waits.
 
 Often an old answer is better than waiting, or than an error. [`Stale`](concepts/cache/options/stale.md) lets a stale
-result answer a while longer, each window in its own case. With
+result answer a while longer, each stale window in its own case. With
 `@cache(ttl=60, stale=Stale(while_revalidate=30, if_error=600))`, one call of a result stored at
 0 s gets:
 
@@ -158,7 +158,7 @@ keys, so you name what they're about. That's a tag:
     --8<-- "concepts/tags_async.use"
     ```
 
-How does one call drop a million entries? It doesn't touch them. A tag has a **version**, a random value in the
+How does one call invalidate a million entries? It doesn't touch them. A tag has a **version**, a random value in the
 backend. An entry remembers the versions it was stored under. An invalidation writes another version:
 
 ```text
@@ -238,7 +238,7 @@ The return annotation says what a stored result comes back as. pashe checks it w
 can't rebuild is refused then, not at the first hit.
 
 The entry remembers the shape of the type. After a deploy that adds a field, old entries are misses: they're never
-read into the wrong shape, and you have nothing to drop.
+read into the wrong shape, and you have nothing to invalidate.
 
 ## Sync and async
 
@@ -270,6 +270,6 @@ Each word has one meaning in these docs: the [Glossary](glossary.md) lists them.
 ## Recap
 
 - A cached function answers from an entry while it's fresh, then from a stale window if you set one, then loads.
-- Tags drop the results of a write; one call to the backend drops them all, in every process.
+- Tags invalidate the results of a write; one call to the backend invalidates them all, in every process.
 - Callers of a key share one load, and a fallback and a breaker keep you up while the backend fails.
 - What lives in the backend is shared by every process over it; what lives in the cache is of one process.

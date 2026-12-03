@@ -69,18 +69,21 @@ class PrometheusMetricsHook(Hook):
         self._loads = prometheus_client.Histogram(
             "pashe_load_duration_seconds", "Runs of functions for cached calls.", ("pashe_function",), registry=registry
         )
+
         self._errors = prometheus_client.Counter(
             "pashe_errors",
             "Errors caches worked around instead of raising them.",
             ("pashe_operation", "error_type"),
             registry=registry,
         )
+
         self._rate_limit_calls = prometheus_client.Counter(
             "pashe_rate_limit_calls",
             "Calls rate limits counted, by whether they went through.",
             ("pashe_rate_limit_result",),
             registry=registry,
         )
+
         self._near_reads = prometheus_client.Counter(
             "pashe_near_reads",
             "Keys near caches read, by where they found them.",
@@ -90,6 +93,7 @@ class PrometheusMetricsHook(Hook):
         self._near_clears = prometheus_client.Counter(
             "pashe_near_clears", "Times near caches dropped every copy.", registry=registry
         )
+
         self._circuit_changes = prometheus_client.Counter(
             "pashe_circuit_changes",
             "Times breakers of backends opened or closed.",

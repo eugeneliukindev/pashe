@@ -120,10 +120,12 @@ class AsyncLock(BaseLock):
         finally:
             # a task cancelled here, or in the block, still releases the lock
             await asyncio.shield(self._release())
+
         others_cancelled = self._cancelled and self._task is not None and self._task.uncancel() > 0
         bug = None if extender is None or extender.cancelled() else extender.exception()
         if bug is not None:
             raise bug
+
         if self._lost is None or others_cancelled:
             # when someone else cancelled the task too, their cancellation goes on
             return
@@ -152,6 +154,7 @@ class AsyncLock(BaseLock):
                 # no longer extended, the lock expires under the block; __aexit__ raises it
                 self._stop_block()
                 raise
+
             if not extended:
                 self._lose(LockLostError(self._key, LockLoss.EXPIRED))
                 return

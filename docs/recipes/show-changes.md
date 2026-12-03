@@ -2,7 +2,7 @@
 
 You change a price, and the product page and every list of its category must show it.
 
-## Write, then drop what depends on it
+## Write, then invalidate what depends on it
 
 Tag a result with what it depends on. After the write, set the one you know and invalidate the rest:
 

@@ -107,7 +107,7 @@ _BODY_HEADERS: Final = frozenset((Header.CONTENT_LENGTH, Header.CONTENT_TYPE))  
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HeaderPolicy:
-    # what a middleware was told of the headers of caching it adds
+    # the options of the headers of caching
     sharing: Sharing
     tag_header: TagHeader | None
     vary: tuple[str, ...]
@@ -133,7 +133,7 @@ def add_cache_headers(
     no_cache_asked: bool,
     authorized: bool,
 ) -> Response:
-    """``status`` is one cacheable took: the transports check it before they hold the body back.
+    """``status``: one gets_cache_headers lets through.
 
     ``authorized``: whether the request carries Authorization; such a response, and one that sets a cookie, belongs to
     one user, and no shared cache keeps it.
@@ -145,10 +145,11 @@ def add_cache_headers(
     full = [*headers, *([] if Header.ETAG in present else [(Header.ETAG.value, etag)])]
 
     if events and header_policy.vary:
-        # one Vary: what the application named, then what the middleware was told
+        # one Vary: that of the response, then those of the policy
         named = [present[Header.VARY]] if Header.VARY in present else []
         full = [header for header in full if header[0].lower() != Header.VARY]
         full.append((Header.VARY.value, ", ".join(dict.fromkeys([*named, *header_policy.vary]))))
+
     if events:
         full += _freshness_headers(
             events,
@@ -181,6 +182,7 @@ def asks_no_cache[R](
     """
     if bypass_when is None:
         return False
+
     asked = _directives(cache_control) | _directives(pragma)
     return CacheControl.NO_CACHE in asked and bypass_when(request)
 
@@ -286,6 +288,7 @@ def _freshness_headers(  # noqa: WPS210, WPS231 - one response, read top down: h
                 added.append((header.value, fresh if shared else CacheControl.NO_STORE.value))
             case _:
                 assert_never(sharing)
+
     if tag_header is not None and tags and named:
         added.append((tag_header.value, separator.join(tags)))
 
@@ -295,4 +298,5 @@ def _freshness_headers(  # noqa: WPS210, WPS231 - one response, read top down: h
     if all(event.fresh_seconds_left is not None for event in events):
         status.append(f"ttl={int(shortest)}")
     added.append((Header.CACHE_STATUS.value, "; ".join(status)))
+
     return added

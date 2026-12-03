@@ -14,7 +14,7 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 | Values by keys of yours | `cache.values(...)`, with the options of a cached function | `cache[key]` | `get`, `set`, `delete` | `get`, `set`, `delete` | `get_or_create` of a region |
 | Dropping everything | `invalidate_all`, with no scan; `delete_all`, by a scan | `clear()` | `clear()` of a namespace | `clear()`, `delete_match` | `invalidate()` of a region |
 | Invalidating a group | tags: one call, no set of keys kept | no | no | tags: a set of keys kept per tag | a whole region at once |
-| Stale results | while revalidating, on an error, when slow; refresh before the TTL, in a window or by XFetch | no | no | an early refresh, on an error | while one caller refreshes |
+| Stale results | while revalidating, on an error, when slow; refresh before the TTL, in its last seconds or by XFetch | no | no | an early refresh, on an error | while one caller refreshes |
 | Stampedes, in a process | one load per key, a limit of loads at once, a timeout of a load | with a lock you give | `@cached_stampede`: a lock in the backend | one load per key | one load per key |
 | Stampedes, across processes | a lock in the backend | no | a lock in the backend | a lock in the backend | a lock in Redis, Valkey or Memcached |
 | Locks and rate limits | both, with ASGI and FastAPI | no | locks marked as not for consistency | both, and a circuit breaker | no |

@@ -68,6 +68,7 @@ class SlidingWindow:
         parse_int("SlidingWindow.calls", calls, low=1, meaning="how many calls the window allows, 1 or more")
         seconds = parse_seconds("SlidingWindow.per", per, "the span of the window")
         validate_positive("SlidingWindow.per", seconds, "the span of the window, more than 0 seconds")
+
         object.__setattr__(self, "calls", calls)
         object.__setattr__(self, "per", seconds)
 
@@ -188,12 +189,14 @@ class FixedWindow:
         parse_int("FixedWindow.calls", calls, low=1, meaning="how many calls the window allows, 1 or more")
         per_seconds = parse_seconds("FixedWindow.per", per, "the length of the window")
         validate_positive("FixedWindow.per", per_seconds, "the length of the window, more than 0 seconds")
+
         ban_seconds = None
         if ban_for is not None:
             ban_seconds = parse_seconds("FixedWindow.ban_for", ban_for, "how long a key is blocked")
             validate_positive(
                 "FixedWindow.ban_for", ban_seconds, "more than 0 seconds, or None for the length of the window"
             )
+
         object.__setattr__(self, "calls", calls)
         object.__setattr__(self, "per", per_seconds)
         object.__setattr__(self, "ban_for", ban_seconds)

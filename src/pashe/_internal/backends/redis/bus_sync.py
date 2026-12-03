@@ -82,9 +82,9 @@ class RedisPubSubBus(InvalidationBus):
         Raises:
             TypeError: an argument is not of the type its annotation names.
             InvalidOptionsError: client has no pub/sub, as the async RedisCluster of redis-py before 8.
-
         """
         validate_type("client", client, redis.Redis | redis.cluster.RedisCluster)
+
         # what every write would raise, at once: AttributeError of publish
         if not hasattr(client, "pubsub"):
             msg = "client has no pub/sub, as a RedisCluster of redis-py before 8: take redis-py 8 or later"

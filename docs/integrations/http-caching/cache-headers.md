@@ -202,10 +202,10 @@ When the endpoint sets no `Cache-Control`, the middleware picks one like this.
 
 ### Stale windows
 
-A result with [`Stale`](../../concepts/cache/options/stale.md) windows tells them too, as RFC 5861 names them. A function
+A result with [`Stale`](../../concepts/cache/options/stale.md) stale windows tells them too, as RFC 5861 names them. A function
 with `stale=Stale(while_revalidate=30, if_error=600)` gets
 `cache-control: private, max-age=59, stale-while-revalidate=30, stale-if-error=600`. A response of
-several results takes the shortest window of each kind, and a window under a second is left out.
+several results takes the shortest stale window of each kind, and one under a second is left out.
 
 ### CDN
 

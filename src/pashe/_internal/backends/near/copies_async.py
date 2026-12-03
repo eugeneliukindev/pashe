@@ -44,8 +44,10 @@ class AsyncCopies:
         """``version``: of key before value was read."""
         if self.version(key) != version:
             return
+
         with contextlib.suppress(EntryTooLargeError):
             await self._local.set(key, value, ttl=self._local_ttl)
+
         # a drop of another thread came during the copy and may have missed it
         if self.version(key) != version:
             await self._local.delete(key)
@@ -54,11 +56,13 @@ class AsyncCopies:
         with self._lock:
             for key in keys:
                 self._stripes[hash(key) % _STRIPES] += 1
+
         await self._local.delete_many(keys)
 
     async def clear(self) -> None:
         with self._lock:
             self._all += 1
+
         await self._local.clear()
 
     async def close(self) -> None:

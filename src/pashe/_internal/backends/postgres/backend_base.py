@@ -108,6 +108,7 @@ _TABLE: Final = re.compile("([a-z_][a-z0-9_]*[.])?[a-z_][a-z0-9_]*")
 
 def parse_table(table: str) -> str:
     validate_type("table", table, str)
+
     if _TABLE.fullmatch(table) is None:
         msg = f"table is {table!r}: lower case letters, digits and _, with a schema or without, such as cache.entries"
         raise InvalidOptionsError(msg)

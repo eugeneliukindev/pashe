@@ -12,6 +12,7 @@ _MAX_CHANNEL_BYTES: Final = 63  # of a name of Postgres: it cuts a longer one, s
 
 def parse_channel(channel: str) -> str:
     validate_type("channel", channel, str)
+
     if not 0 < len(channel.encode()) <= _MAX_CHANNEL_BYTES:
         msg = f"channel is {channel!r}: from 1 to {_MAX_CHANNEL_BYTES} bytes"
         raise InvalidOptionsError(msg)

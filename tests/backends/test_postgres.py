@@ -19,6 +19,7 @@ from psycopg.rows import dict_row
 
 from pashe import AsyncCache
 from pashe._internal.backends.postgres.errors import translated
+from pashe._internal.chance import RANDOM
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend, MemoryBackend, NearCacheBackend
 from pashe.breakers import CircuitBreaker
 from pashe.contrib import asyncpg as with_asyncpg
@@ -128,7 +129,7 @@ async def test_a_write_deletes_some_expired_entries(
     await call(backend.create_table)
     await call(backend.set, f"{key_prefix}old", b"1", ttl=0.001)
     await asyncio.sleep(0.05)
-    monkeypatch.setattr("random.random", lambda: 0.0)
+    monkeypatch.setattr(RANDOM, "random", lambda: 0.0)
 
     await call(backend.set, f"{key_prefix}new", b"1", ttl=60)
 

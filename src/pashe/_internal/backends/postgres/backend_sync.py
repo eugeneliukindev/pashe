@@ -2,7 +2,6 @@
 # src/pashe/_internal/backends/postgres/backend_async.py
 from __future__ import annotations
 
-import random
 from abc import abstractmethod
 from typing import TYPE_CHECKING, Any, Final, override
 
@@ -10,6 +9,7 @@ from pashe._internal.backends.backend_sync import ScanningBackend
 from pashe._internal.backends.counters import validate_int64
 from pashe._internal.backends.postgres import backend_base
 from pashe._internal.breakers import Breaker, NoOpBreaker
+from pashe._internal.chance import RANDOM
 from pashe.errors import EntryTypeError
 
 if TYPE_CHECKING:
@@ -30,7 +30,6 @@ class BasePostgresBackend(ScanningBackend):
         table: str,
         breaker: Breaker | None,
     ) -> None:
-
         self._table = backend_base.parse_table(table)
         self._breaker = NoOpBreaker() if breaker is None else breaker
 
@@ -46,7 +45,7 @@ class BasePostgresBackend(ScanningBackend):
         self._run(backend_base.CREATE_TABLE)
 
     def delete_expired(self) -> int:
-        """Delete every entry past its backend_base.TTL, which no read returns.
+        """Delete every entry past its TTL, which no read returns.
 
         A write deletes some by a chance that grows with the rows it wrote: call it to keep the table smaller.
 
@@ -129,10 +128,12 @@ class BasePostgresBackend(ScanningBackend):
         ttl: float | None = None,
     ) -> int:
         validate_int64("postgres.by", by)
+
         rows = self._run(backend_base.INCR, key.encode(), by, ttl)
         if not rows:
             msg = "postgres: value is not an integer"
             raise EntryTypeError(msg)
+
         self._delete_some_expired(1)
         count: int = rows[0][0]
         return count
@@ -165,7 +166,7 @@ class BasePostgresBackend(ScanningBackend):
 
     def _delete_some_expired(self, rows_written: int) -> None:
         """Postgres keeps an expired row: a write deletes some, so no table grows faster than it shrinks."""
-        if random.random() < rows_written * _DELETE_EXPIRED_CHANCE:  # noqa: S311 - a spread, not a secret
+        if RANDOM.random() < rows_written * _DELETE_EXPIRED_CHANCE:
             self._run(backend_base.DELETE_EXPIRED, _EXPIRED_PER_DELETE)
 
 

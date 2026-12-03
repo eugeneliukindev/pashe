@@ -159,6 +159,7 @@ class CacheHeadersMiddleware:
         if scope["type"] != "http" or scope["method"] != HTTPMethod.GET:
             await self._app(scope, receive, send)
             return
+
         headers = _joined(scope["headers"])
         no_cache_asked = asks_no_cache(
             self._bypass_when,
@@ -166,6 +167,7 @@ class CacheHeadersMiddleware:
             cache_control=headers.get(Header.CACHE_CONTROL),
             pragma=headers.get(Header.PRAGMA),
         )
+
         with recorded_calls() as events, no_cache() if no_cache_asked else contextlib.nullcontext():
             held = _HeldResponse(
                 send,
@@ -275,15 +277,18 @@ class RateLimitMiddleware:
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return
+
         try:
             state = await self._limiter.count(self._limit, self._key(scope), cost=self._cost, fail_open=self._fail_open)
         except RateLimitedError as error:
             await _refuse(send, error.retry_after_seconds)
             return
+
         # the backend failed and the request goes through uncounted
         if state is None:
             await self._app(scope, receive, send)
             return
+
         told = _RateLimitHeadersSender(send, _encoded(rate_limit_headers(state).items()))
         await self._app(scope, receive, told.send)
 
@@ -313,6 +318,7 @@ class _HeldResponse:
 
     async def send(self, message: Message) -> None:
         kind = message["type"]
+
         if kind == _START and gets_cache_headers(message["status"]):
             self._start = message
         elif kind == _BODY and self._start is not None and not message.get("more_body", False):
@@ -344,7 +350,6 @@ class _HeldResponse:
 
 @final
 class _RateLimitHeadersSender:
-    # sends the response with the RateLimit headers of the request added to its start
     __slots__ = ("_headers", "_send")
 
     def __init__(self, send: Send, headers: list[tuple[bytes, bytes]]) -> None:

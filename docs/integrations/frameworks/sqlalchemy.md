@@ -5,7 +5,7 @@ from pashe.contrib.sqlalchemy import after_commit
 ```
 
 [`after_commit`][pashe.contrib.sqlalchemy.after_commit] invalidates once a session of SQLAlchemy commits.
-Your cached functions read rows through SQLAlchemy, and you want their results dropped when a row
+Your cached functions read rows through SQLAlchemy, and you want their results invalidated when a row
 changes, right after the commit.
 
 When the function that writes commits too, you need nothing from this page: put
@@ -31,7 +31,7 @@ a write, and two routes.
 `get_session` commits after the route, so `rename` can't invalidate when it returns: the change
 isn't committed yet. A read between the invalidation and the commit would load the old name and
 store it again, for its whole TTL. And `get_session` serves every route, so it doesn't know which
-tags to drop. [Transactions](../../concepts/cache/tags.md#transactions) shows both moments side by side.
+tags to invalidate. [Transactions](../../concepts/cache/tags.md#transactions) shows both moments side by side.
 
 ## `after_commit`
 
@@ -62,7 +62,7 @@ What the callback is called with.
 | --- | --- |
 | the outermost transaction commits | runs it |
 | a savepoint of `begin_nested()` is released | nothing yet: it waits for the outermost commit |
-| a rollback, of the transaction or of a savepoint | drops it |
+| a rollback, of the transaction or of a savepoint | discards it |
 
 SQLAlchemy fires its `after_commit` event for a savepoint too, so pashe follows each transaction
 itself.

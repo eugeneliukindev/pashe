@@ -20,10 +20,9 @@ _BUCKETS: Final = 1024
 
 @final
 class LocalWrites:
-    # What changed through this cache, in this process, since a call started: the writes by hand and the
-    # invalidations. What was loaded or remembered before one is old. The keys are without end, so each is
-    # told by its slot: a write of another key of the slot makes a load that runs go unstored, and no more. It is the
-    # owner of its answers in a memo block, which every cache of the process shares.
+    # What changed through this cache in this process since a call started, writes by hand and invalidations:
+    # what was loaded or remembered before one is old. A key is told by its slot: a write of another key of the slot
+    # only leaves a running load unstored. It owns its answers in a memo block.
     __slots__ = ("_clock", "_invalidations", "_last_writes", "_storage")
 
     def __init__(self, storage: Storage, *, clock: Callable[[], float]) -> None:
@@ -75,6 +74,7 @@ class LocalWrites:
         written = list(keys)
         for key in written:
             self._last_writes[hash(key) % _BUCKETS] = object()
+
         self.delete_remembered(written)
 
     def invalidate_tags(self, tags: Sequence[str]) -> None:

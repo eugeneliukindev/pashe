@@ -26,8 +26,8 @@ _LAMBDA: Final = "<lambda>"
 
 @final
 class Templates:
-    # How the templates of one cache, its locks or its limiter make keys. The secret of hmac lives
-    # here alone; b"" is no secret, as parse_secret takes none shorter than 16 bytes.
+    # Makes templates of keys and tags under one secret of hmac and one prefix. b"" is no secret: parse_secret
+    # takes none shorter than 16 bytes.
     __slots__ = ("_hmac_key", "_owner", "_prefix")
 
     def __init__(self, hmac_key: str | bytes | None, *, owner: str, prefix: str = "") -> None:
@@ -62,8 +62,7 @@ class Templates:
         name = key_name(function) if key_template is None else qualified_name(function)
         signature = inspect.signature(function)
 
-        # No key=: a template of every argument, as name=repr, but the self or cls of a method, so
-        # every instance shares the results. The names tell which part is which, in the backend too.
+        # no self or cls: every instance of a class shares the results of its method
         if key_template is None:
             bound = _bound_parameter(function, signature)
             fields = "".join(
@@ -89,6 +88,7 @@ class Templates:
         """The key and the tags of an item of a batch function, which a template names {}; by default its repr."""
         if key_template is None:
             key_template = self.parse_template(f"{key_name(function)}:{{!r}}")
+
         return KeyTemplates(
             key_template,
             tag_templates,
@@ -103,12 +103,14 @@ class Templates:
         if not name or ":" in name or name.startswith(OWN):
             msg = f"name {name!r} starts the key of each value: not empty, with no ':', and not starting with {OWN!r}"
             raise InvalidOptionsError(msg)
+
         tag_templates = self.parse_tags(tags)
         for checked in tag_templates:
             unknown = sorted(checked.names - {"key"})
             if unknown:
                 msg = f"{checked} names {{{unknown[0]}}}: a tag of values is made from {{key}} alone"
                 raise InvalidOptionsError(msg)
+
         # a brace of the name is no field
         escaped = name.replace("{", "{{").replace("}", "}}")
         return KeyTemplates(
@@ -124,7 +126,7 @@ class Templates:
         return CallTags(tag_templates, arguments)
 
     def call_key(self, function: Callable[..., object], key_template: Template | None) -> CallKey:
-        """The key of a lock or a rate limit of a call of function: one for every call, its name, unless key_template names more."""
+        """The key of a call of function: its name for every call, unless key_template names more."""
         template = key_template or self.parse_template(key_name(function))
         return CallKey(template, _Arguments(inspect.signature(function), qualified_name(function), (template,)))
 
@@ -169,7 +171,6 @@ class KeyTemplates:
 
 @final
 class CallTags:
-    # the tags a call of a function names
     __slots__ = ("_arguments", "_tag_templates")
 
     def __init__(self, tag_templates: tuple[Template, ...], arguments: _Arguments) -> None:
@@ -183,7 +184,6 @@ class CallTags:
 
 @final
 class CallKey:
-    # the key of a lock or a rate limit that a call of a function takes
     __slots__ = ("_arguments", "_key_template")
 
     def __init__(self, key_template: Template, arguments: _Arguments) -> None:
@@ -230,6 +230,7 @@ class _Arguments:
                 raise InvalidOptionsError(msg)
 
         self._signature = signature
+
         kinds = [parameter.kind for parameter in signature.parameters.values()]
         plain = all(kind is inspect.Parameter.POSITIONAL_OR_KEYWORD for kind in kinds)
         self._positional = tuple(signature.parameters) if plain else None
@@ -238,6 +239,7 @@ class _Arguments:
         if self._positional is not None and not kwargs and len(args) == len(self._positional):
             # what bind makes of it, at a fraction of its cost
             return (), dict(zip(self._positional, args, strict=True))
+
         bound = self._signature.bind(*args, **kwargs)
         bound.apply_defaults()
         return (), bound.arguments

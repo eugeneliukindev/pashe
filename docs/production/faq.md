@@ -32,7 +32,7 @@ Yes, over the same backend and `prefix`, for functions with the same `key` templ
 A sync worker and an async web app read what the other stored. Without a template, the key starts with the module and
 the name of the function, so two functions of two modules share nothing.
 
-## How do I drop everything?
+## How do I invalidate everything?
 
 [`invalidate_all`](../concepts/cache/index.md#invalidate_all) makes every result a miss at once, with no scan.
 [`delete_all`](../concepts/cache/index.md#delete_all) frees the space too, by a scan.

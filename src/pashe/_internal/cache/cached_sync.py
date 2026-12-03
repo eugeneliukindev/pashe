@@ -69,6 +69,7 @@ class CachedFunction[**P, R]:
         self._manual_results = manual_results
         self._calls = calls
         self._instance = instance
+
         functools.update_wrapper(self, function)
 
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
@@ -252,6 +253,7 @@ class CachedFunction[**P, R]:
         """Bind a cached method to its instance, as a function would be."""
         if instance is None:
             return self
+
         return CachedFunction(
             self._function,
             self._keys,

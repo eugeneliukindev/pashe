@@ -27,11 +27,12 @@ def return_type(function: Callable[..., object]) -> object:
             " a method that returns its own class takes the decorator after the class, as Node.load = cache(...)(Node.load)"
         )
         raise InvalidOptionsError(msg) from error
+
     return hints.get("return", Any)
 
 
 def item_result_type(function: Callable[..., object]) -> object:
-    """A batch stores each result of the dict it returns on its own, so the codec rebuilds R of dict[K, R]."""
+    """R of the dict[K, R] function returns: the type of each result of a batch function."""
     form = return_type(function)
     if form is Any:
         return Any
@@ -61,6 +62,7 @@ def _describe(form: object, seen: frozenset[object]) -> str:  # noqa: PLR0911, W
         return form.__name__ if form in seen else _describe(form.__value__, seen | {form})
     if isinstance(form, NewType):
         return f"{form.__name__}<{_describe(form.__supertype__, seen)}>"
+
     origin = get_origin(form)
     if origin is not None:
         arguments = ",".join(_describe(argument, seen) for argument in get_args(form))
@@ -93,6 +95,7 @@ def _data_fields(cls: type) -> dict[str, object] | None:
         hints = get_type_hints(cls)
     except (NameError, TypeError):
         return None
+
     return {
         name: hint for name, hint in hints.items() if not name.startswith("__") and get_origin(hint) is not ClassVar
     }

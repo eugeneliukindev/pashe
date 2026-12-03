@@ -24,6 +24,7 @@ def parse_counter(source: str, data: bytes) -> int:
     if _DECIMAL.fullmatch(data) is None:
         msg = f"{source}: value is not an integer"
         raise EntryTypeError(msg)
+
     parsed = int(data)
     try:
         validate_int64(f"{source}.value", parsed)

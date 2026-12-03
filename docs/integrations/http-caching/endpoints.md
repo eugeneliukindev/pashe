@@ -69,7 +69,7 @@ cache-status: pashe; hit; ttl=59
 
 ### Invalidation
 
-After `rename(1)`, `invalidate_tags("product:1")` drops the product in every language. The next
+After `rename(1)`, `invalidate_tags("product:1")` invalidates the product in every language. The next
 request is a miss and runs the endpoint again.
 
 ## Whole responses

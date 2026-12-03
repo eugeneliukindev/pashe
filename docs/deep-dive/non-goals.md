@@ -12,7 +12,7 @@ more than that belongs to a tool made for it.
 
 | Not in pashe | Why | Use instead |
 | --- | --- | --- |
-| Data you can't lose | A cache drops entries on purpose: on eviction, when Redis restarts, when a deploy changes a type | your database |
+| Data you can't lose | A cache loses entries on purpose: on eviction, when Redis restarts, when a deploy changes a type | your database |
 | Idempotent writes, such as payments | A lost entry would run the write twice. You need storage that doesn't evict, and that refuses the write when it's down | a unique key in the database, in the write's transaction |
 | Queues and background jobs | pashe runs a refresh in the background of your process, not jobs that have to outlive it | Celery, arq, RQ, Dramatiq |
 | Retries and circuit breakers around your services | The function is yours. pashe calls it, and returns a stale result while it fails | tenacity, stamina |

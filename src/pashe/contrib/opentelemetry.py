@@ -76,20 +76,24 @@ class OpenTelemetryMetricsHook(Hook):
             description="Runs of functions for cached calls.",
             explicit_bucket_boundaries_advisory=_LOAD_BUCKETS,
         )
+
         self._errors = meter.create_counter(
             "pashe.errors", unit="{error}", description="Errors caches worked around instead of raising them."
         )
+
         self._rate_limit_calls = meter.create_counter(
             "pashe.rate_limit.calls",
             unit="{call}",
             description="Calls rate limits counted, by whether they went through.",
         )
+
         self._near_reads = meter.create_counter(
             "pashe.near.reads", unit="{read}", description="Keys near caches read, by where they found them."
         )
         self._near_clears = meter.create_counter(
             "pashe.near.clears", unit="{clear}", description="Times near caches dropped every copy."
         )
+
         self._circuit_changes = meter.create_counter(
             "pashe.circuit.changes", unit="{change}", description="Times breakers of backends opened or closed."
         )
@@ -146,6 +150,7 @@ class OpenTelemetrySpanEventsHook(Hook):
         span = trace.get_current_span()
         if not span.is_recording():
             return
+
         attributes: dict[str, str | float] = {
             "pashe.function": event.name,
             "pashe.key": event.key,
@@ -153,6 +158,7 @@ class OpenTelemetrySpanEventsHook(Hook):
         }
         if event.fresh_seconds_left is not None:
             attributes["pashe.fresh_seconds_left"] = event.fresh_seconds_left
+
         span.add_event("pashe.call", attributes)
 
     @override

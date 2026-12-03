@@ -55,6 +55,7 @@ class FallbackStorage:
         except (BackendError, EntryTooLargeError) as error:
             self._hooks.on_error(ErrorEvent(Operation.FALLBACK_SET, key, error))
             return False
+
         return True
 
 
@@ -75,6 +76,7 @@ class NoOpFallbackStorage:
         """Raise the error of error_event, unless a load answers: then the hooks hear of it, and it has nothing."""
         if on_error is OnError.RAISE:
             raise error_event.error
+
         self._hooks.on_error(error_event)
         return [None for _ in keys]
 

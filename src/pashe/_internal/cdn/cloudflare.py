@@ -64,6 +64,7 @@ class Cloudflare(PurgeAPI):
         except ValueError:
             # a page of a proxy, not of the API: no success
             answer = None
+
         match answer:
             case {"success": True} if response.status == HTTPStatus.OK:
                 return

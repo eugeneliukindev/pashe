@@ -171,6 +171,7 @@ class BytesCodec(Codec):
         msg = "not what BytesCodec stored"
         if not data.startswith(_BYTES_MARK):
             raise CodecError(msg)
+
         value: Any = data.removeprefix(_BYTES_MARK)
         if type_ is bytes:
             return value  # type: ignore[no-any-return]  # T is bytes
@@ -299,6 +300,7 @@ class PickleCodec(Codec):
         if not any(hmac.compare_digest(signature, _sign(secret, payload)) for secret in secrets):
             msg = "the signature of a pickled value matches no secret"
             raise CodecError(msg)
+
         try:
             decoded: T = pickle.loads(payload)  # noqa: S301 - signed by our secret, checked above
         except _UNPICKLE_ERRORS as error:

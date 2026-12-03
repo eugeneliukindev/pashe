@@ -83,7 +83,7 @@ that anybody waits for: see [Stampede](cache/options/stampede.md).
 
 ## Invalidate by tag
 
-Finding the keys to delete means scanning the database. A tag is one key, however many entries it drops, and its version
+Finding the keys to delete means scanning the database. A tag is one key, however many entries it invalidates, and its version
 is read together with the entry, in the same round trip: see [tags](cache/tags.md#basic-usage).
 
 ## Don't wait for what is down

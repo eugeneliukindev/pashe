@@ -12,15 +12,14 @@ if TYPE_CHECKING:
 
 @final
 class WhenFull(enum.Enum):
-    # what a load does when every place of Load.max_at_once is taken; REFUSE: a stale result answers
+    # what a load does when every place of Load.max_at_once is taken; REFUSE: raise LoadLimitError at once
     WAIT = enum.auto()
     REFUSE = enum.auto()
 
 
 @final
 class Stopwatch:
-    # The seconds the function ran for one call, a failed load included, as its CallEvent reports:
-    # each with block around a load adds its time.
+    # the seconds the function ran for one call, a failed load included: each with block around a load adds its time
     __slots__ = ("_start", "seconds")
 
     def __init__(self) -> None:

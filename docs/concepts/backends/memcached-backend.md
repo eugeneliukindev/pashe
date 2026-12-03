@@ -53,8 +53,8 @@ It tells the time. A test gives a clock of its own: see [Testing](../testing.md#
 
 ## Eviction
 
-When memcached is full, it drops the least recently used entries. That's fine for a cached
-result: the next call loads it again. But it drops locks and rate limit counts too. A lock that
+When memcached is full, it evicts the least recently used entries. That's fine for a cached
+result: the next call loads it again. But it evicts locks and rate limit counts too. A lock that
 disappears lets a second holder in, and a count that disappears lets more calls through. Give
 memcached enough memory for them, or put locks and rate limits on Redis.
 

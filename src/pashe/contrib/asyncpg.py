@@ -161,10 +161,12 @@ class AsyncpgBus(AsyncInvalidationBus):
         with _translated_errors():
             async with asyncio.timeout(self._timeout):
                 connection = await self._pool.acquire()
+
             try:  # noqa: WPS229, WPS243 - whatever of subscribing fails, the connection goes back
                 connection.add_termination_listener(on_lost)
                 async with asyncio.timeout(self._timeout):
                     await connection.add_listener(self._channel, on_message)
+
                 yield None
                 while (message := await heard.get()) is not None:  # noqa: WPS332 - read once, where it is tested
                     yield decode_message(message)
@@ -173,6 +175,7 @@ class AsyncpgBus(AsyncInvalidationBus):
                 connection.remove_termination_listener(on_lost)
                 connection.terminate()
                 await self._pool.release(connection)
+
         msg = "postgres: the connection of the subscription is lost"
         raise BackendError(msg)
 

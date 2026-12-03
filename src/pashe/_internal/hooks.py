@@ -14,11 +14,7 @@ class Hooks(Hook):
     __slots__ = ("_hooks", "_key_prefix")
 
     def __init__(self, hooks: list[Hook] | tuple[Hook, ...], *, key_prefix: str = "") -> None:
-        """The hooks argument of a public class, checked here, where every one of them comes in.
-
-        ``key_prefix``: of a cache, put in front of the keys of failures, so the hooks see them as the
-        backend keeps them.
-        """
+        """``key_prefix``: put in front of the key of an error, so the hooks see it as the backend keeps it."""
         self._hooks = tuple(hooks)
         self._key_prefix = key_prefix
 
@@ -36,6 +32,7 @@ class Hooks(Hook):
     def on_error(self, event: ErrorEvent, /) -> None:
         if self._key_prefix and event.key:
             event = dataclasses.replace(event, key=self._key_prefix + event.key)
+
         for hook in self._hooks:
             hook.on_error(event)
 

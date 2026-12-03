@@ -15,20 +15,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/33/75/36ee89db39bb3620d1e46fe1f6ec77d6000d30ff45345699e51b4c850e83/actionlint_py-1.7.12.25.tar.gz", hash = "sha256:83f83be4cd317c79b15cbb7022787513a6994f00bfb2dd8da02fa4e62b4f640d", size = 12438, upload-time = "2026-09-22T16:24:42.477Z" }
 
 [[package]]
-name = "aiocache"
-version = "0.12.3"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/7a/64/b945b8025a9d1e6e2138845f4022165d3b337f55f50984fbc6a4c0a1e355/aiocache-0.12.3.tar.gz", hash = "sha256:f528b27bf4d436b497a1d0d1a8f59a542c153ab1e37c3621713cb376d44c4713", size = 132196, upload-time = "2024-09-25T13:20:23.823Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/37/d7/15d67e05b235d1ed8c3ce61688fe4d84130e72af1657acadfaac3479f4cf/aiocache-0.12.3-py2.py3-none-any.whl", hash = "sha256:889086fc24710f431937b87ad3720a289f7fc31c4fd8b68e9f918b9bacd8270d", size = 28199, upload-time = "2024-09-25T13:20:22.688Z" },
-]
-
-[package.optional-dependencies]
-redis = [
-    { name = "redis" },
-]
-
-[[package]]
 name = "aiosqlite"
 version = "0.22.1"
 source = { registry = "https://pypi.org/simple" }
@@ -281,15 +267,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/21/28/9b3f50ce0e048515135495f198351908d99540d69bfdc8c1d15b73dc55ce/blinker-1.9.0.tar.gz", hash = "sha256:b4ce2265a7abece45e7cc896e98dbebe6cead56bcf805a3d23136d145f5445bf", size = 22460, upload-time = "2024-11-08T17:25:47.436Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/10/cb/f2ad4230dc2eb1a74edf38f1a38b9b52277f75bef262d8908e60d957e13c/blinker-1.9.0-py3-none-any.whl", hash = "sha256:ba0efaa9080b619ff2f3459d1d500c57bddea4a6b424b60a91141db6fd2f08bc", size = 8458, upload-time = "2024-11-08T17:25:46.184Z" },
-]
-
-[[package]]
-name = "cashews"
-version = "7.6.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ed/e6/053898fc1a7ee187522e03dd4a968f2e1049522ad1056c2aed693b4ff135/cashews-7.6.0.tar.gz", hash = "sha256:fc2456d9153ca424f26b040ef053d000f9092c65b1ad6e6330f66fea95d503f0", size = 98528, upload-time = "2026-09-17T18:57:40.87Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/50/60/6abd2cb4ab37d52d031148a54f0a6d930fdda914ece3d59394eb46857783/cashews-7.6.0-py3-none-any.whl", hash = "sha256:4fef6d17b94c7c5750aa1b6b5c10a422ba7d81c80a5b3b30eb2aeb49155c042d", size = 82663, upload-time = "2026-09-17T18:57:37.877Z" },
 ]
 
 [[package]]
@@ -2391,15 +2368,11 @@ zstd = [
 
 [package.dev-dependencies]
 bench = [
-    { name = "aiocache", extra = ["redis"] },
-    { name = "cashews" },
     { name = "pyperf" },
 ]
 dev = [
     { name = "actionlint-py" },
-    { name = "aiocache", extra = ["redis"] },
     { name = "aiosqlite" },
-    { name = "cashews" },
     { name = "covdefaults" },
     { name = "deptry" },
     { name = "django-stubs" },
@@ -2523,16 +2496,10 @@ requires-dist = [
 provides-extras = ["all", "asyncpg", "cryptography", "django", "fastapi", "lz4", "msgspec", "nats", "opentelemetry", "orjson", "prometheus", "psycopg", "pydantic", "redis", "sentry", "sqlalchemy", "zstd"]
 
 [package.metadata.requires-dev]
-bench = [
-    { name = "aiocache", extras = ["redis"], specifier = ">=0.12.3,<0.13" },
-    { name = "cashews", specifier = ">=7.4.1,<8" },
-    { name = "pyperf", specifier = ">=2.9.0,<3" },
-]
+bench = [{ name = "pyperf", specifier = ">=2.9.0,<3" }]
 dev = [
     { name = "actionlint-py", specifier = ">=1.7.12.25,<2" },
-    { name = "aiocache", extras = ["redis"], specifier = ">=0.12.3,<0.13" },
     { name = "aiosqlite", specifier = ">=0.22.1,<0.23" },
-    { name = "cashews", specifier = ">=7.4.1,<8" },
     { name = "covdefaults", specifier = ">=2.3.0,<3" },
     { name = "deptry", specifier = ">=0.25.1,<0.26" },
     { name = "django-stubs", specifier = ">=5.2.0,<7" },

@@ -45,6 +45,7 @@ def sharded_changes(client: Client, channel: str) -> Generator[list[str] | None]
     # with the messages of subscribing: the sunsubscribe of a moved slot is one of them
     with translated_errors(), client.pubsub() as pubsub:  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
         pubsub.ssubscribe(channel)
+
         read = pubsub.get_sharded_message if isinstance(pubsub, ClusterPubSub) else pubsub.get_message
         while True:  # noqa: WPS457 - as in classic_changes
             received = cast("PubSubMessage | None", read(timeout=IDLE_SECONDS))

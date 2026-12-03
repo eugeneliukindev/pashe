@@ -65,9 +65,11 @@ type AsyncClient = redis.asyncio.Redis | redis.asyncio.RedisCluster
 
 def validate_client(client: Client | AsyncClient) -> None:
     settings = client.get_connection_kwargs()
+
     if settings.get("decode_responses"):
         msg = "redis: a backend needs a client without decode_responses: it stores bytes"
         raise InvalidOptionsError(msg)
+
     # a Redis that hangs would hang every call, past the breaker
     if settings.get("socket_timeout", _default_timeout()) is None:
         msg = "redis: a backend needs a client with socket_timeout, such as Redis.from_url(url, socket_timeout=1)"

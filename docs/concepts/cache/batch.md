@@ -121,4 +121,4 @@ removed.
 
 ### `invalidate_all`
 
-It drops every item: see [`invalidate_all`](tags.md#invalidate_all).
+It invalidates every item: see [`invalidate_all`](tags.md#invalidate_all).

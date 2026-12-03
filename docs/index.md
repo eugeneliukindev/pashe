@@ -13,7 +13,12 @@ social:
 <p class="pashe-hero__tagline">Caching for Python services that run as many processes.</p>
 
 [![Tests](https://github.com/eugeneliukindev/pashe/actions/workflows/test.yml/badge.svg)](https://github.com/eugeneliukindev/pashe/actions/workflows/test.yml)
+[![Docs](https://github.com/eugeneliukindev/pashe/actions/workflows/docs.yml/badge.svg)](https://github.com/eugeneliukindev/pashe/actions/workflows/docs.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-2b5b84?logo=python&logoColor=white)](https://www.python.org)
+[![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org)
+[![Checked with pyright](https://microsoft.github.io/pyright/img/pyright_badge.svg)](https://microsoft.github.io/pyright)
+[![Lint: ruff](https://img.shields.io/badge/lint-ruff-2b5b84?logo=ruff&logoColor=white)](https://docs.astral.sh/ruff)
+[![Format: ruff format](https://img.shields.io/badge/format-ruff%20format-2b5b84?logo=ruff&logoColor=white)](https://docs.astral.sh/ruff/formatter)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f7b500)](https://opensource.org/license/mit)
 
 ```sh
@@ -82,7 +87,7 @@ takes you there in two minutes.
     ---
 
     Calls that miss the same key at once share one load in a process. A lock shares it across
-    processes, and a result refreshes before its TTL, in a window you pick or as XFetch says.
+    processes, and a result refreshes before its TTL, in its last seconds or as XFetch says.
 
 -   :material-tag-multiple:{ .lg .middle } **Tags without scans**
 

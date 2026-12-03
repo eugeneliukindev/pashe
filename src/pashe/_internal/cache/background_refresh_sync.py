@@ -69,7 +69,7 @@ class BackgroundRefresh[R]:
         acquired = self._acquire(key)
         if acquired is _NotAcquired.BUSY:
             return None
-        # with no lock to take, the call still needs its load
+        # the backend failed: no lock to take, but the call still needs its load
         lease = None if isinstance(acquired, _NotAcquired) else acquired
 
         task = self._background.spawn(self._load_and_release, load, lease, timeout_seconds=self._refresh_timeout)
@@ -83,6 +83,7 @@ class BackgroundRefresh[R]:
         finally:
             if not read:
                 self._on_done(key, task)
+
         return task.result() if read else None
 
     def _acquire(self, key: str) -> Lease | _NotAcquired:
@@ -116,6 +117,7 @@ class BackgroundRefresh[R]:
     def _report_unread(self, key: str, task: concurrent.futures.Future[Answer[R]]) -> None:
         if task.cancelled():
             return
+
         error = task.exception()
         if isinstance(error, Exception):
             self._hooks.on_error(ErrorEvent(Operation.REFRESH, key, error))

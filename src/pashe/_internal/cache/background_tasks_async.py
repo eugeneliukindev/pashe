@@ -25,6 +25,7 @@ class AsyncBackgroundTasks:
     ) -> asyncio.Task[T] | None:
         if self._stopped:
             return None
+
         task = asyncio.create_task(work(*args, **kwargs))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)

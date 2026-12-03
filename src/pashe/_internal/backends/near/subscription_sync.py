@@ -48,6 +48,7 @@ class Subscription:
         self._on_keys = on_keys
         self._on_failure = on_failure
         self._resubscribe = resubscribe
+
         self._pid = os.getpid()
         self._stopped = threading.Event()
         self._thread: threading.Thread | None = None
@@ -88,16 +89,18 @@ class Subscription:
         """
         if self.gone:
             return
+
         self._stopped.set()
         if self._thread is not None:
             self._thread.join()
+
         if self._failure is not None:
             raise self._failure
 
     def _receive_reporting(self, stream: Generator[list[str] | None] | None) -> None:
         try:
             self._receive(stream)
-        except Exception as error:  # noqa: BLE001 - not dropped: stop raises it, as the async follower does
+        except Exception as error:  # noqa: BLE001 - not dropped: stop raises it, as on the async side
             self._failure = error
 
     def _receive(self, stream: Generator[list[str] | None] | None) -> None:

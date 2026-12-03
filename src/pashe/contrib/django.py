@@ -78,6 +78,7 @@ class PasheCache(BaseCache):
                 sync, so an AsyncCache is refused.
         """
         super().__init__(params)
+
         options = params.get("OPTIONS", {})
         cache = options.get("CACHE")
         if cache is None:
@@ -114,6 +115,7 @@ class PasheCache(BaseCache):
     ) -> None:
         key = self.make_and_validate_key(key, version=version)
         seconds = self._seconds(timeout)
+
         if seconds is None:
             self._values.delete(key)
             return
@@ -128,6 +130,7 @@ class PasheCache(BaseCache):
     ) -> list[str]:
         values = {self.make_and_validate_key(key, version=version): [value] for key, value in data.items()}
         seconds = self._seconds(timeout)
+
         if seconds is None:
             self._values.delete_many(values)
         else:
@@ -144,6 +147,7 @@ class PasheCache(BaseCache):
     ) -> bool:
         key = self.make_and_validate_key(key, version=version)
         seconds = self._seconds(timeout)
+
         # Django's timeout of 0: would it have been added?
         if seconds is None:
             return self._values.get(key) is None
@@ -158,6 +162,7 @@ class PasheCache(BaseCache):
     ) -> bool:
         key = self.make_and_validate_key(key, version=version)
         seconds = self._seconds(timeout)
+
         if seconds is None:
             return self._values.delete(key)
         return self._values.touch(key, ttl=seconds)

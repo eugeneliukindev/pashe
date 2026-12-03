@@ -114,6 +114,7 @@ def _fail(load: asyncio.Future[Any] | None, error: BaseException) -> None:
     """None: no caller waited for the load."""
     if load is None:
         return
+
     load.set_exception(error)
     # retrieved, so a shared load nobody waited for logs no "never retrieved"
     load.exception()

@@ -213,6 +213,9 @@ place.
 
 A method of the async side has the name of its sync twin, `close` too.
 
+A word of the docs is a row of the [glossary](../glossary.md) first: a new one comes with its row, and an old one
+keeps its one meaning there, such as "drop" for copies alone and "stale window" always in two words.
+
 The nouns, besides those of the [glossary](../glossary.md):
 
 | Noun | What it is |

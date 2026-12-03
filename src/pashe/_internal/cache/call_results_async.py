@@ -51,15 +51,18 @@ class AsyncCallResults[R]:
         """As get for each, in one read of the backend."""
         last_writes = [self._local_writes.get_last_write(entry_key.key) for entry_key in entry_keys]
         stored = await self._storage.get_many(entry_keys, on_error=on_error)
+
         cached: list[CachedResult[R]] = []
         for one, last_write in zip(stored, last_writes, strict=True):
             answer, stale = self._entry_codec.decode(one)
             cached.append(CachedResult(answer=answer, stale=stale, stored=one, last_write=last_write))
+
         return cached
 
     async def get_many_stored(self, entry_keys: Sequence[EntryKey]) -> list[CachedResult[R]]:
         last_writes = [self._local_writes.get_last_write(entry_key.key) for entry_key in entry_keys]
         stored = await self._storage.get_many(entry_keys, on_error=OnError.IGNORE)
+
         return [
             CachedResult(answer=None, stale=None, stored=one, last_write=last_write)
             for one, last_write in zip(stored, last_writes, strict=True)
@@ -78,6 +81,7 @@ class AsyncCallResults[R]:
             new = self._entry_codec.encode_loaded(result, entry_key=cached.stored.entry_key, load_seconds=load_seconds)
         if new is not None and not await self._storage.set_loaded(cached.stored, new):
             new = None
+
         return self._entry_codec.answer_loaded(result, new, load_seconds=load_seconds)
 
     async def set_refreshed(
@@ -91,6 +95,7 @@ class AsyncCallResults[R]:
         self._local_writes.delete_remembered([cached.stored.entry_key.key])
         if not self._is_current(cached):
             return
+
         new = self._entry_codec.encode_loaded(result, entry_key=cached.stored.entry_key, load_seconds=load_seconds)
         if new is not None:
             await self._storage.set_loaded(cached.stored, new)
@@ -118,6 +123,7 @@ class AsyncCallResults[R]:
         ]
         to_set = [(cached.stored, entry) for (cached, _), entry in zip(loaded, new, strict=True) if entry is not None]
         is_set = iter(await self._storage.set_many_loaded(to_set))
+
         return [
             self._entry_codec.answer_loaded(
                 result, entry if entry is not None and next(is_set) else None, load_seconds=load_seconds
@@ -136,6 +142,7 @@ class AsyncCallResults[R]:
         self._local_writes.delete_remembered(
             cached.stored.entry_key.key for cached in (*(one for one, _ in loaded), *left_out)
         )
+
         new = [
             (
                 cached,
@@ -145,6 +152,7 @@ class AsyncCallResults[R]:
             if self._is_current(cached)
         ]
         await self._storage.set_many_loaded([(cached.stored, entry) for cached, entry in new if entry is not None])
+
         refused = [
             *(cached for cached, entry in new if entry is None),
             *(cached for cached in left_out if self._is_current(cached)),

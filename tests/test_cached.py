@@ -7,7 +7,6 @@ import enum
 import functools
 import logging
 import math
-import random
 import threading
 import time
 import warnings
@@ -19,6 +18,7 @@ import pytest
 
 import pashe
 from pashe import AsyncCache, AsyncRateLimiter, Cache, Locks, RateLimiter
+from pashe._internal.chance import RANDOM
 from pashe.backends import AsyncMemoryBackend, MemoryBackend, SQLiteBackend
 from pashe.compressors import Compressor, GzipCompressor
 from pashe.contrib.msgspec import MsgspecJSONCodec
@@ -406,7 +406,7 @@ async def test_a_tag_of_yours_keeps_its_version_for_a_month_after_it_was_read(si
     at_first = await call(backend.ttl, "__tag:user:1")
 
     clock.now += 86_400 * 20
-    random.seed(0)
+    RANDOM.seed(0)
     for _ in range(20_000):
         await call(get_user, 1)
     renewed = await call(backend.ttl, "__tag:user:1")

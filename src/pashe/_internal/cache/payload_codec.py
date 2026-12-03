@@ -90,6 +90,7 @@ class PayloadCodec[R]:
             packed = compressor.compress(data)
             if len(packed) < len(data):
                 data, packing = packed, Packing.COMPRESSED
+
         return cipher.encrypt(data, key.encode()), packing
 
     def decode(self, entry: Entry, key: str) -> R:
@@ -97,5 +98,6 @@ class PayloadCodec[R]:
         data = self._encoding.cipher.decrypt(entry.payload, key.encode())
         if entry.packing is Packing.COMPRESSED:
             data = self._encoding.compressor.decompress(data)
+
         result: R = self._encoding.codec.decode(data, self._type)
         return result

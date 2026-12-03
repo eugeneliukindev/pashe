@@ -61,7 +61,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         Args:
             host: the name or the address of the server.
             port: its port.
-            timeout: how long to wait for memcached to connect and to response a call, in seconds
+            timeout: how long to wait for memcached to connect and to answer a call, in seconds
                 or as a timedelta, before the call raises BackendError.
             breaker: decides whether a call may reach memcached, such as a CircuitBreaker that skips
                 it for a while after it failed several times in a row; NoOpBreaker, which skips
@@ -104,11 +104,13 @@ class AsyncMemcachedBackend(AsyncBackend):
             flags = protocol.ttl_flag(ttl, time.time())
             if (await self._response(protocol.store(key, value, b"%b ME" % flags))).code == protocol.DONE:
                 return True
+
             current = await self._response(protocol.get(key, b"v c"))
             if current.code == protocol.MISS:
                 continue
             if current.value != value:
                 return False
+
             # the key holds this very value: a repeat of a call whose response was lost takes it again
             taken = await self._response(protocol.store(key, value, b"%b C%d" % (flags, current.cas)))
             if taken.code == protocol.DONE:
@@ -153,6 +155,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         ttl: float | None = None,
     ) -> int:
         validate_int64("memcached.by", by)
+
         # the counters of memcached hold no sign and stop at 0: pashe counts itself, under a CAS token
         for _ in range(_TURNS):
             current = await self._response(protocol.get(key, b"v c t"))
@@ -166,6 +169,7 @@ class AsyncMemcachedBackend(AsyncBackend):
                 left = current.seconds_left
                 ttl_left = protocol.ttl_flag(None if math.isinf(left) else left, time.time())
                 flags = b"%b C%d" % (ttl_left, current.cas)
+
             if (await self._response(protocol.store(key, str(new).encode(), flags))).code == protocol.DONE:
                 return new
         raise _kept_changing(key)
@@ -191,6 +195,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         """Send commands at once through the breaker; a response pashe doesn't know is a RuntimeError."""
         with self._breaker.guarding():
             responses = await self._connections.send(commands)
+
         for response in responses:
             if response.code not in protocol.KNOWN:
                 msg = f"memcached answered {response.code!r}, which pashe doesn't know"
@@ -212,6 +217,7 @@ class AsyncMemcachedBackend(AsyncBackend):
             current = await self._response(protocol.get(key, b"v c"))
             if current.code == protocol.MISS or current.value != value:
                 return False
+
             done = await self._response(command(current.cas))
             if done.code != protocol.EXISTS:
                 return done.code == protocol.DONE

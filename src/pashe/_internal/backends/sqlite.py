@@ -229,12 +229,15 @@ class SQLiteBackend(ScanningBackend):
         ttl: float | None = None,
     ) -> int:
         validate_int64("sqlite.by", by)
+
         with self._lock, _translated_errors(), self._transaction():
             now = self._clock()
             row = self._connection.execute(_GET_WITH_EXPIRY, (key, now)).fetchone()
             value, expires_at = (b"0", _expires_at(now, ttl)) if row is None else row
+
             new = parse_counter("sqlite", value) + by
             validate_int64("sqlite.result", new)
+
             self._connection.execute(_SET_PINNED, (key, str(new).encode(), expires_at))
             self._connection.execute(_DELETE_EXPIRED, (now, _EXPIRED_PER_WRITE))
             return new
@@ -285,6 +288,7 @@ class SQLiteBackend(ScanningBackend):
         """Past max_entries, the entries that would expire first go, in the transaction of the write."""
         if self._max_entries is None:
             return
+
         # shortcut: a count reads the whole index, a millisecond or so per 100k entries; keep a count in a row if a
         # file of millions ever needs one
         entries = self._connection.execute(_COUNT_EVICTABLE).fetchone()[0]
@@ -301,7 +305,7 @@ class SQLiteBackend(ScanningBackend):
 
 @final
 class AsyncSQLiteBackend(AsyncScanningBackend):
-    """SQLiteBackend for AsyncCache: every call runs in a thread, so a wait for the file blocks no task.
+    """SQLiteBackend for async code: every call runs in a thread, so a wait for the file blocks no task.
 
     Examples:
         >>> from pashe import AsyncCache

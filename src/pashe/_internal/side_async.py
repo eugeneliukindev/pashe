@@ -12,7 +12,7 @@ ashield: Final = asyncio.shield
 
 
 class AsyncDecorator(Protocol):
-    """A decorator of an ``async def`` function that keeps its signature, as locked, limited and invalidates return."""
+    """A decorator of an ``async def`` function that keeps its signature."""
 
     def __call__[**P, R](self, function: Callable[P, Awaitable[R]], /) -> Callable[P, Awaitable[R]]:
         """Return function, run as the decorator says."""
@@ -24,7 +24,7 @@ def validate_async(
     action: Literal["decorate", "cache", "give"],
     owner: object,
 ) -> None:
-    """``owner``: the object that takes function, such as a cache whose decorator does; the error names its sync twin."""
+    """``owner``: the object that takes function; the error names its sync twin."""
     if not is_async(function):
         twin = type(owner).__name__.removeprefix("Async")
         to = "to" if action == "give" else "with"

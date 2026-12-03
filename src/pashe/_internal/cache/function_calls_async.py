@@ -86,6 +86,7 @@ class AsyncFunctionCalls[R]:
             except Exception as hook_error:  # noqa: BLE001 - not dropped: told on the error of the call, which goes up
                 error.add_note(f"a hook raised on reporting it: {hook_error!r}")
             raise
+
         self._reporter.report(entry_key, answer)
         return result_of(answer)
 
@@ -94,6 +95,7 @@ class AsyncFunctionCalls[R]:
         stopwatch = Stopwatch()
         result = await self._load_limit.run(load, stopwatch, key=entry_key.stored_key, when_full=WhenFull.WAIT)
         await self._call_results.set_refreshed(cached, result, load_seconds=stopwatch.seconds)
+
         return result
 
     async def _answer(self, call: _Call[R]) -> Answer[R] | NotFoundAnswer:
@@ -113,6 +115,7 @@ class AsyncFunctionCalls[R]:
             answer = await self._shared_loads.share((entry_key.key, state), self._cached_or_loaded, call)
         else:
             answer = await self._cached_or_loaded(call)
+
         if remembers:
             local_writes.remember(entry_key, answer, state=state)
         return answer
@@ -135,6 +138,7 @@ class AsyncFunctionCalls[R]:
             raise NotFoundError(key) from error
         finally:
             call.load_seconds = stopwatch.seconds
+
         return await self._call_results.set_loaded(cached, result, load_seconds=stopwatch.seconds)
 
     async def _cached_or_loaded(self, call: _Call[R]) -> Answer[R] | NotFoundAnswer:
@@ -184,10 +188,12 @@ class AsyncFunctionCalls[R]:
                 stale_answer = stale.answer(status, answered_at=self._clock(), load_seconds=call.load_seconds)
             else:
                 stale_answer = self._policy.stale_answer(stale, error, self._clock(), load_seconds=call.load_seconds)
+
             if stale_answer is None:
                 raise
             self._hooks.on_error(ErrorEvent(Operation.LOAD, call.entry_key.key, error))
             return stale_answer
+
         if loaded is None:
             return stale.answer(CacheStatus.STALE_IF_SLOW, answered_at=self._clock(), load_seconds=0)
         return loaded
@@ -204,6 +210,7 @@ class AsyncFunctionCalls[R]:
         except BackendError as error:
             self._hooks.on_error(ErrorEvent(Operation.LOAD_LOCK, key, error))
             return await self._load_and_set(call, cached)
+
         try:  # noqa: WPS229 - the read after the wait and the load hold the lock together
             # what the load this call waited for left: a result is a hit; a backend that fails now leaves cached as it was
             try:  # noqa: WPS505 - the read after the wait, inside the hold of the lock
@@ -211,6 +218,7 @@ class AsyncFunctionCalls[R]:
             except BackendError as error:
                 self._hooks.on_error(ErrorEvent(Operation.GET, key, error))
                 again = cached
+
             if isinstance(again.answer, Answer):
                 return dataclasses.replace(again.answer, status=CacheStatus.HIT)
             if again.answer is None:
@@ -224,7 +232,6 @@ class AsyncFunctionCalls[R]:
 @final
 @dataclasses.dataclass(slots=True, kw_only=True)
 class _Call[R]:
-    # one call of a cached function
     entry_key: EntryKey
     load: AsyncLoad[R]
     load_seconds: float = 0  # how long the function ran for it, a failed load included

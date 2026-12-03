@@ -56,6 +56,7 @@ class ZstdCompressor(Compressor):
             high=_SMALLEST,
             meaning="from 1, the fastest, to 22, the smallest",
         )
+
         self._min_bytes = parse_int(
             "ZstdCompressor.min_bytes",
             min_bytes,

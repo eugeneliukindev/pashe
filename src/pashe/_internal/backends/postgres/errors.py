@@ -16,7 +16,7 @@ _NO_TABLE: Final = "42P01"
 
 
 def translated(error: Exception, sqlstate: str | None) -> PasheError | OverflowError | None:
-    """The error of pashe error stands for; None for one that shows a bug, which goes up as it is."""
+    """The error of pashe that error stands for; None for one that shows a bug, which goes up as it is."""
     if sqlstate is None or sqlstate.startswith(_OUTAGES) or sqlstate == _READ_ONLY:
         return BackendError(f"postgres: {error}")
     if sqlstate == _TOO_LARGE:

@@ -51,7 +51,8 @@ It sends a request with your HTTP client: see [`Send`](index.md#send).
 ### `purges`
 
 [`@purger.purges`][pashe.cdn.Purger.purges] purges the tags after every call of a function that writes. Put it above
-`@cache.invalidates`: the cache has to drop the tags first, or the CDN fetches the old response from it and keeps that.
+`@cache.invalidates`: the cache has to invalidate the tags first, or the CDN fetches the old response from it and
+keeps that.
 
 ### `purge_tags`
 

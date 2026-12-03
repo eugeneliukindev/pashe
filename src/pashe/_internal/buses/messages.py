@@ -19,13 +19,13 @@ def encode_message(keys: Sequence[str] | None) -> str:
 def decode_message(data: object) -> list[str] | None:
     """The keys of a message.
 
-    None for every key, for a reply to subscribing, whose data is a number, and for a message
-    pashe cannot read: each drops every copy. A message of an older pashe also names its sender: it is not read.
+    None for every key: for a reply to subscribing, whose data is a number, and for a message pashe cannot read.
     """
     try:
         decoded: object = json.loads(data)  # type: ignore[arg-type]  # a message of another type raises TypeError
     except (TypeError, ValueError):
         return None
+
     match decoded:
         case {"keys": list() as keys} if all(isinstance(key, str) for key in keys):  # pyright: ignore[reportUnknownVariableType] - each a str: just checked
             return keys  # pyright: ignore[reportUnknownVariableType]

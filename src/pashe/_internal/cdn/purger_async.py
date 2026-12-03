@@ -105,12 +105,13 @@ class AsyncPurger:
                 try:
                     written = await function(*args, **kwargs)
                 except BaseException as error:
-                    # a write that raised may have changed data all the same; its error is what the caller handles
+                    # it may have changed data all the same, so purge; its error is the one that goes on
                     try:  # noqa: WPS505 - the purge after a failed write, whose error goes on with the purge's as a note
                         await self._purge(requests)  # noqa: WPS220 - as above, inside the wrapper of a decorator
                     except Exception as purge_error:  # noqa: BLE001 - not dropped: told on the error of the write
                         error.add_note(f"the purge after it failed too: {purge_error!r}")  # noqa: WPS220 - as above
                     raise
+
                 await self._purge(requests)
                 return written
 

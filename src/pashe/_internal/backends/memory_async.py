@@ -22,7 +22,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
     as read: no entry moves. A hand walks from the oldest, spares a read entry once, and evicts the
     first unread one, so an entry read once and never again goes soon, and one read often stays.
 
-    Only the caches over this object see its entries. Expired entries are never returned; they are dropped
+    Its entries live in this object alone. Expired entries are never returned; they are dropped
     when read or evicted, there is no background purge.
 
     Examples:
@@ -151,6 +151,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
                     self._set(key, value, expires_at)
                 except EntryTooLargeError as error:
                     too_large = error
+
         if too_large is not None:
             raise too_large
 
@@ -167,7 +168,9 @@ class AsyncMemoryBackend(AsyncScanningBackend):
             live = self._live(key)
             if live is not None and live.value != value:
                 return False
+
             expires_at = self._expires_at(ttl)
+            # state with a TTL, such as a lock: eviction spares it while it lives
             self._set(key, value, expires_at, pinned=expires_at is not None)
             return True
 
@@ -222,9 +225,11 @@ class AsyncMemoryBackend(AsyncScanningBackend):
             if entry is None:
                 expires_at = self._expires_at(ttl)
                 entry = _Entry(b"0", expires_at, pinned=expires_at is not None)
+
             validate_int64("memory.by", by)
             new = parse_counter("memory", entry.value) + by
             validate_int64("memory.result", new)
+
             self._set(key, str(new).encode(), entry.expires_at, pinned=entry.pinned)
             return new
 
@@ -334,6 +339,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         else:
             self._entries[self._newest].newer = key
         self._newest = key
+
         self._used_bytes += size
         self._evict()
 
@@ -347,6 +353,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         if _is_expired(entry, self._clock()):
             self._delete(key)
             return None
+
         entry.read = True
         return entry
 
@@ -355,6 +362,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         self._used_bytes -= _size(key, entry.value)
         if self._hand == key:
             self._hand = entry.newer
+
         if entry.older is None:
             self._oldest = entry.newer
         else:

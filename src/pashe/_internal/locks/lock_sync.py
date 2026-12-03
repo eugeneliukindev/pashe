@@ -124,6 +124,7 @@ class Lock(BaseLock):
         finally:
             # an interrupt while it waits still releases the lock
             self._release()
+
         if self._bug is not None:
             raise self._bug
         if self._lost is not None and exc is None:
@@ -149,6 +150,7 @@ class Lock(BaseLock):
             except Exception as error:  # noqa: BLE001 - not dropped: __exit__ raises it on the thread of the block
                 self._bug = error
                 return
+
             if not extended:
                 self._lost = LockLostError(self._key, LockLoss.EXPIRED)
                 return

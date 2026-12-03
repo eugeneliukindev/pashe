@@ -20,6 +20,7 @@ def translated_errors() -> Generator[None]:
         # an OperationalError with no SQLSTATE is of the library: no connection, or none in the pool
         if error.sqlstate is None and not isinstance(error, psycopg.OperationalError):
             raise
+
         own = translated(error, error.sqlstate)
         if own is None:
             raise

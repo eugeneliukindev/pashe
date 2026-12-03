@@ -24,7 +24,7 @@ workers on one machine, a CLI from one run to the next, or a desktop app.
 
 ### `path`
 
-Expired entries are never returned, and every write drops some of them. Keep the file of
+Expired entries are never returned, and every write deletes some of them. Keep the file of
 [`path`][pashe.backends.SQLiteBackend(path)] on a local disk:
 SQLite locks don't work over a network file system. Other machines don't see the file, so for
 several machines, use Redis.

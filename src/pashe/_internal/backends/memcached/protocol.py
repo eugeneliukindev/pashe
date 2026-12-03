@@ -83,6 +83,7 @@ def ttl_flag(ttl: float | None, now: float) -> bytes:
     """
     if ttl is None:
         return b"T0"
+
     seconds = math.ceil(ttl) + _TICK_SECONDS
     if seconds > _MAX_RELATIVE_TTL_SECONDS:
         return b"T%d" % (math.ceil(now + ttl) + _TICK_SECONDS)

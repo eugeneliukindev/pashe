@@ -250,16 +250,15 @@ class Stale:
             TypeError: an option is not of the type its annotation names.
             InvalidOptionsError: while_revalidate is negative, or refresh_timeout is not positive.
         """
-        object.__setattr__(self, "while_revalidate", parse_seconds("Stale.while_revalidate", while_revalidate, _WINDOW))
+        while_revalidate = parse_seconds("Stale.while_revalidate", while_revalidate, _WINDOW)
         if if_error is not None and not isinstance(if_error, IfError):
             if_error = IfError(if_error)
+        refresh_timeout = parse_positive_seconds("Stale.refresh_timeout", refresh_timeout, "the longest a refresh runs")
+
+        object.__setattr__(self, "while_revalidate", while_revalidate)
         object.__setattr__(self, "if_error", if_error)
         object.__setattr__(self, "if_slow", if_slow)
-        object.__setattr__(
-            self,
-            "refresh_timeout",
-            parse_positive_seconds("Stale.refresh_timeout", refresh_timeout, "the longest a refresh runs"),
-        )
+        object.__setattr__(self, "refresh_timeout", refresh_timeout)
 
 
 @final
@@ -305,6 +304,7 @@ class XFetch:
         if not (beta > 0 and math.isfinite(beta)):
             msg = f"XFetch.beta is {beta!r}: more than 0, 1 as the paper says"
             raise InvalidOptionsError(msg)
+
         object.__setattr__(self, "beta", float(beta))
 
 
@@ -374,6 +374,7 @@ class Stampede:
             refresh_early = parse_seconds(
                 "Stampede.refresh_early", refresh_early, "0 turns it off, more refreshes that long before the TTL"
             )
+
         validate_type("Stampede.jitter", jitter, int | float)
         if not 0 <= jitter < 1:
             msg = f"Stampede.jitter is {jitter!r}: a share from 0 to less than 1, such as 0.1 for +-10%"
@@ -498,6 +499,7 @@ class NotFound:
         """
         seconds = parse_seconds("NotFound.ttl", ttl, "how long a not found is kept")
         errors = parse_error_classes("NotFound.on", on)
+
         if errors and not seconds:
             msg = f"NotFound.on names {len(errors)} errors and NotFound.ttl is 0: set how long a not found is kept"
             raise InvalidOptionsError(msg)

@@ -114,6 +114,7 @@ class GzipCompressor(Compressor):
             high=_SMALLEST,
             meaning="from 1, the fastest, to 9, the smallest",
         )
+
         self._min_bytes = parse_int(
             "GzipCompressor.min_bytes",
             min_bytes,

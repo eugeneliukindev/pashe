@@ -2,10 +2,10 @@
 # src/pashe/_internal/cache/tag_versions_async.py
 from __future__ import annotations
 
-import random
 import secrets
 from typing import TYPE_CHECKING, Final, final
 
+from pashe._internal.chance import RANDOM
 from pashe._internal.keys.layout import OWN, KeyPrefix
 from pashe.errors import EntryError
 
@@ -47,8 +47,9 @@ class TagVersions:
     def versions_of(self, tags: Sequence[str], raws: Sequence[bytes | None]) -> list[bytes]:
         """The version of each tag, from what the backend stores under its key; a missing one starts."""
         versions = [raw or self._add_version(tag) for tag, raw in zip(tags, raws, strict=True)]  # noqa: WPS476 - once per new tag
-        if tags and random.random() < self._renew_chance:  # noqa: S311 - a spread, not a secret
-            self._renew(random.choice(tags))  # noqa: S311
+        if tags and RANDOM.random() < self._renew_chance:
+            self._renew(RANDOM.choice(tags))
+
         if versions and not b"".join(versions).isalnum():
             msg = "what is stored under the key of a tag is not letters and digits"
             raise EntryError(msg)
@@ -58,6 +59,7 @@ class TagVersions:
         """Give each tag another version, so the entries stored before are of an older one."""
         yours = {KeyPrefix.TAG + tag: _new_version() for tag in tags if not tag.startswith(OWN)}
         own = {KeyPrefix.TAG + tag: _new_version() for tag in tags if tag.startswith(OWN)}
+
         if yours:
             self._backend.set_many(yours, ttl=self._ttl)
         if own:
@@ -68,6 +70,7 @@ class TagVersions:
         if self._backend.add(KeyPrefix.TAG + tag, version):
             self._renew(tag)
             return version
+
         # another process started it meanwhile; if it is gone again, the entry is a miss the next time
         return self._backend.get(KeyPrefix.TAG + tag) or version
 

@@ -17,8 +17,7 @@ OWN: Final = "__"  # what every KeyPrefix and OwnTag starts with, and no key or 
 @final
 @enum.unique
 class KeyPrefix(enum.StrEnum):
-    # What the cache puts before a key of its own, under the prefix of the cache. The values are the
-    # format of keys in backends: after the release they do not change; renaming a member is fine.
+    # The values are the format of keys in backends: after the release they do not change.
     TAG = "__tag:"
     LOAD_LOCK = "__load_lock:"
     REFRESH_LOCK = "__refresh_lock:"
@@ -31,8 +30,8 @@ class KeyPrefix(enum.StrEnum):
 @final
 @enum.unique
 class OwnTag(enum.StrEnum):
-    # The tags pashe gives every entry besides those of tags=, so invalidate_all is one more
-    # version and no scan. The values are the format of keys in backends, as in KeyPrefix.
+    # Every entry carries them, so invalidate_all is one more version and no scan. The values are the format of keys
+    # in backends, as in KeyPrefix.
     ALL = "__all"
     FUNCTION = "__function:"
 
@@ -40,6 +39,7 @@ class OwnTag(enum.StrEnum):
 def parse_entry_key(key: str) -> str:
     """A key of yours, as you give it: a str, not one of the keys of the cache's own."""
     validate_type("key", key, str)
+
     if key.startswith(OWN):
         msg = f"key {key!r} starts with {OWN!r}, which the keys of the cache's own start with"
         raise InvalidOptionsError(msg)
@@ -50,6 +50,7 @@ def parse_entry_tags(tags: Tags) -> tuple[str, ...]:
     """Tags of yours, or their templates: a list or a tuple of str, none like a tag of pashe's own."""
     validate_type("tags", tags, list | tuple)
     validate_item_types("tags", tags, str)
+
     own = next((tag for tag in tags if tag.startswith(OWN)), None)
     if own is not None:
         msg = f"tag {own!r} starts with {OWN!r}, which the tags of pashe itself start with"

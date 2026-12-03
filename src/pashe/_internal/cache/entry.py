@@ -19,14 +19,14 @@ _VERSION_SEPARATOR: Final = b"."
 
 @final
 class EntryKind(enum.Enum):
-    # what an entry stores; NOT_FOUND: that there is no such data, and no payload. Each by its word in the header
+    # NOT_FOUND: there is no such data, and no payload. The values are words of the stored format: never change one
     RESULT = b"result"
     NOT_FOUND = b"not_found"
 
 
 @final
 class Packing(enum.Enum):
-    # how a payload is stored: as the codec made it, or through the compressor. Each by its word in the header
+    # how a payload is stored. The values are words of the stored format: never change one
     PLAIN = b"plain"
     COMPRESSED = b"compressed"
 
@@ -66,6 +66,7 @@ class Entry:
         if not raw.startswith(_FORMAT):
             msg = "not a cached result of this format"
             raise EntryError(msg)
+
         header, _, payload = raw.partition(b"\n")
         try:
             _, stale_at, load_seconds, kind, packing, type_fingerprint, versions = header.split(b" ")  # noqa: WPS236 - the fields of the header, in its order

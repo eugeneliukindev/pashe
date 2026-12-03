@@ -4,8 +4,8 @@
 from pashe import AsyncCache, Cache
 ```
 
-When a user changes their profile, you want to drop every cached result about that user, not hunt down each key.
-[`tags`][pashe.Cache.__call__(tags)] name what a result is about, so one call drops them all: everything about one
+When a user changes their profile, you want to invalidate every cached result about that user, not hunt down each key.
+[`tags`][pashe.Cache.__call__(tags)] name what a result is about, so one call invalidates them all: everything about one
 user, one team, or every user.
 
 !!! info "Where it works"
@@ -53,14 +53,14 @@ backend for each, however many entries carry them, and reaches every process ove
 
 ### `invalidates`
 
-[`@cache.invalidates(...)`][pashe.Cache.invalidates] drops results after a write.
+[`@cache.invalidates(...)`][pashe.Cache.invalidates] invalidates results after a write.
 
 A write changes the data, so the results about it must go. You can call
 `cache.invalidate_tags(...)` after each write by hand, or let the write do it.
 
 Put `cache.invalidates(tags=...)` on a function that writes, and it
 invalidates the tags after every call. The templates are filled from the call's arguments, the same
-way as [`tags=`][pashe.Cache.invalidates(tags)]. So writing user 1 drops only the results for user 1.
+way as [`tags=`][pashe.Cache.invalidates(tags)]. So writing user 1 invalidates only the results for user 1.
 
 === "Sync"
 
@@ -145,7 +145,7 @@ rollback.
 [`invalidate_all`][pashe.Cache.invalidate_all] makes every result of a function, or of a cache, a miss.
 
 Sometimes a tag is too narrow. You fixed a bug in how reports are built, and every stored report
-is wrong, whatever its day. Drop them all.
+is wrong, whatever its day. Invalidate them all.
 Need the space back? See [`delete_all`](#delete_all).
 
 === "Sync"
@@ -164,10 +164,10 @@ Need the space back? See [`delete_all`](#delete_all).
     --8<-- "invalidation/all_async.use"
     ```
 
-#### What it drops
+#### What it invalidates
 
 Each entry carries two tags of pashe's own, besides yours: one of its function and one of the
-whole cache. So dropping everything costs what one tag costs, with no scan:
+whole cache. So invalidating everything costs what one tag costs, with no scan:
 
 | Call | Makes a miss of |
 | --- | --- |
@@ -180,7 +180,7 @@ As with tags, the entries stay in the backend until their TTL ends. pashe's own 
 
 ##### Type changes
 
-Did the type of a result change? Then there's nothing to drop. An entry stored for another return
+Did the type of a result change? Then there's nothing to invalidate. An entry stored for another return
 type is a miss already.
 
 ### `delete_all`
@@ -215,7 +215,7 @@ keys does it: memory, SQLite, Redis and Postgres. Memcached can't, and neither c
 ## Batches
 
 A batch takes [`tags`][pashe.Cache.batch(tags)] too: templates over its item, such as
-`["user:{}"]`. One tag then drops both the result of `get_user(3)` and item 3 of
+`["user:{}"]`. One tag then invalidates both the result of `get_user(3)` and item 3 of
 `get_users([...])`.
 
 === "Sync"

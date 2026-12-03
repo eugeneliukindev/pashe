@@ -98,7 +98,7 @@ Every other option has a default, so you only pass the ones you need. Here they 
 | [`backend`](#backend) | required | never: it's where the results live |
 | [`prefix`](#prefix) | "" | services share one backend |
 | [`ttl`](#ttl) | none | every function should have one TTL |
-| [`stale`](#stale) | no window | every function should answer old results |
+| [`stale`](#stale) | no stale window | every function should answer old results |
 | [`stampede`](#stampede) | one load per key and process | every function loads under a lock |
 | [`load`](#load) | no limit, no timeout | every function should spare the source |
 | [`store`](#store) | every result | every function keeps only some results |
@@ -203,15 +203,15 @@ It stores data under keys of yours: see [values](values.md).
 
 ### `invalidate_tags`
 
-It drops what a tag names: see [`invalidate_tags`](tags.md#invalidate_tags).
+It invalidates what a tag names: see [`invalidate_tags`](tags.md#invalidate_tags).
 
 ### `@cache.invalidates`
 
-It drops results after a write: see [`@cache.invalidates`](tags.md#invalidates).
+It invalidates results after a write: see [`@cache.invalidates`](tags.md#invalidates).
 
 ### `invalidate_all`
 
-It drops every result: see [`invalidate_all`](tags.md#invalidate_all).
+It invalidates every result: see [`invalidate_all`](tags.md#invalidate_all).
 
 ### `delete_all`
 

@@ -65,17 +65,6 @@ def main(path: str) -> None:
     print(f"hit with 2 tags and a hook: {medians['call MemoryBackend hit, 2 tags and a hook']:.3g} us")
     for step in ("hit", "miss"):
         print(f"batch of {ITEMS}, {step}: {medians[f'call MemoryBackend batch of {ITEMS} {step}']:.3g} us")
-    print()
-    for store in ("memory", "redis"):
-        _table(
-            f"Against other libraries, async, over {store}, us",
-            "Library",
-            ["Hit", "Miss"],
-            {
-                library: [medians[f"compare {library} {store} hit"], medians[f"compare {library} {store} miss"]]
-                for library in ("pashe", "cashews", "aiocache")
-            },
-        )
 
 
 def _table(title: str, first: str, columns: Sequence[str], rows: dict[str, list[float]]) -> None:

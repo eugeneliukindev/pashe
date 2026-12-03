@@ -46,8 +46,10 @@ class Copies:
         """``version``: of key before value was read."""
         if self.version(key) != version:
             return
+
         with contextlib.suppress(EntryTooLargeError):
             self._local.set(key, value, ttl=self._local_ttl)
+
         # a drop of another thread came during the copy and may have missed it
         if self.version(key) != version:
             self._local.delete(key)
@@ -56,11 +58,13 @@ class Copies:
         with self._lock:
             for key in keys:
                 self._stripes[hash(key) % _STRIPES] += 1
+
         self._local.delete_many(keys)
 
     def clear(self) -> None:
         with self._lock:
             self._all += 1
+
         self._local.clear()
 
     def close(self) -> None:

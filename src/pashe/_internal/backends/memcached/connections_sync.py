@@ -36,6 +36,7 @@ class MemcachedConnections:
         self._host = host
         self._port = port
         self._timeout = timeout
+
         self._idle: list[_Connection] = []
         self._lock = threading.Lock()
         self._closed = False
@@ -50,6 +51,7 @@ class MemcachedConnections:
         deadline = time.monotonic() + self._timeout
         stream = self._reusable() or self._open()
         responses: list[Response] = []
+
         try:  # noqa: WPS229 - the call the except closes the connection of
             stream.send(b"".join(commands), deadline)
             for _ in commands:
@@ -66,6 +68,7 @@ class MemcachedConnections:
                 msg = f"memcached: {error!r}"
                 raise BackendError(msg) from error
             raise
+
         with self._lock:
             if not self._closed:
                 self._idle.append(stream)
@@ -80,6 +83,7 @@ class MemcachedConnections:
             self._closed = True
             idle = self._idle
             self._idle = []
+
         for stream in idle:
             stream.close()
 
@@ -134,6 +138,7 @@ class _Connection:
         """Whether the socket is open with nothing to read: a closed one reads b"" at once, a desync reads bytes."""
         if self._buffer:
             return False
+
         self._sock.settimeout(0)
         try:
             self._sock.recv(1, socket.MSG_PEEK)

@@ -30,7 +30,7 @@ class NearCacheBackend(Backend):
     """Reads through local, then shared: a small cache in memory in front of a shared one.
 
     Another near cache keeps answering with its copy of a key this one changed for up to local_ttl,
-    unless an invalidation tells it at once. With one, a process has copies only while it is subscribed to the
+    unless a bus tells it at once. With one, a process has copies only while it is subscribed to the
     bus, and begins each subscription with none: its first read subscribes, in a task of the running loop, or
     in a thread on the sync side. Closing it unsubscribes and closes both backends.
 

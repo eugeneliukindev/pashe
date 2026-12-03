@@ -32,6 +32,7 @@ class AsyncMemcachedConnections:
         self._host = host
         self._port = port
         self._timeout = timeout
+
         self._idle: list[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = []
         self._closed = False
 
@@ -43,6 +44,7 @@ class AsyncMemcachedConnections:
         """
         reader, writer = self._reusable() or await self._open()
         responses: list[Response] = []
+
         try:  # noqa: WPS229 - the call the except closes the connection of
             async with asyncio.timeout(self._timeout):
                 writer.write(b"".join(commands))
@@ -61,6 +63,7 @@ class AsyncMemcachedConnections:
                 msg = f"memcached: {error!r}"
                 raise BackendError(msg) from error
             raise
+
         # a call that ran on as the backend closed keeps nothing open
         if self._closed:
             await _close(writer)

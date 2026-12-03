@@ -39,8 +39,10 @@ class SharedLoads:
             if load is None:
                 load = _SharedLoad()
                 self._loads[key] = load
+
         if not leading:
             return load.wait()
+
         try:
             load.result = run(*args, **kwargs)
         except BaseException as error:
@@ -60,9 +62,8 @@ class LoadLimit:
     __slots__ = ("_semaphore",)
 
     def __init__(self, load: Load) -> None:
-        """Its timeout is none: the cache refused any other on this side."""
+        """Load.timeout is not applied: a thread cannot be cancelled."""
         self._semaphore = threading.BoundedSemaphore(load.max_at_once) if load.max_at_once > 0 else None
-        # whether the thread loads in a place already: a function that calls itself waits for no second one
 
     def run[T](
         self,
@@ -82,6 +83,7 @@ class LoadLimit:
 
         if not self._semaphore.acquire(blocking=when_full is WhenFull.WAIT):
             raise LoadLimitError
+
         token = _HELD.set(_HELD.get() | {self})
         try:
             with stopwatch:
@@ -106,6 +108,7 @@ class _SharedLoad[T]:
     def wait(self) -> T:
         self.finished.acquire()
         self.finished.release()
+
         if self.error is not None:
             raise self.error
         return self.result

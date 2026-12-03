@@ -34,13 +34,14 @@ class Storage:
         fallback: Fallback[Backend] | None,
         hooks: Hook,
     ) -> None:
-        """``fallback``: under the prefix of the cache, as its backend is; the cache closes it."""
+        """``fallback``: under the prefix of the cache, as its backend is."""
         self._backend = backend
+        self._hooks = hooks
+
         self._tag_versions = TagVersions(backend)
         self._fallback = (
             NoOpFallbackStorage(hooks=hooks) if fallback is None else FallbackStorage(fallback, hooks=hooks)
         )
-        self._hooks = hooks
 
     def get(self, entry_key: EntryKey, *, on_error: OnError) -> StoredEntry:
         key, tags = entry_key.key, entry_key.tags
@@ -53,6 +54,7 @@ class Storage:
         except EntryTooLargeError as error:
             self._hooks.on_error(ErrorEvent(Operation.GET, key, error))
             return self._stored_entry(entry_key, None, [], place=Place.NOWHERE)
+
         return self._stored_entry(entry_key, raw, tag_versions)
 
     def get_many(self, entry_keys: Sequence[EntryKey], *, on_error: OnError) -> list[StoredEntry]:
@@ -73,6 +75,7 @@ class Storage:
         except EntryTooLargeError as error:
             self._hooks.on_error(ErrorEvent(Operation.GET_MANY, "", error))
             return [self._stored_entry(entry_key, None, [], place=Place.NOWHERE) for entry_key in entry_keys]
+
         by_tag = dict(zip(every_tag, tag_versions, strict=True))
         return [
             self._stored_entry(entry_key, raw, [by_tag[tag] for tag in entry_key.tags])
@@ -96,11 +99,13 @@ class Storage:
         if stored.place is Place.FALLBACK:
             kept = self._fallback.set_many([(key, new)])
             return kept[0]
+
         try:
             self._backend.set(key, new.entry.to_bytes(stored.tag_versions), ttl=new.lifetime_seconds)
         except (BackendError, EntryTooLargeError) as error:
             is_set = self._set_in_fallback([(key, new)], ErrorEvent(Operation.SET, key, error), OnError.IGNORE)
             return is_set[0]
+
         return True
 
     def set_many(self, new_entries: Mapping[EntryKey, NewEntry]) -> None:
@@ -125,14 +130,17 @@ class Storage:
             return []
         if loaded[0][0].place is Place.NOWHERE:
             return [False for _ in loaded]
+
         by_key = [(stored.entry_key.key, new) for stored, new in loaded]
         if loaded[0][0].place is Place.FALLBACK:
             return self._set_in_fallback(by_key)
+
         raws = {stored.entry_key.key: new.entry.to_bytes(stored.tag_versions) for stored, new in loaded}
         try:
             self._backend.set_many(raws, ttl=max(new.lifetime_seconds for _, new in loaded))
         except (BackendError, EntryTooLargeError) as error:
             return self._set_in_fallback(by_key, ErrorEvent(Operation.SET_MANY, "", error), OnError.IGNORE)
+
         return [True for _ in loaded]
 
     def add(
@@ -188,6 +196,7 @@ class Storage:
                 self._hooks.on_error(ErrorEvent(Operation.DECODE, entry_key.key, error))
             else:
                 entry = read if stored_tag_versions == tag_versions else None
+
         return StoredEntry(entry_key=entry_key, entry=entry, tag_versions=tag_versions, place=place)
 
     def _set_in_fallback(
@@ -196,7 +205,7 @@ class Storage:
         error_event: ErrorEvent | None = None,
         on_error: OnError = OnError.IGNORE,
     ) -> list[bool]:
-        """Store entries while the backend fails; whether each is. ``failure``: of the write that just did.
+        """Store entries while the backend fails; whether each is. ``error_event``: of the write that just did.
 
         A write by hand raises it, unless the fallback kept every entry: whoever wrote has to know it was not.
         """
@@ -206,9 +215,11 @@ class Storage:
                 raise error_event.error
             self._hooks.on_error(error_event)
             return [False for _ in by_key]
+
         kept = self._fallback.set_many(by_key)
         if error_event is None:
             return kept
+
         if on_error is OnError.RAISE and not all(kept):
             raise error_event.error
         self._hooks.on_error(error_event)

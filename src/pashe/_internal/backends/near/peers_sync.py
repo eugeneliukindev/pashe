@@ -68,6 +68,7 @@ class Peers:
     def open(self) -> None:
         """Subscribe, unless it is subscribed already, and wait until the bus answers or fails."""
         self.receives_every_change()
+
         subscription = self._subscription
         if subscription is not None and subscription.here:
             subscription.answered()
@@ -90,6 +91,7 @@ class Peers:
             self._closed = True
             subscription = self._subscription
             self._subscription = None
+
         if subscription is not None:
             subscription.stop()
 
@@ -100,6 +102,7 @@ class Peers:
         try:  # noqa: WPS229 - whatever fails, the lock is released
             if self._closed or self._subscription is not gone:
                 return
+
             subscription = Subscription(self._bus, self._on_keys, self._on_failure, resubscribe=self._resubscribe)
             self._subscribed = False
             subscription.start()

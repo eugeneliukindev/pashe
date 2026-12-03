@@ -257,6 +257,7 @@ class Cache:
         )
         validate_load_timeout(policy.load.timeout)
         encoding = self._encoding.override(codec=codec, compressor=compressor, cipher=cipher)
+
         if policy.stampede.lock_ttl and not self._backend.shared_by_processes:
             msg = (
                 "Stampede.lock_ttl locks a load across processes, but the backend lives in this process "
@@ -361,6 +362,7 @@ class Cache:
                 hooks=self._hooks,
                 clock=self._clock,
             )
+
             return CachedBatchFunction(function, keys, manual_results=parts.manual_results, calls=calls)
 
         return decorator
@@ -433,6 +435,7 @@ class Cache:
         )
         validate_load_timeout(policy.load.timeout)
         encoding = self._encoding.override(codec=codec, compressor=compressor, cipher=cipher)
+
         parts = self._function_parts(name, policy, type_=value_type, encoding=encoding)
         calls = self._function_calls(policy, parts)
         return Values(name, keys, manual_results=parts.manual_results, calls=calls, policy=policy)
@@ -507,6 +510,7 @@ class Cache:
         if starting_with.startswith(OWN):
             msg = f"starting_with is {starting_with!r}: the keys of the cache's own start with {OWN!r}"
             raise InvalidOptionsError(msg)
+
         return self._backend.delete_all(starting_with, but=OWN)
 
     def invalidates(
@@ -633,6 +637,7 @@ class Cache:
             >>> cache.close()
         """
         self._backend.open()
+
         if self._fallback is not None:
             self._fallback.backend.open()
 
@@ -778,6 +783,7 @@ class _Defaults:
         if ttl is None and self.ttl is None:
             msg = "ttl is given neither to the decorator nor to the cache: give one, such as ttl=60"
             raise InvalidOptionsError(msg)
+
         return {
             "ttl": self.ttl if ttl is None else ttl,
             "stale": self.stale if stale is None else stale,

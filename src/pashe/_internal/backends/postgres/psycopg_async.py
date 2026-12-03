@@ -53,8 +53,9 @@ class AsyncPsycopgBackend(AsyncBasePostgresBackend):
             TypeError: an argument is not of the type its annotation names.
             InvalidOptionsError: table is not a name Postgres takes with no quotes.
         """
-        validate_type("pool", pool, AsyncConnectionPool)
         super().__init__(table=table, breaker=breaker)
+
+        validate_type("pool", pool, AsyncConnectionPool)
 
         self._pool = pool
 

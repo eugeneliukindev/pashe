@@ -132,10 +132,12 @@ class CacheHeadersMiddleware:
         """
         if environ["REQUEST_METHOD"] != HTTPMethod.GET:
             return self._app(environ, start_response)
+
         started = _StartedResponse()
         no_cache_asked = asks_no_cache(
             self._bypass_when, environ, cache_control=environ.get(_CACHE_CONTROL), pragma=environ.get(_PRAGMA)
         )
+
         with recorded_calls() as events, no_cache() if no_cache_asked else contextlib.nullcontext():
             app_iter = self._app(environ, started.start_response)
             with _closed_if_it_fails(app_iter):
@@ -152,6 +154,7 @@ class CacheHeadersMiddleware:
                 ):
                     start_response(started.status, started.headers, started.exc_info)
                     return _StreamedBody(head, chunks, app_iter, context=contextvars.copy_context())
+
             try:
                 body = b"".join([*head, *chunks])
             finally:
@@ -167,6 +170,7 @@ class CacheHeadersMiddleware:
                 no_cache_asked=no_cache_asked,
                 authorized=_AUTHORIZATION in environ,
             )
+
         start_response(f"{response.status} {HTTPStatus(response.status).phrase}", response.headers, started.exc_info)
         return [response.body]
 
@@ -254,16 +258,17 @@ class RateLimitMiddleware:
             refused = too_many_requests(error.retry_after_seconds)
             start_response(f"{refused.status} {HTTPStatus(refused.status).phrase}", refused.headers)
             return [refused.body]
+
         # the backend failed and the request goes through uncounted
         if state is None:
             return self._app(environ, start_response)
+
         told = _RateLimitHeadersStart(start_response, list(rate_limit_headers(state).items()))
         return self._app(environ, told.start_response)
 
 
 @final
 class _RateLimitHeadersStart:
-    # starts the response with the RateLimit headers of the request added to it
     __slots__ = ("_headers", "_start_response")
 
     def __init__(self, start_response: StartResponse, headers: Headers) -> None:
@@ -305,7 +310,7 @@ class _StartedResponse:
 
 @final
 class _StreamedBody:
-    # the body that streams after the middleware returned, still in the context of the request, as no_cache
+    # streams after the middleware returned, so each chunk runs in the context of the request
     __slots__ = ("_app_iter", "_chunks", "_context")
 
     def __init__(
@@ -332,7 +337,7 @@ class _StreamedBody:
 
 @contextlib.contextmanager
 def _closed_if_it_fails(app_iter: Iterable[bytes]) -> Generator[None]:
-    # closed whatever fails before the body is handed on, as PEP 3333 asks: Django finishes a request in close
+    # PEP 3333: a body that fails before it is handed on is closed here, as nobody else will
     try:
         yield
     except BaseException:

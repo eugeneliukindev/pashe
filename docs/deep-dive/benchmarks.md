@@ -1,8 +1,7 @@
 # Benchmarks
 
-This page shows what a codec, a compressor and a cache call cost, and how a call compares with cashews and aiocache,
-as measured by the repository's `benchmarks/`. Run them with `just bench`: it starts Redis in Docker, runs every
-benchmark with pyperf, and prints these tables.
+This page shows what a codec, a compressor and a cache call cost, as measured by the repository's `benchmarks/`. Run
+them with `just bench`: it starts Redis in Docker, runs every benchmark with pyperf, and prints these tables.
 
 Your numbers will differ, but the ratios hold.
 
@@ -14,7 +13,7 @@ Your numbers will differ, but the ratios hold.
 | OS | Linux 7.3 (CachyOS) |
 | Python | 3.15.1 |
 | Redis | Redis 8.10, in Docker on the same machine |
-| Libraries | msgspec 0.22, orjson 3.13, pydantic 2.14, cramjam 2.14, redis-py 8.1, cashews 7.6, aiocache 0.12 |
+| Libraries | msgspec 0.22, orjson 3.13, pydantic 2.14, cramjam 2.14, redis-py 8.1 |
 | How | the median of pyperf, over 6 processes each |
 
 Times are in microseconds (us, a millionth of a second), and sizes are in bytes. In each column
@@ -124,29 +123,3 @@ See [What a call costs](cost.md). A near cache answers a hit from memory; see
 
 The hit of a function with two tags and a hook takes 21 us over `MemoryBackend`, 5 us more than one without. A batch of
 100 keys takes 641 us for a hit, 6.4 us a key, and 1 160 us for a miss.
-
-## Against other libraries
-
-The same async function, cached with a TTL by each library in its plain way, over memory and over Redis.
-
-### Over memory, us
-
-| Library | Hit | Miss |
-| --- | ---: | ---: |
-| `pashe` | <span class="pashe-second">16</span> | <span class="pashe-second">31</span> |
-| `cashews` | <span class="pashe-worst">36</span> | <span class="pashe-worst">46</span> |
-| `aiocache` | <span class="pashe-best">6.2</span> | <span class="pashe-best">15</span> |
-
-aiocache keeps the object itself in memory; pashe encodes it to bytes and checks the versions of its tags, as it does
-over Redis, so a cache in memory behaves as the one it stands in for in tests.
-
-### Over Redis, us
-
-| Library | Hit | Miss |
-| --- | ---: | ---: |
-| `pashe` | <span class="pashe-second">140</span> | <span class="pashe-second">259</span> |
-| `cashews` | <span class="pashe-worst">170</span> | <span class="pashe-worst">307</span> |
-| `aiocache` | <span class="pashe-best">102</span> | <span class="pashe-best">210</span> |
-
-pashe asks Redis once for a hit and twice for a miss; the rest of its time is work in the process: the codec, the
-versions of the tags and the hooks.

@@ -46,6 +46,7 @@ class ManualResults[R]:
         if not in_no_cache():
             cached = self._call_results.get(entry_key, on_error=OnError.RAISE)
             answer = _fresh_answer(cached)
+
         self._reporter.report(entry_key, answer)
         return default if isinstance(answer, Miss) else result_of(answer)
 
@@ -62,6 +63,7 @@ class ManualResults[R]:
             self._reporter.report(entry_key, answer)
             if not isinstance(answer, Miss):
                 fresh[entry_key.key] = result_of(answer)
+
         return fresh
 
     def set(
@@ -76,6 +78,7 @@ class ManualResults[R]:
         ``ttl``: seconds in place of the ttl of the policy.
         """
         self._local_writes.mark_written([entry_key.key])
+
         new = self._entry_codec.encode(result, entry_key=entry_key, ttl=ttl)
         if new is None:
             self._storage.delete(entry_key.key)
@@ -85,12 +88,14 @@ class ManualResults[R]:
     def set_many(self, by_entry_key: Mapping[EntryKey, R], *, ttl: float | None = None) -> None:
         """As set for each, in one write of the backend."""
         self._local_writes.mark_written(entry_key.key for entry_key in by_entry_key)
+
         encoded = {
             entry_key: self._entry_codec.encode(result, entry_key=entry_key, ttl=ttl)
             for entry_key, result in by_entry_key.items()
         }
         new = {entry_key: entry for entry_key, entry in encoded.items() if entry is not None}
         refused = [entry_key.key for entry_key in encoded.keys() - new.keys()]
+
         if refused:
             self._storage.delete_many(refused)
         if new:
@@ -107,6 +112,7 @@ class ManualResults[R]:
         new = self._entry_codec.encode(result, entry_key=entry_key, ttl=ttl)
         if new is None:
             return False
+
         self._local_writes.mark_written([entry_key.key])
         return self._storage.add(
             entry_key,
@@ -119,6 +125,7 @@ class ManualResults[R]:
         cached = self._call_results.get(entry_key, on_error=OnError.RAISE)
         if not isinstance(cached.answer, Answer):
             return False
+
         self.set(entry_key, cached.answer.result, ttl=ttl)
         return True
 

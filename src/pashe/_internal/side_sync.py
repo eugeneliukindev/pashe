@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 
 class Decorator(Protocol):
-    """A decorator of a ``def`` function that keeps its signature, as locked, limited and invalidates return."""
+    """A decorator of a ``def`` function that keeps its signature."""
 
     def __call__[**P, R](self, function: Callable[P, R], /) -> Callable[P, R]:
         """Return function, run as the decorator says."""
@@ -22,7 +22,7 @@ def validate_sync(
     action: Literal["decorate", "cache", "give"],
     owner: object,
 ) -> None:
-    """``owner``: the object that takes function, such as a cache whose decorator does; the error names its async twin."""
+    """``owner``: the object that takes function; the error names its async twin."""
     if is_async(function):
         twin = f"Async{type(owner).__name__}"
         to = "to" if action == "give" else "with"

@@ -12,9 +12,10 @@ class AsyncBackend(ABC):
 
     A ``ttl`` is in seconds and positive; ``None`` means no expiry. A miss is ``None``, not an
     error. Integers that ``incr`` stores are signed 64-bit, as in Redis. A subclass implements
-    every abstract method; ``get`` and ``set`` work through the batch methods, and
-    ``delete_many`` through ``delete``, unless it has faster ones. The sync and the async contract are the same, the methods of the async
-    one awaited. A failure the caller cannot fix by changing the call raises BackendError.
+    every abstract method; ``get`` and ``set`` work through the batch methods, and ``delete_many``
+    through ``delete``, unless it has faster ones. The sync and the async contract are the same, the
+    methods of the async one awaited. A failure the caller cannot fix by changing the call raises
+    BackendError.
 
     Examples:
         >>> from pashe.backends import AsyncMemoryBackend
@@ -44,9 +45,8 @@ class AsyncBackend(ABC):
     def without_copies(self) -> AsyncBackend:
         """Where a lock or a count lives: this backend, or the one under the copies of a near cache.
 
-        A copy of a lock or a count would be wrong in every other process, and each write of one through a near cache
-        would be a message of its bus. Locks, a rate limiter and the locks of a cache's loads take this one; a
-        backend that keeps copies of another gives that one.
+        A copy of a lock or a count would be wrong in every other process. A backend that keeps copies
+        of another gives that one.
 
         Examples:
             >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
@@ -249,7 +249,6 @@ class AsyncBackend(ABC):
             >>> await backend.delete_many(["a", "b", "b", "c"])
             2
         """
-        # a backend with one call for all of them overrides it
         return sum([await self.delete(key) for key in dict.fromkeys(keys)])  # noqa: WPS476
 
     @abstractmethod
@@ -364,10 +363,10 @@ class AsyncBackend(ABC):
 
 
 class AsyncScanningBackend(AsyncBackend):
-    """A backend that finds its keys by how they start, as AsyncCache.delete_all needs.
+    """A backend that finds its keys by how they start.
 
-    A subclass implements delete_all too. Memcached finds no keys, and its backend is
-    not one.
+    A subclass implements delete_all too. A backend that cannot list its keys, such as memcached,
+    is not one.
 
     Examples:
         >>> from pashe.backends import AsyncMemcachedBackend, AsyncMemoryBackend, AsyncScanningBackend

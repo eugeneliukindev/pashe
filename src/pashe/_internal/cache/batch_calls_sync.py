@@ -44,6 +44,7 @@ def validate_batch_policy(policy: Policy) -> None:
         )
         if given
     ]
+
     if refused:
         names = ", ".join(refused)
         msg = (
@@ -80,15 +81,18 @@ class BatchCalls[K: Hashable, R]:
         local_writes = self._local_writes
         remembers = local_writes.remembers
         states = {item: local_writes.get_stamp(entry_key.key) for item, entry_key in entry_keys.items() if remembers}
+
         answers = self._answer(entry_keys, load)
         for answered in answers.keys() & states.keys():
             local_writes.remember(entry_keys[answered], answers[answered], state=states[answered])
+
         return {item: answers[item].result for item in entry_keys if item in answers}
 
     def refresh(self, entry_keys: Mapping[K, EntryKey], load: BatchFunction[K, R]) -> dict[K, R]:
         """Load every item whatever is stored; the stored result of one the load leaves out is deleted."""
         if not entry_keys:
             return {}
+
         every = self._call_results.get_many_stored(list(entry_keys.values()))
         stopwatch = Stopwatch()
         load_every = functools.partial(load, list(entry_keys))
@@ -100,6 +104,7 @@ class BatchCalls[K: Hashable, R]:
             [one for item, one in cached.items() if item not in loaded],
             load_seconds=stopwatch.seconds,
         )
+
         return {item: loaded[item] for item in entry_keys if item in loaded}
 
     def _answer(self, entry_keys: Mapping[K, EntryKey], load: BatchFunction[K, R]) -> _Answers[K, R]:
@@ -107,6 +112,7 @@ class BatchCalls[K: Hashable, R]:
         answers, missing = self._split_answered(entry_keys)
         for answered in answers:
             self._reporter.report(entry_keys[answered], answers[answered])
+
         if not missing:
             return answers
 
@@ -114,6 +120,7 @@ class BatchCalls[K: Hashable, R]:
         loaded = self._load_and_set(missing, load, stopwatch)
         for missed in missing:
             self._reporter.report(entry_keys[missed], loaded.get(missed, Miss(load_seconds=stopwatch.seconds)))
+
         return answers | loaded
 
     def _split_answered(self, entry_keys: Mapping[K, EntryKey]) -> tuple[_Answers[K, R], _Cached[K, R]]:
@@ -124,6 +131,7 @@ class BatchCalls[K: Hashable, R]:
                 remembered = self._local_writes.get_remembered(entry_key)
                 if isinstance(remembered, Answer):
                     answers[item] = remembered
+
         asked = {unknown: entry_keys[unknown] for unknown in entry_keys if unknown not in answers}
         if not asked:
             return answers, {}
@@ -134,11 +142,13 @@ class BatchCalls[K: Hashable, R]:
             every = self._call_results.get_many_stored(list(asked.values()))
         else:
             every = self._call_results.get_many(list(asked.values()), on_error=OnError.IGNORE)
+
         for asked_item, cached in zip(asked, every, strict=True):
             if isinstance(cached.answer, Answer):
                 answers[asked_item] = cached.answer
             else:
                 missing[asked_item] = cached
+
         return answers, missing
 
     def _load_and_set(

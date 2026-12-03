@@ -19,7 +19,8 @@ class AsyncSubscription:
     """Hands the keys a bus receives to on_keys in a task of its own, until stopped.
 
     It is of the process and the loop it was started in. A failure of the bus, or of on_keys, goes to
-    on_failure; after it, it subscribes again, ever less often while it keeps failing. A stream that ends has nothing more to tell, and the task ends with it.
+    on_failure; after it, it subscribes again, ever less often while it keeps failing. A stream that
+    ends has nothing more to tell, and the task ends with it.
     """
 
     __slots__ = ("_answered", "_bus", "_loop", "_on_failure", "_on_keys", "_pid", "_resubscribe", "_task")
@@ -36,6 +37,7 @@ class AsyncSubscription:
         self._on_keys = on_keys
         self._on_failure = on_failure
         self._resubscribe = resubscribe
+
         self._loop: asyncio.AbstractEventLoop | None = None
         self._pid = os.getpid()
         self._task: asyncio.Task[None] | None = None
@@ -77,12 +79,15 @@ class AsyncSubscription:
         """
         if self._task is None or self.gone:
             return
+
         # of a loop that runs in another thread: nobody here can wait for it
         if self._loop is not None and self._loop is not asyncio.get_running_loop():
             self._loop.call_soon_threadsafe(self._task.cancel)
             return
+
         self._task.cancel()
         await asyncio.wait({self._task})
+
         failure = None if self._task.cancelled() else self._task.exception()
         if failure is not None:
             raise failure

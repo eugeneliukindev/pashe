@@ -83,7 +83,7 @@ class AsyncNATSBus(AsyncInvalidationBus):
     @override
     async def publish(self, keys: Sequence[str] | None, /) -> None:
         with self._breaker.guarding(), _translated_errors():
-            # a client that is down keeps messages for when it is up again: the near cache has to know now
+            # a client that is down queues messages for later: the caller has to hear of it now
             if not self._client.is_connected:
                 raise errors.ConnectionClosedError
             for message in encode_messages(keys, max_bytes=self._client.max_payload):
@@ -97,11 +97,13 @@ class AsyncNATSBus(AsyncInvalidationBus):
                 # the server may read the subscription after a message of another connection
                 await self._client.flush()
                 reconnects = self._client.stats["reconnects"]
+
                 yield None
                 while True:  # noqa: WPS457 - a stream of changes never ends; closing it ends the subscription
                     message = None
                     with contextlib.suppress(errors.TimeoutError):  # nothing changed
                         message = await subscription.next_msg(timeout=IDLE_SECONDS)  # noqa: WPS220 - as above
+
                     # before the message: what was lost came before it
                     if self._client.stats["reconnects"] != reconnects or not self._client.is_connected:
                         raise errors.StaleConnectionError  # noqa: WPS220 - as above

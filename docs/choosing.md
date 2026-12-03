@@ -8,7 +8,7 @@ has a table that tells which option to take.
 | Your question | Where the answer is |
 | --- | --- |
 | cache a function, many items, or values of mine? | [Functions and values](concepts.md#functions-and-values) |
-| delete or invalidate? | [Writing and dropping a result](concepts/cache/cached.md#choosing-a-method) |
+| delete or invalidate? | [Writing and invalidating a result](concepts/cache/cached.md#choosing-a-method) |
 | where do the entries live? | [Choosing a backend](concepts/backends/index.md#choosing-a-backend) |
 | memory, near cache, fallback or memo? | [Four kinds of memory](concepts/backends/index.md#four-kinds-of-memory) |
 | do I need a near cache, and which bus? | [NearCacheBackend](concepts/backends/near-cache-backend/index.md#do-you-need-one), [Invalidation](concepts/backends/near-cache-backend/invalidation/index.md#choosing-a-bus) |

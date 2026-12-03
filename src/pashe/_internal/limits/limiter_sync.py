@@ -143,6 +143,7 @@ class RateLimiter:
                 raise
             self._hooks.on_error(ErrorEvent(Operation.RATE_LIMIT, key, error))
             return None
+
         self._hooks.on_rate_limit(RateLimitEvent(key, allowed=True))
         return state
 
@@ -323,11 +324,13 @@ class _SlidingCounts:
                 # refused all the same: the counter is too high until the window ends
                 self._hooks.on_error(ErrorEvent(Operation.RATE_LIMIT_REFUSAL, key, error))
             raise RateLimitedError(self._retry_after(previous=previous, before=current - cost, now=now, cost=cost))
+
         return RateLimitState(limit.calls, max(0, math.floor(limit.calls - used)), limit.per - elapsed)
 
     def peek(self, key: str) -> RateLimitState:
         limit, now = self._limit, self._clock()
         current, previous = self._backend.get_many(list(self._counters(key, now)))
+
         elapsed = now % limit.per
         used = _count_of(previous) * (1 - elapsed / limit.per) + _count_of(current)
         return RateLimitState(limit.calls, max(0, math.floor(limit.calls - used)), limit.per - elapsed)
@@ -364,6 +367,7 @@ class _SlidingCounts:
 
         if before > room:
             return limit.per - elapsed + max(0, limit.per * (1 - room / before)) + past_the_edge
+
         share = (room - before) / previous
         return max(0, limit.per * (1 - share) - elapsed) + past_the_edge
 
@@ -392,6 +396,7 @@ class _FixedCounts:
         reset_after = self._backend.ttl(counter)
         if reset_after is not None and math.isinf(reset_after):
             reset_after = None
+
         if used > limit.calls:
             raise RateLimitedError(limit.ban_seconds if reset_after is None else reset_after)
         return RateLimitState(

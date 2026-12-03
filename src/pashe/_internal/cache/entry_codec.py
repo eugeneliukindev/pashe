@@ -46,6 +46,7 @@ class EntryCodec[R]:
         entry, entry_key = stored.entry, stored.entry_key
         if entry is None or entry.type_fingerprint != self._payload_codec.type_fingerprint:
             return None, None
+
         now = self._clock()
         if entry.kind is EntryKind.NOT_FOUND:
             return (NotFoundAnswer(key=entry_key.stored_key) if now < entry.stale_at else None), None
@@ -68,6 +69,7 @@ class EntryCodec[R]:
     ) -> NewEntry | None:
         if not self._policy.should_store_loaded(result, load_seconds):
             return None
+
         return self._encode(result, entry_key=entry_key, load_seconds=load_seconds, ttl=None)
 
     def encode(
@@ -80,6 +82,7 @@ class EntryCodec[R]:
         """A result given by hand: how long a load takes does not count. ``ttl`` in place of the policy's."""
         if not self._policy.should_store(result):
             return None
+
         return self._encode(result, entry_key=entry_key, load_seconds=0, ttl=ttl)
 
     def encode_not_found(self) -> NewEntry | None:
@@ -87,6 +90,7 @@ class EntryCodec[R]:
         fresh_seconds = self._policy.not_found_fresh_seconds()
         if fresh_seconds is None:
             return None
+
         made_at = self._clock()
         entry = Entry(
             stale_at=made_at + fresh_seconds,

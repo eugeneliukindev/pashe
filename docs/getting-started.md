@@ -112,7 +112,7 @@ A `with` block is the same as `cache.open()` at its start and `cache.close()` at
 ## Recap
 
 - `@cache(ttl=..., key=...)` keeps the result of a function, and its return annotation brings back its type.
-- `tags` and `invalidate_tags` drop a result when your data changes.
+- `tags` and `invalidate_tags` invalidate a result when your data changes.
 - Over Redis, every process shares the results; only the line that makes the cache changes.
 - A `with` block, or the lifespan of your app, opens and closes the cache.
 
