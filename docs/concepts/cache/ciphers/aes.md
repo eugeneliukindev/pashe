@@ -36,8 +36,8 @@ same in every process. Keep it out of Redis. Make one with `python -c "import se
 
 ### `old_secrets`
 
-To change the secret, put the one before it in [`old_secrets`][pashe.contrib.cryptography.AESCipher(old_secrets)]. Values
-are encrypted with the new one, and those of the old one are still read:
+To change the secret, put the one before it in [`old_secrets`][pashe.contrib.cryptography.AESCipher(old_secrets)].
+Values are encrypted with the new one, and those of the old one are still read:
 
 === "Sync"
 

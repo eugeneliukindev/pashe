@@ -6,7 +6,8 @@ from pashe.contrib.lz4 import LZ4Compressor
 from pashe.contrib.zstd import ZstdCompressor
 ```
 
-A compressor shrinks the codec's bytes before they're stored. You save memory in Redis and bytes
+A compressor shrinks the codec's bytes before they're stored, the second of three steps: see
+[How it works](../index.md#how-it-works). You save memory in Redis and bytes
 on the network, and you pay with CPU time on every read and write.
 
 You give a compressor to a cache as its [`compressor`][pashe.Cache(compressor)], or to
@@ -52,5 +53,6 @@ it is, in the same cache.
 
 ## Comparison
 
-100 products as MessagePack take 8 693 bytes. They shrink to 631 bytes with zstd, 844 with
-gzip and 1 707 with LZ4. zstd is three times faster than gzip, and LZ4 four times faster than zstd. See [Benchmarks](../../../deep-dive/benchmarks.md#compressors).
+100 products as MessagePack take 8 693 bytes. They shrink to 631 bytes with zstd, 844 with gzip and 1 707 with LZ4. zstd
+is three times faster than gzip, and LZ4 four times faster than zstd. See
+[Benchmarks](../../../deep-dive/benchmarks.md#compressors).

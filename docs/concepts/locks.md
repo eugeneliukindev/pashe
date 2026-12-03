@@ -68,38 +68,55 @@ Put the work under a lock, and give the lock a name:
 Now two processes call it at the same time. The first takes the lock and builds the report. The second waits at its
 `with`, and goes on once the block of the first ends:
 
-```text title="Timeline"
-time      process 1           process 2                      lock
-              |                   |                           |
-0 s           |--------------- lock("report") --------------->|
-            builds                |                           |
-1 s           |                   |----- lock("report") ----->|
-              |                 waits                         |
-              |                   |                           |
-10 s          |------------------ releases ------------------>|
-              |                 builds                        |
-              |                   |                           |
-20 s          |                   |-------- releases -------->|
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    box rgba(128, 128, 128, 0.1) process 1
+        participant p1 as process 1
+    end
+    box rgba(128, 128, 128, 0.1) process 2
+        participant p2 as process 2
+    end
+    participant lock@{ "type": "database" }
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: process 1 holds the lock
+        p1->>lock: lock("report")
+        Note over p1: builds
+        p2->>lock: 1 s, lock("report")
+        Note over p2: waits
+        p1->>lock: 10 s, releases
+    end
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: process 2 holds the lock
+        Note over p2: builds
+        p2->>lock: 20 s, releases
+    end
 ```
 
 ## Parameters
 
 ### `backend`
 
-Where the locks live: see [Where it works](#where-it-works). The locks don't mix with the entries of a cache, even
-over the same backend and `prefix`. They close nothing: the backend belongs to whoever made it.
+[`backend`][pashe.Locks(backend)]: where the locks live: see [Where it works](#where-it-works). The locks don't mix with
+the entries of a cache, even over the same backend and `prefix`. They close nothing: the backend belongs to whoever made
+it.
 
 ### `prefix`
 
-It goes before every key, as the [`prefix`](cache/index.md#prefix) of a cache does.
+[`prefix`][pashe.Locks(prefix)]: it goes before every key, as the [`prefix`](cache/index.md#prefix) of a cache does.
 
 ### `hooks`
 
-They hear of the errors of the backend: see [Hooks](hooks/index.md).
+[`hooks`][pashe.Locks(hooks)]: they hear of the errors of the backend: see [Hooks](hooks/index.md).
 
 ### `hmac_key`
 
-It signs the private parts of keys, as the [`hmac_key`](cache/index.md#hmac_key) of a cache does.
+[`hmac_key`][pashe.Locks(hmac_key)]: it signs the private parts of keys, as the [`hmac_key`](cache/index.md#hmac_key) of
+a cache does.
 
 ## Methods
 
@@ -117,19 +134,39 @@ releases it, as in [Basic usage](#basic-usage).
 While the block runs, its lock is extended to `ttl` again, every third of it. So the block can run longer than `ttl`.
 When a process dies, nobody extends its lock, and it frees itself within `ttl`.
 
-```text title="Timeline"
-time      process 1           process 2                      lock
-              |                   |                           |
-0 s           |----------- lock("report", ttl=30) ----------->|
-              |                   |----- lock("report") ----->|
-              |                 waits                         |
-              |                   |                           |
-10 s          |--------------- extends to 40 s -------------->|
-15 s         dies                 |                           |
-              |                   |                           |
-40 s      ====================== ttl=30 ends ======================
-              |                   |                           |
-              |                 builds                        |
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    box rgba(128, 128, 128, 0.1) process 1
+        participant p1 as process 1
+    end
+    box rgba(128, 128, 128, 0.1) process 2
+        participant p2 as process 2
+    end
+    participant lock@{ "type": "database" }
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: process 1 holds the lock
+        par
+            p1->>lock: lock("report", ttl=30)
+        and
+            p2->>lock: lock("report")
+        end
+        Note over p2: waits
+        p1->>lock: 10 s, extends to 40 s
+    end
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: process 1 is gone, the lock waits out its ttl
+        Note over p1: 15 s, dies
+        Note over p1,lock: 40 s, ttl=30 ends
+    end
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: process 2 holds the lock
+        Note over p2: builds
+    end
 ```
 
 #### `timeout`
@@ -153,18 +190,31 @@ it runs out, you get [`LockTimeoutError`][pashe.errors.LockTimeoutError].
     --8<-- "locks_and_rate_limits/timeout_async.use"
     ```
 
-```text title="Timeline"
-time      process 1               process 2                      lock
-              |                       |                           |
-0 s           |---------------------- lock ---------------------->|
-1 s           |                       |---------- lock ---------->|
-              |                     waits                         |
-              |                       |                           |
-6 s       ===================== timeout=5 ends ======================
-              |                       |                           |
-              |                       |<---- LockTimeoutError ----|
-              |                       |                           |
-10 s          |-------------------- releases -------------------->|
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    box rgba(128, 128, 128, 0.1) process 1
+        participant p1 as process 1
+    end
+    box rgba(128, 128, 128, 0.1) process 2
+        participant p2 as process 2
+    end
+    participant lock@{ "type": "database" }
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: process 1 holds the lock
+        p1->>lock: lock
+        p2->>lock: 1 s, lock
+        Note over p2: waits
+        rect rgba(128, 128, 128, 0.1)
+            Note over p1,lock: 6 s, timeout=5 ends
+            lock-->>p2: LockTimeoutError
+        end
+        p1->>lock: 10 s, releases
+    end
 ```
 
 #### `max_holders`
@@ -188,19 +238,41 @@ waits while three hold it. Each holder is extended and released on its own.
     --8<-- "locks_and_rate_limits/holders_async.use"
     ```
 
-```text title="Timeline"
-time    process 1       process 2       process 3                lock
-            |               |               |                     |
-0 s         |------------------ export("done") ------------------>|
-            |               |---------- export("done") ---------->|
-            |               |               |-- export("done") -->|
-            |               |             waits                   |
-            |               |               |                     |
-10 s        |--------------------- releases --------------------->|
-            |               |            exports                  |
-            |               |------------- releases ------------->|
-            |               |               |                     |
-20 s        |               |               |----- releases ----->|
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    box rgba(128, 128, 128, 0.1) process 1
+        participant p1 as process 1
+    end
+    box rgba(128, 128, 128, 0.1) process 2
+        participant p2 as process 2
+    end
+    box rgba(128, 128, 128, 0.1) process 3
+        participant p3 as process 3
+    end
+    participant lock@{ "type": "database" }
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: processes 1 and 2 hold the lock, max_holders=2
+        par
+            p1->>lock: export("done")
+        and
+            p2->>lock: export("done")
+        and
+            p3->>lock: export("done")
+        end
+        Note over p3: waits
+        p1->>lock: 10 s, releases
+    end
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: processes 2 and 3 hold the lock
+        Note over p3: exports
+        p2->>lock: releases
+        p3->>lock: 20 s, releases
+    end
 ```
 
 !!! warning "One number of holders for a key"
@@ -230,27 +302,65 @@ only if it's free right now, and gives you `None` when someone holds it. It neve
     --8<-- "locks_and_rate_limits/try_lock_async.use"
     ```
 
-```text title="lock"
-time      process 1               process 2                      lock
-              |                       |                           |
-0 s           |---------------------- lock ---------------------->|
-1 s           |                       |---------- lock ---------->|
-              |                     waits                         |
-              |                       |                           |
-10 s          |-------------------- releases -------------------->|
-              |                     builds                        |
-```
+Process 2 asks for a lock that process 1 holds:
 
-```text title="try_lock"
-time      process 1               process 2                      lock
-              |                       |                           |
-0 s           |-------------------- try_lock -------------------->|
-1 s           |                       |-------- try_lock -------->|
-              |                       |<---------- None ----------|
-              |                       |                           |
-10 s          |-------------------- releases -------------------->|
-              |                  has gone on                      |
-```
+=== "lock"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        box rgba(128, 128, 128, 0.1) process 1
+            participant p1 as process 1
+        end
+        box rgba(128, 128, 128, 0.1) process 2
+            participant p2 as process 2
+        end
+        participant lock@{ "type": "database" }
+        rect rgba(128, 128, 128, 0.1)
+            Note over p1,lock: process 1 holds the lock
+            p1->>lock: lock
+            p2->>lock: 1 s, lock
+            Note over p2: waits
+            p1->>lock: 10 s, releases
+        end
+        rect rgba(128, 128, 128, 0.1)
+            Note over p1,lock: process 2 holds the lock
+            Note over p2: builds
+        end
+    ```
+
+=== "try_lock"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        box rgba(128, 128, 128, 0.1) process 1
+            participant p1 as process 1
+        end
+        box rgba(128, 128, 128, 0.1) process 2
+            participant p2 as process 2
+        end
+        participant lock@{ "type": "database" }
+        rect rgba(128, 128, 128, 0.1)
+            Note over p1,lock: process 1 holds the lock
+            p1->>lock: try_lock
+            p2->>lock: 1 s, try_lock
+            rect rgba(128, 128, 128, 0.1)
+                Note over p2,lock: refused at once
+                lock-->>p2: None
+            end
+            p1->>lock: 10 s, releases
+        end
+        Note over p2: has gone on
+    ```
 
 ### `locked`
 
@@ -286,20 +396,39 @@ A lock can end while its block runs, for example when Redis was unreachable for 
 may hold it now, and you get [`LockLostError`][pashe.errors.LockLostError]. A sync block runs to its end first, since a
 thread can't be interrupted. An async block is cancelled right away.
 
-```text title="Timeline"
-time      process 1               process 2                      lock
-              |                       |                           |
-0 s           |------------- lock("report", ttl=30) ------------->|
-            builds                    |                           |
-              |                       |                           |
-5 s      loses Redis                  |                           |
-              |                       |                           |
-30 s      ======================== ttl=30 ends ========================
-              |                       |                           |
-31 s          |                       |----- lock("report") ----->|
-              |                     builds                        |
-              |                       |                           |
-40 s          |<----------------- LockLostError ------------------|
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    box rgba(128, 128, 128, 0.1) process 1
+        participant p1 as process 1
+    end
+    box rgba(128, 128, 128, 0.1) process 2
+        participant p2 as process 2
+    end
+    participant lock@{ "type": "database" }
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: process 1 holds the lock
+        p1->>lock: lock("report", ttl=30)
+        Note over p1: builds
+    end
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: process 1 cannot reach Redis, the lock waits out its ttl
+        Note over p1: 5 s, loses Redis
+        Note over p1,lock: 30 s, ttl=30 ends
+    end
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: process 2 holds the lock
+        p2->>lock: 31 s, lock("report")
+        Note over p2: builds
+    end
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,lock: process 1 learns it lost the lock
+        lock-->>p1: 40 s, LockLostError
+    end
 ```
 
 ## Where it works

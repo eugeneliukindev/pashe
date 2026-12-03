@@ -95,31 +95,56 @@ Invalidate after the commit, not before it. Otherwise a read between the invalid
 commit loads the old row, since the write isn't committed yet, and stores it again. Then callers
 get the old data until its TTL ends:
 
-```text title="before the commit"
-time       rename()           reader                  @cache               database
-              |                 |                       |                     |
-1 s           |------------------ UPDATE: Grace, no commit ------------------>|
-2 s           |------------ invalidate_tags ----------->|                     |
-3 s           |                 |----- get_name(1) ---->|------ SELECT ------>|
-              |                 |<-------- Ada ---------|<------- Ada --------|
-4 s           |--------------------------- COMMIT --------------------------->|
-              |                 |                       |                     |
-5 s           |                 |----- get_name(1) ---->|                     |
-              |                 |<-------- Ada ---------|                     |
-```
+=== "before the commit"
 
-```text title="after the commit"
-time       rename()           reader                  @cache               database
-              |                 |                       |                     |
-1 s           |------------------ UPDATE: Grace, no commit ------------------>|
-2 s           |                 |                       |                     |
-3 s           |                 |----- get_name(1) ---->|                     |
-              |                 |<-------- Ada ---------|                     |
-4 s           |--------------------------- COMMIT --------------------------->|
-              |------------ invalidate_tags ----------->|                     |
-5 s           |                 |----- get_name(1) ---->|------ SELECT ------>|
-              |                 |<------- Grace --------|<------ Grace -------|
-```
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant rename as rename()
+        participant reader as reader
+        participant cache@{ "type": "collections" }
+        participant database@{ "type": "database" }
+        rename->>database: 1 s, UPDATE, Grace, no commit
+        rename->>cache: 2 s, invalidate_tags
+        reader->>cache: 3 s, get_name(1)
+        cache->>database: SELECT
+        database-->>cache: Ada
+        cache-->>reader: Ada
+        rename->>database: 4 s, COMMIT
+        rect rgba(128, 128, 128, 0.1)
+            Note over rename,database: the old name stays for its whole TTL
+            reader->>cache: 5 s, get_name(1)
+            cache-->>reader: Ada
+        end
+    ```
+
+=== "after the commit"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant rename as rename()
+        participant reader as reader
+        participant cache@{ "type": "collections" }
+        participant database@{ "type": "database" }
+        rename->>database: 1 s, UPDATE, Grace, no commit
+        reader->>cache: 3 s, get_name(1)
+        cache-->>reader: Ada
+        rename->>database: 4 s, COMMIT
+        rename->>cache: invalidate_tags
+        reader->>cache: 5 s, get_name(1)
+        cache->>database: SELECT
+        database-->>cache: Grace
+        cache-->>reader: Grace
+    ```
 
 [Show a change at once](../../recipes/show-changes.md) is a whole program.
 
@@ -208,9 +233,9 @@ keys it removed.
 
 #### Cost
 
-It's a scan of every key of the backend, a page at a time: on Redis, `SCAN` and `UNLINK`, on Postgres one `DELETE`. A big
-database takes a while, though no call blocks Redis for long. Only a backend that can find its
-keys does it: memory, SQLite, Redis and Postgres. Memcached can't, and neither can a near cache.
+It's a scan of every key of the backend, a page at a time: on Redis, `SCAN` and `UNLINK`, on Postgres one `DELETE`. A
+big database takes a while, though no call blocks Redis for long. Only a backend that can find its keys does it: memory,
+SQLite, Redis and Postgres. Memcached can't, and neither can a near cache.
 
 ## Batches
 

@@ -37,19 +37,15 @@ over several.
 
 ### `timeout`
 
-A call
-waits up to [`timeout`][pashe.backends.MemcachedBackend(timeout)], 1 second by default, then
-raises `BackendError`, so a fallback or a [breaker](../breakers/circuit-breaker.md) can step in. A value bigger than memcached
-takes, 1 MB unless it runs with `-I`, raises `EntryTooLargeError` instead: memcached is up, so the
-breaker doesn't count it, and a cached function answers with the value and tells `on_error`.
+A call waits up to [`timeout`][pashe.backends.MemcachedBackend(timeout)], 1 second by default, then raises
+`BackendError`, so a fallback or a [breaker](../breakers/circuit-breaker.md) can step in. A value bigger than memcached
+takes, 1 MB unless it runs with `-I`, raises `EntryTooLargeError` instead: memcached is up, so the breaker doesn't count
+it, and a cached function answers with the value and tells `on_error`.
 
 ### `breaker`
 
-It skips a server that's down: see [CircuitBreaker](../breakers/circuit-breaker.md).
-
-### `clock`
-
-It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).
+[`breaker`][pashe.backends.MemcachedBackend(breaker)]: it skips a server that's down: see
+[CircuitBreaker](../breakers/circuit-breaker.md).
 
 ## Eviction
 
@@ -74,5 +70,5 @@ goes in as a digest of itself, so any key works.
 ## Near cache
 
 memcached has no pub/sub, so it can't carry the bus of a [near cache](near-cache-backend/index.md): take one over
-another server, such as [`AsyncNATSBus`](near-cache-backend/invalidation/nats-bus.md). Without a bus, after another process writes a key,
-your copy of it is returned for up to [`local_ttl`][pashe.backends.NearCacheBackend(local_ttl)].
+another server, such as [`AsyncNATSBus`](near-cache-backend/invalidation/nats-bus.md). Without a bus, after another
+process writes a key, your copy of it is returned for up to [`local_ttl`][pashe.backends.NearCacheBackend(local_ttl)].

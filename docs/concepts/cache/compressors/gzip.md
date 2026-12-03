@@ -28,4 +28,5 @@
 
 ### `min_bytes`
 
-A shorter value stays as it is: see [`min_bytes`](index.md#min_bytes).
+[`min_bytes`][pashe.compressors.GzipCompressor(min_bytes)]: a shorter value stays as it is: see
+[`min_bytes`](index.md#min_bytes).

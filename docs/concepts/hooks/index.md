@@ -67,8 +67,8 @@ counted: its `key`, and whether it was `allowed`.
 
 #### `NearReadEvent`
 
-`on_near_read` gets a [`NearReadEvent`][pashe.hooks.NearReadEvent] of every read of a
-[near cache](../backends/near-cache-backend/index.md#hooks): how many keys its copies answered, `from_local`, and how many it
+`on_near_read` gets a [`NearReadEvent`][pashe.hooks.NearReadEvent] of every read of a [near
+cache](../backends/near-cache-backend/index.md#hooks): how many keys its copies answered, `from_local`, and how many it
 read from the shared backend, `from_shared`.
 
 ### `on_near_clear`
@@ -77,14 +77,15 @@ A near cache dropped every copy: see [`on_near_clear`](../backends/near-cache-ba
 
 #### `NearClearEvent`
 
-[`NearClearEvent`][pashe.hooks.NearClearEvent] has no fields yet: one added later reaches your hook with no change to it.
+[`NearClearEvent`][pashe.hooks.NearClearEvent] has no fields yet: one added later reaches your hook with no change to
+it.
 
 ### `on_circuit`
 
 #### `CircuitEvent`
 
-`on_circuit` gets a [`CircuitEvent`][pashe.hooks.CircuitEvent] when a [breaker](../breakers/circuit-breaker.md) opens or closes: whether it is
-`open`, and the `failures` in a row that opened it.
+`on_circuit` gets a [`CircuitEvent`][pashe.hooks.CircuitEvent] when a [breaker](../breakers/circuit-breaker.md) opens or
+closes: whether it is `open`, and the `failures` in a row that opened it.
 
 ## Labels
 

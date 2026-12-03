@@ -55,17 +55,17 @@ The source goes down, and your service goes on.
 === "Sync"
 
     ```python hl_lines="23"
-    --8<-- "staleness/if_error_sync.py"
+    --8<-- "staleness/if_error_seconds_sync.py"
 
-    --8<-- "staleness/if_error_sync.use"
+    --8<-- "staleness/if_error_seconds_sync.use"
     ```
 
 === "Async"
 
     ```python hl_lines="23"
-    --8<-- "staleness/if_error_async.py"
+    --8<-- "staleness/if_error_seconds_async.py"
 
-    --8<-- "staleness/if_error_async.use"
+    --8<-- "staleness/if_error_seconds_async.use"
     ```
 
 Learn more: [`if_error`](concepts/cache/options/stale.md#if_error).
@@ -75,29 +75,50 @@ Learn more: [`if_error`](concepts/cache/options/stale.md#if_error).
 Callers of a key that just ended share one load in their process, with nothing to set. `lock_ttl` shares it between
 processes.
 
-```text title="share_loads=False"
-time      call 1          call 2                      @cache             database
-            |               |                           |                   |
-0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-1 s         |               |--- get_price("Kettle") -->|----- SELECT ----->|
-            |               |                           |                   |
-            |               |                           |                   |
-5 s         |<------------------- 40 -------------------|<------- 40 -------|
-            |               |                           |                   |
-6 s         |               |<----------- 40 -----------|<------- 40 -------|
-```
+=== "share_loads=True, the default"
 
-```text title="share_loads=True, the default"
-time      call 1          call 2                      @cache             database
-            |               |                           |                   |
-0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-1 s         |               |--- get_price("Kettle") -->|                   |
-            |             waits                         |                   |
-            |               |                           |                   |
-5 s         |<------------------- 40 -------------------|<------- 40 -------|
-            |               |<----------- 40 -----------|                   |
-6 s         |               |                           |                   |
-```
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant c1 as call 1
+        participant c2 as call 2
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        c1->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        c2->>cache: 1 s, get_price("Kettle")
+        Note over c2: waits
+        db-->>cache: 5 s, 40
+        cache-->>c1: 40
+        cache-->>c2: 40
+    ```
+
+=== "share_loads=False"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant c1 as call 1
+        participant c2 as call 2
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        c1->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        c2->>cache: 1 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 5 s, 40
+        cache-->>c1: 40
+        db-->>cache: 6 s, 40
+        cache-->>c2: 40
+    ```
 
 Learn more: [Stampede](concepts/cache/options/stampede.md).
 
@@ -161,9 +182,9 @@ Learn more: [Backends](concepts/backends/index.md#which-processes-share-it).
 
 ## More than results
 
-The same backend gives you [locks](concepts/locks.md) and [rate limits](concepts/rate-limiter/index.md) across processes, a
-[near cache](concepts/backends/near-cache-backend/index.md) of hot keys, and [HTTP caching headers](integrations/http-caching/cache-headers.md) with the
-purge of a CDN.
+The same backend gives you [locks](concepts/locks.md) and [rate limits](concepts/rate-limiter/index.md) across
+processes, a [near cache](concepts/backends/near-cache-backend/index.md) of hot keys, and [HTTP caching
+headers](integrations/http-caching/cache-headers.md) with the purge of a CDN.
 
 Learn more: [Choosing](choosing.md).
 
@@ -171,7 +192,8 @@ Learn more: [Choosing](choosing.md).
 
 Every call tells the hooks how it was answered, and every error that was worked around.
 
-Learn more: [Hooks](concepts/hooks/index.md), [PrometheusMetricsHook](concepts/hooks/prometheus.md), [OpenTelemetryMetricsHook](concepts/hooks/opentelemetry-metrics.md).
+Learn more: [Hooks](concepts/hooks/index.md), [PrometheusMetricsHook](concepts/hooks/prometheus.md),
+[OpenTelemetryMetricsHook](concepts/hooks/opentelemetry-metrics.md).
 
 ## Mistakes fail at import
 

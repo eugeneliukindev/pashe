@@ -23,14 +23,6 @@ Too Many Requests
 
 ## Parameters
 
-| Parameter | Default | Change it when |
-| --- | --- | --- |
-| [`limiter`](#limiter) | required | |
-| [`limit`](#limit) | required | |
-| [`key`](#key) | required | |
-| [`cost`](#cost) | 1 | a request costs more than another, such as a search |
-| [`fail_open`](#fail_open) | `True`: requests pass while the backend fails | a request over the limit costs more than an outage |
-
 The FastAPI dependency [`rate_limit`](frameworks/fastapi.md#rate_limit) takes the same ones.
 
 ### `limiter`
@@ -44,18 +36,20 @@ The FastAPI dependency [`rate_limit`](frameworks/fastapi.md#rate_limit) takes th
 
 ### `key`
 
-!!! warning "`key` is required"
+!!! warning "[`key`][pashe.asgi.RateLimitMiddleware(key)] is required"
 
     Behind a proxy, the connection's address is the proxy's address. Take the client from a
     header your proxy sets.
 
 ### `cost`
 
-How many calls a request counts as: see [`cost`](../concepts/rate-limiter/index.md#cost).
+[`cost`][pashe.asgi.RateLimitMiddleware(cost)]: how many calls a request counts as: see
+[`cost`](../concepts/rate-limiter/index.md#cost).
 
 ### `fail_open`
 
-It lets requests through a failing backend: see [`fail_open`](../concepts/rate-limiter/index.md#fail_open).
+[`fail_open`][pashe.asgi.RateLimitMiddleware(fail_open)]: it lets requests through a failing backend: see
+[`fail_open`](../concepts/rate-limiter/index.md#fail_open).
 
 ## Under WSGI
 

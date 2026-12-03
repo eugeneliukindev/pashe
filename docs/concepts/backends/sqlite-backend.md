@@ -45,4 +45,5 @@ every live entry, and grows with them.
 
 ### `clock`
 
-It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).
+[`clock`][pashe.backends.SQLiteBackend(clock)]: it tells the time. A test gives a clock of its own: see
+[Testing](../testing.md#clock).

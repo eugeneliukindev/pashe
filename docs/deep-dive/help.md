@@ -2,8 +2,8 @@
 
 ## A question
 
-Look at [Troubleshooting](../production/troubleshooting.md) and the [FAQ](../production/faq.md) first. Not there? Open an
-[issue](https://github.com/eugeneliukindev/pashe/issues) and ask.
+Look at [Troubleshooting](../production/troubleshooting.md) and the [FAQ](../production/faq.md) first. Not there? Open
+an [issue](https://github.com/eugeneliukindev/pashe/issues) and ask.
 
 ## A bug
 

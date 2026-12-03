@@ -25,8 +25,8 @@ function whose results nobody has to hide, in a cache that encrypts the others.
 
 ## Order
 
-A result goes through the codec, then the compressor, then the cipher, and back the other way. Encrypted bytes don't
-shrink, so the cipher is the last: give a compressor and a cipher together as you like.
+The cipher is the last of three steps, after the codec and the compressor: see
+[How it works](../index.md#how-it-works). Give a compressor and a cipher together as you like.
 
 ## What it hides
 

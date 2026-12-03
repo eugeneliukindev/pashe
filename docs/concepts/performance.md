@@ -5,8 +5,8 @@ What makes a cache slow is round trips, bytes and loads, in this order. The numb
 
 ## Ask once for many items
 
-A loop over a cached function makes a round trip for each item. A [batch](cache/batch.md) makes one for all of them, and one
-query for what's missing.
+A loop over a cached function makes a round trip for each item. A [batch](cache/batch.md) makes one for all of them, and
+one query for what's missing.
 
 === "A loop"
 
@@ -78,15 +78,16 @@ A result the source returns in a millisecond costs a write and takes room. Keep 
 
 ## Don't let everybody load
 
-When a hot key ends, every process loads it. `Stampede(lock_ttl=30)` makes it one load, and `refresh_early` makes it none
-that anybody waits for: see [Stampede](cache/options/stampede.md).
+When a hot key ends, every process loads it. `Stampede(lock_ttl=30)` makes it one load, and `refresh_early` makes it
+none that anybody waits for: see [Stampede](cache/options/stampede.md).
 
 ## Invalidate by tag
 
-Finding the keys to delete means scanning the database. A tag is one key, however many entries it invalidates, and its version
-is read together with the entry, in the same round trip: see [tags](cache/tags.md#basic-usage).
+Finding the keys to delete means scanning the database. A tag is one key, however many entries it invalidates, and its
+version is read together with the entry, in the same round trip: see [tags](cache/tags.md#basic-usage).
 
 ## Don't wait for what is down
 
 redis-py tries a failed command again for seconds, and each call waits. Turn its retries off, shorten `socket_timeout`,
-and give the backend a breaker: see [RedisBackend](backends/redis-backend.md#retries) and [CircuitBreaker](breakers/circuit-breaker.md).
+and give the backend a breaker: see [RedisBackend](backends/redis-backend.md#retries) and
+[CircuitBreaker](breakers/circuit-breaker.md).

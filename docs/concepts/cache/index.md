@@ -57,6 +57,23 @@ Give a cache a backend, the place where results live, and decorate a function: i
         return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
     ```
 
+## How it works
+
+A backend stores bytes, so a result takes three steps to get there, and the same three back:
+
+```mermaid
+flowchart LR
+    result([your result]) -- codec --> bytes[bytes] -- compressor --> shorter[fewer bytes] -- cipher --> backend[(backend)]
+```
+
+1. The [codec](codecs/index.md) turns the result into bytes, and on a read rebuilds the type the function returns.
+2. The [compressor](compressors/index.md) shrinks those bytes, and expands them on a read.
+3. The [cipher](ciphers/index.md) encrypts them, and decrypts them on a read. Encrypted bytes don't shrink, so it is
+   the last.
+
+Each step is an option of the cache: [`codec`](#codec), [`compressor`](#compressor) and [`cipher`](#cipher), or of one
+function.
+
 ## Parameters
 
 Every other option has a default, so you only pass the ones you need. Here they all are:
@@ -93,32 +110,14 @@ Every other option has a default, so you only pass the ones you need. Here they 
     8. The secret of {email:hmac} in keys and tags.
     9. Seconds of the Unix time: a fake one in tests.
 
-| Parameter | Default | Change it when |
-| --- | --- | --- |
-| [`backend`](#backend) | required | never: it's where the results live |
-| [`prefix`](#prefix) | "" | services share one backend |
-| [`ttl`](#ttl) | none | every function should have one TTL |
-| [`stale`](#stale) | no stale window | every function should answer old results |
-| [`stampede`](#stampede) | one load per key and process | every function loads under a lock |
-| [`load`](#load) | no limit, no timeout | every function should spare the source |
-| [`store`](#store) | every result | every function keeps only some results |
-| [`not_found`](#not_found) | none | every function keeps "not found" |
-| [`codec`](#codec) | `JSONCodec` | your functions return dataclasses or models |
-| [`compressor`](#compressor) | none | results are large |
-| [`cipher`](#cipher) | none | results are secret |
-| [`hooks`](#hooks) | none | always: you need to see what the cache works around |
-| [`fallback`](#fallback) | none | the backend may go down |
-| [`hmac_key`](#hmac_key) | none | a template uses `{name:hmac}` |
-| [`clock`](#clock) | the wall clock | tests |
-
 ### `backend`
 
-Where the entries live: see [Backends](../backends/index.md).
+[`backend`][pashe.Cache(backend)]: where the entries live: see [Backends](../backends/index.md).
 
 ### `prefix`
 
-Give each service a `prefix` of its own, such as `"shop:"`, and several can share one Redis without their keys
-meeting.
+Give each service a [`prefix`][pashe.Cache(prefix)] of its own, such as `"shop:"`, and several can share one Redis
+without their keys meeting.
 
 ### `ttl`
 
@@ -154,38 +153,41 @@ def get_rate(currency: str) -> float: ...
 
 ### `not_found`
 
-[`not_found`][pashe.Cache(not_found)] is the [`NotFound`](options/not-found.md) of every function that gives none. A batch
-takes none.
+[`not_found`][pashe.Cache(not_found)] is the [`NotFound`](options/not-found.md) of every function that gives none. A
+batch takes none.
 
 ### `codec`
 
-It turns a result into bytes and back: see [Codecs](codecs/index.md). A function may have [its own](cached.md#codec).
+[`codec`][pashe.Cache(codec)]: it turns a result into bytes and back: see [Codecs](codecs/index.md). A function may have
+[its own](cached.md#codec).
 
 ### `compressor`
 
-It shrinks the bytes: see [Compressors](compressors/index.md). A function may have [its own](cached.md#compressor).
+[`compressor`][pashe.Cache(compressor)]: it shrinks the bytes: see [Compressors](compressors/index.md). A function may
+have [its own](cached.md#compressor).
 
 ### `cipher`
 
-It makes the bytes unreadable: see [Ciphers](ciphers/index.md). A function may have [its own](cached.md#cipher).
+[`cipher`][pashe.Cache(cipher)]: it makes the bytes unreadable: see [Ciphers](ciphers/index.md). A function may have
+[its own](cached.md#cipher).
 
 ### `hooks`
 
-Without a hook, nobody sees a backend that's down: the calls are answered all the same. Give a cache at least a
-`LoggingHook`: see [Hooks](../hooks/index.md).
+[`hooks`][pashe.Cache(hooks)]: without a hook, nobody sees a backend that's down: the calls are answered all the same.
+Give a cache at least a `LoggingHook`: see [Hooks](../hooks/index.md).
 
 ### `fallback`
 
-It keeps results while the backend fails: see [Fallback](fallback.md).
+[`fallback`][pashe.Cache(fallback)]: it keeps results while the backend fails: see [Fallback](fallback.md).
 
 ### `hmac_key`
 
-It signs the `{email:hmac}` parts of keys and tags, so an email never shows up in Redis as it is. You need it only if
-a template uses `hmac`: see [digests](key.md#digests).
+[`hmac_key`][pashe.Cache(hmac_key)]: it signs the `{email:hmac}` parts of keys and tags, so an email never shows up in
+Redis as it is. You need it only if a template uses `hmac`: see [digests](key.md#digests).
 
 ### `clock`
 
-It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).
+[`clock`][pashe.Cache(clock)]: it tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).
 
 ## Methods
 

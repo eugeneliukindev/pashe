@@ -55,8 +55,8 @@ result it can't read for a miss.
 
 ## CompressorError
 
-Bytes can't be compressed, or what was stored is not what the compressor made. A cached function answers without storing,
-and takes such a result for a miss.
+Bytes can't be compressed, or what was stored is not what the compressor made. A cached function answers without
+storing, and takes such a result for a miss.
 
 ```python hl_lines="5"
 --8<-- "errors/compressor_error.py"

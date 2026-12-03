@@ -71,7 +71,8 @@ for a connection and its answer. Then it raises `BackendError`.
 
 ### `breaker`
 
-[`breaker`][pashe.contrib.psycopg.PsycopgBackend(breaker)] skips a server that's down: see [CircuitBreaker](../breakers/circuit-breaker.md).
+[`breaker`][pashe.contrib.psycopg.PsycopgBackend(breaker)] skips a server that's down: see
+[CircuitBreaker](../breakers/circuit-breaker.md).
 
 ## Methods
 

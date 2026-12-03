@@ -25,16 +25,17 @@ Make it with its limits:
 
 It holds 1000 entries by default, of any size: set `max_bytes` when results are large.
 
-Past `max_entries` or `max_bytes`, it evicts by [SIEVE](https://cachemon.github.io/SIEVE-website/): a hit
-only marks an entry as read, and a hand that walks from the oldest spares a read entry once and
-evicts the first unread one. An entry read once and never again goes soon, and a hot one stays, with
-fewer misses than LRU on most loads. A live lock or counter goes only when nothing else is left.
+Past [`max_entries`][pashe.backends.MemoryBackend(max_entries)] or `max_bytes`, it evicts by
+[SIEVE](https://cachemon.github.io/SIEVE-website/): a hit only marks an entry as read, and a hand that walks from the
+oldest spares a read entry once and evicts the first unread one. An entry read once and never again goes soon, and a hot
+one stays, with fewer misses than LRU on most loads. A live lock or counter goes only when nothing else is left.
 
 ### `max_bytes`
 
-A single value bigger than `max_bytes` isn't stored: it raises `EntryTooLargeError`. A cached
-function still answers with it and reports the error to `on_error`.
+A single value bigger than [`max_bytes`][pashe.backends.MemoryBackend(max_bytes)] isn't stored: it raises
+`EntryTooLargeError`. A cached function still answers with it and reports the error to `on_error`.
 
 ### `clock`
 
-It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).
+[`clock`][pashe.backends.MemoryBackend(clock)]: it tells the time. A test gives a clock of its own: see
+[Testing](../testing.md#clock).

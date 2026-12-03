@@ -8,11 +8,11 @@ from pashe.compressors import Compressor
 
 ## Basic usage
 
-Need an algorithm no compressor of pashe has? Subclass it and write
-[`compress`][pashe.compressors.Compressor.compress] and [`decompress`][pashe.compressors.Compressor.decompress], which raises
-[`CompressorError`](../../../errors/backends.md#compressorerror) for what it can't restore. Watch
-its [`min_bytes`][pashe.compressors.Compressor.min_bytes]: it's `0` unless you set it, so your
-compressor compresses every value, small ones too.
+Need an algorithm no compressor of pashe has? Subclass it and write [`compress`][pashe.compressors.Compressor.compress]
+and [`decompress`][pashe.compressors.Compressor.decompress], which raises
+[`CompressorError`](../../../errors/backends.md#compressorerror) for what it can't restore. Watch its
+[`min_bytes`][pashe.compressors.Compressor.min_bytes]: it's `0` unless you set it, so your compressor compresses every
+value, small ones too.
 
 === "Sync"
 

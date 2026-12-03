@@ -385,10 +385,10 @@ Arrange, Act and Assert, with a blank line between the three.
 The tests are the package `tests`, and they import their harness as `tests.harness`, which any
 IDE finds from the project root.
 
-A test that takes a fixture of a server, such as `redis_url`, or runs over a store with one, is marked `redis`, `cluster`,
-`memcached`, `postgres` or `nats`. `pytest --redis valkey-9 -m redis`
-runs the tests of Redis over another server of `catalog.py`; `--cluster`, `--memcached` and `--postgres` pick the
-others. Without Docker, run `pytest -m "not redis and not cluster and not memcached and not postgres and not nats"`.
+A test that takes a fixture of a server, such as `redis_url`, or runs over a store with one, is marked `redis`,
+`cluster`, `memcached`, `postgres` or `nats`. `pytest --redis valkey-9 -m redis` runs the tests of Redis over another
+server of `catalog.py`; `--cluster`, `--memcached` and `--postgres` pick the others. Without Docker, run `pytest -m "not
+redis and not cluster and not memcached and not postgres and not nats"`.
 
 The sessions of `noxfile.py`, in their order:
 
@@ -412,9 +412,9 @@ A page of a concept is in `docs/concepts/`, of another library in `docs/integrat
 
 ### Pages
 
-The site has seven tabs: **Get started** takes a reader by the hand, **Concepts** explain one thing each, **Integrations**
-put pashe into a framework, **Recipes** solve one problem with a program to copy, **Errors** tell what went wrong, **API**
-looks up, **About** tells the rest. A parent of the menu is a page.
+The site has seven tabs: **Get started** takes a reader by the hand, **Concepts** explain one thing each,
+**Integrations** put pashe into a framework, **Recipes** solve one problem with a program to copy, **Errors** tell what
+went wrong, **API** looks up, **About** tells the rest. A parent of the menu is a page.
 
 - The first line says what the thing is. A pitfall stands in a box next to what it spoils.
 - A page is an object you make or get, by its name in the code, `@cache` or `RedisBackend`, so a reader goes from the
@@ -435,19 +435,25 @@ looks up, **About** tells the rest. A parent of the menu is a page.
   what comes of it, and lists none.
 - A page leads from simple to hard: the problem it solves in a sentence, if it has one, what it is in a sentence, the
   note if any, `## Basic usage`, which is one line and the example, its setup folded, `## How it works`, where what the
-  example does is told, then `## Parameters` and `## Methods`. `## Parameters` opens with a table of three columns, the
-  parameter, its default and when to change it, in a few words; under it the names are its headings, every one of them,
-  so the contents on the right list them. A name that has a page of its own gets a sentence and a link to it. Then comes
-  what has no name in the code, such as races, and which one to take at the end.
+  example does is told, then `## Parameters` and `## Methods`. Under `## Parameters` each parameter is a heading of its
+  own, with no table above them that would say the same, so the contents on the right list them; its first words link it
+  to the reference. A name that has a page of its own gets a sentence and a link to it. Then comes what has no name in
+  the code, such as races, and which one to take at the end.
 - Under the name of a parameter stands a link to it in the reference: the build fails once it's renamed or gone.
 - Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
 - `##` is a topic and `###` a part of it. A parameter of a method is `####` under that method.
 - What happens step by step is a numbered list.
-- What happens in time is a `text` block with the title "Timeline": the time on the left goes down, and a column is who
-  asks, the cache and the source, four at most. `--->` asks, `<---` answers, `...>` runs in the background, and `====`
-  is the moment after which the answer changes, by the option behind it. The calls and the values are those of the
-  example, in its order, which a test checks. What an option changes stands in two blocks, titled "without" and "with"
-  and the option, with the same moments on the same rows. What the comments of an example already tell has no diagram.
+- What happens in time is a Mermaid `sequenceDiagram`, with `mirrorActors: false` in its config, so the participants
+  stand once, at the top. A participant is who asks, the cache and the source, four at most: the cache is `cache@{
+  "type": "collections" }`, a store `@{ "type": "database" }` and a bus `@{ "type": "queue" }`; each process of several
+  stands in a `box`. A moment is a `Note`, only where something changes, such as `60 s, ttl=60 ends`; the time of a
+  plain call starts its message. A span of time is a `rect`, gray, and its first `Note` names it, such as "stale window"
+  or "lock held": the theme paints every band alike, so the words carry the meaning. Calls at the same time are a `par`.
+  The calls and the values are those of the example, in its order. What an option changes stands in two diagrams,
+  "without" and "with" the option, in two tabs, with no title inside. What the comments of an example already tell has
+  no diagram. The build does not check a diagram: look at the page in `just docs-serve`.
+- A diagram that joins several parts lives on the page of what joins them, and the pages of the parts link to it, as
+  the codec, the compressor and the cipher link to the How it works of `Cache`.
 - A guide has no recap and no link to the next page: the footer has it. A page of Learn ends with `## Recap`, three
   or four points of what the reader can do now. A recipe ends with the guides that explain it.
 - An error is a heading by its text, so a search finds it, with code that raises it and what works.

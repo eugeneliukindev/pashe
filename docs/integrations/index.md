@@ -12,5 +12,6 @@ pashe works in any Python service; these pages show what it adds to a web framew
 | the cache of Django over a pashe cache | [`PasheCache`](frameworks/django.md#pashecache) | Django |
 | an invalidation after the commit of a transaction | [`after_commit`](frameworks/sqlalchemy.md) | SQLAlchemy |
 
-Each framework page shows where its middlewares go: [FastAPI](frameworks/fastapi.md), [Starlette](frameworks/starlette.md),
-[Litestar](frameworks/litestar.md), [Flask](frameworks/flask.md) and [Django](frameworks/django.md).
+Each framework page shows where its middlewares go: [FastAPI](frameworks/fastapi.md),
+[Starlette](frameworks/starlette.md), [Litestar](frameworks/litestar.md), [Flask](frameworks/flask.md) and
+[Django](frameworks/django.md).

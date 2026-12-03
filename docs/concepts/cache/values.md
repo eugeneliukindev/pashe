@@ -56,16 +56,15 @@ One process writes a value, and another reads it. A miss is `None`, and nothing 
 
 ### `name`
 
-A key is a string. In the backend it's the cache's `prefix`, the name and your key, such as
-`shop:login_codes:ada@example.com`. So values of two names never share a key, and a name can't
-have a colon or start with `__`. A cached function can: `key="login_codes:{email}"` is the same key
-as that value, so don't start its template with the name of your values.
-[`cache.format`][pashe.Cache.format] makes a key with a digest,
-such as `cache.format("user:{email:hmac}", email=email)`.
+[`name`][pashe.Cache.values(name)]: a key is a string. In the backend it's the cache's `prefix`, the name and your key,
+such as `shop:login_codes:ada@example.com`. So values of two names never share a key, and a name can't have a colon or
+start with `__`. A cached function can: `key="login_codes:{email}"` is the same key as that value, so don't start its
+template with the name of your values. [`cache.format`][pashe.Cache.format] makes a key with a digest, such as
+`cache.format("user:{email:hmac}", email=email)`.
 
 ### `value_type`
 
-What a value is decoded as: see [Types](codecs/types.md).
+[`value_type`][pashe.Cache.values(value_type)]: what a value is decoded as: see [Types](codecs/types.md).
 
 ### `ttl`
 
@@ -123,35 +122,37 @@ result with the tag `user:1` too.
 
 ### `stale`
 
-It lets an old result answer: see [Stale](options/stale.md).
+[`stale`][pashe.Cache.values(stale)]: it lets an old result answer: see [Stale](options/stale.md).
 
 ### `stampede`
 
-It keeps a load from running many times at once: see [Stampede](options/stampede.md).
+[`stampede`][pashe.Cache.values(stampede)]: it keeps a load from running many times at once: see
+[Stampede](options/stampede.md).
 
 ### `load`
 
-It limits the loads that run: see [Load](options/load.md).
+[`load`][pashe.Cache.values(load)]: it limits the loads that run: see [Load](options/load.md).
 
 ### `store`
 
-It chooses the results to store: see [Store](options/store.md).
+[`store`][pashe.Cache.values(store)]: it chooses the results to store: see [Store](options/store.md).
 
 ### `not_found`
 
-It stores "there's no such data": see [NotFound](options/not-found.md).
+[`not_found`][pashe.Cache.values(not_found)]: it stores "there's no such data": see [NotFound](options/not-found.md).
 
 ### `codec`
 
-It takes the place of the cache's, as [of a function](cached.md#codec).
+[`codec`][pashe.Cache.values(codec)]: it takes the place of the cache's, as [of a function](cached.md#codec).
 
 ### `compressor`
 
-It takes the place of the cache's, as [of a function](cached.md#compressor).
+[`compressor`][pashe.Cache.values(compressor)]: it takes the place of the cache's, as [of a
+function](cached.md#compressor).
 
 ### `cipher`
 
-It takes the place of the cache's, as [of a function](cached.md#cipher).
+[`cipher`][pashe.Cache.values(cipher)]: it takes the place of the cache's, as [of a function](cached.md#cipher).
 
 ## Methods
 

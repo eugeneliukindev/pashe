@@ -29,47 +29,73 @@ Give it to the cache as its `fallback`:
 Without a fallback, each call loads from the source while Redis is down, and the error goes to `on_error`. With one,
 the source gets one load per key and process instead:
 
-```text title="without"
-time    your code                 @cache            Redis              database
-            |                       |                 |                   |
-0 s         |----- get_user(1) ---->|------ GET ----->|                   |
-            |                       |<---- fails -----|                   |
-            |                       |-------------- SELECT -------------->|
-            |<-------- Ada ---------|<--------------- Ada ----------------|
-            |                       |                 |                   |
-1 s         |----- get_user(1) ---->|------ GET ----->|                   |
-            |                       |<---- fails -----|                   |
-            |                       |-------------- SELECT -------------->|
-            |<-------- Ada ---------|<--------------- Ada ----------------|
-            |                       |                 |                   |
-30 s        |                       |                 |                   |
-            |                       |                 |                   |
-31 s        |----- get_user(1) ---->|------ GET ----->|                   |
-            |                       |<---- fails -----|                   |
-            |                       |-------------- SELECT -------------->|
-            |<-------- Ada ---------|<--------------- Ada ----------------|
-```
+=== "with Fallback(MemoryBackend())"
 
-```text title="with Fallback(MemoryBackend())"
-time    your code                 @cache            Redis              database
-            |                       |                 |                   |
-0 s         |----- get_user(1) ---->|------ GET ----->|                   |
-            |                       |<---- fails -----|                   |
-            |                       |-------------- SELECT -------------->|
-            |<-------- Ada ---------|<--------------- Ada ----------------|
-            |                       |                 |                   |
-1 s         |----- get_user(1) ---->|------ GET ----->|                   |
-            |<-------- Ada ---------|<---- fails -----|                   |
-            |                       |                 |                   |
-            |                       |                 |                   |
-            |                       |                 |                   |
-30 s    ======================== Fallback.ttl=30 ends =========================
-            |                       |                 |                   |
-31 s        |----- get_user(1) ---->|------ GET ----->|                   |
-            |                       |<---- fails -----|                   |
-            |                       |-------------- SELECT -------------->|
-            |<-------- Ada ---------|<--------------- Ada ----------------|
-```
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant redis@{ "type": "database", "alias": "Redis" }
+        participant db@{ "type": "database", "alias": "database" }
+        code->>cache: get_user(1)
+        cache->>redis: GET
+        redis-->>cache: fails
+        cache->>db: SELECT
+        db-->>cache: Ada
+        cache-->>code: Ada
+        rect rgba(128, 128, 128, 0.1)
+            Note over code,db: the fallback answers
+            code->>cache: 1 s, get_user(1)
+            cache->>redis: GET
+            redis-->>cache: fails
+            cache-->>code: Ada
+        end
+        Note over code,db: 30 s, Fallback.ttl=30 ends
+        code->>cache: 31 s, get_user(1)
+        cache->>redis: GET
+        redis-->>cache: fails
+        cache->>db: SELECT
+        db-->>cache: Ada
+        cache-->>code: Ada
+    ```
+
+=== "without"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant redis@{ "type": "database", "alias": "Redis" }
+        participant db@{ "type": "database", "alias": "database" }
+        code->>cache: get_user(1)
+        cache->>redis: GET
+        redis-->>cache: fails
+        cache->>db: SELECT
+        db-->>cache: Ada
+        cache-->>code: Ada
+        code->>cache: 1 s, get_user(1)
+        cache->>redis: GET
+        redis-->>cache: fails
+        cache->>db: SELECT
+        db-->>cache: Ada
+        cache-->>code: Ada
+        code->>cache: 31 s, get_user(1)
+        cache->>redis: GET
+        redis-->>cache: fails
+        cache->>db: SELECT
+        db-->>cache: Ada
+        cache-->>code: Ada
+    ```
 
 1. While Redis answers, calls use it, and the fallback is left alone.
 2. While Redis is down, a call looks in the fallback: the memory of its process.

@@ -9,7 +9,8 @@ Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for
 
 ## Basic usage
 
-Often a price a few seconds old is better than a wait. Give the function a stale window, and the old result answers in it:
+Often a price a few seconds old is better than a wait. Give the function a stale window, and the old result answers in
+it:
 
 === "Sync"
 
@@ -56,66 +57,79 @@ Often a price a few seconds old is better than a wait. Give the function a stale
 A call 70 seconds later gets the old price at once, and one caller asks the database behind it. The next call has the
 new price:
 
-```text title="without"
-time      your code                     @cache                 database
-              |                           |                       |
-0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
-              |<----------- 40 -----------|<--------- 40 ---------|
-              |                           |                       |
-              |------------- set_price("Kettle", 45) ------------>|
-              |                           |                       |
-60 s      ======================== ttl=60 ends ========================
-              |                           |                       |
-70 s          |--- get_price("Kettle") -->|------- SELECT ------->|
-              |                           |                       |
-75 s          |<----------- 45 -----------|<--------- 45 ---------|
-              |                           |                       |
-80 s          |--- get_price("Kettle") -->|                       |
-              |<----------- 45 -----------|                       |
-```
+=== "with while_revalidate=30"
 
-```text title="with while_revalidate=30"
-time      your code                     @cache                 database
-              |                           |                       |
-0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
-              |<----------- 40 -----------|<--------- 40 ---------|
-              |                           |                       |
-              |------------- set_price("Kettle", 45) ------------>|
-              |                           |                       |
-60 s      ======================== ttl=60 ends ========================
-              |                           |                       |
-70 s          |--- get_price("Kettle") -->|                       |
-              |<----------- 40 -----------|....... SELECT .......>|
-75 s          |                           |<......... 45 .........|
-              |                           |                       |
-80 s          |--- get_price("Kettle") -->|                       |
-              |<----------- 45 -----------|                       |
-```
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        code->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 40
+        cache-->>code: 40
+        code->>db: set_price("Kettle", 45)
+        rect rgba(128, 128, 128, 0.1)
+            Note over code,db: 60 s, ttl=60 ends: the stale window of while_revalidate=30
+            code->>cache: 70 s, get_price("Kettle")
+            cache-->>code: 40
+            cache-)db: SELECT, in the background
+            db--)cache: 75 s, 45
+        end
+        code->>cache: 80 s, get_price("Kettle")
+        cache-->>code: 45
+    ```
+
+=== "without"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        code->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 40
+        cache-->>code: 40
+        code->>db: set_price("Kettle", 45)
+        Note over code,db: 60 s, ttl=60 ends
+        code->>cache: 70 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 75 s, 45
+        cache-->>code: 45
+        code->>cache: 80 s, get_price("Kettle")
+        cache-->>code: 45
+    ```
 
 ## Parameters
 
-There's a stale window for each reason to take an old result, and you may set several. Each starts at the end of the TTL.
-
-| Parameter | Default | Change it when |
-| --- | --- | --- |
-| [`while_revalidate`](#while_revalidate) | 0, off | a result a little old is better than a wait |
-| [`if_error`](#if_error) | None, off | the source fails now and then |
-| [`if_slow`](#if_slow) | None, off | the source hangs now and then |
-| [`refresh_timeout`](#refresh_timeout) | 60 s | a refresh takes longer, or must give up sooner |
+There's a stale window for each reason to take an old result, and you may set several. Each starts at the end of the
+TTL.
 
 ### `while_revalidate`
 
-Within `while_revalidate`, as in [How it works](#how-it-works), no caller waits for the source. After the stale window, the
-next call waits for a load, as with no stale window at all.
+Within [`while_revalidate`][pashe.options.Stale(while_revalidate)], as in [How it works](#how-it-works), no caller waits
+for the source. After the stale window, the next call waits for a load, as with no stale window at all.
 
 Want to refresh before the result goes stale, so nobody gets an old one? See
 [`refresh_early`](stampede.md#refresh_early).
 
 ### `if_error`
 
-Your source goes down. Without a stale result, the call raises. With `IfError`, a call that hits one of the errors `on`
-names gets the old result instead, and the error goes to `on_error`. A number or a `timedelta` in place of `IfError`,
-such as `if_error=600`, is `IfError` of every `Exception` for that long, as `stale-if-error=600` of HTTP.
+[`if_error`][pashe.options.Stale(if_error)] is for a source that goes down. Without a stale result, the call raises.
+With `IfError`, a call that hits one of the errors `on` names gets the old result instead, and the error goes to
+`on_error`. A number or a `timedelta` in place of `IfError`, such as `if_error=600`, is `IfError` of every `Exception`
+for that long, as `stale-if-error=600` of HTTP.
 
 === "Sync"
 
@@ -133,39 +147,70 @@ such as `if_error=600`, is `IfError` of every `Exception` for that long, as `sta
     --8<-- "staleness/if_error_async.use"
     ```
 
-```text title="without"
-time      your code                     @cache                     partner
-              |                           |                           |
-0 s           |----- get_rate("EUR") ---->|----------- GET ---------->|
-              |<---------- 0.92 ----------|<---------- 0.92 ----------|
-              |                           |                           |
-60 s      ========================== ttl=60 ends ==========================
-              |                           |                           |
-120 s         |----- get_rate("EUR") ---->|----------- GET ---------->|
-              |<---- ConnectionError -----|<---- ConnectionError -----|
-              |                           |                           |
-660 s         |                           |                           |
-              |                           |                           |
-720 s         |----- get_rate("EUR") ---->|----------- GET ---------->|
-              |<---- ConnectionError -----|<---- ConnectionError -----|
-```
+The partner goes down after the first call:
 
-```text title="with IfError(600)"
-time      your code                     @cache                     partner
-              |                           |                           |
-0 s           |----- get_rate("EUR") ---->|----------- GET ---------->|
-              |<---------- 0.92 ----------|<---------- 0.92 ----------|
-              |                           |                           |
-60 s      ========================== ttl=60 ends ==========================
-              |                           |                           |
-120 s         |----- get_rate("EUR") ---->|----------- GET ---------->|
-              |<---------- 0.92 ----------|<---- ConnectionError -----|
-              |                           |                           |
-660 s     ====================== stale_for=600 ends =======================
-              |                           |                           |
-720 s         |----- get_rate("EUR") ---->|----------- GET ---------->|
-              |<---- ConnectionError -----|<---- ConnectionError -----|
-```
+=== "with IfError(600)"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant api as partner
+        code->>cache: 0 s, get_rate("EUR")
+        cache->>api: GET
+        api-->>cache: 0.92
+        cache-->>code: 0.92
+        rect rgba(128, 128, 128, 0.1)
+            Note over code,api: 60 s, ttl=60 ends: the stale window of IfError(600)
+            code->>cache: 120 s, get_rate("EUR")
+            cache->>api: GET
+            api-->>cache: ConnectionError
+            cache-->>code: 0.92
+        end
+        Note over code,api: 660 s, stale_for=600 ends
+        rect rgba(128, 128, 128, 0.1)
+            Note over code,api: the partner is down, and no stale result is left
+            code->>cache: 720 s, get_rate("EUR")
+            cache->>api: GET
+            api-->>cache: ConnectionError
+            cache-->>code: ConnectionError
+        end
+    ```
+
+=== "without"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant api as partner
+        code->>cache: 0 s, get_rate("EUR")
+        cache->>api: GET
+        api-->>cache: 0.92
+        cache-->>code: 0.92
+        Note over code,api: 60 s, ttl=60 ends
+        rect rgba(128, 128, 128, 0.1)
+            Note over code,api: the partner is down
+            code->>cache: 120 s, get_rate("EUR")
+            cache->>api: GET
+            api-->>cache: ConnectionError
+            cache-->>code: ConnectionError
+            code->>cache: 720 s, get_rate("EUR")
+            cache->>api: GET
+            api-->>cache: ConnectionError
+            cache-->>code: ConnectionError
+        end
+    ```
 
 Any other error reaches the caller.
 
@@ -181,8 +226,8 @@ answers, and [`on`][pashe.options.IfError(on)], the error it answers, or a tuple
 
 ### `if_slow`
 
-A slow source holds up every call that waits for it. With `IfSlow`, a call that has waited `after` gets the old result.
-The load goes on in the background for the calls after it.
+[`if_slow`][pashe.options.Stale(if_slow)] is for a slow source, which holds up every call that waits for it. With
+`IfSlow`, a call that has waited `after` gets the old result. The load goes on in the background for the calls after it.
 
 === "Sync"
 
@@ -200,37 +245,60 @@ The load goes on in the background for the calls after it.
     --8<-- "staleness/if_slow_async.use"
     ```
 
-```text title="without"
-time      your code                     @cache                 database
-              |                           |                       |
-0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
-              |<----------- 40 -----------|<--------- 40 ---------|
-              |                           |                       |
-60 s      ======================== ttl=60 ends ========================
-              |                           |                       |
-70 s          |--- get_price("Kettle") -->|------- SELECT ------->|
-71 s          |                           |                       |
-75 s          |<----------- 40 -----------|<--------- 40 ---------|
-              |                           |                       |
-80 s          |--- get_price("Kettle") -->|                       |
-              |<----------- 40 -----------|                       |
-```
+The database turns slow after the first call:
 
-```text title="with IfSlow(300, after=1)"
-time      your code                     @cache                 database
-              |                           |                       |
-0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
-              |<----------- 40 -----------|<--------- 40 ---------|
-              |                           |                       |
-60 s      ======================== ttl=60 ends ========================
-              |                           |                       |
-70 s          |--- get_price("Kettle") -->|------- SELECT ------->|
-71 s          |<----------- 40 -----------|                       :
-75 s          |                           |<......... 40 .........|
-              |                           |                       |
-80 s          |--- get_price("Kettle") -->|                       |
-              |<----------- 40 -----------|                       |
-```
+=== "with IfSlow(300, after=1)"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        code->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 40
+        cache-->>code: 40
+        rect rgba(128, 128, 128, 0.1)
+            Note over code,db: 60 s, ttl=60 ends: the stale window of IfSlow(300, after=1)
+            code->>cache: 70 s, get_price("Kettle")
+            cache->>db: SELECT
+            cache-->>code: 71 s, 40
+            Note over db: the load goes on
+            db--)cache: 75 s, 40, in the background
+        end
+        code->>cache: 80 s, get_price("Kettle")
+        cache-->>code: 40
+    ```
+
+=== "without"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        code->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 40
+        cache-->>code: 40
+        Note over code,db: 60 s, ttl=60 ends
+        code->>cache: 70 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 75 s, 40
+        cache-->>code: 40
+        code->>cache: 80 s, get_price("Kettle")
+        cache-->>code: 40
+    ```
 
 #### `IfSlow`
 
@@ -239,7 +307,8 @@ answers, and [`after`][pashe.options.IfSlow(after)], how long a call waits befor
 
 ### `refresh_timeout`
 
-A refresh in the background may run for `refresh_timeout`, 60 seconds by default. Past it:
+A refresh in the background may run for [`refresh_timeout`][pashe.options.Stale(refresh_timeout)], 60 seconds by
+default. Past it:
 
 1. On the async side the refresh is cancelled and goes to `on_error`, and the result stays stale.
    A thread can't be interrupted, so the sync side lets it run out.

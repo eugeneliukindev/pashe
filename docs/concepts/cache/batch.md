@@ -49,17 +49,27 @@ Put it on a function that takes many items and returns a result for each; `key` 
 
 A call reads all the items at once, then calls your function with only the missing ones:
 
-```text title="Timeline"
-        process 1           process 2                     @cache             database
-            |                   |                           |                   |
-            |--------------- get_names([1]) --------------->|---- SELECT 1 ---->|
-            |<----------------- {1: "Ada"} -----------------|<------ Ada -------|
-            |                   |                           |                   |
-            |                   |---- get_names([1, 2]) --->|---- SELECT 2 ---->|
-            |                   |<-- {1: "Ada", 2: "Bob"} --|<------ Bob -------|
-            |                   |                           |                   |
-            |                   |---- get_names([1, 2]) --->|                   |
-            |                   |<-- {1: "Ada", 2: "Bob"} --|                   |
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    participant p1 as process 1
+    participant p2 as process 2
+    participant cache@{ "type": "collections" }
+    participant db@{ "type": "database", "alias": "database" }
+    p1->>cache: get_names([1])
+    cache->>db: SELECT 1
+    db-->>cache: Ada
+    cache-->>p1: {1: "Ada"}
+    p2->>cache: get_names([1, 2])
+    cache->>db: SELECT 2
+    db-->>cache: Bob
+    cache-->>p2: {1: "Ada", 2: "Bob"}
+    p2->>cache: get_names([1, 2])
+    cache-->>p2: {1: "Ada", 2: "Bob"}
 ```
 
 ## Parameters
@@ -72,15 +82,17 @@ It takes what [`@cache`](cached.md#parameters) takes, with these differences.
 
 ### `tags`
 
-They are templates over the item too, such as `["user:{}"]`: see [tags](tags.md#batches).
+[`tags`][pashe.Cache.batch(tags)]: they are templates over the item too, such as `["user:{}"]`: see
+[tags](tags.md#batches).
 
 ### `stale`
 
-It takes `if_error`. It refuses `while_revalidate` and `if_slow`: a batch loads nothing in the background.
+[`stale`][pashe.Cache.batch(stale)]: it takes `if_error`. It refuses `while_revalidate` and `if_slow`: a batch loads
+nothing in the background.
 
 ### `stampede`
 
-It refuses `lock_ttl` and `refresh_early`: a batch waits for its own load.
+[`stampede`][pashe.Cache.batch(stampede)]: it refuses `lock_ttl` and `refresh_early`: a batch waits for its own load.
 
 ### `not_found`
 
@@ -88,15 +100,18 @@ A batch takes none: the function leaves out what it did not find.
 
 ### `codec`
 
-It takes the place of the cache's, as [of a function](cached.md#codec), for each item.
+[`codec`][pashe.Cache.batch(codec)]: it takes the place of the cache's, as [of a function](cached.md#codec), for each
+item.
 
 ### `compressor`
 
-It takes the place of the cache's, as [of a function](cached.md#compressor), for each item.
+[`compressor`][pashe.Cache.batch(compressor)]: it takes the place of the cache's, as [of a
+function](cached.md#compressor), for each item.
 
 ### `cipher`
 
-It takes the place of the cache's, as [of a function](cached.md#cipher), for each item.
+[`cipher`][pashe.Cache.batch(cipher)]: it takes the place of the cache's, as [of a function](cached.md#cipher), for each
+item.
 
 ## Methods
 

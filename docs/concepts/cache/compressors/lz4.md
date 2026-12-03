@@ -30,4 +30,5 @@ Take it when the time of a call counts more than the bytes, such as for hot keys
 
 ### `min_bytes`
 
-A shorter value stays as it is: see [`min_bytes`](index.md#min_bytes).
+[`min_bytes`][pashe.contrib.lz4.LZ4Compressor(min_bytes)]: a shorter value stays as it is: see
+[`min_bytes`](index.md#min_bytes).

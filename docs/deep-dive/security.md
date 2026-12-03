@@ -31,9 +31,9 @@ such key becomes a miss, which is safe.
 
 ## Encryption
 
-A [cipher](../concepts/cache/ciphers/index.md) encrypts the values. `AESCipher` uses AES-256-GCM-SIV of the `cryptography`
-package, with a key made from your secret by HMAC-SHA256 and 12 random bytes for each value. AES-GCM-SIV stays safe if two
-of them are ever the same, which plain AES-GCM does not.
+A [cipher](../concepts/cache/ciphers/index.md) encrypts the values. `AESCipher` uses AES-256-GCM-SIV of the
+`cryptography` package, with a key made from your secret by HMAC-SHA256 and 12 random bytes for each value. AES-GCM-SIV
+stays safe if two of them are ever the same, which plain AES-GCM does not.
 
 The key of the entry, with the prefix of the cache, is authenticated with the value: one moved to another key is a miss.
 The header of an entry is neither hidden nor authenticated, so whoever can write to Redis can still delete an entry, put

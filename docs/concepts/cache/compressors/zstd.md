@@ -34,4 +34,5 @@ It uses `compression.zstd` from Python 3.14, and on older Pythons the backport, 
 
 ### `min_bytes`
 
-A shorter value stays as it is: see [`min_bytes`](index.md#min_bytes).
+[`min_bytes`][pashe.contrib.zstd.ZstdCompressor(min_bytes)]: a shorter value stays as it is: see
+[`min_bytes`](index.md#min_bytes).

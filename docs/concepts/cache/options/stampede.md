@@ -56,42 +56,58 @@ Give the function `lock_ttl`, and every process shares one load of a key:
 
 ## Parameters
 
-| Parameter | Default | Change it when |
-| --- | --- | --- |
-| [`share_loads`](#share_loads) | on | calls of a key must not get one object |
-| [`lock_ttl`](#lock_ttl) | 0, off | many processes miss one key at once |
-| [`refresh_early`](#refresh_early) | 0, off | a key read often should never go stale |
-| [`jitter`](#jitter) | 0, off | many keys stored together expire together |
-
 ### `share_loads`
 
 When several calls in one process miss the same key at the same time, they share one load. The
 first call loads, and the others wait for it and get its result. This is on by default. Set
 [`share_loads`][pashe.options.Stampede(share_loads)] to `False` to turn it off.
 
-```text title="share_loads=False"
-time      call 1          call 2                      @cache             database
-            |               |                           |                   |
-0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-1 s         |               |--- get_price("Kettle") -->|----- SELECT ----->|
-            |               |                           |                   |
-            |               |                           |                   |
-5 s         |<------------------- 40 -------------------|<------- 40 -------|
-            |               |                           |                   |
-6 s         |               |<----------- 40 -----------|<------- 40 -------|
-```
+=== "share_loads=True, the default"
 
-```text title="share_loads=True, the default"
-time      call 1          call 2                      @cache             database
-            |               |                           |                   |
-0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-1 s         |               |--- get_price("Kettle") -->|                   |
-            |             waits                         |                   |
-            |               |                           |                   |
-5 s         |<------------------- 40 -------------------|<------- 40 -------|
-            |               |<----------- 40 -----------|                   |
-6 s         |               |                           |                   |
-```
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant c1 as call 1
+        participant c2 as call 2
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        c1->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        c2->>cache: 1 s, get_price("Kettle")
+        Note over c2: waits
+        db-->>cache: 5 s, 40
+        cache-->>c1: 40
+        cache-->>c2: 40
+    ```
+
+=== "share_loads=False"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant c1 as call 1
+        participant c2 as call 2
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        c1->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        c2->>cache: 1 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 5 s, 40
+        cache-->>c1: 40
+        db-->>cache: 6 s, 40
+        cache-->>c2: 40
+    ```
+
+The whole example:
 
 === "Sync"
 
@@ -120,29 +136,61 @@ it. If your callers change what the function returns, turn `share_loads` off for
 lock in the backend with [`lock_ttl`][pashe.options.Stampede(lock_ttl)], and you're down to one
 load for all of them.
 
-```text title="without"
-time    process 1       process 2                     @cache             database
-            |               |                           |                   |
-0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-1 s         |               |--- get_price("Kettle") -->|----- SELECT ----->|
-            |               |                           |                   |
-            |               |                           |                   |
-5 s         |<------------------- 40 -------------------|<------- 40 -------|
-            |               |                           |                   |
-6 s         |               |<----------- 40 -----------|<------- 40 -------|
-```
+=== "with lock_ttl=30"
 
-```text title="with lock_ttl=30"
-time    process 1       process 2                     @cache             database
-            |               |                           |                   |
-0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-1 s         |               |--- get_price("Kettle") -->|                   |
-            |             waits                         |                   |
-            |               |                           |                   |
-5 s         |<------------------- 40 -------------------|<------- 40 -------|
-            |               |<----------- 40 -----------|                   |
-6 s         |               |                           |                   |
-```
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        box rgba(128, 128, 128, 0.1) process 1
+            participant c1 as process 1
+        end
+        box rgba(128, 128, 128, 0.1) process 2
+            participant c2 as process 2
+        end
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        rect rgba(128, 128, 128, 0.1)
+            Note over c1,db: process 1 holds the lock
+            c1->>cache: 0 s, get_price("Kettle")
+            cache->>db: SELECT
+            c2->>cache: 1 s, get_price("Kettle")
+            Note over c2: waits
+            db-->>cache: 5 s, 40
+            cache-->>c1: 40
+            cache-->>c2: 40
+        end
+    ```
+
+=== "without"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        box rgba(128, 128, 128, 0.1) process 1
+            participant c1 as process 1
+        end
+        box rgba(128, 128, 128, 0.1) process 2
+            participant c2 as process 2
+        end
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        c1->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        c2->>cache: 1 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 5 s, 40
+        cache-->>c1: 40
+        db-->>cache: 6 s, 40
+        cache-->>c2: 40
+    ```
 
 #### Lock time
 
@@ -172,41 +220,58 @@ one caller refreshes it in the background.
     --8<-- "stampedes/refresh_early_async.use"
     ```
 
-```text title="without"
-time      your code                     @cache                 database
-              |                           |                       |
-0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
-              |<----------- 40 -----------|<--------- 40 ---------|
-              |                           |                       |
-50 s          |                           |                       |
-              |                           |                       |
-55 s          |--- get_price("Kettle") -->|                       |
-              |<----------- 40 -----------|                       |
-              |                           |                       |
-              |                           |                       |
-60 s      ======================== ttl=60 ends ========================
-              |                           |                       |
-61 s          |--- get_price("Kettle") -->|------- SELECT ------->|
-              |<----------- 40 -----------|<--------- 40 ---------|
-```
+A key read before and after its TTL ends:
 
-```text title="with refresh_early=10"
-time      your code                     @cache                 database
-              |                           |                       |
-0 s           |--- get_price("Kettle") -->|------- SELECT ------->|
-              |<----------- 40 -----------|<--------- 40 ---------|
-              |                           |                       |
-50 s      ================== refresh_early=10 begins ==================
-              |                           |                       |
-55 s          |--- get_price("Kettle") -->|                       |
-              |<----------- 40 -----------|....... SELECT .......>|
-              |                           |<......... 40 .........|
-              |                           |                       |
-60 s      ======================== ttl=60 ends ========================
-              |                           |                       |
-61 s          |--- get_price("Kettle") -->|                       |
-              |<----------- 40 -----------|                       |
-```
+=== "with refresh_early=10"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        code->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 40
+        cache-->>code: 40
+        Note over code,db: 50 s, refresh_early=10 begins
+        code->>cache: 55 s, get_price("Kettle")
+        cache-->>code: 40
+        cache-)db: SELECT, in the background
+        db--)cache: 40
+        Note over code,db: 60 s, ttl=60 ends
+        code->>cache: 61 s, get_price("Kettle")
+        cache-->>code: 40
+    ```
+
+=== "without"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        code->>cache: 0 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 40
+        cache-->>code: 40
+        code->>cache: 55 s, get_price("Kettle")
+        cache-->>code: 40
+        Note over code,db: 60 s, ttl=60 ends
+        code->>cache: 61 s, get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 40
+        cache-->>code: 40
+    ```
 
 #### Failures
 

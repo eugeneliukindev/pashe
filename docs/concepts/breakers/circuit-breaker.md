@@ -34,27 +34,37 @@ Give it to the backend as its `breaker`, with short timeouts of the client:
 
 ## How it works
 
-```text title="Timeline"
-        your code                 @cache            Redis              database
-            |                       |                 |                   |
-            |----- get_user(1) ---->|------ GET ----->|                   |
-            |                       |<---- fails -----|                   |
-            |                       |-------------- SELECT -------------->|
-            |<-------- Ada ---------|<--------------- Ada ----------------|
-            |                       |                 |                   |
-            |----- get_user(2) ---->|------ GET ----->|                   |
-            |                       |<---- fails -----|                   |
-            |                       |-------------- SELECT -------------->|
-            |<-------- Bob ---------|<--------------- Bob ----------------|
-            |                       |                 |                   |
-        ==================== max_failures=2: it opens ====================
-            |                       |                 |                   |
-            |----- get_user(1) ---->|                 |                   |
-            |<-------- Ada ---------|                 |                   |
-            |                       |                 |                   |
-        ========================== open_for=10 ends ===========================
-            |                       |                 |                   |
-            |----- get_user(1) ---->|------ GET ----->|                   |
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    participant code as your code
+    participant cache@{ "type": "collections" }
+    participant redis@{ "type": "database", "alias": "Redis" }
+    participant db@{ "type": "database", "alias": "database" }
+    code->>cache: get_user(1)
+    cache->>redis: GET
+    redis-->>cache: fails
+    cache->>db: SELECT
+    db-->>cache: Ada
+    cache-->>code: Ada
+    code->>cache: get_user(2)
+    cache->>redis: GET
+    redis-->>cache: fails
+    cache->>db: SELECT
+    db-->>cache: Bob
+    cache-->>code: Bob
+    rect rgba(128, 128, 128, 0.1)
+        Note over code,db: max_failures=2, it opens
+        code->>cache: get_user(1)
+        cache-->>code: Ada
+    end
+    Note over code,db: open_for=10 ends
+    code->>cache: get_user(1)
+    cache->>redis: GET
 ```
 
 ```mermaid
@@ -89,8 +99,10 @@ Then one call tries the server.
 
 ### `hooks`
 
-They hear when it opens and closes, through `on_circuit`: see [Hooks](../hooks/index.md).
+[`hooks`][pashe.breakers.CircuitBreaker(hooks)]: they hear when it opens and closes, through `on_circuit`: see
+[Hooks](../hooks/index.md).
 
 ### `clock`
 
-It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).
+[`clock`][pashe.breakers.CircuitBreaker(clock)]: it tells the time. A test gives a clock of its own: see
+[Testing](../testing.md#clock).

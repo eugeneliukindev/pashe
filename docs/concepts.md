@@ -20,18 +20,27 @@ That brings three questions of its own, and pashe is about them:
 
 ## The parts
 
-```text title="Timeline"
-time      your code                     @cache                 database
-              |                           |                       |
-0 s           |------- get_user(1) ------>|------- SELECT ------->|
-              |<---------- Ada -----------|<-------- Ada ---------|
-              |                           |                       |
-1 s           |------- get_user(1) ------>|                       |
-              |<---------- Ada -----------|                       |
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    participant code as your code
+    participant cache@{ "type": "collections" }
+    participant db@{ "type": "database", "alias": "database" }
+    code->>cache: get_user(1)
+    cache->>db: SELECT
+    db-->>cache: Ada
+    cache-->>code: Ada
+    code->>cache: 1 s, get_user(1)
+    cache-->>code: Ada
 ```
 
-Time goes down. `--->` asks and `<---` answers, with the values of the code beside it. A line that stops at `@cache` asked
-no database. `...>` runs in the background: nobody waits for it. `====` is the moment after which the answer changes.
+Time goes down. `--->` asks and `<---` answers, with the values of the code beside it. A line that stops at `@cache`
+asked no database. `...>` runs in the background: nobody waits for it. `====` is the moment after which the answer
+changes.
 
 - The **source** is what your function asks: a database, an API, a slow computation.
 - A **cached function** is yours, under [`@cache(...)`](concepts/cache/cached.md). You call it as before.
@@ -74,8 +83,8 @@ Each cache has a `prefix`, such as `shop:`, so several services can share one Re
 
 ## Freshness
 
-A result is **fresh** for its [`ttl`](concepts/cache/cached.md#ttl), and answers. Then it's **stale**: it may be wrong. By
-default a stale result is gone, and the next call loads again and waits.
+A result is **fresh** for its [`ttl`](concepts/cache/cached.md#ttl), and answers. Then it's **stale**: it may be wrong.
+By default a stale result is gone, and the next call loads again and waits.
 
 Often an old answer is better than waiting, or than an error. [`Stale`](concepts/cache/options/stale.md) lets a stale
 result answer a while longer, each stale window in its own case. With
@@ -161,13 +170,12 @@ keys, so you name what they're about. That's a tag:
 How does one call invalidate a million entries? It doesn't touch them. A tag has a **version**, a random value in the
 backend. An entry remembers the versions it was stored under. An invalidation writes another version:
 
-```text
-                    tag user:1     the entry user:1           a call
-   stored           4109aa4d       Ada, under 4109aa4d
-   read             4109aa4d   =   4109aa4d                   HIT
-   invalidate_tags  b27e01c9       Ada, under 4109aa4d
-   read             b27e01c9  !=   4109aa4d                   MISS: it loads
-```
+| Step | The tag `user:1` | The entry `user:1` | A call |
+| --- | --- | --- | --- |
+| stored | `4109aa4d` | Ada, under `4109aa4d` | |
+| read | `4109aa4d`, the same | `4109aa4d` | `HIT` |
+| `invalidate_tags` | `b27e01c9` | Ada, under `4109aa4d` | |
+| read | `b27e01c9`, another | `4109aa4d` | `MISS`: it loads |
 
 The versions are read together with the entry, in one call to the backend. So a tag costs the same for one
 entry and for a million, and an invalidation reaches every process at once. The old entries go when their time
@@ -206,19 +214,22 @@ What you do by hand is different: `set`, `delete` and `invalidate_tags` raise `B
 
 A process has its own memory, and a service runs many. So ask of everything: where does it live?
 
-```text
-   machine 1                                      machine 2
-   +----------------+   +----------------+        +----------------+
-   | process 1      |   | process 2      |        | process 3      |
-   |  MemoryBackend |   |  MemoryBackend |        |  MemoryBackend |
-   |  shared loads  |   |  shared loads  |        |  shared loads  |
-   +-------+--------+   +--------+-------+        +--------+-------+
-           |                     |                         |
-           +---- SQLiteBackend --+                         |
-           |     a file of the machine                     |
-           |                     |                         |
-           +---------------------+------ RedisBackend -----+
-                                         every machine
+```mermaid
+flowchart TB
+    subgraph m1 [machine 1]
+        p1["process 1<br>MemoryBackend<br>shared loads"]
+        p2["process 2<br>MemoryBackend<br>shared loads"]
+        sqlite[("SQLiteBackend<br>a file of the machine")]
+    end
+    subgraph m2 [machine 2]
+        p3["process 3<br>MemoryBackend<br>shared loads"]
+    end
+    redis[("RedisBackend<br>every machine")]
+    p1 --- sqlite
+    p2 --- sqlite
+    p1 --- redis
+    p2 --- redis
+    p3 --- redis
 ```
 
 - **What lives in the backend** is shared by every process over it: entries, tags, the locks of loads, `Locks`,

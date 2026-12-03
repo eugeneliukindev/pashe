@@ -137,8 +137,8 @@ The home page shows every product. A batch loads them in one query, and each is 
     --8<-- "tutorial/listing_async.use"
     ```
 
-After the change, the second call queries the kettle alone. The tag `price:Kettle` invalidated its result in the list and
-in `get_price`.
+After the change, the second call queries the kettle alone. The tag `price:Kettle` invalidated its result in the list
+and in `get_price`.
 
 ## 7. Many processes
 

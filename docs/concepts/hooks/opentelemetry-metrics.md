@@ -26,8 +26,8 @@ The near cache takes the hook too, for its reads.
 
 ### `meter`
 
-It creates its instruments in the [`meter`][pashe.contrib.opentelemetry.OpenTelemetryMetricsHook(meter)] you give, the meter
-`pashe` of the global provider by default.
+It creates its instruments in the [`meter`][pashe.contrib.opentelemetry.OpenTelemetryMetricsHook(meter)] you give, the
+meter `pashe` of the global provider by default.
 
 ## Metrics
 

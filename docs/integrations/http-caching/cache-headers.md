@@ -56,8 +56,8 @@ A middleware wraps the application, so it works in a framework that has no page 
     --8<-- "web/wsgi_sync.py"
     ```
 
-[FastAPI](../frameworks/fastapi.md), [Starlette](../frameworks/starlette.md), [Litestar](../frameworks/litestar.md), [Flask](../frameworks/flask.md) and
-[Django](../frameworks/django.md) show where each framework puts it.
+[FastAPI](../frameworks/fastapi.md), [Starlette](../frameworks/starlette.md), [Litestar](../frameworks/litestar.md),
+[Flask](../frameworks/flask.md) and [Django](../frameworks/django.md) show where each framework puts it.
 
 ## Responses
 
@@ -118,13 +118,6 @@ cached value, so it's correct whatever else the response holds.
 
 ## Parameters
 
-| Parameter | Default | Change it when |
-| --- | --- | --- |
-| [`sharing`](#sharing) | `Sharing.PRIVATE`: the client alone keeps a response | the responses are the same for everyone, or a CDN keeps them |
-| [`tag_header`](#tag_header) | none | a CDN purges the responses by tag |
-| [`vary`](#vary) | none | your responses differ by a request header, such as `Accept-Language` |
-| [`bypass_when`](#bypass_when) | no request skips the stored results | staff must see fresh data on a hard refresh |
-
 ### `sharing`
 
 The default [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)], `Sharing.PRIVATE`,
@@ -157,8 +150,8 @@ adds them after what your application named.
 
 ### `bypass_when`
 
-A browser on a hard refresh, or `curl -H 'Cache-Control: no-cache'`, asks to skip every stored
-response. So does HTTP/1.0's `Pragma: no-cache`.
+[`bypass_when`][pashe.asgi.CacheHeadersMiddleware(bypass_when)]: a browser on a hard refresh, or `curl -H
+'Cache-Control: no-cache'`, asks to skip every stored response. So does HTTP/1.0's `Pragma: no-cache`.
 
 #### Allowing
 
@@ -202,10 +195,10 @@ When the endpoint sets no `Cache-Control`, the middleware picks one like this.
 
 ### Stale windows
 
-A result with [`Stale`](../../concepts/cache/options/stale.md) stale windows tells them too, as RFC 5861 names them. A function
-with `stale=Stale(while_revalidate=30, if_error=600)` gets
-`cache-control: private, max-age=59, stale-while-revalidate=30, stale-if-error=600`. A response of
-several results takes the shortest stale window of each kind, and one under a second is left out.
+A result with [`Stale`](../../concepts/cache/options/stale.md) stale windows tells them too, as RFC 5861 names them. A
+function with `stale=Stale(while_revalidate=30, if_error=600)` gets `cache-control: private, max-age=59,
+stale-while-revalidate=30, stale-if-error=600`. A response of several results takes the shortest stale window of each
+kind, and one under a second is left out.
 
 ### CDN
 

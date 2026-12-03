@@ -481,3 +481,24 @@ body {
 .md-typeset .highlight span.filename {
   color: var(--md-code-fg-color);
 }
+
+/* Diagrams: in the middle of the page; who takes part in the blue of the brand, a span of time and a note in gray, so
+   the meaning stands in their words; the theme would paint all of them in the accent */
+.md-typeset .mermaid {
+  display: flex;
+  justify-content: center;
+}
+
+:root,
+[data-md-color-scheme="default"],
+[data-md-color-scheme="slate"] {
+  --md-mermaid-sequence-actor-bg-color: var(--pashe-glow-blue);
+  --md-mermaid-sequence-actor-border-color: var(--md-primary-fg-color);
+  --md-mermaid-sequence-actorman-bg-color: var(--pashe-glow-blue);
+  --md-mermaid-sequence-actorman-line-color: var(--md-primary-fg-color);
+  --md-mermaid-sequence-box-bg-color: var(--md-default-fg-color--lightest);
+  --md-mermaid-sequence-loop-bg-color: var(--md-default-fg-color--lightest);
+  --md-mermaid-sequence-loop-border-color: var(--md-default-fg-color--lighter);
+  --md-mermaid-sequence-note-bg-color: var(--md-default-bg-color);
+  --md-mermaid-sequence-note-border-color: var(--md-default-fg-color--lighter);
+}

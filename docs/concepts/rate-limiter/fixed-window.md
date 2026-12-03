@@ -28,23 +28,33 @@ Give the limit a `ban_for`:
 `calls` calls pass per window, and the window starts with the first call. The first call over the limit blocks the key
 for `ban_for`:
 
-```text title="Timeline"
-time      process 1             process 2                          limiter
-              |                     |                                 |
-0 s           |-------------- log_in("ada@example.com") ------------->|
-1 s           |-------------- log_in("ada@example.com") ------------->|
-2 s           |                     |--- log_in("ada@example.com") -->|
-3 s           |                     |--- log_in("ada@example.com") -->|
-              |                     |<------- RateLimitedError -------|
-              |                     |                                 |
-60 s      ========================== per=60 ends ==========================
-              |                     |                                 |
-61 s          |-------------- log_in("ada@example.com") ------------->|
-              |<-------------- RateLimitedError, banned --------------|
-              |                     |                                 |
-303 s     ======================= ban_for=300 ends ========================
-              |                     |                                 |
-304 s         |-------------- log_in("ada@example.com") ------------->|
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    box rgba(128, 128, 128, 0.1) process 1
+        participant p1 as process 1
+    end
+    box rgba(128, 128, 128, 0.1) process 2
+        participant p2 as process 2
+    end
+    participant limiter as limiter
+    p1->>limiter: log_in("ada@example.com")
+    p1->>limiter: 1 s, log_in("ada@example.com")
+    p2->>limiter: 2 s, log_in("ada@example.com")
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,limiter: the limit is reached, ada is banned
+        p2->>limiter: 3 s, log_in("ada@example.com")
+        limiter-->>p2: RateLimitedError
+        Note over p1,limiter: 60 s, per=60 ends
+        p1->>limiter: 61 s, log_in("ada@example.com")
+        limiter-->>p1: RateLimitedError, banned
+        Note over p1,limiter: 303 s, ban_for=300 ends
+    end
+    p1->>limiter: 304 s, log_in("ada@example.com")
 ```
 
 ## Parameters

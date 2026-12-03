@@ -82,8 +82,8 @@ content-type: application/json
 ## `rate_limited`
 
 [`rate_limited`][pashe.contrib.fastapi.rate_limited] answers a `RateLimitedError` as
-[`RateLimitMiddleware`](../rate-limit.md) does: `429 Too Many Requests` with `Retry-After`. Give it to the application, as
-the [route](#route) above does:
+[`RateLimitMiddleware`](../rate-limit.md) does: `429 Too Many Requests` with `Retry-After`. Give it to the application,
+as the [route](#route) above does:
 
 ```python
 app.add_exception_handler(RateLimitedError, rate_limited)

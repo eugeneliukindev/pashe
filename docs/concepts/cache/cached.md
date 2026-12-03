@@ -72,20 +72,6 @@ An option you give here is used for this function in place of the cache's one; a
 A group replaces the cache's group as a whole: `@cache(stale=Stale(if_error=...))` has no `while_revalidate`, even
 when the cache's `Stale` has one.
 
-| Parameter | Default | Change it when |
-| --- | --- | --- |
-| [`ttl`](#ttl) | that of the cache | you know how old a result may be |
-| [`key`](#key) | the name of the function and its arguments | an argument has no stable text, or you read the entry by hand |
-| [`tags`](#tags) | none | a write must invalidate the result |
-| [`stale`](#stale) | that of the cache | an old result beats a wait or an error |
-| [`stampede`](#stampede) | that of the cache: one load per key and process | many processes load one key at once |
-| [`load`](#load) | that of the cache: no limit, no timeout | the source can't take many loads at once |
-| [`store`](#store) | that of the cache: every result | some results mustn't be kept |
-| [`not_found`](#not_found) | that of the cache: none | "not found" should be kept too |
-| [`codec`](#codec) | that of the cache | this function returns another kind of type |
-| [`compressor`](#compressor) | that of the cache | its results are large |
-| [`cipher`](#cipher) | that of the cache | its results are secret |
-
 ### `ttl`
 
 [`ttl`][pashe.Cache.__call__(ttl)] is how long a result is fresh: seconds, a `timedelta`, or a function of the result. A
@@ -136,31 +122,32 @@ If your function gives a result a negative TTL, pashe doesn't store it, and the 
 
 ### `key`
 
-It names the entry of a call: see [key](key.md).
+[`key`][pashe.Cache.__call__(key)]: it names the entry of a call: see [key](key.md).
 
 ### `tags`
 
-What invalidates the result after a write: see [tags](tags.md).
+[`tags`][pashe.Cache.__call__(tags)]: what invalidates the result after a write: see [tags](tags.md).
 
 ### `stale`
 
-It lets an old result answer: see [Stale](options/stale.md).
+[`stale`][pashe.Cache.__call__(stale)]: it lets an old result answer: see [Stale](options/stale.md).
 
 ### `stampede`
 
-It keeps a load from running many times at once: see [Stampede](options/stampede.md).
+[`stampede`][pashe.Cache.__call__(stampede)]: it keeps a load from running many times at once: see
+[Stampede](options/stampede.md).
 
 ### `load`
 
-It limits the loads that run: see [Load](options/load.md).
+[`load`][pashe.Cache.__call__(load)]: it limits the loads that run: see [Load](options/load.md).
 
 ### `store`
 
-It chooses the results to store: see [Store](options/store.md).
+[`store`][pashe.Cache.__call__(store)]: it chooses the results to store: see [Store](options/store.md).
 
 ### `not_found`
 
-It stores "there's no such data": see [NotFound](options/not-found.md).
+[`not_found`][pashe.Cache.__call__(not_found)]: it stores "there's no such data": see [NotFound](options/not-found.md).
 
 ### `codec`
 
@@ -174,8 +161,8 @@ It stores "there's no such data": see [NotFound](options/not-found.md).
 | `cipher` | the function's | the cache's | [`NoOpCipher`](ciphers/index.md#noopcipher) |
 
 A function that gives a `cipher` alone still has the codec and the compressor of the cache. `None` is the same as not
-given; to switch off what the cache has, give `NoOpCompressor()` or `NoOpCipher()`. One cache may store JSON, pages as they
-are and encrypted emails:
+given; to switch off what the cache has, give `NoOpCompressor()` or `NoOpCipher()`. One cache may store JSON, pages as
+they are and encrypted emails:
 
 === "Sync"
 
@@ -198,13 +185,13 @@ The types are checked by the codec of the function. Change it, and the results s
 
 ### `compressor`
 
-[`compressor`][pashe.Cache.__call__(compressor)] shrinks this function's results, in place of the cache's, such as of one
-huge report. `NoOpCompressor()` leaves them as they are. See [Compressors](compressors/index.md).
+[`compressor`][pashe.Cache.__call__(compressor)] shrinks this function's results, in place of the cache's, such as of
+one huge report. `NoOpCompressor()` leaves them as they are. See [Compressors](compressors/index.md).
 
 ### `cipher`
 
-[`cipher`][pashe.Cache.__call__(cipher)] encrypts this function's results, in place of the cache's. `NoOpCipher()` leaves
-them readable. See [Ciphers](ciphers/index.md).
+[`cipher`][pashe.Cache.__call__(cipher)] encrypts this function's results, in place of the cache's. `NoOpCipher()`
+leaves them readable. See [Ciphers](ciphers/index.md).
 
 !!! tip "A secret of every function belongs to the cache"
 
@@ -263,7 +250,8 @@ A load in another process may store the old result over yours: see [Races](#race
 
 ### `refresh`
 
-[`get_name.refresh(1)`][pashe.CachedFunction.refresh] runs the function now, whatever is stored, and stores what it returns.
+[`get_name.refresh(1)`][pashe.CachedFunction.refresh] runs the function now, whatever is stored, and stores what it
+returns.
 
 === "Sync"
 
@@ -328,31 +316,53 @@ A load that started before your `set` or `delete` read the old data:
 
 With more than one process, invalidate after a write to the source:
 
-```text title="delete, in another process"
-          reader                      @cache           database                     writer
-            |                           |                 |                           |
-            |--- get_price("Kettle") -->|---- SELECT ---->|                           |
-            |                           |<------ 40 ------|                           |
-            |                           |                 |<------- UPDATE: 45 -------|
-            |                           |<-------- get_price.delete("Kettle") --------|
-            |<----------- 40 -----------|                 |                           |
-            |                           |                 |                           |
-            |--- get_price("Kettle") -->|                 |                           |
-            |<----------- 40 -----------|                 |                           |
-```
+=== "delete, in another process"
 
-```text title="invalidate_tags, in another process"
-          reader                      @cache           database                     writer
-            |                           |                 |                           |
-            |--- get_price("Kettle") -->|---- SELECT ---->|                           |
-            |                           |<------ 40 ------|                           |
-            |                           |                 |<------- UPDATE: 45 -------|
-            |                           |<-------- invalidate_tags("Kettle") ---------|
-            |<----------- 40 -----------|                 |                           |
-            |                           |                 |                           |
-            |--- get_price("Kettle") -->|---- SELECT ---->|                           |
-            |<----------- 45 -----------|<------ 45 ------|                           |
-```
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant reader
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        participant writer
+        reader->>cache: get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 40
+        writer->>db: UPDATE: 45
+        writer->>cache: get_price.delete("Kettle")
+        cache-->>reader: 40
+        reader->>cache: get_price("Kettle")
+        cache-->>reader: 40
+    ```
+
+=== "invalidate_tags, in another process"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant reader
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        participant writer
+        reader->>cache: get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 40
+        writer->>db: UPDATE: 45
+        writer->>cache: invalidate_tags("Kettle")
+        cache-->>reader: 40
+        reader->>cache: get_price("Kettle")
+        cache->>db: SELECT
+        db-->>cache: 45
+        cache-->>reader: 45
+    ```
 
 ## Caching methods
 
@@ -371,11 +381,10 @@ You can cache a method too.
     One write often makes several results wrong: the user, the list of users, the page of a team. A
     tag finds them all, and `delete` has to name each one.
 
-```text title="Who is asked"
-call       get           refresh       set           delete
-cache      reads         stores        stores        removes
-SQL                      SELECT
-```
+| Who is asked | `get` | `refresh` | `set` | `delete` |
+| --- | --- | --- | --- | --- |
+| the cache | reads | stores | stores | removes |
+| SQL | | `SELECT` | | |
 
 | What happened | Call | The entry in the backend | The next call gets |
 | --- | --- | --- | --- |

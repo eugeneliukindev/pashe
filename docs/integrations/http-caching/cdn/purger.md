@@ -27,15 +27,9 @@ CDN, such as [`Cloudflare`](cloudflare.md) or [`Fastly`](fastly.md), and sends i
 
 ## Parameters
 
-| Parameter | Default | Change it when |
-| --- | --- | --- |
-| [`send`](#send) | required | |
-| [`api`](#api) | required | |
-| [`hmac_key`](#hmac_key) | none | the tags have `{name:hmac}` |
-
 ### `send`
 
-It sends a request with your HTTP client: see [`Send`](index.md#send).
+[`send`][pashe.cdn.Purger(send)]: it sends a request with your HTTP client: see [`Send`](index.md#send).
 
 ### `api`
 

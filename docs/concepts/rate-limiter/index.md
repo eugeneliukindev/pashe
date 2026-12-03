@@ -88,24 +88,28 @@ has a count of their own:
 
 ### `backend`
 
-Where the counters live: see [Where it works](#where-it-works). The counters don't mix with a cache's entries, even
-over the same backend and `prefix`. The limiter closes nothing: the backend belongs to whoever made it.
+[`backend`][pashe.RateLimiter(backend)]: where the counters live: see [Where it works](#where-it-works). The counters
+don't mix with a cache's entries, even over the same backend and `prefix`. The limiter closes nothing: the backend
+belongs to whoever made it.
 
 ### `prefix`
 
-It goes before every key, as the [`prefix`](../cache/index.md#prefix) of a cache does.
+[`prefix`][pashe.RateLimiter(prefix)]: it goes before every key, as the [`prefix`](../cache/index.md#prefix) of a cache
+does.
 
 ### `hooks`
 
-They hear of the decisions and the errors: see [Hooks](../hooks/index.md).
+[`hooks`][pashe.RateLimiter(hooks)]: they hear of the decisions and the errors: see [Hooks](../hooks/index.md).
 
 ### `hmac_key`
 
-It signs the private parts of keys, as the [`hmac_key`](../cache/index.md#hmac_key) of a cache does.
+[`hmac_key`][pashe.RateLimiter(hmac_key)]: it signs the private parts of keys, as the
+[`hmac_key`](../cache/index.md#hmac_key) of a cache does.
 
 ### `clock`
 
-It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).
+[`clock`][pashe.RateLimiter(clock)]: it tells the time. A test gives a clock of its own: see
+[Testing](../testing.md#clock).
 
 ## Methods
 
@@ -193,19 +197,49 @@ closed. Turn [`fail_open`][pashe.RateLimiter.count(fail_open)] off, and a failin
     --8<-- "locks_and_rate_limits/fail_open_async.use"
     ```
 
-```text title="fail_open=True, the default"
-          your code                        limiter              Redis
-              |                               |                   |
-              |-------- search("pot") ------->|------- GET ------>|
-              |<----- through, uncounted -----|<----- fails ------|
-```
+A call while Redis is down:
 
-```text title="fail_open=False"
-          your code                        limiter              Redis
-              |                               |                   |
-              |-- log_in("ada@example.com") ->|------- GET ------>|
-              |<-------- BackendError --------|<----- fails ------|
-```
+=== "fail_open=True, the default"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant limiter as limiter
+        participant Redis@{ "type": "database" }
+        code->>limiter: search("pot")
+        limiter->>Redis: GET
+        rect rgba(128, 128, 128, 0.1)
+            Note over limiter,Redis: Redis is down
+            Redis-->>limiter: fails
+        end
+        limiter-->>code: through, uncounted
+    ```
+
+=== "fail_open=False"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant limiter as limiter
+        participant Redis@{ "type": "database" }
+        code->>limiter: log_in("ada@example.com")
+        limiter->>Redis: GET
+        rect rgba(128, 128, 128, 0.1)
+            Note over code,Redis: Redis is down, the call is refused
+            Redis-->>limiter: fails
+            limiter-->>code: BackendError
+        end
+    ```
 
 #### `RateLimitState`
 

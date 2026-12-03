@@ -26,37 +26,68 @@ keys, such as a database with a pool of ten connections. Say how many may run at
     --8<-- "stampedes/max_at_once_async.use"
     ```
 
-```text title="without"
-time      call 1          call 2                      @cache             database
-            |               |                           |                   |
-0 s         |----------- get_report("done") ----------->|----- SELECT ----->|
-            |               |-- get_report("pending") ->|----- SELECT ----->|
-            |               |                           |                   |
-            |               |                           |                   |
-5 s         |<------------------- 1 --------------------|<------- 1 --------|
-            |               |<----------- 1 ------------|<------- 1 --------|
-10 s        |               |                           |                   |
-```
+Two calls of one key at once:
 
-```text title="with max_at_once=1"
-time      call 1          call 2                      @cache             database
-            |               |                           |                   |
-0 s         |----------- get_report("done") ----------->|----- SELECT ----->|
-            |               |-- get_report("pending") ->|                   |
-            |             waits                         |                   |
-            |               |                           |                   |
-5 s         |<------------------- 1 --------------------|<------- 1 --------|
-            |               |                           |----- SELECT ----->|
-10 s        |               |<----------- 1 ------------|<------- 1 --------|
-```
+=== "with max_at_once=1"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant c1 as call 1
+        participant c2 as call 2
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        par call 1
+            c1->>cache: 0 s, get_report("done")
+            cache->>db: SELECT
+        and call 2
+            c2->>cache: 0 s, get_report("pending")
+            Note over c2: waits
+        end
+        db-->>cache: 5 s, 1
+        cache-->>c1: 1
+        cache->>db: SELECT
+        db-->>cache: 10 s, 1
+        cache-->>c2: 1
+    ```
+
+=== "without"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant c1 as call 1
+        participant c2 as call 2
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        par call 1
+            c1->>cache: 0 s, get_report("done")
+            cache->>db: SELECT
+        and call 2
+            c2->>cache: 0 s, get_report("pending")
+            cache->>db: SELECT
+        end
+        db-->>cache: 5 s, 1
+        cache-->>c1: 1
+        db-->>cache: 1
+        cache-->>c2: 1
+    ```
 
 ## Parameters
 
 ### `max_at_once`
 
-A call over the limit waits for a free place. If there's a stale result for it, the call returns
-that result right away instead, and your hooks get an `LoadLimitError`. A batch counts as one
-load.
+[`max_at_once`][pashe.options.Load(max_at_once)]: a call over the limit waits for a free place. If there's a stale
+result for it, the call returns that result right away instead, and your hooks get an `LoadLimitError`. A batch counts
+as one load.
 
 #### Processes
 
@@ -72,15 +103,24 @@ with [`timeout`][pashe.options.Load(timeout)].
 --8<-- "stampedes/timeout_async.py"
 ```
 
-```text title="Timeline"
-time      your code                     @cache                   API
-              |                           |                       |
-0 s           |---- get_quote("AAPL") --->|--------- GET -------->|
-            waits                         |                       |
-              |                           |                       |
-2 s       ====================== timeout=2 ends =======================
-              |                           |                       |
-              |<---- LoadTimeoutError ----|------ cancelled ----->|
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    participant code as your code
+    participant cache@{ "type": "collections" }
+    participant api as API
+    code->>cache: 0 s, get_quote("AAPL")
+    cache->>api: GET
+    Note over code: waits
+    rect rgba(128, 128, 128, 0.1)
+        Note over code,api: 2 s, timeout=2 ends: the load is cancelled
+        cache-->>code: LoadTimeoutError
+        cache->>api: cancelled
+    end
 ```
 
 `timeout` counts the wait for a place and the load together. A call past it has its load

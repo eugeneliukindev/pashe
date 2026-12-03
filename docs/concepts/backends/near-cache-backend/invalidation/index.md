@@ -48,26 +48,31 @@ Redis as it is. The next call takes the new price from there:
         --8<-- "backends/pubsub_bus_async.use"
         ```
 
-    ```text title="Timeline"
-    time        process 1                     Redis                       process 2
-                    |                           |                             |
-    0 s          copy: 40                       40                            |
-                    |                           |                             |
-    1 s             |                           |                  set_price("Kettle", 45)
-                    |                           |<----- SET price:Kettle -----|
-                 copy: 40                       45                            |
-                    |<... bus: price:Kettle ....|<.... bus: price:Kettle .....|
-                 no copy                        45                            |
-                    |                           |                             |
-    2 s             |---- GET price:Kettle ---->|                             |
-                    |<----------- 45 -----------|                             |
-                 copy: 45                       45                            |
-                    |                           |                             |
-    5 s             |                           |                             |
-                    |                           |                             |
-    6 s         answers 45                      |                             |
-                    |                           |                             |
-                 copy: 45                       45                            |
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant p1 as process 1
+        participant redis@{ "type": "database", "alias": "Redis" }
+        participant p2 as process 2
+        Note over p1: copy: 40
+        Note over redis: 40
+        Note over p2: 1 s, set_price("Kettle", 45)
+        p2->>redis: SET price:Kettle
+        Note over p1: copy: 40
+        Note over redis: 45
+        p2--)redis: bus: price:Kettle
+        redis--)p1: bus: price:Kettle
+        Note over p1: no copy
+        p1->>redis: 2 s, GET price:Kettle
+        redis-->>p1: 45
+        Note over p1: copy: 45
+        Note over p1: 6 s, answers 45
+        Note over p1: copy: 45
+        Note over redis: 45
     ```
 
 === "Without"
@@ -90,26 +95,28 @@ Redis as it is. The next call takes the new price from there:
         --8<-- "backends/near_cache_local_ttl_async.use"
         ```
 
-    ```text title="Timeline"
-    time        process 1                     Redis                       process 2
-                    |                           |                             |
-    0 s          copy: 40                       40                            |
-                    |                           |                             |
-    1 s             |                           |                  set_price("Kettle", 45)
-                    |                           |<----- SET price:Kettle -----|
-                 copy: 40                       45                            |
-                    |                           |                             |
-                    |                           |                             |
-                    |                           |                             |
-    2 s         answers 40                      |                             |
-                    |                           |                             |
-                    |                           |                             |
-                    |                           |                             |
-    5 s         ======================== local_ttl=5 ends =========================
-                    |                           |                             |
-    6 s             |---- GET price:Kettle ---->|                             |
-                    |<----------- 45 -----------|                             |
-                 copy: 45                       45                            |
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant p1 as process 1
+        participant redis@{ "type": "database", "alias": "Redis" }
+        participant p2 as process 2
+        Note over p1: copy: 40
+        Note over redis: 40
+        Note over p2: 1 s, set_price("Kettle", 45)
+        p2->>redis: SET price:Kettle
+        Note over p1: copy: 40
+        Note over redis: 45
+        Note over p1: 2 s, answers 40
+        Note over p1,p2: 5 s, local_ttl=5 ends
+        p1->>redis: 6 s, GET price:Kettle
+        redis-->>p1: 45
+        Note over p1: copy: 45
+        Note over redis: 45
     ```
 
 !!! tip "`delete` or a tag, when processes write at once"

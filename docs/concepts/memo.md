@@ -29,25 +29,47 @@ Wrap the request in `pashe.memo()`:
 
 ## How it works
 
-```text title="without"
-         show_profile                   @cache                  Redis
-              |                           |                       |
-              |------- get_user(1) ------>|--------- GET -------->|
-              |<---------- Ada -----------|<-------- Ada ---------|
-              |                           |                       |
-              |------- get_user(1) ------>|--------- GET -------->|
-              |<---------- Ada -----------|<-------- Ada ---------|
-```
+=== "with pashe.memo()"
 
-```text title="with pashe.memo()"
-         show_profile                   @cache                  Redis
-              |                           |                       |
-              |------- get_user(1) ------>|--------- GET -------->|
-              |<---------- Ada -----------|<-------- Ada ---------|
-              |                           |                       |
-              |------- get_user(1) ------>|                       |
-              |<---------- Ada -----------|                       |
-```
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant view as show_profile
+        participant cache@{ "type": "collections" }
+        participant Redis@{ "type": "database" }
+        view->>cache: get_user(1)
+        cache->>Redis: GET
+        Redis-->>cache: Ada
+        cache-->>view: Ada
+        view->>cache: get_user(1)
+        cache-->>view: Ada
+    ```
+
+=== "without"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant view as show_profile
+        participant cache@{ "type": "collections" }
+        participant Redis@{ "type": "database" }
+        view->>cache: get_user(1)
+        cache->>Redis: GET
+        Redis-->>cache: Ada
+        cache-->>view: Ada
+        view->>cache: get_user(1)
+        cache->>Redis: GET
+        Redis-->>cache: Ada
+        cache-->>view: Ada
+    ```
 
 The first call of a key reads the backend. The other calls of that key in the block take its
 answer from memory: `can_edit` gets the user without a round trip.

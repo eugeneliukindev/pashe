@@ -28,35 +28,56 @@ Someone asks for user 404, and there's no such user. Let's cache that "not found
 
 ## How it works
 
-```text title="without"
-time      your code                     @cache                 database
-              |                           |                       |
-0 s           |------ get_name(404) ----->|------- SELECT ------->|
-              |<--- UserNotFoundError ----|<------ no rows -------|
-              |                           |                       |
-1 s           |------ get_name(404) ----->|------- SELECT ------->|
-              |<--- UserNotFoundError ----|<------ no rows -------|
-              |                           |                       |
-30 s          |                           |                       |
-              |                           |                       |
-31 s          |------ get_name(404) ----->|------- SELECT ------->|
-              |<--- UserNotFoundError ----|<------ no rows -------|
-```
+=== "with NotFound(30, on=UserNotFoundError)"
 
-```text title="with NotFound(30, on=UserNotFoundError)"
-time      your code                     @cache                 database
-              |                           |                       |
-0 s           |------ get_name(404) ----->|------- SELECT ------->|
-              |<----- NotFoundError ------|<------ no rows -------|
-              |                           |                       |
-1 s           |------ get_name(404) ----->|                       |
-              |<----- NotFoundError ------|                       |
-              |                           |                       |
-30 s      =================== NotFound.ttl=30 ends ====================
-              |                           |                       |
-31 s          |------ get_name(404) ----->|------- SELECT ------->|
-              |<----- NotFoundError ------|<------ no rows -------|
-```
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        code->>cache: 0 s, get_name(404)
+        cache->>db: SELECT
+        db-->>cache: no rows
+        cache-->>code: NotFoundError
+        code->>cache: 1 s, get_name(404)
+        cache-->>code: NotFoundError
+        Note over code,db: 30 s, NotFound.ttl=30 ends
+        code->>cache: 31 s, get_name(404)
+        cache->>db: SELECT
+        db-->>cache: no rows
+        cache-->>code: NotFoundError
+    ```
+
+=== "without"
+
+    ```mermaid
+    ---
+    config:
+      sequence:
+        mirrorActors: false
+    ---
+    sequenceDiagram
+        participant code as your code
+        participant cache@{ "type": "collections" }
+        participant db@{ "type": "database", "alias": "database" }
+        code->>cache: 0 s, get_name(404)
+        cache->>db: SELECT
+        db-->>cache: no rows
+        cache-->>code: UserNotFoundError
+        code->>cache: 1 s, get_name(404)
+        cache->>db: SELECT
+        db-->>cache: no rows
+        cache-->>code: UserNotFoundError
+        code->>cache: 31 s, get_name(404)
+        cache->>db: SELECT
+        db-->>cache: no rows
+        cache-->>code: UserNotFoundError
+    ```
 
 1. The function returns a user: it's stored for 300 seconds.
 2. It raises `UserNotFoundError`: the call raises `NotFoundError`, and that answer is kept for 30 seconds.

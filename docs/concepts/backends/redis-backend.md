@@ -28,11 +28,6 @@ Make a client of redis-py, and give it to the backend:
 
 ## Parameters
 
-| Parameter | Default | Change it when |
-| --- | --- | --- |
-| [`client`](#client) | required | never: it's yours, with its timeouts and retries |
-| [`breaker`](#breaker) | none | a server that's down must not hold the calls |
-
 ### `client`
 
 The [`client`][pashe.contrib.redis.RedisBackend(client)] is made by redis-py, with two requirements. The backend

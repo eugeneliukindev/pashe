@@ -50,25 +50,35 @@ flowchart LR
 
 Functions are cached as over any backend. A call that finds a copy never leaves the process:
 
-```text title="Timeline"
-time    your code                     @cache            Redis              database
-            |                           |                 |                   |
-0 s         |--- get_price("Kettle") -->|------ GET ----->|                   |
-            |                           |<--- nothing ----|                   |
-            |                           |-------------- SELECT -------------->|
-            |<----------- 40 -----------|<---------------- 40 ----------------|
-            |                           |                 |                   |
-1 s         |--- get_price("Kettle") -->|------ GET ----->|                   |
-            |<----------- 40 -----------|<------ 40 ------|                   |
-            |                      a copy of 40           |                   |
-            |                           |                 |                   |
-2 s         |--- get_price("Kettle") -->|                 |                   |
-            |<----------- 40 -----------|                 |                   |
-            |                           |                 |                   |
-6 s     ============================ local_ttl=5 ends =============================
-            |                           |                 |                   |
-8 s         |--- get_price("Kettle") -->|------ GET ----->|                   |
-            |<----------- 40 -----------|<------ 40 ------|                   |
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    participant code as your code
+    participant cache@{ "type": "collections" }
+    participant redis@{ "type": "database", "alias": "Redis" }
+    participant db@{ "type": "database", "alias": "database" }
+    code->>cache: get_price("Kettle")
+    cache->>redis: GET
+    redis-->>cache: nothing
+    cache->>db: SELECT
+    db-->>cache: 40
+    cache-->>code: 40
+    code->>cache: 1 s, get_price("Kettle")
+    cache->>redis: GET
+    redis-->>cache: 40
+    cache-->>code: 40
+    Note over cache: a copy of 40
+    code->>cache: 2 s, get_price("Kettle")
+    cache-->>code: 40
+    Note over code,db: 6 s, local_ttl=5 ends
+    code->>cache: 8 s, get_price("Kettle")
+    cache->>redis: GET
+    redis-->>cache: 40
+    cache-->>code: 40
 ```
 
 ??? example "The whole example"
@@ -97,7 +107,7 @@ Hot keys stop loading one Redis node, and reads keep working for a while when Re
 
 1. A read looks in local memory first. If there's a copy, you get it right away.
 2. If there's no copy, the read goes to the shared backend, and the value is copied to local memory
-   for `local_ttl` seconds. The limits of `local` cap the number of copies:
+   for `local_ttl` seconds. The limits of [`local`][pashe.backends.NearCacheBackend(local)] cap the number of copies:
    `MemoryBackend(max_entries=...)`, `1000` by default.
 3. A write goes to the shared backend and drops this process's copy of the key, so the next read
    here gets the new value.
@@ -175,9 +185,9 @@ may have been lost. Each time, it calls [`on_near_clear`][pashe.hooks.Hook.on_ne
 #### `Operation.SUBSCRIBE`
 
 When the subscription to the bus fails, the near cache calls `on_error` with
-[`Operation.SUBSCRIBE`][pashe.hooks.Operation], and subscribes again after a wait. A `BackendError` is a lost connection;
-any other error, such as a `NOPERM` of Redis, is for you to fix. Until it is subscribed again, every read goes to the
-shared backend.
+[`Operation.SUBSCRIBE`][pashe.hooks.Operation], and subscribes again after a wait. A `BackendError` is a lost
+connection; any other error, such as a `NOPERM` of Redis, is for you to fix. Until it is subscribed again, every read
+goes to the shared backend.
 
 ## Locks and rate limits
 

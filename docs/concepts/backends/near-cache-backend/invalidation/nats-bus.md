@@ -42,7 +42,8 @@ default. It names one subject: a wildcard or a space is refused.
 ### `breaker`
 
 [`breaker`][pashe.contrib.nats.AsyncNATSBus(breaker)] skips a server that's down: see
-[CircuitBreaker](../../../breakers/circuit-breaker.md). A client that isn't connected fails at once, with no breaker too.
+[CircuitBreaker](../../../breakers/circuit-breaker.md). A client that isn't connected fails at once, with no breaker
+too.
 
 ## Methods
 

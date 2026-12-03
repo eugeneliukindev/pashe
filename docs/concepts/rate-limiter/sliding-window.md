@@ -30,19 +30,31 @@ About `calls` calls pass in any span of `per` seconds, even across the boundary 
 Refused calls aren't counted. So a client that keeps calling over the limit gets through again as soon as the span has
 room:
 
-```text title="Timeline"
-time      process 1             process 2                          limiter
-              |                     |                                 |
-0 s           |---------------- search("ada", "pot") ---------------->|
-1 s           |---------------- search("ada", "lamp") --------------->|
-2 s           |                     |---- search("ada", "kettle") --->|
-3 s           |                     |----- search("ada", "pot") ----->|
-              |                     |<------- RateLimitedError -------|
-              |                     |                                 |
-80 s      ============== the first calls are out of the span ==============
-              |                     |                                 |
-81 s          |                     |----- search("ada", "pot") ----->|
-              |                     |<----------- through ------------|
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    box rgba(128, 128, 128, 0.1) process 1
+        participant p1 as process 1
+    end
+    box rgba(128, 128, 128, 0.1) process 2
+        participant p2 as process 2
+    end
+    participant limiter as limiter
+    p1->>limiter: search("ada", "pot")
+    p1->>limiter: 1 s, search("ada", "lamp")
+    p2->>limiter: 2 s, search("ada", "kettle")
+    rect rgba(128, 128, 128, 0.1)
+        Note over p1,limiter: the limit is reached
+        p2->>limiter: 3 s, search("ada", "pot")
+        limiter-->>p2: RateLimitedError
+    end
+    Note over p1,limiter: 80 s, the first calls are out of the span
+    p2->>limiter: 81 s, search("ada", "pot")
+    limiter-->>p2: through
 ```
 
 ## Parameters
