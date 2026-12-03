@@ -89,8 +89,9 @@ has a count of their own:
 ### `backend`
 
 [`backend`][pashe.RateLimiter(backend)]: where the counters live: see [Where it works](#where-it-works). The counters
-don't mix with a cache's entries, even over the same backend and `prefix`. The limiter closes nothing: the backend
-belongs to whoever made it.
+don't mix with a cache's entries, even over the same backend and `prefix`. The limiter opens and closes as a cache
+does, with `async with`, `with`, `open()` and `close()`, and refuses every call with `ClosedError` once closed; closing
+it leaves the backend open: it belongs to whoever made it.
 
 ### `prefix`
 

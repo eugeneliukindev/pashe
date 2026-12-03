@@ -102,8 +102,9 @@ sequenceDiagram
 ### `backend`
 
 [`backend`][pashe.Locks(backend)]: where the locks live: see [Where it works](#where-it-works). The locks don't mix with
-the entries of a cache, even over the same backend and `prefix`. They close nothing: the backend belongs to whoever made
-it.
+the entries of a cache, even over the same backend and `prefix`. They open and close as a cache does, with
+`async with`, `with`, `open()` and `close()`, and refuse every call with `ClosedError` once closed; closing them leaves
+the backend open: it belongs to whoever made it.
 
 ### `prefix`
 

@@ -71,22 +71,24 @@ def lazy_pool(url: str) -> LazyPool:
 
 class _Owning(PrefixedBackend):  # type: ignore[misc]  # a test gives it what it adds
     def __init__(self, backend: pashe_psycopg.PsycopgBackend, pool: psycopg_pool.ConnectionPool[Any]) -> None:
-        super().__init__(backend, "")
+        super().__init__(backend, "", owner="the test")
         self._pool = pool
 
     @override
     def close(self) -> None:
         super().close()
+        self.backend.close()
         self._pool.close()
 
 
 class _AsyncOwning(AsyncPrefixedBackend):  # type: ignore[misc]  # as above
     def __init__(self, backend: Any, pool: Any) -> None:
-        super().__init__(backend, "")
+        super().__init__(backend, "", owner="the test")
         self._pool = pool
 
     @override
     async def close(self) -> None:
         await super().close()
+        await self.backend.close()
         if self._pool is not None:
             await self._pool.close()

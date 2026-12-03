@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING, Any, override
 import pytest
 
 from pashe.backends import AsyncMemoryBackend, MemoryBackend
-from pashe.errors import BackendError
+from pashe.errors import BackendError, ClosedError
 from pashe.hooks import CacheStatus, Operation
 from pashe.options import IfSlow, Stale
-from tests.harness.helpers import RecordingHook, call, close
+from tests.harness.helpers import RecordingHook, call, close, settled
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -68,36 +68,14 @@ async def test_a_load_a_call_waits_for_runs_without_its_lock(scene: _Scene) -> N
     assert scene.failed == [Operation.REFRESH_LOCK]
 
 
-async def test_a_closed_cache_refreshes_nothing_in_the_background_and_gives_the_lock_back(scene: _Scene) -> None:
+async def test_a_closed_cache_refuses_its_calls_and_holds_no_lock(scene: _Scene) -> None:
     await scene.set(_IN_BACKGROUND)
     await close(scene.cache)
 
-    answered = await call(scene.get_user)
-
-    assert answered == 1
-    assert scene.user.loads == 0
-    assert await call(scene.backend.get, _LOCK) is None
-
-
-async def test_a_closed_cache_loads_in_the_call_that_waits(scene: _Scene) -> None:
-    await scene.set(_PROMPT)
-    await close(scene.cache)
-
-    answered = await call(scene.get_user)
-
-    assert answered == 2
-    assert await call(scene.backend.get, _LOCK) is None
-
-
-async def test_a_closed_cache_raises_the_error_of_the_load_in_the_call_that_waits(scene: _Scene) -> None:
-    await scene.set(_PROMPT)
-    await close(scene.cache)
-    scene.user.error = RuntimeError("down")
-
-    with pytest.raises(RuntimeError, match="down"):
+    with pytest.raises(ClosedError):
         await call(scene.get_user)
 
-    assert scene.failed == []
+    assert scene.user.loads == 0
     assert await call(scene.backend.get, _LOCK) is None
 
 
@@ -116,7 +94,7 @@ async def test_a_load_past_slow_after_is_kept_for_the_calls_after_it(scene: _Sce
 
     answered = await call(scene.get_user)
     status = scene.status
-    await close(scene.cache)
+    await settled(scene.cache)
 
     assert (answered, status) == (1, CacheStatus.STALE_IF_SLOW)
     assert await call(scene.get_user) == 2

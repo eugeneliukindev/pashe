@@ -19,6 +19,8 @@
 
 ::: pashe.errors.CircuitOpenError
 
+::: pashe.errors.ClosedError
+
 ::: pashe.errors.CodecError
 
 ::: pashe.errors.CompressorError

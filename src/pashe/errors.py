@@ -7,6 +7,7 @@ __all__ = [
     "BackendError",
     "CipherError",
     "CircuitOpenError",
+    "ClosedError",
     "CodecError",
     "CompressorError",
     "EntryError",
@@ -423,6 +424,44 @@ class LockLostError(PasheError):
         if self.reason is LockLoss.EXPIRED:
             return f"the lock {self.key!r} expired"
         return f"the lock {self.key!r} could not be extended"
+
+
+class ClosedError(PasheError):
+    """A call of a cache, locks or a rate limiter after its close: a closed one opens no more, as a client of httpx.
+
+    One opens on its first call, or before it with ``async with``, ``with`` or ``open()``, and serves
+    until ``close()``.
+
+    Attributes:
+        owner: what is closed, such as ``"Cache"``.
+
+    Examples:
+        >>> from pashe import Cache
+        >>> from pashe.backends import MemoryBackend
+        >>> with Cache(MemoryBackend()) as cache:
+        ...     cache.ping()
+        >>> cache.ping()
+        Traceback (most recent call last):
+            ...
+        pashe.errors.ClosedError: Cache is closed: a closed one opens no more, make a new one
+    """
+
+    owner: str
+
+    def __init__(self, owner: str) -> None:
+        """Create the error.
+
+        Args:
+            owner: what is closed, such as ``"Cache"``.
+        """
+        # the argument, not the message: pickle calls it again with it
+        super().__init__(owner)
+
+        self.owner = owner
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.owner} is closed: a closed one opens no more, make a new one"
 
 
 class RateLimitedError(PasheError):

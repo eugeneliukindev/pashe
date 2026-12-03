@@ -81,6 +81,7 @@ class Cache:
         "_encoding",
         "_fallback",
         "_hooks",
+        "_lease_backend",
         "_leases",
         "_local_writes",
         "_storage",
@@ -173,11 +174,14 @@ class Cache:
                 msg = "Fallback.backend is the backend of the cache: it fails with it, so give it one of its own"
                 raise InvalidOptionsError(msg)
 
-        self._backend = PrefixedBackend(backend, prefix)
+        owner = type(self).__name__
+        self._backend = PrefixedBackend(backend, prefix, owner=owner)
         self._encoding = DEFAULT_ENCODING.override(codec=codec, compressor=compressor, cipher=cipher)
         self._hooks = Hooks(hooks, key_prefix=prefix)
         self._fallback = (
-            None if fallback is None else Fallback(PrefixedBackend(fallback.backend, prefix), ttl=fallback.ttl)
+            None
+            if fallback is None
+            else Fallback(PrefixedBackend(fallback.backend, prefix, owner=owner), ttl=fallback.ttl)
         )
         self._templates = Templates(hmac_key, owner=type(self).__name__, prefix=prefix)
         self._clock = clock
@@ -186,7 +190,8 @@ class Cache:
         self._background = BackgroundTasks()
         self._storage = Storage(self._backend, fallback=self._fallback, hooks=self._hooks)
         self._local_writes = LocalWrites(self._storage, clock=self._clock)
-        self._leases = Leases(PrefixedBackend(backend.without_copies, prefix), hooks=self._hooks)
+        self._lease_backend = PrefixedBackend(backend.without_copies, prefix, owner=owner)
+        self._leases = Leases(self._lease_backend, hooks=self._hooks)
 
     def __call__(  # noqa: PLR0913, WPS211 - every option of a cached function, each by its name
         self,
@@ -623,10 +628,11 @@ class Cache:
         self._backend.ping()
 
     def open(self) -> None:
-        """Start what the backend and the fallback run in the background, such as the subscription of a near cache.
+        """Open the backend and the fallback, such as the client of GLIDE or the subscription of a near cache.
 
-        Call it where the application starts, after a fork, in the loop that serves it: a with block does. It may be
-        left out: the backend starts it on its first call then, and its first reads go without it.
+        The first call opens them otherwise, as a client of httpx; call it to connect where the application starts,
+        such as in the lifespan of an ASGI application: a with block does. Once closed, it raises ClosedError. What
+        opened goes closed again should a part fail.
 
         Examples:
             >>> from pashe import Cache
@@ -635,13 +641,17 @@ class Cache:
             >>> cache.open()
             >>> cache.close()
         """
-        self._backend.open()
-
-        if self._fallback is not None:
-            self._fallback.backend.open()
+        with contextlib.ExitStack() as opened:
+            for owned in self._owned():
+                opened.callback(owned.backend.close)
+                opened.callback(owned.close)
+                owned.open()  # noqa: WPS476 - each in turn, so a failure closes those before it
+            opened.callback(self._lease_backend.close)
+            self._lease_backend.open()
+            opened.pop_all()
 
     def close(self) -> None:
-        """Wait for the background refreshes, then close the backend and the fallback.
+        """Wait for the background refreshes, then refuse every call and close the backend and the fallback.
 
         The cache owns what it was given, as a backend owns its client. Each part is closed even
         when one before it fails or the call is cancelled; the error of the last one that failed is raised.
@@ -652,11 +662,12 @@ class Cache:
             >>> cache = Cache(MemoryBackend())
             >>> cache.close()
         """
-        # run in reverse: background, backend, fallback
+        # run in reverse: the refreshes in the background end first, then the parts refuse calls and close
         with contextlib.ExitStack() as closing:
-            if self._fallback is not None:
-                closing.callback(self._fallback.backend.close)
-            closing.callback(self._backend.close)
+            for owned in self._owned():
+                closing.callback(owned.backend.close)
+                closing.callback(owned.close)
+            closing.callback(self._lease_backend.close)
             closing.callback(self._background.close)
 
     def __enter__(self) -> Self:
@@ -694,6 +705,13 @@ class Cache:
         """Show the backend and the prefix of the cache."""
         backend, prefix = self._backend.backend, self._backend.prefix
         return f"{type(self).__name__}({backend!r}, prefix={prefix!r})"
+
+    def _owned(self) -> list[PrefixedBackend]:
+        """The backends the cache was given, and closes: its own and the fallback; the locks share the first."""
+        owned = [self._backend]
+        if self._fallback is not None:
+            owned.append(self._fallback.backend)
+        return owned
 
     def _function_parts(
         self,

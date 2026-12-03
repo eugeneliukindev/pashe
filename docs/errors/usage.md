@@ -177,6 +177,16 @@ cache. Use `cache.invalidate_all()`: the entries are misses at once, and go with
 --8<-- "errors/delete_all.py"
 ```
 
+## Cache is closed: a closed one opens no more, make a new one
+
+A cache, locks or a rate limiter refuse every call after their `close()`, and a closed one opens no more, as a client of
+httpx. A call after the application stopped, such as from a task that outlived its lifespan, raises it: end the task
+before the lifespan ends, or make a new cache.
+
+```python hl_lines="8"
+--8<-- "errors/closed.py"
+```
+
 ## OneProcessWarning
 
 An option that shares across processes was given a backend that lives in one: it works, and only here. Give it a

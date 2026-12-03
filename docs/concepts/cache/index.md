@@ -254,16 +254,18 @@ readiness check of your service: while Redis is down your functions still work, 
 
 ### `open`
 
-[`open`][pashe.Cache.open] starts what the backend runs in the background, such as the subscription of a
-[near cache](../backends/near-cache-backend/index.md), and waits for it. A `with` block calls it. Without it the backend
-starts on its first call. Call it in each worker, after the fork: see
-[First cache](../../getting-started.md#open-and-close-it).
+[`open`][pashe.Cache.open] connects the backend and the fallback before the first call, which would otherwise, and
+starts what they run in the background, such as the subscription of a
+[near cache](../backends/near-cache-backend/index.md). A `with` block calls it. Call it where the application starts, in
+each worker: see [First cache](../../getting-started.md#open-and-close-it) and
+[Workers and fork](../../production/workers.md).
 
 ### `close`
 
-Close the cache when your application stops: it closes its backend and its fallback. In a script, use a `with`
-block.
-In an application, close it in its lifespan, as [First cache](../../getting-started.md#open-and-close-it) shows.
+Close the cache when your application stops: it waits for its refreshes in the background, then closes its backend and
+its fallback. In a script, use a `with` block. In an application, close it in its lifespan, as
+[First cache](../../getting-started.md#open-and-close-it) shows. A closed cache refuses every call with
+[`ClosedError`][pashe.errors.ClosedError], and opens no more: make a new one.
 
 ## When the backend fails
 

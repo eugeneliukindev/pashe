@@ -46,6 +46,7 @@ from tests.harness.helpers import (
     close,
     json_codecs,
     keys_apart,
+    settled,
 )
 
 if TYPE_CHECKING:
@@ -832,7 +833,7 @@ async def test_stale_if_slow_answers_while_the_load_goes_on(side: Side, clock: C
     slow = True
 
     stale = await call(get_user, 1)
-    await close(cache)
+    await settled(cache)
     fresh = await call(get_user, 1)
 
     assert (stale, fresh) == (10, 11)

@@ -90,9 +90,13 @@ Process 2 was answered from what process 1 stored. And when it renamed the user,
 
 ## Open and close it
 
-Use the cache as a context manager. It opens as the block begins: a near cache subscribes to its bus then, and not on
-its first read. It closes its backend and its fallback as the block ends, each one even if the other fails to close. In
-a script, use a `with` block. In an application, use it in its lifespan, as here with FastAPI:
+A cache connects on its first call, as a client of httpx does, so the examples so far open nothing. Close it when your
+application stops: it waits for its refreshes in the background, then closes its backend and its fallback, each one even
+if the other fails to close. A closed cache refuses every call with `ClosedError`, and opens no more.
+
+Use the cache as a context manager. It opens as the block begins, so a server that is down shows as the application
+starts, not at its first request, and a near cache subscribes to its bus then. It closes as the block ends, an error
+included. In a script, use a `with` block. In an application, use it in its lifespan, as here with FastAPI:
 
 === "Sync"
 
@@ -107,7 +111,10 @@ a script, use a `with` block. In an application, use it in its lifespan, as here
     ```
 
 A `with` block is the same as `cache.open()` at its start and `cache.close()` at its end; `async with` is
-`await cache.open()` and `await cache.close()`. Call them yourself where a block doesn't fit.
+`await cache.open()` and `await cache.close()`. Call them yourself where a block doesn't fit. Locks and a rate limiter
+open and close the same way, and leave their backend open: it belongs to whoever made it.
+
+Serving with workers, such as gunicorn? Call the cache in the workers alone: see [Workers and fork](production/workers.md).
 
 ## Recap
 

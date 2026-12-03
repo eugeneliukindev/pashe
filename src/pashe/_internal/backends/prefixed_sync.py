@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, final, override
 
 from pashe._internal.backends.backend_sync import Backend, ScanningBackend
+from pashe.errors import ClosedError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -12,16 +13,25 @@ if TYPE_CHECKING:
 
 @final
 class PrefixedBackend(Backend):
-    __slots__ = ("_backend", "_prefix")
+    """A backend under a prefix, as a cache, locks and a rate limiter reach it.
 
-    def __init__(self, backend: Backend, prefix: str) -> None:
-        self._backend = backend
+    It opens on its first command, or before with open. Close puts a closed backend in its place, which refuses
+    every command, as a closed client of httpx refuses.
+    """
+
+    __slots__ = ("_backend", "_given", "_owner", "_prefix")
+
+    def __init__(self, backend: Backend, prefix: str, *, owner: str) -> None:
+        """owner: what ClosedError names, such as "Cache"."""
+        self._given = backend
+        self._backend = backend  # where the commands go: _AsyncClosedBackend after close
         self._prefix = prefix
+        self._owner = owner
 
     @property
     def backend(self) -> Backend:
-        """The backend under the prefix."""
-        return self._backend
+        """The backend under the prefix, closed or not."""
+        return self._given
 
     @property
     def prefix(self) -> str:
@@ -30,7 +40,7 @@ class PrefixedBackend(Backend):
     @property
     @override
     def shared_by_processes(self) -> bool:
-        return self._backend.shared_by_processes
+        return self._given.shared_by_processes
 
     @override
     def get(self, key: str, /) -> bytes | None:
@@ -127,11 +137,95 @@ class PrefixedBackend(Backend):
 
     @override
     def open(self) -> None:
+        """Connect before the first command, which would otherwise; once closed, refuse."""
         self._backend.open()
 
     @override
     def close(self) -> None:
-        self._backend.close()
+        """Refuse every command from now on; the backend stays open, as it belongs to whoever made it."""
+        self._backend = _ClosedBackend(self._owner)
 
     def _full_key(self, key: str) -> str:
         return self._prefix + key
+
+
+@final
+class _ClosedBackend(ScanningBackend):
+    """Where the commands of a closed cache, locks or rate limiter go: each one is refused."""
+
+    __slots__ = ("_owner",)
+
+    def __init__(self, owner: str) -> None:
+        self._owner = owner
+
+    @override
+    def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
+        raise ClosedError(self._owner)  # noqa: WPS204 - every command of a closed backend is refused alike
+
+    @override
+    def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
+        raise ClosedError(self._owner)
+
+    @override
+    def add(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> bool:
+        raise ClosedError(self._owner)
+
+    @override
+    def delete(self, key: str, /) -> bool:
+        raise ClosedError(self._owner)
+
+    @override
+    def delete_if_equals(self, key: str, value: bytes, /) -> bool:
+        raise ClosedError(self._owner)
+
+    @override
+    def expire_if_equals(
+        self,
+        key: str,
+        value: bytes,
+        ttl: float,
+        /,
+    ) -> bool:
+        raise ClosedError(self._owner)
+
+    @override
+    def incr(
+        self,
+        key: str,
+        by: int,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> int:
+        raise ClosedError(self._owner)
+
+    @override
+    def expire(self, key: str, ttl: float, /) -> bool:
+        raise ClosedError(self._owner)
+
+    @override
+    def ttl(self, key: str, /) -> float | None:
+        raise ClosedError(self._owner)
+
+    @override
+    def ping(self) -> None:
+        raise ClosedError(self._owner)
+
+    @override
+    def open(self) -> None:
+        raise ClosedError(self._owner)
+
+    @override
+    def close(self) -> None:
+        """Closed already: a second close does nothing."""
+
+    @override
+    def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        raise ClosedError(self._owner)

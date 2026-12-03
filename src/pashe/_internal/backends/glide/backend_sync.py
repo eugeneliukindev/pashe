@@ -41,7 +41,7 @@ type _Client = glide_sync.GlideClient | glide_sync.GlideClusterClient
 class GlideBackend(ScanningBackend):
     """A backend over Redis or Valkey through a client of Valkey GLIDE of its side, of one node or of a cluster.
 
-    The backend creates the client in open, or on its first command, and closes it in close. On a cluster
+    The backend creates the client on its first command, or in open, and closes it in close. On a cluster
     GLIDE splits the commands of many keys by node, as pashe needs no atomicity across keys.
 
     Examples:
@@ -71,7 +71,7 @@ class GlideBackend(ScanningBackend):
         *,
         breaker: Breaker | None = None,
     ) -> None:
-        """Create a backend that connects with configuration in open, or on its first command.
+        """Create a backend that connects with configuration on its first command, or in open.
 
         Args:
             configuration: of one node or of a cluster; its request_timeout, 250 ms by default, ends a
@@ -101,17 +101,15 @@ class GlideBackend(ScanningBackend):
 
     @override
     def get(self, key: str, /) -> bytes | None:
-        self.open()
-        with self._guarded():
-            return self._client.get(key)
+        with self._session() as client:
+            return client.get(key)
 
     @override
     def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         if not keys:
             return []
-        self.open()
-        with self._guarded():
-            return self._client.mget(list(keys))
+        with self._session() as client:
+            return client.mget(list(keys))
 
     @override
     def set(
@@ -122,26 +120,24 @@ class GlideBackend(ScanningBackend):
         *,
         ttl: float | None = None,
     ) -> None:
-        self.open()
-        with self._guarded():
-            self._client.set(key, value, expiry=_expiry(ttl))
+        with self._session() as client:
+            client.set(key, value, expiry=_expiry(ttl))
 
     @override
     def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
         if not values:
             return
-        self.open()
-        with self._guarded():
-            if isinstance(self._client, glide_sync.GlideClusterClient):
+        with self._session() as client:
+            if isinstance(client, glide_sync.GlideClusterClient):
                 cluster_batch = glide_sync.ClusterBatch(is_atomic=False)
                 for key, value in values.items():
                     cluster_batch.set(key, value, expiry=_expiry(ttl))
-                self._client.exec(cluster_batch, raise_on_error=True)
+                client.exec(cluster_batch, raise_on_error=True)
             else:
                 batch = glide_sync.Batch(is_atomic=False)
                 for key, value in values.items():
                     batch.set(key, value, expiry=_expiry(ttl))
-                self._client.exec(batch, raise_on_error=True)
+                client.exec(batch, raise_on_error=True)
 
     @override
     def add(
@@ -153,15 +149,13 @@ class GlideBackend(ScanningBackend):
         ttl: float | None = None,
     ) -> bool:
         expiry = "" if ttl is None else str(milliseconds(ttl))
-        self.open()
-        with self._guarded():
-            return bool(self._client.invoke_script(self._add, keys=[key], args=[value, expiry]))
+        with self._session() as client:
+            return bool(client.invoke_script(self._add, keys=[key], args=[value, expiry]))
 
     @override
     def delete(self, key: str, /) -> bool:
-        self.open()
-        with self._guarded():
-            return bool(self._client.delete([key]))
+        with self._session() as client:
+            return bool(client.delete([key]))
 
     @override
     def delete_all(self, start: str = "", /, *, but: str = "") -> int:
@@ -170,14 +164,13 @@ class GlideBackend(ScanningBackend):
         match = f"{_GLOB_SPECIAL.sub(r'\\\g<0>', start)}*"
 
         removed = 0
-        self.open()
-        with self._guarded():
-            for keys in _scanned(self._client, match):
+        with self._session() as client:
+            for keys in _scanned(client, match):
                 page: list[glide_sync.TEncodable] = [
                     key for key in keys if spared is None or not key.startswith(spared)
                 ]
                 if page:
-                    removed += self._client.unlink(page)  # noqa: WPS476 - a page a round trip
+                    removed += client.unlink(page)  # noqa: WPS476 - a page a round trip
         return removed
 
     @override
@@ -191,30 +184,26 @@ class GlideBackend(ScanningBackend):
     ) -> int:
         validate_int64("glide.by", by)
 
-        self.open()
-        with self._guarded():
+        with self._session() as client:
             if ttl is None:
-                return self._client.incrby(key, by)
-            answer = self._client.invoke_script(self._incr_with_ttl, keys=[key], args=[str(by), str(milliseconds(ttl))])
+                return client.incrby(key, by)
+            answer = client.invoke_script(self._incr_with_ttl, keys=[key], args=[str(by), str(milliseconds(ttl))])
             return int(answer)  # type: ignore[arg-type]  # INCRBY: an int
 
     @override
     def expire(self, key: str, ttl: float, /) -> bool:
-        self.open()
-        with self._guarded():
-            return self._client.pexpire(key, milliseconds(ttl))
+        with self._session() as client:
+            return client.pexpire(key, milliseconds(ttl))
 
     @override
     def ttl(self, key: str, /) -> float | None:
-        self.open()
-        with self._guarded():
-            return seconds_left(self._client.pttl(key))
+        with self._session() as client:
+            return seconds_left(client.pttl(key))
 
     @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        self.open()
-        with self._guarded():
-            return bool(self._client.invoke_script(self._delete_if_equals, keys=[key], args=[value]))
+        with self._session() as client:
+            return bool(client.invoke_script(self._delete_if_equals, keys=[key], args=[value]))
 
     @override
     def expire_if_equals(
@@ -224,35 +213,30 @@ class GlideBackend(ScanningBackend):
         ttl: float,
         /,
     ) -> bool:
-        self.open()
-        with self._guarded():
-            answer = self._client.invoke_script(
-                self._expire_if_equals, keys=[key], args=[value, str(milliseconds(ttl))]
-            )
+        with self._session() as client:
+            answer = client.invoke_script(self._expire_if_equals, keys=[key], args=[value, str(milliseconds(ttl))])
             return bool(answer)
 
     @override
     def delete_many(self, keys: Sequence[str], /) -> int:
         if not keys:
             return 0
-        self.open()
-        with self._guarded():
-            return self._client.delete(list(keys))
+        with self._session() as client:
+            return client.delete(list(keys))
 
     @override
     def ping(self) -> None:
-        self.open()
-        with self._guarded():
-            self._client.ping()
+        with self._session() as client:
+            client.ping()
 
     @override
     def open(self) -> None:
-        """Create the self._client, which connects, unless it is created already; the first command opens the backend too.
+        """Create the client, which connects, unless it is created already.
 
         Of two clients that calls create at once, one is kept and the other closed.
 
         Raises:
-            BackendError: the server can't be reached; the next command tries again.
+            BackendError: the server can't be reached; the next command or open tries again.
         """
         if self._opened:
             return
@@ -278,6 +262,13 @@ class GlideBackend(ScanningBackend):
             self._opened = False
         if opened:
             self._client.close()
+
+    @contextlib.contextmanager
+    def _session(self) -> Iterator[_Client]:
+        """Around every command: the client, created by its first one; the breaker counts it; errors become pashe's."""
+        self.open()  # one field to read once the client is made
+        with self._guarded():
+            yield self._client
 
     @contextlib.contextmanager
     def _guarded(self) -> Generator[None]:

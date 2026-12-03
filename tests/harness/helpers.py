@@ -125,10 +125,10 @@ class Side:
         return NearCacheBackend(MemoryBackend(), MemoryBackend())
 
     def prefixed(self, backend: EitherBackend, prefix: str) -> PrefixedBackend | AsyncPrefixedBackend:
-        """Return backend with every key under prefix. A backend of the other side is a TypeError."""
+        """Return backend with every key under prefix; closing it closes backend. A backend of the other side is a TypeError."""
         if self.is_async:
-            return AsyncPrefixedBackend(_async(backend), prefix)
-        return PrefixedBackend(_sync(backend), prefix)
+            return _AsyncClosingPrefixed(_async(backend), prefix)
+        return _ClosingPrefixed(_sync(backend), prefix)
 
     # Any: the result is that of function on the sync side and an awaitable of it on the async one, and
     # the cache that decorates it is a union of both sides, which no type ties to the side of the function
@@ -432,6 +432,16 @@ async def run_block(lock: Lock | AsyncLock) -> None:
         pass
 
 
+async def settled(cache: EitherCache) -> None:
+    """Wait for the refreshes the cache runs in the background, as its close does, and leave it open."""
+    background: Any = cache._background  # noqa: SLF001 - what close waits for, without closing
+    if isinstance(cache, AsyncCache):
+        await asyncio.gather(*background._tasks, return_exceptions=True)  # noqa: SLF001
+    elif background._executor is not None:  # noqa: SLF001
+        background._executor.shutdown(wait=True)  # noqa: SLF001
+        background._executor = None  # noqa: SLF001 - the next refresh starts a pool of its own
+
+
 async def close(closing: EitherCache | EitherBackend) -> None:
     """Close a cache of either side, after its background refreshes, or a backend."""
     if isinstance(closing, Cache | Backend):
@@ -594,3 +604,23 @@ def _async(backend: EitherBackend) -> AsyncBackend:
         msg = f"{backend!r} is of the sync side, not of the async one"
         raise TypeError(msg)
     return backend
+
+
+class _ClosingPrefixed(PrefixedBackend):  # type: ignore[misc]  # a test owns the backend under the prefix
+    def __init__(self, backend: Backend, prefix: str) -> None:
+        super().__init__(backend, prefix, owner="the test")
+
+    @override
+    def close(self) -> None:
+        super().close()
+        self.backend.close()
+
+
+class _AsyncClosingPrefixed(AsyncPrefixedBackend):  # type: ignore[misc]  # as above
+    def __init__(self, backend: AsyncBackend, prefix: str) -> None:
+        super().__init__(backend, prefix, owner="the test")
+
+    @override
+    async def close(self) -> None:
+        await super().close()
+        await self.backend.close()

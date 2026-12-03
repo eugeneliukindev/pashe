@@ -55,5 +55,7 @@ don't know yet.
 
 - [ ] The cache opens and closes in the lifespan of your application. See
   [First cache](../getting-started.md#open-and-close-it).
+- [ ] Nothing calls the cache in a process that forks workers, such as gunicorn with `--preload`. See
+  [Workers and fork](workers.md).
 - [ ] A near cache has a [bus](../concepts/backends/near-cache-backend/invalidation/index.md), so
   copies don't live out their `local_ttl` after a write.

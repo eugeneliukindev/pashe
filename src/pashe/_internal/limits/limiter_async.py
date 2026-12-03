@@ -4,7 +4,7 @@ import functools
 import math
 import time
 import warnings
-from typing import TYPE_CHECKING, Final, Protocol, assert_never, final, override
+from typing import TYPE_CHECKING, Final, Protocol, Self, assert_never, final, override
 
 from pashe._internal.backends.backend_async import AsyncBackend
 from pashe._internal.backends.counters import parse_counter
@@ -21,6 +21,7 @@ from pashe.limits import FixedWindow, Limit, RateLimitState, SlidingWindow
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
+    from types import TracebackType
 
     from pashe._internal.side_async import AsyncDecorator
     from pashe.hooks import Hook
@@ -35,14 +36,15 @@ class AsyncRateLimiter:
     """Counts calls per key in a backend, for every process over it, and refuses those over a limit.
 
     The counters live under prefix, apart from the entries of a cache over the same backend and
-    prefix. It closes nothing: the backend belongs to whoever made it.
+    prefix. Open it before the first call, as a
+    cache; closing it leaves the backend open: it belongs to whoever made it.
 
     Examples:
         >>> from pashe import AsyncRateLimiter
         >>> from pashe.backends import AsyncMemoryBackend
         >>> from pashe.limits import SlidingWindow
-        >>> limiter = AsyncRateLimiter(AsyncMemoryBackend(), prefix="app:")
-        >>> state = await limiter.count(SlidingWindow.per_minute(100), "ip:203.0.113.7")
+        >>> async with AsyncRateLimiter(AsyncMemoryBackend(), prefix="app:") as limiter:
+        ...     state = await limiter.count(SlidingWindow.per_minute(100), "ip:203.0.113.7")
         >>> state.remaining
         99
     """
@@ -81,7 +83,7 @@ class AsyncRateLimiter:
             )
             warnings.warn(msg, OneProcessWarning, stacklevel=2)
 
-        self._backend = AsyncPrefixedBackend(backend.without_copies, prefix)
+        self._backend = AsyncPrefixedBackend(backend.without_copies, prefix, owner=type(self).__name__)
         self._hooks = Hooks(hooks)
         self._templates = Templates(hmac_key, owner=type(self).__name__)
         self._clock = clock
@@ -255,6 +257,35 @@ class AsyncRateLimiter:
             return wrapper
 
         return decorator
+
+    async def open(self) -> None:
+        """Connect the backend before the first call, which would otherwise, as a client of httpx does.
+
+        Once closed, it raises ClosedError.
+        """
+        await self._backend.open()
+
+    async def close(self) -> None:
+        """Refuse every call from now on; the backend stays open, as it belongs to whoever made it."""
+        await self._backend.close()
+
+    async def __aenter__(self) -> Self:
+        """Open the rate limiter, and close it when the block ends, an error included.
+
+        Returns:
+            The rate limiter itself.
+        """
+        await self.open()
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Close the rate limiter."""
+        await self.close()
 
     @override
     def __repr__(self) -> str:

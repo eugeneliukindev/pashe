@@ -343,8 +343,8 @@ class AsyncBackend(ABC):
     async def open(self) -> None:
         """Start what the backend needs, such as a client or the subscription of a near cache, and wait for it.
 
-        A backend that needs it starts it on its first call too, so it may never be called; one that
-        needs nothing does nothing.
+        A backend that needs it starts it on its first command too, so it may never be called; calling it
+        again does nothing, and a backend that needs nothing does nothing.
 
         Examples:
             >>> from pashe.backends import AsyncMemoryBackend

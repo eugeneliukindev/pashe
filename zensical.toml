@@ -104,6 +104,7 @@ nav = [
     { "Production" = [
         { "Recommended setup" = "concepts/recommended.md" },
         { "Production checklist" = "production/checklist.md" },
+        { "Workers and fork" = "production/workers.md" },
         { "Testing" = "concepts/testing.md" },
         { "Performance" = "concepts/performance.md" },
         { "Security" = "deep-dive/security.md" },

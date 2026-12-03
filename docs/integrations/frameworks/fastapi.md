@@ -6,6 +6,27 @@
 
 FastAPI takes a middleware in `app.add_middleware(...)`, for the application; a limit of a route is a dependency.
 
+## Cache in an application
+
+Make one cache for the whole application, in a module of its own, as the module is imported. Put `@cache(...)` on the
+functions that read your data, and call them from the endpoints. Open and close the cache in the lifespan of the
+application:
+
+```python hl_lines="13 18 26 30"
+--8<-- "web/fastapi_app.py"
+```
+
+- **A module-level cache** is made once, as Python imports the module: every endpoint and every function shares it,
+  and a test or a script imports the same one. It connects to nothing yet.
+- **`@cache(...)` on a function, not on an endpoint.** An endpoint takes a request and dependencies, and returns a
+  response: its arguments make a poor key. The function that reads the database takes the ids that make the key, and
+  another endpoint, a task or a test calls it too. To keep whole responses, see
+  [Cached endpoints](../http-caching/endpoints.md).
+- **`async with cache, limiter:` in the lifespan** runs `open()` as each worker starts and `close()` as it stops, after
+  its last request: see [Opening and closing](../../concepts/cache/index.md#open). Without it the first call
+  connects, but the cache never closes: a client and its connections stay open until the process exits.
+- **Tests** run the lifespan when they use `TestClient` as a context manager: `with TestClient(app) as client:`.
+
 ## Application
 
 [`RateLimitMiddleware`](../rate-limit.md) limits every request.

@@ -6,7 +6,7 @@ import functools
 import math
 import time
 import warnings
-from typing import TYPE_CHECKING, Final, Protocol, assert_never, final, override
+from typing import TYPE_CHECKING, Final, Protocol, Self, assert_never, final, override
 
 from pashe._internal.backends.backend_sync import Backend
 from pashe._internal.backends.counters import parse_counter
@@ -23,6 +23,7 @@ from pashe.limits import FixedWindow, Limit, RateLimitState, SlidingWindow
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from types import TracebackType
 
     from pashe._internal.side_sync import Decorator
     from pashe.hooks import Hook
@@ -37,14 +38,15 @@ class RateLimiter:
     """Counts calls per key in a backend, for every process over it, and refuses those over a limit.
 
     The counters live under prefix, apart from the entries of a cache over the same backend and
-    prefix. It closes nothing: the backend belongs to whoever made it.
+    prefix. Open it before the first call, as a
+    cache; closing it leaves the backend open: it belongs to whoever made it.
 
     Examples:
         >>> from pashe import RateLimiter
         >>> from pashe.backends import MemoryBackend
         >>> from pashe.limits import SlidingWindow
-        >>> limiter = RateLimiter(MemoryBackend(), prefix="app:")
-        >>> state = limiter.count(SlidingWindow.per_minute(100), "ip:203.0.113.7")
+        >>> with RateLimiter(MemoryBackend(), prefix="app:") as limiter:
+        ...     state = limiter.count(SlidingWindow.per_minute(100), "ip:203.0.113.7")
         >>> state.remaining
         99
     """
@@ -83,7 +85,7 @@ class RateLimiter:
             )
             warnings.warn(msg, OneProcessWarning, stacklevel=2)
 
-        self._backend = PrefixedBackend(backend.without_copies, prefix)
+        self._backend = PrefixedBackend(backend.without_copies, prefix, owner=type(self).__name__)
         self._hooks = Hooks(hooks)
         self._templates = Templates(hmac_key, owner=type(self).__name__)
         self._clock = clock
@@ -257,6 +259,35 @@ class RateLimiter:
             return wrapper
 
         return decorator
+
+    def open(self) -> None:
+        """Connect the backend before the first call, which would otherwise, as a client of httpx does.
+
+        Once closed, it raises ClosedError.
+        """
+        self._backend.open()
+
+    def close(self) -> None:
+        """Refuse every call from now on; the backend stays open, as it belongs to whoever made it."""
+        self._backend.close()
+
+    def __enter__(self) -> Self:
+        """Open the rate limiter, and close it when the block ends, an error included.
+
+        Returns:
+            The rate limiter itself.
+        """
+        self.open()
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Close the rate limiter."""
+        self.close()
 
     @override
     def __repr__(self) -> str:

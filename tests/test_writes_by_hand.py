@@ -11,7 +11,7 @@ import pashe
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend
 from pashe.options import Stale, Stampede
-from tests.harness.helpers import close, keys_apart
+from tests.harness.helpers import keys_apart, settled
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -142,7 +142,7 @@ async def test_a_background_refresh_stores_nothing_over_a_write_that_came_while_
     await started.wait()
     await get_user.set(_WRITTEN, 1)
     go.set()
-    await close(cache)
+    await settled(cache)
 
     assert await get_user.get(1) == _WRITTEN
 

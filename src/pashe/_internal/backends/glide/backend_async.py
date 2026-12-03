@@ -39,7 +39,7 @@ type _Client = glide.GlideClient | glide.GlideClusterClient
 class AsyncGlideBackend(AsyncScanningBackend):
     """A backend over Redis or Valkey through a client of Valkey GLIDE of its side, of one node or of a cluster.
 
-    The backend creates the client in open, or on its first command, and closes it in close. On a cluster
+    The backend creates the client on its first command, or in open, and closes it in close. On a cluster
     GLIDE splits the commands of many keys by node, as pashe needs no atomicity across keys.
 
     Examples:
@@ -69,7 +69,7 @@ class AsyncGlideBackend(AsyncScanningBackend):
         *,
         breaker: Breaker | None = None,
     ) -> None:
-        """Create a backend that connects with configuration in open, or on its first command.
+        """Create a backend that connects with configuration on its first command, or in open.
 
         Args:
             configuration: of one node or of a cluster; its request_timeout, 250 ms by default, ends a
@@ -97,17 +97,15 @@ class AsyncGlideBackend(AsyncScanningBackend):
 
     @override
     async def get(self, key: str, /) -> bytes | None:
-        await self.open()
-        with self._guarded():
-            return await self._client.get(key)
+        async with self._session() as client:
+            return await client.get(key)
 
     @override
     async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         if not keys:
             return []
-        await self.open()
-        with self._guarded():
-            return await self._client.mget(list(keys))
+        async with self._session() as client:
+            return await client.mget(list(keys))
 
     @override
     async def set(
@@ -118,26 +116,24 @@ class AsyncGlideBackend(AsyncScanningBackend):
         *,
         ttl: float | None = None,
     ) -> None:
-        await self.open()
-        with self._guarded():
-            await self._client.set(key, value, expiry=_expiry(ttl))
+        async with self._session() as client:
+            await client.set(key, value, expiry=_expiry(ttl))
 
     @override
     async def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
         if not values:
             return
-        await self.open()
-        with self._guarded():
-            if isinstance(self._client, glide.GlideClusterClient):
+        async with self._session() as client:
+            if isinstance(client, glide.GlideClusterClient):
                 cluster_batch = glide.ClusterBatch(is_atomic=False)
                 for key, value in values.items():
                     cluster_batch.set(key, value, expiry=_expiry(ttl))
-                await self._client.exec(cluster_batch, raise_on_error=True)
+                await client.exec(cluster_batch, raise_on_error=True)
             else:
                 batch = glide.Batch(is_atomic=False)
                 for key, value in values.items():
                     batch.set(key, value, expiry=_expiry(ttl))
-                await self._client.exec(batch, raise_on_error=True)
+                await client.exec(batch, raise_on_error=True)
 
     @override
     async def add(
@@ -149,15 +145,13 @@ class AsyncGlideBackend(AsyncScanningBackend):
         ttl: float | None = None,
     ) -> bool:
         expiry = "" if ttl is None else str(milliseconds(ttl))
-        await self.open()
-        with self._guarded():
-            return bool(await self._client.invoke_script(self._add, keys=[key], args=[value, expiry]))
+        async with self._session() as client:
+            return bool(await client.invoke_script(self._add, keys=[key], args=[value, expiry]))
 
     @override
     async def delete(self, key: str, /) -> bool:
-        await self.open()
-        with self._guarded():
-            return bool(await self._client.delete([key]))
+        async with self._session() as client:
+            return bool(await client.delete([key]))
 
     @override
     async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
@@ -166,12 +160,11 @@ class AsyncGlideBackend(AsyncScanningBackend):
         match = f"{_GLOB_SPECIAL.sub(r'\\\g<0>', start)}*"
 
         removed = 0
-        await self.open()
-        with self._guarded():
-            async for keys in _scanned(self._client, match):
+        async with self._session() as client:
+            async for keys in _scanned(client, match):
                 page: list[glide.TEncodable] = [key for key in keys if spared is None or not key.startswith(spared)]
                 if page:
-                    removed += await self._client.unlink(page)  # noqa: WPS476 - a page a round trip
+                    removed += await client.unlink(page)  # noqa: WPS476 - a page a round trip
         return removed
 
     @override
@@ -185,32 +178,26 @@ class AsyncGlideBackend(AsyncScanningBackend):
     ) -> int:
         validate_int64("glide.by", by)
 
-        await self.open()
-        with self._guarded():
+        async with self._session() as client:
             if ttl is None:
-                return await self._client.incrby(key, by)
-            answer = await self._client.invoke_script(
-                self._incr_with_ttl, keys=[key], args=[str(by), str(milliseconds(ttl))]
-            )
+                return await client.incrby(key, by)
+            answer = await client.invoke_script(self._incr_with_ttl, keys=[key], args=[str(by), str(milliseconds(ttl))])
             return int(answer)  # type: ignore[arg-type]  # INCRBY: an int
 
     @override
     async def expire(self, key: str, ttl: float, /) -> bool:
-        await self.open()
-        with self._guarded():
-            return await self._client.pexpire(key, milliseconds(ttl))
+        async with self._session() as client:
+            return await client.pexpire(key, milliseconds(ttl))
 
     @override
     async def ttl(self, key: str, /) -> float | None:
-        await self.open()
-        with self._guarded():
-            return seconds_left(await self._client.pttl(key))
+        async with self._session() as client:
+            return seconds_left(await client.pttl(key))
 
     @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        await self.open()
-        with self._guarded():
-            return bool(await self._client.invoke_script(self._delete_if_equals, keys=[key], args=[value]))
+        async with self._session() as client:
+            return bool(await client.invoke_script(self._delete_if_equals, keys=[key], args=[value]))
 
     @override
     async def expire_if_equals(
@@ -220,9 +207,8 @@ class AsyncGlideBackend(AsyncScanningBackend):
         ttl: float,
         /,
     ) -> bool:
-        await self.open()
-        with self._guarded():
-            answer = await self._client.invoke_script(
+        async with self._session() as client:
+            answer = await client.invoke_script(
                 self._expire_if_equals, keys=[key], args=[value, str(milliseconds(ttl))]
             )
             return bool(answer)
@@ -231,24 +217,22 @@ class AsyncGlideBackend(AsyncScanningBackend):
     async def delete_many(self, keys: Sequence[str], /) -> int:
         if not keys:
             return 0
-        await self.open()
-        with self._guarded():
-            return await self._client.delete(list(keys))
+        async with self._session() as client:
+            return await client.delete(list(keys))
 
     @override
     async def ping(self) -> None:
-        await self.open()
-        with self._guarded():
-            await self._client.ping()
+        async with self._session() as client:
+            await client.ping()
 
     @override
     async def open(self) -> None:
-        """Create the self._client, which connects, unless it is created already; the first command opens the backend too.
+        """Create the client, which connects, unless it is created already.
 
         Of two clients that calls create at once, one is kept and the other closed.
 
         Raises:
-            BackendError: the server can't be reached; the next command tries again.
+            BackendError: the server can't be reached; the next command or open tries again.
         """
         if self._opened:
             return
@@ -274,6 +258,13 @@ class AsyncGlideBackend(AsyncScanningBackend):
             self._opened = False
         if opened:
             await self._client.close()
+
+    @contextlib.asynccontextmanager
+    async def _session(self) -> AsyncIterator[_Client]:
+        """Around every command: the client, created by its first one; the breaker counts it; errors become pashe's."""
+        await self.open()  # one field to read once the client is made
+        with self._guarded():
+            yield self._client
 
     @contextlib.contextmanager
     def _guarded(self) -> Generator[None]:

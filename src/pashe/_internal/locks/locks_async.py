@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import functools
 import warnings
-from typing import TYPE_CHECKING, final, override
+from typing import TYPE_CHECKING, Self, final, override
 
 from pashe._internal.backends.backend_async import AsyncBackend
 from pashe._internal.backends.prefixed_async import AsyncPrefixedBackend
@@ -17,6 +17,7 @@ from pashe.errors import OneProcessWarning
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
+    from types import TracebackType
 
     from pashe._internal.side_async import AsyncDecorator
     from pashe.hooks import Hook
@@ -28,14 +29,15 @@ class AsyncLocks:
     """Locks in a backend, held for every process over it: one holder at a time, or max_holders of them.
 
     The locks live under prefix + ``"__lock:"``, apart from the entries of a cache over the same
-    backend and prefix. They close nothing: the backend belongs to whoever made it.
+    backend and prefix. Open them before the first call, as
+    a cache; closing them leaves the backend open: it belongs to whoever made it.
 
     Examples:
         >>> from pashe import AsyncLocks
         >>> from pashe.backends import AsyncMemoryBackend
-        >>> locks = AsyncLocks(AsyncMemoryBackend(), prefix="app:")
-        >>> async with locks.lock("report", ttl=30):
-        ...     pass
+        >>> async with AsyncLocks(AsyncMemoryBackend(), prefix="app:") as locks:
+        ...     async with locks.lock("report", ttl=30):
+        ...         pass
     """
 
     __slots__ = ("_backend", "_leases", "_templates")
@@ -69,7 +71,7 @@ class AsyncLocks:
             )
             warnings.warn(msg, OneProcessWarning, stacklevel=2)
 
-        self._backend = AsyncPrefixedBackend(backend.without_copies, prefix)
+        self._backend = AsyncPrefixedBackend(backend.without_copies, prefix, owner=type(self).__name__)
         self._leases = AsyncLeases(self._backend, hooks=Hooks(hooks))
         self._templates = Templates(hmac_key, owner=type(self).__name__)
 
@@ -225,6 +227,35 @@ class AsyncLocks:
             return wrapper
 
         return decorator
+
+    async def open(self) -> None:
+        """Connect the backend before the first call, which would otherwise, as a client of httpx does.
+
+        Once closed, it raises ClosedError.
+        """
+        await self._backend.open()
+
+    async def close(self) -> None:
+        """Refuse every call from now on; the backend stays open, as it belongs to whoever made it."""
+        await self._backend.close()
+
+    async def __aenter__(self) -> Self:
+        """Open the locks, and close them when the block ends, an error included.
+
+        Returns:
+            The locks themselves.
+        """
+        await self.open()
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Close the locks."""
+        await self.close()
 
     @override
     def __repr__(self) -> str:

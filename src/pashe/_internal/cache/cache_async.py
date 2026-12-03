@@ -79,6 +79,7 @@ class AsyncCache:
         "_encoding",
         "_fallback",
         "_hooks",
+        "_lease_backend",
         "_leases",
         "_local_writes",
         "_storage",
@@ -171,11 +172,14 @@ class AsyncCache:
                 msg = "Fallback.backend is the backend of the cache: it fails with it, so give it one of its own"
                 raise InvalidOptionsError(msg)
 
-        self._backend = AsyncPrefixedBackend(backend, prefix)
+        owner = type(self).__name__
+        self._backend = AsyncPrefixedBackend(backend, prefix, owner=owner)
         self._encoding = DEFAULT_ENCODING.override(codec=codec, compressor=compressor, cipher=cipher)
         self._hooks = Hooks(hooks, key_prefix=prefix)
         self._fallback = (
-            None if fallback is None else Fallback(AsyncPrefixedBackend(fallback.backend, prefix), ttl=fallback.ttl)
+            None
+            if fallback is None
+            else Fallback(AsyncPrefixedBackend(fallback.backend, prefix, owner=owner), ttl=fallback.ttl)
         )
         self._templates = Templates(hmac_key, owner=type(self).__name__, prefix=prefix)
         self._clock = clock
@@ -184,7 +188,8 @@ class AsyncCache:
         self._background = AsyncBackgroundTasks()
         self._storage = AsyncStorage(self._backend, fallback=self._fallback, hooks=self._hooks)
         self._local_writes = AsyncLocalWrites(self._storage, clock=self._clock)
-        self._leases = AsyncLeases(AsyncPrefixedBackend(backend.without_copies, prefix), hooks=self._hooks)
+        self._lease_backend = AsyncPrefixedBackend(backend.without_copies, prefix, owner=owner)
+        self._leases = AsyncLeases(self._lease_backend, hooks=self._hooks)
 
     def __call__(  # noqa: PLR0913, WPS211 - every option of a cached function, each by its name
         self,
@@ -621,10 +626,11 @@ class AsyncCache:
         await self._backend.ping()
 
     async def open(self) -> None:
-        """Start what the backend and the fallback run in the background, such as the subscription of a near cache.
+        """Open the backend and the fallback, such as the client of GLIDE or the subscription of a near cache.
 
-        Call it where the application starts, after a fork, in the loop that serves it: a with block does. It may be
-        left out: the backend starts it on its first call then, and its first reads go without it.
+        The first call opens them otherwise, as a client of httpx; call it to connect where the application starts,
+        such as in the lifespan of an ASGI application: a with block does. Once closed, it raises ClosedError. What
+        opened goes closed again should a part fail.
 
         Examples:
             >>> from pashe import AsyncCache
@@ -633,13 +639,17 @@ class AsyncCache:
             >>> await cache.open()
             >>> await cache.close()
         """
-        await self._backend.open()
-
-        if self._fallback is not None:
-            await self._fallback.backend.open()
+        async with contextlib.AsyncExitStack() as opened:
+            for owned in self._owned():
+                opened.push_async_callback(owned.backend.close)
+                opened.push_async_callback(owned.close)
+                await owned.open()  # noqa: WPS476 - each in turn, so a failure closes those before it
+            opened.push_async_callback(self._lease_backend.close)
+            await self._lease_backend.open()
+            opened.pop_all()
 
     async def close(self) -> None:
-        """Wait for the background refreshes, then close the backend and the fallback.
+        """Wait for the background refreshes, then refuse every call and close the backend and the fallback.
 
         The cache owns what it was given, as a backend owns its client. Each part is closed even
         when one before it fails or the call is cancelled; the error of the last one that failed is raised.
@@ -650,11 +660,12 @@ class AsyncCache:
             >>> cache = AsyncCache(AsyncMemoryBackend())
             >>> await cache.close()
         """
-        # run in reverse: background, backend, fallback
+        # run in reverse: the refreshes in the background end first, then the parts refuse calls and close
         async with contextlib.AsyncExitStack() as closing:
-            if self._fallback is not None:
-                closing.push_async_callback(self._fallback.backend.close)
-            closing.push_async_callback(self._backend.close)
+            for owned in self._owned():
+                closing.push_async_callback(owned.backend.close)
+                closing.push_async_callback(owned.close)
+            closing.push_async_callback(self._lease_backend.close)
             closing.push_async_callback(self._background.close)
 
     async def __aenter__(self) -> Self:
@@ -692,6 +703,13 @@ class AsyncCache:
         """Show the backend and the prefix of the cache."""
         backend, prefix = self._backend.backend, self._backend.prefix
         return f"{type(self).__name__}({backend!r}, prefix={prefix!r})"
+
+    def _owned(self) -> list[AsyncPrefixedBackend]:
+        """The backends the cache was given, and closes: its own and the fallback; the locks share the first."""
+        owned = [self._backend]
+        if self._fallback is not None:
+            owned.append(self._fallback.backend)
+        return owned
 
     def _function_parts(
         self,

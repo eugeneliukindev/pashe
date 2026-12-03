@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import functools
 import warnings
-from typing import TYPE_CHECKING, final, override
+from typing import TYPE_CHECKING, Self, final, override
 
 from pashe._internal.backends.backend_sync import Backend
 from pashe._internal.backends.prefixed_sync import PrefixedBackend
@@ -19,6 +19,7 @@ from pashe.errors import OneProcessWarning
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from types import TracebackType
 
     from pashe._internal.side_sync import Decorator
     from pashe.hooks import Hook
@@ -30,14 +31,15 @@ class Locks:
     """Locks in a backend, held for every process over it: one holder at a time, or max_holders of them.
 
     The locks live under prefix + ``"__lock:"``, apart from the entries of a cache over the same
-    backend and prefix. They close nothing: the backend belongs to whoever made it.
+    backend and prefix. Open them before the first call, as
+    a cache; closing them leaves the backend open: it belongs to whoever made it.
 
     Examples:
         >>> from pashe import Locks
         >>> from pashe.backends import MemoryBackend
-        >>> locks = Locks(MemoryBackend(), prefix="app:")
-        >>> with locks.lock("report", ttl=30):
-        ...     pass
+        >>> with Locks(MemoryBackend(), prefix="app:") as locks:
+        ...     with locks.lock("report", ttl=30):
+        ...         pass
     """
 
     __slots__ = ("_backend", "_leases", "_templates")
@@ -71,7 +73,7 @@ class Locks:
             )
             warnings.warn(msg, OneProcessWarning, stacklevel=2)
 
-        self._backend = PrefixedBackend(backend.without_copies, prefix)
+        self._backend = PrefixedBackend(backend.without_copies, prefix, owner=type(self).__name__)
         self._leases = Leases(self._backend, hooks=Hooks(hooks))
         self._templates = Templates(hmac_key, owner=type(self).__name__)
 
@@ -227,6 +229,35 @@ class Locks:
             return wrapper
 
         return decorator
+
+    def open(self) -> None:
+        """Connect the backend before the first call, which would otherwise, as a client of httpx does.
+
+        Once closed, it raises ClosedError.
+        """
+        self._backend.open()
+
+    def close(self) -> None:
+        """Refuse every call from now on; the backend stays open, as it belongs to whoever made it."""
+        self._backend.close()
+
+    def __enter__(self) -> Self:
+        """Open the locks, and close them when the block ends, an error included.
+
+        Returns:
+            The locks themselves.
+        """
+        self.open()
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Close the locks."""
+        self.close()
 
     @override
     def __repr__(self) -> str:
