@@ -5,7 +5,7 @@ and decodes them faster.
 
 !!! note ""
 
-    Needs the `orjson` extra.
+    Needs the [`orjson` extra](../../../installation.md#codecs-compression-and-encryption).
 
 ## Basic usage
 

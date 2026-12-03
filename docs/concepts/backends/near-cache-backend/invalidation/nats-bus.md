@@ -5,7 +5,8 @@ The near cache that writes publishes the keys it changed, and every other one dr
 
 !!! note ""
 
-    Needs an [`AsyncNearCacheBackend`](../index.md) that takes it as its `bus`, in several processes, and the `nats` extra.
+    Needs an [`AsyncNearCacheBackend`](../index.md) that takes it as its `bus`, in several processes, and the [`nats`
+    extra](../../../../installation.md#backends-and-buses).
 
 ## Basic usage
 

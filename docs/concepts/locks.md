@@ -1,5 +1,6 @@
 # Locks
 
+Two processes that run the same work at once, such as a report, do it twice, and may clash.
 [`Locks`][pashe.Locks] runs work in one process at a time, however many processes you run.
 
 ## Basic usage
@@ -44,23 +45,6 @@ Put the work under a lock, and give the lock a name:
         return f"sold for {row['total']}"
     ```
 
-Now two processes call it at the same time. The first takes the lock and builds the report. The second waits at its
-`with`, and goes on once the block of the first ends:
-
-```text title="Timeline"
-time      process 1           process 2                      lock
-              |                   |                           |
-0 s           |--------------- lock("report") --------------->|
-            builds                |                           |
-1 s           |                   |----- lock("report") ----->|
-              |                 waits                         |
-              |                   |                           |
-10 s          |------------------ releases ------------------>|
-              |                 builds                        |
-              |                   |                           |
-20 s          |                   |-------- releases -------->|
-```
-
 ??? example "The whole example"
 
     === "Sync"
@@ -79,14 +63,31 @@ time      process 1           process 2                      lock
         --8<-- "locks_and_rate_limits/lock_async.use"
         ```
 
-The locks don't mix with the entries of a cache, even over the same backend and `prefix`. They close nothing: the
-backend belongs to whoever made it.
+## How it works
+
+Now two processes call it at the same time. The first takes the lock and builds the report. The second waits at its
+`with`, and goes on once the block of the first ends:
+
+```text title="Timeline"
+time      process 1           process 2                      lock
+              |                   |                           |
+0 s           |--------------- lock("report") --------------->|
+            builds                |                           |
+1 s           |                   |----- lock("report") ----->|
+              |                 waits                         |
+              |                   |                           |
+10 s          |------------------ releases ------------------>|
+              |                 builds                        |
+              |                   |                           |
+20 s          |                   |-------- releases -------->|
+```
 
 ## Parameters
 
 ### `backend`
 
-Where the locks live: see [Where it works](#where-it-works).
+Where the locks live: see [Where it works](#where-it-works). The locks don't mix with the entries of a cache, even
+over the same backend and `prefix`. They close nothing: the backend belongs to whoever made it.
 
 ### `prefix`
 

@@ -1,15 +1,11 @@
 # FixedWindow
 
+A client that goes over a limit is back as soon as its window ends, and can go over again.
 [`FixedWindow`][pashe.limits.FixedWindow] bans a client that goes over.
 
 ## Basic usage
 
-Want a client who goes over to wait longer? Here,
-`calls` calls pass per window, and the window starts with the first call. The first call over the
-limit blocks the key for `ban_for`. If you don't set `ban_for`, the ban lasts as long as the
-window.
-
-`per_second`, `per_minute` and `per_hour` set `per` for you: `FixedWindow.per_minute(5, ban_for=300)`.
+Give the limit a `ban_for`:
 
 === "Sync"
 
@@ -26,6 +22,11 @@ window.
 
     --8<-- "locks_and_rate_limits/fixed_window_async.use"
     ```
+
+## How it works
+
+`calls` calls pass per window, and the window starts with the first call. The first call over the limit blocks the key
+for `ban_for`:
 
 ```text title="Timeline"
 time      process 1             process 2                          limiter
@@ -54,7 +55,8 @@ time      process 1             process 2                          limiter
 
 ### `per`
 
-[`per`][pashe.limits.FixedWindow(per)] is the seconds of a window.
+[`per`][pashe.limits.FixedWindow(per)] is the seconds of a window. `per_second`, `per_minute` and `per_hour` set it for
+you: `FixedWindow.per_minute(5, ban_for=300)`.
 
 ### `ban_for`
 

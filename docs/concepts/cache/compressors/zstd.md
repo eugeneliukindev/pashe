@@ -4,7 +4,7 @@
 
 !!! note ""
 
-    Needs the `zstd` extra before Python 3.14.
+    Needs the [`zstd` extra](../../../installation.md#codecs-compression-and-encryption) before Python 3.14.
 
 ## Basic usage
 

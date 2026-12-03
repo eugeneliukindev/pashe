@@ -1,52 +1,32 @@
 # values
 
+Some data has no function to compute it: your code writes it in one place and reads it later in another, such as a
+session, a one-time code or the result of a background job.
 [`cache.values(...)`][pashe.Cache.values] stores data your code writes, under keys of your own.
 
 ## Basic usage
 
-Some data has no function to compute it. Your code writes it in one place and reads it later in another: a session, a
-one-time code, the result of a background job. Make the values once, with a name, their type and how long one is
-fresh:
+Make the values once, with a name, their type and how long one is fresh, then set and get them by key:
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="1"
     login_codes = cache.values("login_codes", str, ttl=600)
-    ```
 
-=== "Async"
+    login_codes.set("ada@example.com", "482913")  # one process writes a value
 
-    ```python
-    login_codes = cache.values("login_codes", str, ttl=600)
-    ```
-
-One process writes a value:
-
-=== "Sync"
-
-    ```python
-    login_codes.set("ada@example.com", "482913")
-    ```
-
-=== "Async"
-
-    ```python
-    await login_codes.set("ada@example.com", "482913")
-    ```
-
-Another reads it. A miss is `None`, and nothing loads:
-
-=== "Sync"
-
-    ```python
-    assert login_codes.get("ada@example.com") == "482913"
+    assert login_codes.get("ada@example.com") == "482913"  # another reads it
     assert login_codes.get("bob@example.com") is None
     ```
 
 === "Async"
 
-    ```python
-    assert await login_codes.get("ada@example.com") == "482913"
+    ```python hl_lines="1"
+    login_codes = cache.values("login_codes", str, ttl=600)
+
+    await login_codes.set("ada@example.com", "482913")  # one process writes a value
+
+    assert await login_codes.get("ada@example.com") == "482913"  # another reads it
     assert await login_codes.get("bob@example.com") is None
     ```
 
@@ -67,6 +47,10 @@ Another reads it. A miss is `None`, and nothing loads:
 
         --8<-- "caching_functions/values_async.use"
         ```
+
+## How it works
+
+One process writes a value, and another reads it. A miss is `None`, and nothing loads.
 
 ## Parameters
 

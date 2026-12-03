@@ -5,8 +5,9 @@ writes publishes the keys it changed, and every other one drops its copies of th
 
 !!! note ""
 
-    Needs a [`NearCacheBackend`](../index.md) that takes it as its `bus`, in several processes, and the `psycopg` or
-    the `asyncpg` extra.
+    Needs a [`NearCacheBackend`](../index.md) that takes it as its `bus`, in several processes, and the
+    [`psycopg`](../../../../installation.md#backends-and-buses) or the [`asyncpg`
+    extra](../../../../installation.md#backends-and-buses).
 
 ## Basic usage
 

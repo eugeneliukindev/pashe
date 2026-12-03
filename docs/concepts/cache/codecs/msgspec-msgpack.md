@@ -5,7 +5,7 @@ It's the smallest and the fastest, and only Python reads it easily.
 
 !!! note ""
 
-    Needs the `msgspec` extra.
+    Needs the [`msgspec` extra](../../../installation.md#codecs-compression-and-encryption).
 
 ## Basic usage
 

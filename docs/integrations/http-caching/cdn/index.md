@@ -6,18 +6,19 @@ from pashe.cdn import HTTPRequest, HTTPResponse, Purger
 from pashe.errors import PurgeError
 ```
 
-[`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] tells a CDN what to keep, and a
-[`Purger`](purger.md) purges it.
+A CDN keeps a response close to your users, so most requests never reach your service. But it keeps the response for
+its TTL, even after the data changed. [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] tells a CDN what
+to keep, and a [`Purger`](purger.md) purges it.
 
 ## Basic usage
 
-A CDN keeps a response close to your users, so most requests never reach your service. But it
-keeps the response for its TTL, even after the data changed. Let's make the CDN keep it, and
-purge it by the same tags the cache invalidates.
+Make the CDN keep the response, and purge it by the same tags the cache invalidates:
 
 ```python hl_lines="36 39"
 --8<-- "web/cdn_fastapi.py"
 ```
+
+## How it works
 
 A response then looks like this:
 

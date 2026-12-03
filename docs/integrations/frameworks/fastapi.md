@@ -2,7 +2,7 @@
 
 !!! note ""
 
-    Needs FastAPI, and the `fastapi` extra for `rate_limit`.
+    Needs FastAPI, and the [`fastapi` extra](../../installation.md#web-frameworks) for `rate_limit`.
 
 FastAPI takes a middleware in `app.add_middleware(...)`, for the application; a limit of a route is a dependency.
 

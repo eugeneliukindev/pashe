@@ -1,5 +1,6 @@
 # RateLimiter
 
+A client that calls too often wears down your service, or guesses passwords at a login.
 [`RateLimiter`][pashe.RateLimiter] limits how many calls a client makes, however many processes serve it.
 
 ## Basic usage
@@ -83,14 +84,12 @@ has a count of their own:
         --8<-- "locks_and_rate_limits/limited_async.use"
         ```
 
-The counters don't mix with a cache's entries, even over the same backend and `prefix`. The limiter closes nothing:
-the backend belongs to whoever made it.
-
 ## Parameters
 
 ### `backend`
 
-Where the counters live: see [Where it works](#where-it-works).
+Where the counters live: see [Where it works](#where-it-works). The counters don't mix with a cache's entries, even
+over the same backend and `prefix`. The limiter closes nothing: the backend belongs to whoever made it.
 
 ### `prefix`
 

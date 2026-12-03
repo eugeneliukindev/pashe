@@ -4,13 +4,9 @@
 from pashe import AsyncCache, Cache
 ```
 
-[`tags`][pashe.Cache.__call__(tags)] name what a result is about, so one call drops them all.
-
-## Basic usage
-
-When a user changes their profile, you want to drop every cached result about that user, not
-hunt down each key. A tag names a group of results, so one call drops them all: everything about
-one user, one team, or every user.
+When a user changes their profile, you want to drop every cached result about that user, not hunt down each key.
+[`tags`][pashe.Cache.__call__(tags)] name what a result is about, so one call drops them all: everything about one
+user, one team, or every user.
 
 !!! info "Where it works"
 
@@ -19,9 +15,9 @@ one user, one team, or every user.
     on one machine, and over memory one process. See
     [Where each feature works](../../choosing.md#where-each-feature-works).
 
-Give the decorator [`tags`][pashe.Cache.__call__(tags)]: templates over the arguments, the same
-way `key=` works. Then call [`cache.invalidate_tags`][pashe.Cache.invalidate_tags] with the tags
-filled in.
+## Basic usage
+
+Give the decorator `tags`, and call [`cache.invalidate_tags`][pashe.Cache.invalidate_tags] with them filled in:
 
 === "Sync"
 
@@ -39,9 +35,6 @@ filled in.
     --8<-- "invalidation/tags_async.use"
     ```
 
-Want to drop a single result? `get_user.delete(1)` deletes it by its arguments: see
-[`@cache`](cached.md#methods).
-
 ## Parameters
 
 ### `tags`
@@ -50,7 +43,8 @@ Want to drop a single result? `get_user.delete(1)` deletes it by its arguments: 
 
 ## Methods
 
-They belong to [`Cache`](index.md):
+They belong to [`Cache`](index.md). A single result goes by its arguments instead: `get_user.delete(1)`, see
+[`@cache`](cached.md#methods).
 
 ### `invalidate_tags`
 

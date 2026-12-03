@@ -12,17 +12,13 @@
     from pashe.wsgi import CacheHeadersMiddleware
     ```
 
-[`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] adds caching headers to every
-successful `GET` response. Use the one from `pashe.wsgi` for a sync app and the one from
-`pashe.asgi` for an async one.
+A client keeps a response only as long as its headers say, and an endpoint doesn't know the TTLs of the cached calls
+behind it. [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] adds caching headers to every successful
+`GET` response. Use the one from `pashe.wsgi` for a sync app and the one from `pashe.asgi` for an async one.
 
 ## Basic usage
 
-It adds:
-
-- an `ETag` of the body, so the client can get a `304`;
-- when the endpoint made cached calls, `Cache-Control` from their shortest TTL, and
-  `Cache-Status` as RFC 9211 describes.
+Add it to the application:
 
 === "ASGI"
 
@@ -35,6 +31,14 @@ It adds:
     ```python hl_lines="8 32"
     --8<-- "web/headers_flask.py"
     ```
+
+## How it works
+
+It adds:
+
+- an `ETag` of the body, so the client can get a `304`;
+- when the endpoint made cached calls, `Cache-Control` from their shortest TTL, and
+  `Cache-Status` as RFC 9211 describes.
 
 ## Any application
 

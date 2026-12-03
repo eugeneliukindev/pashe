@@ -4,7 +4,7 @@
 
 !!! note ""
 
-    Needs the `pydantic` extra.
+    Needs the [`pydantic` extra](../../../installation.md#codecs-compression-and-encryption).
 
 ## Basic usage
 

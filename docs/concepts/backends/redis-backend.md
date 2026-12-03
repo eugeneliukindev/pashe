@@ -6,7 +6,7 @@ node or in a cluster. Every process that uses the same server shares the entries
 
 !!! note ""
 
-    Needs the `redis` extra.
+    Needs the [`redis` extra](../../installation.md#backends-and-buses).
     Shared by every process of every machine.
     It finds its keys, so `delete_all` works.
 

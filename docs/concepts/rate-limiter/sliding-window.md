@@ -1,16 +1,11 @@
 # SlidingWindow
 
+A limit per window lets a burst of twice the calls through across the boundary between two windows.
 [`SlidingWindow`][pashe.limits.SlidingWindow] limits the calls in any span of time.
 
 ## Basic usage
 
-About `calls` calls pass in any span of
-`per` seconds, even across the boundary between two windows.
-
-Refused calls aren't counted. So a client that keeps calling over the limit gets through again as
-soon as the span has room.
-
-`per_second`, `per_minute` and `per_hour` set `per` for you: `SlidingWindow.per_minute(100)`.
+Give the limiter a `SlidingWindow`:
 
 === "Sync"
 
@@ -27,6 +22,13 @@ soon as the span has room.
 
     --8<-- "locks_and_rate_limits/sliding_window_async.use"
     ```
+
+## How it works
+
+About `calls` calls pass in any span of `per` seconds, even across the boundary between two windows.
+
+Refused calls aren't counted. So a client that keeps calling over the limit gets through again as soon as the span has
+room:
 
 ```text title="Timeline"
 time      process 1             process 2                          limiter
@@ -51,4 +53,5 @@ time      process 1             process 2                          limiter
 
 ### `per`
 
-[`per`][pashe.limits.SlidingWindow(per)] is the seconds of the span.
+[`per`][pashe.limits.SlidingWindow(per)] is the seconds of the span. `per_second`, `per_minute` and `per_hour` set it
+for you: `SlidingWindow.per_minute(100)`.

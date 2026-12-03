@@ -4,7 +4,7 @@
 
 !!! note ""
 
-    Needs the `opentelemetry` extra.
+    Needs the [`opentelemetry` extra](../../installation.md#metrics-and-errors).
 
 ## Basic usage
 

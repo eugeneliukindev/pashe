@@ -1,5 +1,6 @@
 # @cache
 
+A function that asks a database asks it on every call.
 [`@cache(...)`][pashe.Cache.__call__] caches what your function returns.
 
 !!! note ""
@@ -8,46 +9,16 @@
 
 ## Basic usage
 
-You have a function that asks a database:
+Decorate the function: `ttl` is how long a result stays fresh, and `key` names the entry of a call:
 
 === "Sync"
 
-    ```python
-    def get_user(user_id: int) -> dict:
-        return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
-    ```
-
-=== "Async"
-
-    ```python
-    async def get_user(user_id: int) -> dict:
-        return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
-    ```
-
-Decorate it. `ttl` is how long a result stays fresh, and `key` names the entry of a call:
-
-=== "Sync"
-
-    ```python
+    ```python hl_lines="1"
     @cache(ttl=300, key="user:{user_id}")
     def get_user(user_id: int) -> dict:
         return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
-    ```
 
-=== "Async"
 
-    ```python
-    @cache(ttl=300, key="user:{user_id}")
-    async def get_user(user_id: int) -> dict:
-        return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
-    ```
-
-You call it as before. The first call finds nothing and runs the function: a `MISS`. The next one finds the result: a
-`HIT`, and the database isn't asked:
-
-=== "Sync"
-
-    ```python
     assert get_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it for 300 s
     assert get_user(1) == {"id": 1, "name": "Ada"}  # HIT: from the cache
     assert get_user(2) == {"id": 2, "name": "Bob"}  # MISS: another key
@@ -55,7 +26,12 @@ You call it as before. The first call finds nothing and runs the function: a `MI
 
 === "Async"
 
-    ```python
+    ```python hl_lines="1"
+    @cache(ttl=300, key="user:{user_id}")
+    async def get_user(user_id: int) -> dict:
+        return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
+
+
     assert await get_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it for 300 s
     assert await get_user(1) == {"id": 1, "name": "Ada"}  # HIT: from the cache
     assert await get_user(2) == {"id": 2, "name": "Bob"}  # MISS: another key
@@ -78,6 +54,11 @@ You call it as before. The first call finds nothing and runs the function: a `MI
 
         --8<-- "caching_functions/decorator_async.use"
         ```
+
+## How it works
+
+You call it as before. The first call finds nothing and runs the function: a `MISS`. The next one finds the result: a
+`HIT`, and the database isn't asked.
 
 !!! warning "Don't change a result in place"
 

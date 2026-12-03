@@ -4,12 +4,12 @@
 import pashe
 ```
 
-[`memo`][pashe.memo] makes one request read each key once.
+A request often needs the same data in several places: the view, a permission check, a template. Each call reads the
+backend, and over Redis that's a round trip each time. [`memo`][pashe.memo] makes one request read each key once.
 
 ## Basic usage
 
-A request often needs the same data in several places: the view, a permission check, a template. Each call reads the
-backend, and over Redis that's a round trip each time. Wrap the request in `pashe.memo()`:
+Wrap the request in `pashe.memo()`:
 
 === "Sync"
 
@@ -26,6 +26,8 @@ backend, and over Redis that's a round trip each time. Wrap the request in `pash
 
     --8<-- "caching_functions/memo_async.use"
     ```
+
+## How it works
 
 ```text title="without"
          show_profile                   @cache                  Redis

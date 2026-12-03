@@ -5,7 +5,7 @@ too, or you do with `redis-cli`. It rebuilds the types [`MsgspecMsgpackCodec`](m
 
 !!! note ""
 
-    Needs the `msgspec` extra.
+    Needs the [`msgspec` extra](../../../installation.md#codecs-compression-and-encryption).
 
 ## Basic usage
 

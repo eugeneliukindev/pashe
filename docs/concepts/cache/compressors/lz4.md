@@ -4,7 +4,7 @@
 
 !!! note ""
 
-    Needs the `lz4` extra, which brings `cramjam`.
+    Needs the [`lz4` extra](../../../installation.md#codecs-compression-and-encryption), which brings `cramjam`.
 
 ## Basic usage
 

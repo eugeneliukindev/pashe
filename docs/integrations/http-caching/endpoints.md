@@ -4,17 +4,19 @@
 
 ## Basic usage
 
-Decorate the endpoint itself with it, under its route decorator. The framework still
-routes, validates and serializes, and the endpoint's body runs once per key and TTL.
-
-Add [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] from `pashe.asgi`, or from
-`pashe.wsgi`, with [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] set to
-`Sharing.PUBLIC`. It uses the cached call's TTL to tell clients, proxies and CDNs how long the response
-stays fresh.
+Decorate the endpoint under its route decorator, and add
+[`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] with
+[`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] set to `Sharing.PUBLIC`:
 
 ```python hl_lines="49 53 61"
 --8<-- "web/endpoint_async.py"
 ```
+
+## How it works
+
+The framework still routes, validates and serializes, and the endpoint's body runs once per key and TTL. The
+middleware, from `pashe.asgi` or from `pashe.wsgi`, uses the cached call's TTL to tell clients, proxies and CDNs how
+long the response stays fresh.
 
 ## Key
 

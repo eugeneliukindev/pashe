@@ -4,7 +4,7 @@
 
 !!! note ""
 
-    Needs the `cryptography` extra.
+    Needs the [`cryptography` extra](../../../installation.md#codecs-compression-and-encryption).
 
 ## Basic usage
 

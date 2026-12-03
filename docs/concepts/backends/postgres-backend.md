@@ -5,7 +5,8 @@ service that has Postgres and no Redis. Every process that uses the same table s
 
 !!! note ""
 
-    Needs the `psycopg` extra, or the `asyncpg` extra for async code.
+    Needs the [`psycopg` extra](../../installation.md#backends-and-buses), or the [`asyncpg`
+    extra](../../installation.md#backends-and-buses) for async code.
 
 psycopg also needs libpq: install `psycopg[binary]`, or the libpq of your system.
 

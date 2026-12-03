@@ -8,11 +8,11 @@ from pashe import AsyncCache, Cache
 
 ## Basic usage
 
-Give a template over the arguments. Each call fills it:
+Give a template over the arguments:
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="1"
     @cache(ttl=300, key="user:{user_id}")
     def get_user(user_id: int) -> dict:
         return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
@@ -20,11 +20,15 @@ Give a template over the arguments. Each call fills it:
 
 === "Async"
 
-    ```python
+    ```python hl_lines="1"
     @cache(ttl=300, key="user:{user_id}")
     async def get_user(user_id: int) -> dict:
         return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
     ```
+
+## How it works
+
+Each call fills the template:
 
 | Call | Key |
 | --- | --- |
