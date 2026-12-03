@@ -10,8 +10,8 @@ from pashe._internal.backoff import Delays
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable
 
+    from pashe._internal.backoff import Backoff
     from pashe._internal.buses.bus_async import AsyncInvalidationBus
-    from pashe._internal.buses.invalidation import Invalidation
 
 
 @final
@@ -22,17 +22,20 @@ class AsyncSubscription:
     on_failure; after it, it subscribes again, ever less often while it keeps failing. A stream that ends has nothing more to tell, and the task ends with it.
     """
 
-    __slots__ = ("_answered", "_invalidation", "_loop", "_on_failure", "_on_keys", "_pid", "_task")
+    __slots__ = ("_answered", "_bus", "_loop", "_on_failure", "_on_keys", "_pid", "_resubscribe", "_task")
 
     def __init__(
         self,
-        invalidation: Invalidation[AsyncInvalidationBus],
+        bus: AsyncInvalidationBus,
         on_keys: Callable[[list[str] | None], Awaitable[None]],
         on_failure: Callable[[Exception], Awaitable[None]],
+        *,
+        resubscribe: Backoff,
     ) -> None:
-        self._invalidation = invalidation
+        self._bus = bus
         self._on_keys = on_keys
         self._on_failure = on_failure
+        self._resubscribe = resubscribe
         self._loop: asyncio.AbstractEventLoop | None = None
         self._pid = os.getpid()
         self._task: asyncio.Task[None] | None = None
@@ -60,7 +63,7 @@ class AsyncSubscription:
         stream registers on opening, such as a subscription of a bus in memory, is there at once.
         """
         self._loop = asyncio.get_running_loop()
-        self._task = asyncio.create_task(self._receive(self._invalidation.bus.subscribe()))
+        self._task = asyncio.create_task(self._receive(self._bus.subscribe()))
 
     async def answered(self) -> None:
         """Wait until the bus yields its first item, fails, or ends."""
@@ -86,11 +89,11 @@ class AsyncSubscription:
 
     async def _receive(self, stream: AsyncGenerator[list[str] | None] | None) -> None:
         """None: open the stream again first."""
-        delays = Delays(self._invalidation.resubscribe)
+        delays = Delays(self._resubscribe)
         while True:
             try:  # noqa: WPS229 - opening a stream fails as reading it does: both open it again
                 if stream is None:
-                    stream = self._invalidation.bus.subscribe()
+                    stream = self._bus.subscribe()
                 async with contextlib.aclosing(stream) as opened:
                     async for keys in opened:
                         await self._on_keys(keys)

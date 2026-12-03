@@ -1,26 +1,25 @@
 # Invalidation
 
-[`Invalidation`][pashe.buses.Invalidation] is how the near caches of every process tell each other which keys changed.
+Process 2 changes a price, and process 1 keeps its old copy for up to `local_ttl`. With a bus, the near caches of every
+process tell each other which keys changed.
 
 ## Basic usage
 
-Give it a bus, and pass it to the near cache as its [`invalidation`][pashe.backends.NearCacheBackend(invalidation)]:
+Pass a bus to the near cache as its [`bus`][pashe.backends.NearCacheBackend(bus)]:
 
 === "Sync"
 
     ```python
-    from pashe.buses import Invalidation
-
-    invalidation=Invalidation(RedisPubSubBus(client))
+    bus=RedisPubSubBus(client)
     ```
 
 === "Async"
 
     ```python
-    from pashe.buses import Invalidation
-
-    invalidation=Invalidation(AsyncRedisPubSubBus(client))
+    bus=AsyncRedisPubSubBus(client)
     ```
+
+## How it works
 
 1. A process writes a key, and its near cache publishes the key on the bus.
 2. The bus passes the message to every subscribed process.
@@ -35,7 +34,7 @@ Redis as it is. The next call takes the new price from there:
 
     === "Sync"
 
-        ```python hl_lines="9 39 44 52"
+        ```python hl_lines="8 38 43 51"
         --8<-- "backends/pubsub_bus_sync.py"
 
         --8<-- "backends/pubsub_bus_sync.use"
@@ -43,7 +42,7 @@ Redis as it is. The next call takes the new price from there:
 
     === "Async"
 
-        ```python hl_lines="10 41 46 54"
+        ```python hl_lines="9 40 45 53"
         --8<-- "backends/pubsub_bus_async.py"
 
         --8<-- "backends/pubsub_bus_async.use"
@@ -118,43 +117,6 @@ Redis as it is. The next call takes the new price from there:
     A [`set`](../../../cache/cached.md#set) may lose to a load of another process that read the old row: see
     [Races](../../../cache/cached.md#races). After a `delete` Redis has nothing, so the next call asks the database.
 
-## Parameters
-
-### `bus`
-
-[`bus`][pashe.buses.Invalidation(bus)] carries the keys that changed. Only key names travel, never values. A near
-cache subscribes to it with its first read. Which one: see [Which bus to take](#choosing-a-bus).
-
-### `resubscribe`
-
-A near cache that lost its bus reads the shared backend, and subscribes again after a wait:
-[`resubscribe`][pashe.buses.Invalidation(resubscribe)], a [`Backoff`](#backoff).
-
-#### `Backoff`
-
-[`Backoff`][pashe.options.Backoff] is a wait twice as long after each failure in a row:
-
-```python
-from redis import Redis
-
-from pashe.contrib.redis import RedisPubSubBus
-from pashe.buses import Invalidation
-from pashe.options import Backoff
-
-client = Redis.from_url("redis://localhost:6379")
-invalidation = Invalidation(RedisPubSubBus(client), resubscribe=Backoff(first=0.5, longest=10))
-```
-
-##### `first`
-
-[`first`][pashe.options.Backoff(first)] is the wait after one failure, 1 second by default. A shorter one brings the
-copies back sooner.
-
-##### `longest`
-
-[`longest`][pashe.options.Backoff(longest)] is where the wait stops growing, 30 seconds by default. A longer one
-spares a server that is down from every process at once.
-
 ## When there are copies
 
 Only while the process is subscribed, and each subscription begins with none: a message sent while nobody listened is
@@ -162,7 +124,7 @@ lost, so no copy of before may answer. Without a subscription every read goes to
 
 1. Before the bus has answered. [`open`](../../../cache/index.md#open) of the cache subscribes and waits for it, else
    the first read of a process subscribes.
-2. While the bus is lost, until it answers again, as [`resubscribe`](#resubscribe) says. The hooks hear of it.
+2. While the bus is lost, until it answers again, as [`resubscribe`](../index.md#resubscribe) says. The hooks hear of it.
 3. In a process just forked, such as a worker of `gunicorn --preload`.
 4. In a new event loop, such as a second `asyncio.run`. While two loops run in two threads, the one that subscribed
    has the copies.

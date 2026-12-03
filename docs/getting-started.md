@@ -107,7 +107,7 @@ a script, use a `with` block. In an application, use it in its lifespan, as here
     ```
 
 A `with` block is the same as `cache.open()` at its start and `cache.close()` at its end; `async with` is
-`await cache.open()` and `await cache.aclose()`. Call them yourself where a block doesn't fit.
+`await cache.open()` and `await cache.close()`. Call them yourself where a block doesn't fit.
 
 ## Recap
 

@@ -68,7 +68,7 @@ class AsyncCache:
         ...     return {"id": user_id}
         >>> await get_user(1)
         {'id': 1}
-        >>> await cache.aclose()
+        >>> await cache.close()
     """
 
     __slots__ = (
@@ -628,13 +628,13 @@ class AsyncCache:
             >>> from pashe.backends import AsyncMemoryBackend
             >>> cache = AsyncCache(AsyncMemoryBackend())
             >>> await cache.open()
-            >>> await cache.aclose()
+            >>> await cache.close()
         """
         await self._backend.open()
         if self._fallback is not None:
             await self._fallback.backend.open()
 
-    async def aclose(self) -> None:
+    async def close(self) -> None:
         """Wait for the background refreshes, then close the backend and the fallback.
 
         The cache owns what it was given, as a backend owns its client. Each part is closed even
@@ -644,14 +644,14 @@ class AsyncCache:
             >>> from pashe import AsyncCache
             >>> from pashe.backends import AsyncMemoryBackend
             >>> cache = AsyncCache(AsyncMemoryBackend())
-            >>> await cache.aclose()
+            >>> await cache.close()
         """
         # run in reverse: background, backend, fallback
         async with contextlib.AsyncExitStack() as closing:
             if self._fallback is not None:
-                closing.push_async_callback(self._fallback.backend.aclose)
-            closing.push_async_callback(self._backend.aclose)
-            closing.push_async_callback(self._background.aclose)
+                closing.push_async_callback(self._fallback.backend.close)
+            closing.push_async_callback(self._backend.close)
+            closing.push_async_callback(self._background.close)
 
     async def __aenter__(self) -> Self:
         """Open the cache, and close it and its backend when the block ends, an error included.
@@ -681,7 +681,7 @@ class AsyncCache:
         traceback: TracebackType | None,
     ) -> None:
         """Close the cache."""
-        await self.aclose()
+        await self.close()
 
     @override
     def __repr__(self) -> str:

@@ -12,6 +12,7 @@ from pashe._internal.backends.backend_sync import Backend
 from pashe._internal.backends.memory_sync import MemoryBackend
 from pashe._internal.backends.near.copies_sync import Copies
 from pashe._internal.backends.near.peers_sync import NoOpPeers, Peers
+from pashe._internal.backoff import Backoff
 from pashe._internal.buses.bus_sync import InvalidationBus
 from pashe._internal.checks import parse_positive_seconds, validate_type
 from pashe._internal.hooks import Hooks
@@ -21,7 +22,6 @@ from pashe.hooks import Hook, NearClearEvent, NearReadEvent
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from pashe._internal.buses.invalidation import Invalidation
     from pashe.options import Duration
 
 
@@ -61,7 +61,8 @@ class NearCacheBackend(Backend):
         /,
         *,
         local_ttl: Duration = 5,
-        invalidation: Invalidation[InvalidationBus] | None = None,
+        bus: InvalidationBus | None = None,
+        resubscribe: Backoff = Backoff(),  # noqa: WPS404 - frozen, safe to share
         hooks: list[Hook] | tuple[Hook, ...] = (),
     ) -> None:
         """Create a near cache.
@@ -70,8 +71,10 @@ class NearCacheBackend(Backend):
             local: where copies live; its limits bound them.
             shared: where entries live for every cache.
             local_ttl: how long a copy read from shared is kept in local: seconds or a timedelta.
-            invalidation: how this near cache tells the others which keys it changed, and receives theirs;
-                none by default: a copy of a key another one changed lives out local_ttl.
+            bus: tells the other near caches which keys this one changed, and brings theirs; none by
+                default: a copy of a key another one changed lives out local_ttl.
+            resubscribe: how long it waits before it subscribes again after it lost the bus; until then it
+                has no copies and reads shared.
             hooks: what the near cache tells of its reads and of its copies dropped at once, for
                 metrics; give it the hooks of the cache over it to see both.
 
@@ -82,8 +85,7 @@ class NearCacheBackend(Backend):
         validate_type("local", local, MemoryBackend)
         validate_type("shared", shared, Backend)
         local_ttl = parse_positive_seconds("local_ttl", local_ttl, "how long a copy is kept")
-        if invalidation is not None:
-            validate_type("Invalidation.bus", invalidation.bus, InvalidationBus)
+        validate_type("bus", bus, InvalidationBus | None)
         if not shared.shared_by_processes:
             msg = (
                 f"a near cache stores copies of shared in this process, but {type(shared).__name__} lives "
@@ -95,7 +97,7 @@ class NearCacheBackend(Backend):
         self._hooks = Hooks(hooks)
         self._copies = Copies(local, local_ttl)
         self._peers: Peers | NoOpPeers = (
-            NoOpPeers() if invalidation is None else Peers(invalidation, self._on_changed, self._hooks)
+            NoOpPeers() if bus is None else Peers(bus, self._on_changed, self._hooks, resubscribe=resubscribe)
         )
 
     @property

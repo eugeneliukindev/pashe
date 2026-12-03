@@ -14,7 +14,7 @@ import pashe
 from pashe import Cache, RateLimiter
 from pashe.backends import MemoryBackend
 from pashe.limits import FixedWindow
-from pashe.options import IfError, Stale
+from pashe.options import Stale
 from pashe.web import Sharing, TagHeader
 from pashe.wsgi import CacheHeadersMiddleware, RateLimitMiddleware
 from tests.harness.helpers import Source
@@ -293,7 +293,7 @@ def _tagged_client(
     """A client of an application whose response is one cached call, tagged tag, with stale windows."""
     cache = Cache(MemoryBackend(), clock=clock)
 
-    @cache(ttl=60, key="user:1", tags=[tag], stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600)))
+    @cache(ttl=60, key="user:1", tags=[tag], stale=Stale(while_revalidate=30, if_error=600))
     def get_user() -> dict[str, int]:
         return {"id": 1}
 

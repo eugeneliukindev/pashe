@@ -10,8 +10,8 @@ from pashe._internal.backoff import Delays
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
+    from pashe._internal.backoff import Backoff
     from pashe._internal.buses.bus_sync import InvalidationBus
-    from pashe._internal.buses.invalidation import Invalidation
 
 
 @final
@@ -24,17 +24,30 @@ class Subscription:
     stop waits as long as the stream takes to yield one: an InvalidationBus yields at least once a second.
     """
 
-    __slots__ = ("_answered", "_failure", "_invalidation", "_on_failure", "_on_keys", "_pid", "_stopped", "_thread")
+    __slots__ = (
+        "_answered",
+        "_bus",
+        "_failure",
+        "_on_failure",
+        "_on_keys",
+        "_pid",
+        "_resubscribe",
+        "_stopped",
+        "_thread",
+    )
 
     def __init__(
         self,
-        invalidation: Invalidation[InvalidationBus],
+        bus: InvalidationBus,
         on_keys: Callable[[list[str] | None], None],
         on_failure: Callable[[Exception], None],
+        *,
+        resubscribe: Backoff,
     ) -> None:
-        self._invalidation = invalidation
+        self._bus = bus
         self._on_keys = on_keys
         self._on_failure = on_failure
+        self._resubscribe = resubscribe
         self._pid = os.getpid()
         self._stopped = threading.Event()
         self._thread: threading.Thread | None = None
@@ -57,7 +70,7 @@ class Subscription:
         Opening is cheap, as for a generator, and it comes before start returns, so what the
         stream registers on opening, such as a subscription of a bus in memory, is there at once.
         """
-        stream = self._invalidation.bus.subscribe()
+        stream = self._bus.subscribe()
         self._thread = threading.Thread(
             target=self._receive_reporting, args=(stream,), name="pashe-subscription", daemon=True
         )
@@ -89,11 +102,11 @@ class Subscription:
 
     def _receive(self, stream: Generator[list[str] | None] | None) -> None:
         """None: open the stream again first."""
-        delays = Delays(self._invalidation.resubscribe)
+        delays = Delays(self._resubscribe)
         while not self._stopped.is_set():
             try:  # noqa: WPS229 - opening a stream fails as reading it does: both open it again
                 if stream is None:
-                    stream = self._invalidation.bus.subscribe()
+                    stream = self._bus.subscribe()
                 with contextlib.closing(stream) as opened:
                     for keys in opened:
                         if self._stopped.is_set():

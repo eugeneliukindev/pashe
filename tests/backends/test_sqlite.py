@@ -146,7 +146,7 @@ async def test_an_async_call_waits_for_a_busy_file_in_a_thread_not_in_the_loop(t
 
     writer.close()
     assert await backend.get("k") == b"v"
-    await backend.aclose()
+    await backend.close()
 
 
 def test_max_entries_evicts_what_would_expire_first_and_keeps_locks(tmp_path: Path, clock: Clock) -> None:

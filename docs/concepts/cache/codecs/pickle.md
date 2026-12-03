@@ -4,13 +4,19 @@
 from pashe.codecs import PickleCodec
 ```
 
+Some objects of Python fit no other codec.
 [`PickleCodec`][pashe.codecs.PickleCodec] stores any object of Python.
+
+!!! danger "PickleCodec runs code from the backend"
+
+    Unpickling runs whatever code the bytes ask for. `PickleCodec` signs every value and refuses
+    one that was tampered with, so keep its secret out of Redis: see
+    [Security](../../../deep-dive/security.md). It's also the slowest to encode. Use it only for objects
+    no other codec can store.
 
 ## Basic usage
 
-It signs
-every value with HMAC under its [`secret`][pashe.codecs.PickleCodec(secret)], so it never unpickles
-bytes someone tampered with.
+Give it to the cache as its `codec`, with a `secret`:
 
 === "Sync"
 
@@ -28,18 +34,12 @@ bytes someone tampered with.
     --8<-- "codecs/pickle_async.use"
     ```
 
-!!! danger "PickleCodec runs code from the backend"
-
-    Unpickling runs whatever code the bytes ask for. `PickleCodec` signs every value and refuses
-    one that was tampered with, so keep its secret out of Redis: see
-    [Security](../../../deep-dive/security.md). It's also the slowest to encode. Use it only for objects
-    no other codec can store.
-
 ## Parameters
 
 ### `secret`
 
-[`secret`][pashe.codecs.PickleCodec(secret)] signs every value: 16 bytes or more, kept out of Redis.
+[`secret`][pashe.codecs.PickleCodec(secret)] signs every value with HMAC, so the codec never unpickles bytes someone
+tampered with: 16 bytes or more, kept out of Redis.
 
 ### `old_secrets`
 

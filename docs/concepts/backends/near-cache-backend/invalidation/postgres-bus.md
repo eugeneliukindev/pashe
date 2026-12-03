@@ -5,33 +5,34 @@ writes publishes the keys it changed, and every other one drops its copies of th
 
 !!! note ""
 
-    Needs an [`Invalidation`](index.md) of a [`NearCacheBackend`](../index.md), in several processes, and the `psycopg` or the `asyncpg` extra.
+    Needs a [`NearCacheBackend`](../index.md) that takes it as its `bus`, in several processes, and the `psycopg` or
+    the `asyncpg` extra.
 
 ## Basic usage
 
-Pass it to the near cache in its [`invalidation`][pashe.backends.NearCacheBackend(invalidation)]:
+Pass it to the near cache as its [`bus`][pashe.backends.NearCacheBackend(bus)]:
 
 === "Sync"
 
-    ```python hl_lines="5 17"
+    ```python hl_lines="5 16"
     --8<-- "backends/postgres_bus_sync.py"
     ```
 
 === "Async, psycopg"
 
-    ```python hl_lines="5 17"
+    ```python hl_lines="5 16"
     --8<-- "backends/postgres_bus_async.py"
     ```
 
 === "Async, asyncpg"
 
-    ```python hl_lines="14"
+    ```python hl_lines="13"
     --8<-- "backends/asyncpg_bus_async.py"
     ```
 
-[`AsyncPsycopgBus`][pashe.contrib.psycopg.AsyncPsycopgBus] of psycopg and
-[`AsyncpgBus`][pashe.contrib.asyncpg.AsyncpgBus] share the channel. The near cache may be in
-front of any backend.
+## How it works
+
+The near cache may be in front of any backend.
 
 ## Parameters
 
@@ -49,6 +50,8 @@ While a near cache is subscribed, it holds one connection of the pool, so the po
 
 Give every process of one cache the same [`channel`][pashe.contrib.psycopg.PsycopgBus(channel)], `pashe_invalidation`
 by default, from 1 to 63 bytes. Two caches that shouldn't hear each other get different channels.
+[`AsyncPsycopgBus`][pashe.contrib.psycopg.AsyncPsycopgBus] of psycopg and
+[`AsyncpgBus`][pashe.contrib.asyncpg.AsyncpgBus] share the channel.
 
 ### `timeout`
 
@@ -58,7 +61,7 @@ is the most a publish waits, and a near cache until it is subscribed. With psyco
 ### `breaker`
 
 Give the bus the [`breaker`][pashe.contrib.psycopg.PsycopgBus(breaker)] of the backend over the same Postgres, so both
-skip it together: see [CircuitBreaker](../../circuit-breaker/index.md).
+skip it together: see [CircuitBreaker](../../../breakers/circuit-breaker.md).
 
 ## Methods
 

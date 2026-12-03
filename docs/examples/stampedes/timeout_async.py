@@ -13,7 +13,7 @@ class Quote(TypedDict):
     price_cents: int
 
 
-@cache(ttl=60, stale=Stale(if_error=IfError(stale_for=600)), load=Load(max_at_once=10, timeout=2))
+@cache(ttl=60, stale=Stale(if_error=600), load=Load(max_at_once=10, timeout=2))
 async def get_quote(symbol: str) -> Quote:
     await asyncio.sleep(0)  # your slow API: cancelled after 2 seconds
     return Quote(symbol=symbol, price_cents=19_000)

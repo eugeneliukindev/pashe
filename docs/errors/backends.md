@@ -18,7 +18,7 @@ CircuitOpenError: the backend is skipped: it failed 5 times in a row
 ```
 
 The breaker of the backend is open after failures in a row, so the call skipped the server. It is a `BackendError`.
-See [CircuitBreaker](../concepts/backends/circuit-breaker/index.md).
+See [CircuitBreaker](../concepts/breakers/circuit-breaker.md).
 
 ```python hl_lines="8"
 --8<-- "errors/circuit_open.py"

@@ -99,14 +99,13 @@ class AsyncpgBus(AsyncInvalidationBus):
     Examples:
         >>> import asyncpg
         >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
-        >>> from pashe.buses import Invalidation
         >>> from pashe.contrib.asyncpg import AsyncpgBackend, AsyncpgBus
         >>> async def connect() -> AsyncNearCacheBackend:
         ...     pool = await asyncpg.create_pool("postgresql://localhost/shop")
         ...     return AsyncNearCacheBackend(
         ...         AsyncMemoryBackend(max_entries=1000),
         ...         AsyncpgBackend(pool),
-        ...         invalidation=Invalidation(AsyncpgBus(pool)),
+        ...         bus=AsyncpgBus(pool),
         ...     )
     """
 

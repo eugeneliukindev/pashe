@@ -8,7 +8,6 @@ from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.contrib.redis import AsyncRedisBackend, AsyncRedisPubSubBus
 from pashe.options import Fallback
-from pashe.buses import Invalidation
 
 db = sqlite3.connect("shop.db", autocommit=True)
 db.executescript("""
@@ -42,7 +41,7 @@ cache = AsyncCache(
         AsyncRedisBackend(client),  # every worker of every server
         local_ttl=5,
         # a write through pashe drops the copies of the other workers
-        invalidation=Invalidation(AsyncRedisPubSubBus(client)),
+        bus=AsyncRedisPubSubBus(client),
     ),
     fallback=Fallback(AsyncMemoryBackend(max_entries=1_000), ttl=30),  # answers while Redis is down
 )

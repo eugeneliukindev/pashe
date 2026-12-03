@@ -1,5 +1,6 @@
 # Stale
 
+A result is fresh for its `ttl`. Then it's gone, and the next call waits for the source.
 [`Stale`][pashe.options.Stale] lets calls get a result past its TTL for a while longer. Every window is off until you
 set it.
 
@@ -7,26 +8,6 @@ Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for
 [where each option goes](index.md#where-each-option-goes).
 
 ## Basic usage
-
-A result is fresh for its `ttl`. Then it's gone, and the next call waits for the source:
-
-=== "Sync"
-
-    ```python
-    @cache(ttl=60, key="price:{product}")
-    def get_price(product: str) -> int:
-        row = fetch_one("SELECT price FROM products WHERE name = ?", product)
-        return row["price"]
-    ```
-
-=== "Async"
-
-    ```python
-    @cache(ttl=60, key="price:{product}")
-    async def get_price(product: str) -> int:
-        row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
-        return row["price"]
-    ```
 
 Often a price a few seconds old is better than a wait. Give the function a window, and the old result answers in it:
 
@@ -51,6 +32,26 @@ Often a price a few seconds old is better than a wait. Give the function a windo
         row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
         return row["price"]
     ```
+
+??? example "The whole example"
+
+    === "Sync"
+
+        ```python hl_lines="6 35"
+        --8<-- "staleness/while_revalidate_sync.py"
+
+        --8<-- "staleness/while_revalidate_sync.use"
+        ```
+
+    === "Async"
+
+        ```python hl_lines="8 38"
+        --8<-- "staleness/while_revalidate_async.py"
+
+        --8<-- "staleness/while_revalidate_async.use"
+        ```
+
+## How it works
 
 A call 70 seconds later gets the old price at once, and one caller asks the database behind it. The next call has the
 new price:
@@ -91,27 +92,9 @@ time      your code                     @cache                 database
               |<----------- 45 -----------|                       |
 ```
 
-??? example "The whole example"
-
-    === "Sync"
-
-        ```python hl_lines="6 35"
-        --8<-- "staleness/while_revalidate_sync.py"
-
-        --8<-- "staleness/while_revalidate_sync.use"
-        ```
-
-    === "Async"
-
-        ```python hl_lines="8 38"
-        --8<-- "staleness/while_revalidate_async.py"
-
-        --8<-- "staleness/while_revalidate_async.use"
-        ```
+## Parameters
 
 There's a window for each reason to take an old result, and you may set several. Each starts at the end of the TTL.
-
-## Parameters
 
 | Parameter | Default | Change it when |
 | --- | --- | --- |
@@ -122,7 +105,7 @@ There's a window for each reason to take an old result, and you may set several.
 
 ### `while_revalidate`
 
-Within `while_revalidate`, as in [Basic usage](#basic-usage), no caller waits for the source. After the window, the
+Within `while_revalidate`, as in [How it works](#how-it-works), no caller waits for the source. After the window, the
 next call waits for a load, as with no window at all.
 
 Want to refresh before the result goes stale, so nobody gets an old one? See
@@ -131,7 +114,8 @@ Want to refresh before the result goes stale, so nobody gets an old one? See
 ### `if_error`
 
 Your source goes down. Without a stale result, the call raises. With `IfError`, a call that hits one of the errors `on`
-names gets the old result instead, and the error goes to `on_error`.
+names gets the old result instead, and the error goes to `on_error`. A number or a `timedelta` in place of `IfError`,
+such as `if_error=600`, is `IfError` of every `Exception` for that long, as `stale-if-error=600` of HTTP.
 
 === "Sync"
 

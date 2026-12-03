@@ -9,13 +9,13 @@ Using another transport, such as Kafka? Subclass it, or
 
 === "Sync"
 
-    ```python hl_lines="7 32"
+    ```python hl_lines="7 31"
     --8<-- "backends/custom_bus_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="7 29"
+    ```python hl_lines="7 28"
     --8<-- "backends/custom_bus_async.py"
     ```
 
@@ -35,6 +35,6 @@ every copy of the others.
 2. Yield the keys of each message.
 3. On the sync side, yield an empty list at least once a second while nothing changes, so the near cache can stop.
 4. Raise `BackendError` when the connection is lost. The near cache has no copies then, and subscribes again, as
-   [`resubscribe`](index.md#resubscribe) says, so you write no reconnects.
+   [`resubscribe`](../index.md#resubscribe) says, so you write no reconnects.
 
 The near cache reads it in a task or a thread of its own, so an error of your bus never mixes with one of your calls.

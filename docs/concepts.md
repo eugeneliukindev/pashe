@@ -79,7 +79,7 @@ default a stale result is gone, and the next call loads again and waits.
 
 Often an old answer is better than waiting, or than an error. [`Stale`](concepts/cache/options/stale.md) lets a stale
 result answer a while longer, each window in its own case. With
-`@cache(ttl=60, stale=Stale(while_revalidate=30, if_error=IfError(stale_for=600)))`, one call of a result stored at
+`@cache(ttl=60, stale=Stale(while_revalidate=30, if_error=600))`, one call of a result stored at
 0 s gets:
 
 | 0 - 60 s | 60 - 90 s | 90 - 660 s | after 660 s |
@@ -198,7 +198,7 @@ A call of a cached function never fails because of the cache. It runs the functi
 [hooks](concepts/hooks/index.md). So give every cache a hook, or nobody notices.
 
 But then every call reaches the source. A [`Fallback`](concepts/cache/fallback.md) keeps results in memory meanwhile,
-and a [`CircuitBreaker`](concepts/backends/circuit-breaker/index.md) stops waiting for a backend that's down.
+and a [`CircuitBreaker`](concepts/breakers/circuit-breaker.md) stops waiting for a backend that's down.
 
 What you do by hand is different: `set`, `delete` and `invalidate_tags` raise `BackendError`, as you have to know.
 
@@ -230,7 +230,7 @@ So over `MemoryBackend` an invalidation in one process isn't seen in another, an
 and [Choosing](choosing.md#where-each-feature-works) lists every feature.
 
 A [near cache](concepts/backends/near-cache-backend/index.md) stores copies of hot entries in each process, in front of
-Redis. With an [`Invalidation`](concepts/backends/near-cache-backend/invalidation/index.md) it tells the others when a key changed.
+Redis. With a [bus](concepts/backends/near-cache-backend/invalidation/index.md) it tells the others when a key changed.
 
 ## Types
 

@@ -16,7 +16,6 @@ class AsyncInvalidationBus(ABC):
         OneProcessWarning.
 
         >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
-        >>> from pashe._internal.buses.invalidation import Invalidation
         >>> from pashe.buses import AsyncInvalidationBus
         >>> class RecordingBus(AsyncInvalidationBus):
         ...     def __init__(self):
@@ -28,11 +27,11 @@ class AsyncInvalidationBus(ABC):
         ...     async def subscribe(self):
         ...         yield None  # the messages of before are not heard: every copy goes
         >>> bus = RecordingBus()
-        >>> near = AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncMemoryBackend(), invalidation=Invalidation(bus))
+        >>> near = AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncMemoryBackend(), bus=bus)
         >>> await near.set("user:1", b"Ada")
         >>> bus.published
         [['user:1']]
-        >>> await near.aclose()
+        >>> await near.close()
     """
 
     __slots__ = ()
@@ -59,7 +58,7 @@ class AsyncInvalidationBus(ABC):
 
         It yields None once it is subscribed, and whenever messages may have been lost since, so every copy
         goes. It need not reconnect: after a BackendError the near cache has no copies and subscribes
-        again after a wait, as its Invalidation says. A generator that ends hears nothing
+        again after a wait, as its resubscribe says. A generator that ends hears nothing
         more. On the sync side it yields at least once a second, an empty list when nothing changed, so
         the thread that reads it can stop.
 

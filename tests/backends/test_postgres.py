@@ -21,7 +21,6 @@ from pashe import AsyncCache
 from pashe._internal.backends.postgres.errors import translated
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend, MemoryBackend, NearCacheBackend
 from pashe.breakers import CircuitBreaker
-from pashe.buses import Invalidation
 from pashe.contrib import asyncpg as with_asyncpg
 from pashe.contrib import psycopg as with_psycopg
 from pashe.errors import BackendError, CircuitOpenError, EntryTooLargeError, InvalidOptionsError
@@ -207,7 +206,7 @@ async def test_a_key_past_what_an_index_takes_is_too_large(library: _Library) ->
 
 async def test_the_backend_leaves_the_pool_open(library: _Library, key_prefix: str) -> None:
     backend = library.backend()
-    await call(getattr(backend, "close" if library.name == "psycopg" else "aclose"))
+    await call(backend.close)
 
     await call(backend.set, f"{key_prefix}k", b"1", ttl=60)
 
@@ -379,7 +378,7 @@ async def test_a_bus_over_a_connection_that_is_lost_drops_every_copy_and_subscri
         if library.name == "psycopg"
         else (AsyncNearCacheBackend, AsyncMemoryBackend())
     )
-    near: Any = near_class(memory, library.backend(), local_ttl=600, invalidation=Invalidation(bus))  # type: ignore[arg-type]
+    near: Any = near_class(memory, library.backend(), local_ttl=600, bus=bus)  # type: ignore[arg-type]
     key = f"{key_prefix}k"
     await call(near.set, key, b"before", ttl=60)
     # a near cache subscribes with its first copy
@@ -395,7 +394,7 @@ async def test_a_bus_over_a_connection_that_is_lost_drops_every_copy_and_subscri
 
     await _until(lambda: _reads(near, key, b"after"))
     await _until(lambda: _is_subscribed(postgres_table, channel))
-    await call(getattr(near, "close" if library.name == "psycopg" else "aclose"))
+    await call(near.close)
 
 
 async def test_a_bus_that_stops_gives_its_connection_back(
@@ -414,7 +413,7 @@ async def test_a_bus_over_a_postgres_that_is_down_lets_the_cache_answer() -> Non
     near = AsyncNearCacheBackend(
         AsyncMemoryBackend(),
         with_psycopg.AsyncPsycopgBackend(pool),
-        invalidation=Invalidation(with_psycopg.AsyncPsycopgBus(pool)),
+        bus=with_psycopg.AsyncPsycopgBus(pool),
     )
     cache = AsyncCache(near)
 
@@ -423,7 +422,7 @@ async def test_a_bus_over_a_postgres_that_is_down_lets_the_cache_answer() -> Non
         return 1
 
     assert await load() == 1
-    await cache.aclose()
+    await cache.close()
     await pool.close()
 
 
@@ -500,11 +499,9 @@ async def _near_caches(url: str, channel: str) -> AsyncIterator[list[Any]]:
         await library.open()
         backend, bus = library.backend(), library.bus(channel=channel)
         if library.name == "psycopg":
-            nears.append(NearCacheBackend(MemoryBackend(), backend, local_ttl=600, invalidation=Invalidation(bus)))
+            nears.append(NearCacheBackend(MemoryBackend(), backend, local_ttl=600, bus=bus))
         else:
-            nears.append(
-                AsyncNearCacheBackend(AsyncMemoryBackend(), backend, local_ttl=600, invalidation=Invalidation(bus))
-            )
+            nears.append(AsyncNearCacheBackend(AsyncMemoryBackend(), backend, local_ttl=600, bus=bus))
     # a near cache subscribes with its first copy
     await call(nears[0].set, channel, b"warm", ttl=60)
     for near in nears:
@@ -519,5 +516,5 @@ async def _near_caches(url: str, channel: str) -> AsyncIterator[list[Any]]:
         )
     yield nears
     for library, near in zip(libraries, nears, strict=True):
-        await call(getattr(near, "close" if library.name == "psycopg" else "aclose"))
+        await call(near.close)
         await library.close()

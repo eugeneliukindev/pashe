@@ -128,8 +128,8 @@ class AsyncPrefixedBackend(AsyncBackend):
         await self._backend.open()
 
     @override
-    async def aclose(self) -> None:
-        await self._backend.aclose()
+    async def close(self) -> None:
+        await self._backend.close()
 
     def _full_key(self, key: str) -> str:
         return self._prefix + key

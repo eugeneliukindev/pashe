@@ -1,6 +1,7 @@
 # Installation
 
 pashe needs Python 3.12 or later and nothing else. Every integration comes as an extra.
+[Recommended setup](concepts/recommended.md) tells which ones to take.
 
 ## pashe
 
@@ -41,6 +42,8 @@ pip install "pashe[redis,msgspec]"
 
 ### Codecs, compression and encryption
 
+Which codec fits your types: [Choosing a codec](concepts/cache/codecs/index.md#choosing-a-codec).
+
 | Extra | What it brings |
 | --- | --- |
 | `"pashe[msgspec]"` | the fastest codecs, which rebuild dataclasses and `msgspec.Struct`s |
@@ -75,13 +78,6 @@ pip install "pashe[redis,msgspec]"
 You don't need an extra for the HTTP caching middlewares in `pashe.asgi` and `pashe.wsgi`. The
 same goes for `RateLimitMiddleware` in `pashe.asgi`, which works with Starlette, Litestar and any
 ASGI application.
-
-!!! tip "Pick a codec that rebuilds your types"
-
-    The default `JSONCodec` stores what JSON can hold, as it is: dicts, lists, strings, numbers
-    and `TypedDict`s. If a function returns a dataclass or a model, the decorator refuses it. Do
-    your functions return those? Install `msgspec` or `pydantic` and give the cache their codec, as
-    [Recommended setup](concepts/recommended.md) shows.
 
 ## Missing extras
 

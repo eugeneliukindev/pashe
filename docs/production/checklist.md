@@ -21,7 +21,7 @@ don't know yet.
 
 - [ ] The cache has a [`Fallback`](../concepts/cache/fallback.md) in memory, so an outage of Redis doesn't send every
   call to your database.
-- [ ] The backend has a [`CircuitBreaker`](../concepts/backends/circuit-breaker/index.md), so calls stop waiting for a
+- [ ] The backend has a [`CircuitBreaker`](../concepts/breakers/circuit-breaker.md), so calls stop waiting for a
   server that's down.
 - [ ] Functions whose source fails now and then have
   [`Stale(if_error=...)`](../concepts/cache/options/stale.md#if_error).
@@ -55,5 +55,5 @@ don't know yet.
 
 - [ ] The cache opens and closes in the lifespan of your application. See
   [First cache](../getting-started.md#open-and-close-it).
-- [ ] A near cache has an [`Invalidation`](../concepts/backends/near-cache-backend/invalidation/index.md) bus, so
+- [ ] A near cache has a [bus](../concepts/backends/near-cache-backend/invalidation/index.md), so
   copies don't live out their `local_ttl` after a write.

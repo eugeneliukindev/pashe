@@ -9,9 +9,7 @@ from pashe.errors import CipherError
 
 ## Basic usage
 
-Subclass it and write [`encrypt`][pashe.ciphers.Cipher.encrypt] and [`decrypt`][pashe.ciphers.Cipher.decrypt].
-Both get the `key` of the entry: give it to your algorithm, so a value is read under that key alone.
-What can't be decrypted raises [`CipherError`](../../../errors/backends.md#ciphererror), and the call takes it for a miss.
+Subclass it and write its two methods:
 
 === "Sync"
 
@@ -28,6 +26,12 @@ What can't be decrypted raises [`CipherError`](../../../errors/backends.md#ciphe
 
     --8<-- "ciphers/custom_async.use"
     ```
+
+## Methods
+
+[`encrypt`][pashe.ciphers.Cipher.encrypt] and [`decrypt`][pashe.ciphers.Cipher.decrypt] both get the `key` of the
+entry: give it to your algorithm, so a value is read under that key alone. What can't be decrypted raises
+[`CipherError`](../../../errors/backends.md#ciphererror), and the call takes it for a miss.
 
 They run on every call, in an event loop too: a cipher that asks a service over the network holds it up. Fetch the key
 once, and encrypt with it here.

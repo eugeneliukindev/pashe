@@ -7,6 +7,7 @@ process measures one thing: what a benchmark sets up is made on its first call.
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 import os
 import urllib.parse
@@ -141,15 +142,16 @@ def _batch(*, miss: bool) -> Callable[[], dict[int, User]]:
 
 
 def _async_call(library: str, store: str, *, miss: bool) -> Callable[[], Awaitable[User]]:
-    """The same async call with each library: its own way to cache a function, made on the first call in the loop."""
+    """The same async call with each library: its own way to cache a function, made anew in each loop pyperf runs."""
     users = itertools.count()
-    function: Callable[[int], Awaitable[User]] | None = None
+    functions: dict[asyncio.AbstractEventLoop, Callable[[int], Awaitable[User]]] = {}
 
     async def call() -> User:
-        nonlocal function
-        if function is None:
-            function = _async_cached(library, store)
-        return await function(next(users) if miss else 1)
+        # a client of Redis serves the loop it was made in alone
+        loop = asyncio.get_running_loop()
+        if loop not in functions:
+            functions[loop] = _async_cached(library, store)
+        return await functions[loop](next(users) if miss else 1)
 
     return call
 

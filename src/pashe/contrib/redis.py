@@ -26,14 +26,13 @@ Examples:
     A near cache in front of Redis: the bus tells the near caches of the other processes what this one wrote.
 
     >>> from pashe.backends import MemoryBackend, NearCacheBackend
-    >>> from pashe.buses import Invalidation
     >>> from pashe.contrib.redis import RedisPubSubBus
     >>> client = Redis.from_url("redis://localhost:6379/0", socket_timeout=1)
     >>> backend = NearCacheBackend(
     ...     MemoryBackend(max_entries=1000),
     ...     RedisBackend(client),
     ...     local_ttl=5,
-    ...     invalidation=Invalidation(RedisPubSubBus(client)),
+    ...     bus=RedisPubSubBus(client),
     ... )
 """
 

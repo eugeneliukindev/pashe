@@ -485,7 +485,7 @@ class LoadLimitError(PasheError):
         ...         print(type(event.error).__name__)
         >>> now = 0.0
         >>> cache = AsyncCache(AsyncMemoryBackend(clock=lambda: now), hooks=[PrintErrors()], clock=lambda: now)
-        >>> stale = Stale(if_error=IfError(stale_for=600))
+        >>> stale = Stale(if_error=600)
         >>> @cache(ttl=60, key="rate:{currency}", stale=stale, load=Load(max_at_once=1))
         ... async def get_rate(currency: str) -> float:
         ...     await asyncio.sleep(0.01)

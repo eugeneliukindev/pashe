@@ -42,7 +42,7 @@ You invalidated a tag or set a value, and another process still answers with the
 
 1. **The client has no `socket_timeout`.** Give it one, such as `1`.
 2. **redis-py retries.** Turn it off: see [Survive a Redis outage](../recipes/outage.md).
-3. **There's no breaker.** A [`CircuitBreaker`](../concepts/backends/circuit-breaker/index.md) stops asking a server
+3. **There's no breaker.** A [`CircuitBreaker`](../concepts/breakers/circuit-breaker.md) stops asking a server
    that's down.
 
 ## The backend keeps growing

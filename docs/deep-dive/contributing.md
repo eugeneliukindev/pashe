@@ -211,8 +211,7 @@ What stands where a part may be and does nothing is `NoOp` and the name of that 
 Null, Dummy, Disabled or No. A parameter of such a part is None by default, and the object takes the `NoOp` one in its
 place.
 
-A method of the async side has the name of its sync twin. Only `aclose` takes an `a`, as Python names it for
-`contextlib.aclosing`.
+A method of the async side has the name of its sync twin, `close` too.
 
 The nouns, besides those of the [glossary](../glossary.md):
 
@@ -252,6 +251,9 @@ Time takes four words, and the unit is a rule of its own:
 | `..._for` | how long a state lasts | `IfError.stale_for`, `FixedWindow.ban_for`, `CircuitBreaker.open_for`, `Stampede.lock_ttl` |
 | `..._after` | a moment after which something changes | `IfSlow.after`, `RateLimitedError.retry_after_seconds` |
 
+The windows of `Stale` keep the names of RFC 5861 instead: `while_revalidate` and `if_error` are
+`stale-while-revalidate` and `stale-if-error` of HTTP, and take a `Duration` as they do.
+
 A public option takes a `Duration` and has no unit in its name, such as `per` or `first`; inside, a number of seconds
 says so, as `lifetime_seconds` and `retry_after_seconds` do.
 
@@ -280,6 +282,17 @@ What a user gives is checked where it comes in, in `_internal/checks.py`: a rang
 parse, such as a `Duration`, and a type that would fail late or quietly, such as a backend of the other side or a str
 where a list of them goes. A type that fails at once on its first use is left to the annotations and the type
 checkers, as httpx, redis-py and uvicorn leave it.
+
+An option takes one of three forms:
+
+| What is set | Form | Such as |
+| --- | --- | --- |
+| one value of the component | a parameter of its own | `local_ttl`, `bus`, `resubscribe`, `max_failures` |
+| values that make sense only together, in a class with several such groups | a group | `Stale`, `Stampede`, `Load`, `IfError`, `IfSlow` |
+| a group with one value for the common case | that value, or the group | `if_error=600` or `IfError(...)`, `refresh_early=10` or `XFetch(...)` |
+
+Two values of one component are two parameters of it, not a class around them, as `bus` and `resubscribe` of
+`NearCacheBackend`.
 
 The default of a parameter stands in the signature as it is, such as `local_ttl: Duration = 5`, and not as a constant,
 unless nobody reads the number, such as the seconds of a month.
@@ -414,12 +427,12 @@ looks up, **About** tells the rest. A parent of the menu is a page.
 - A guide begins with the name it is about, a link to the reference: the first mention of a name is a link, the next
   ones are not. The reference says what a parameter is, its type and its default; a guide says when to take it and
   what comes of it, and lists none.
-- A page leads from simple to hard: what it is in a sentence, the note if any, `## Basic usage`, where one example
-  grows a step at a time and stands whole at the end, folded, then `## Parameters` and `## Methods`. `## Parameters` opens
-  with a table of three columns, the parameter, its default and when to change it, in a few words; under it the
-  names are its headings, every one of them, so the contents on the right list them. A name that has a page of its own
-  gets a sentence and a link to it. Then comes what has no name in the code, such as races, and which one to take
-  at the end.
+- A page leads from simple to hard: the problem it solves in a sentence, if it has one, what it is in a sentence, the
+  note if any, `## Basic usage`, which is one line and the example, its setup folded, `## How it works`, where what the
+  example does is told, then `## Parameters` and `## Methods`. `## Parameters` opens with a table of three columns, the
+  parameter, its default and when to change it, in a few words; under it the names are its headings, every one of them,
+  so the contents on the right list them. A name that has a page of its own gets a sentence and a link to it. Then comes
+  what has no name in the code, such as races, and which one to take at the end.
 - Under the name of a parameter stands a link to it in the reference: the build fails once it's renamed or gone.
 - Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
 - `##` is a topic and `###` a part of it. A parameter of a method is `####` under that method.

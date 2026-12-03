@@ -9,7 +9,7 @@ import pytest
 
 from pashe import AsyncCache
 from pashe.errors import BackendError, InvalidOptionsError
-from pashe.options import Fallback, IfError, Stale, Stampede
+from pashe.options import Fallback, Stale, Stampede
 from tests.harness.helpers import LOOP_BLOCK_SECONDS, Source, call
 
 if TYPE_CHECKING:
@@ -217,7 +217,7 @@ async def test_a_ttl_the_values_would_refuse_is_refused_in_a_call(side: Side, wr
 
 
 async def test_a_ttl_of_zero_is_taken_with_a_stale_window(side: Side) -> None:
-    flags = side.new_cache(side.memory()).values("flags", str, ttl=60, stale=Stale(if_error=IfError(stale_for=60)))
+    flags = side.new_cache(side.memory()).values("flags", str, ttl=60, stale=Stale(if_error=60))
 
     await call(flags.set, "banner", "on", ttl=0)
 

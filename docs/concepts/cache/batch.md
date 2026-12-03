@@ -1,12 +1,11 @@
 # @cache.batch
 
+Plain `@cache(...)` stores one entry per list, so `[1, 2]` and `[2, 3]` share nothing.
 [`@cache.batch(...)`][pashe.Cache.batch] caches every item of a list on its own.
 
 ## Basic usage
 
-Some functions take many items and return a result for each. Plain `@cache(...)` would store one entry per list, so
-`[1, 2]` and `[2, 3]` share nothing. Put `@cache.batch(...)` on it instead: it stores one entry per item, and `key` is a
-template for one item:
+Put it on a function that takes many items and returns a result for each; `key` is a template for one item:
 
 === "Sync"
 
@@ -28,21 +27,6 @@ template for one item:
         return {user["id"]: user["name"] for user in users}
     ```
 
-A call reads all the items at once, then calls your function with only the missing ones:
-
-```text title="Timeline"
-        process 1           process 2                     @cache             database
-            |                   |                           |                   |
-            |--------------- get_names([1]) --------------->|---- SELECT 1 ---->|
-            |<----------------- {1: "Ada"} -----------------|<------ Ada -------|
-            |                   |                           |                   |
-            |                   |---- get_names([1, 2]) --->|---- SELECT 2 ---->|
-            |                   |<-- {1: "Ada", 2: "Bob"} --|<------ Bob -------|
-            |                   |                           |                   |
-            |                   |---- get_names([1, 2]) --->|                   |
-            |                   |<-- {1: "Ada", 2: "Bob"} --|                   |
-```
-
 ??? example "The whole example"
 
     === "Sync"
@@ -60,6 +44,23 @@ A call reads all the items at once, then calls your function with only the missi
 
         --8<-- "caching_functions/batches_async.use"
         ```
+
+## How it works
+
+A call reads all the items at once, then calls your function with only the missing ones:
+
+```text title="Timeline"
+        process 1           process 2                     @cache             database
+            |                   |                           |                   |
+            |--------------- get_names([1]) --------------->|---- SELECT 1 ---->|
+            |<----------------- {1: "Ada"} -----------------|<------ Ada -------|
+            |                   |                           |                   |
+            |                   |---- get_names([1, 2]) --->|---- SELECT 2 ---->|
+            |                   |<-- {1: "Ada", 2: "Bob"} --|<------ Bob -------|
+            |                   |                           |                   |
+            |                   |---- get_names([1, 2]) --->|                   |
+            |                   |<-- {1: "Ada", 2: "Bob"} --|                   |
+```
 
 ## Parameters
 

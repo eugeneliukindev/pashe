@@ -144,7 +144,7 @@ Your functions run, a fallback in memory keeps the source from drowning, and a b
     --8<-- "staleness/fallback_async.use"
     ```
 
-Learn more: [Fallback](concepts/cache/fallback.md) and [CircuitBreaker](concepts/backends/circuit-breaker/index.md).
+Learn more: [Fallback](concepts/cache/fallback.md) and [CircuitBreaker](concepts/breakers/circuit-breaker.md).
 
 ## Sync and async are one API
 

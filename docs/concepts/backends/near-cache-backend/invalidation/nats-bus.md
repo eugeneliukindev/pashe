@@ -5,17 +5,19 @@ The near cache that writes publishes the keys it changed, and every other one dr
 
 !!! note ""
 
-    Needs an [`Invalidation`](index.md) of an [`AsyncNearCacheBackend`](../index.md), in several processes, and the `nats` extra.
+    Needs an [`AsyncNearCacheBackend`](../index.md) that takes it as its `bus`, in several processes, and the `nats` extra.
 
 ## Basic usage
 
-Pass it to the near cache in its [`invalidation`][pashe.backends.AsyncNearCacheBackend(invalidation)]:
+Pass it to the near cache as its [`bus`][pashe.backends.AsyncNearCacheBackend(bus)]:
 
 === "Async"
 
-    ```python hl_lines="6 16"
+    ```python hl_lines="6 15"
     --8<-- "backends/nats_bus_async.py"
     ```
+
+## How it works
 
 The near cache may be in front of any backend, such as memcached, which has no pub/sub of its own.
 
@@ -39,7 +41,7 @@ default. It names one subject: a wildcard or a space is refused.
 ### `breaker`
 
 [`breaker`][pashe.contrib.nats.AsyncNATSBus(breaker)] skips a server that's down: see
-[CircuitBreaker](../../circuit-breaker/index.md). A client that isn't connected fails at once, with no breaker too.
+[CircuitBreaker](../../../breakers/circuit-breaker.md). A client that isn't connected fails at once, with no breaker too.
 
 ## Methods
 

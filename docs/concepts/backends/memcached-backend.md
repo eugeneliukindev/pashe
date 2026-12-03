@@ -5,6 +5,8 @@ pashe speaks memcached's protocol itself, so you need no extra and no client lib
 
 ## Basic usage
 
+Give it the address of the server:
+
 === "Sync"
 
     ```python hl_lines="2 4"
@@ -17,16 +19,17 @@ pashe speaks memcached's protocol itself, so you need no extra and no client lib
     --8<-- "backends/memcached_async.py"
     ```
 
+## How it works
+
 Every process that uses the same memcached shares the entries, tags, locks and rate limits. The
 backend opens its connections at the first call and closes them when you close the cache.
-
-The address is one server: pashe doesn't spread keys over several.
 
 ## Parameters
 
 ### `host`
 
-[`host`][pashe.backends.MemcachedBackend(host)] is the server.
+[`host`][pashe.backends.MemcachedBackend(host)] is the server. The address is one server: pashe doesn't spread keys
+over several.
 
 ### `port`
 
@@ -36,13 +39,13 @@ The address is one server: pashe doesn't spread keys over several.
 
 A call
 waits up to [`timeout`][pashe.backends.MemcachedBackend(timeout)], 1 second by default, then
-raises `BackendError`, so a fallback or a [breaker](circuit-breaker/index.md) can step in. A value bigger than memcached
+raises `BackendError`, so a fallback or a [breaker](../breakers/circuit-breaker.md) can step in. A value bigger than memcached
 takes, 1 MB unless it runs with `-I`, raises `EntryTooLargeError` instead: memcached is up, so the
 breaker doesn't count it, and a cached function answers with the value and tells `on_error`.
 
 ### `breaker`
 
-It skips a server that's down: see [CircuitBreaker](circuit-breaker/index.md).
+It skips a server that's down: see [CircuitBreaker](../breakers/circuit-breaker.md).
 
 ### `clock`
 

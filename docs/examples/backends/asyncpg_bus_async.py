@@ -3,7 +3,6 @@ import asyncpg
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.contrib.asyncpg import AsyncpgBackend, AsyncpgBus
-from pashe.buses import Invalidation
 
 
 async def start() -> AsyncCache:  # when the application starts
@@ -11,6 +10,6 @@ async def start() -> AsyncCache:  # when the application starts
     backend = AsyncNearCacheBackend(
         AsyncMemoryBackend(max_entries=1000),
         AsyncpgBackend(pool),
-        invalidation=Invalidation(AsyncpgBus(pool)),
+        bus=AsyncpgBus(pool),
     )
     return AsyncCache(backend)

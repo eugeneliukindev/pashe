@@ -1,5 +1,6 @@
 # NotFound
 
+Without a cache, every request for a user that doesn't exist asks the source again, and gets the same answer.
 [`NotFound`][pashe.options.NotFound] stores "there's no such data" as an answer.
 
 Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for one: see
@@ -7,9 +8,7 @@ Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for
 
 ## Basic usage
 
-Someone asks for user 404, and there's no such user. Without a cache, every request for user 404 asks the
-source again, and gets the same answer. Let's cache that "not found"
-instead.
+Someone asks for user 404, and there's no such user. Let's cache that "not found":
 
 === "Sync"
 
@@ -26,6 +25,8 @@ instead.
 
     --8<-- "staleness/not_found_async.use"
     ```
+
+## How it works
 
 ```text title="without"
 time      your code                     @cache                 database

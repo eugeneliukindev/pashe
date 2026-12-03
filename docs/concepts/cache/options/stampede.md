@@ -1,5 +1,6 @@
 # Stampede
 
+When a popular key expires, every caller misses at the same moment, and they all ask the source. That's a stampede.
 [`Stampede`][pashe.options.Stampede] keeps your source from getting the same load many times at once.
 
 Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for one: see
@@ -11,34 +12,7 @@ Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for
 
 ## Basic usage
 
-When a popular key expires, every caller misses at the same moment, and they all ask the source. That's a stampede.
-In one process pashe makes it one load, with nothing to set: the first call loads, and the others wait for its result:
-
-```text title="share_loads=False"
-time      call 1          call 2                      @cache             database
-            |               |                           |                   |
-0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-1 s         |               |--- get_price("Kettle") -->|----- SELECT ----->|
-            |               |                           |                   |
-            |               |                           |                   |
-5 s         |<------------------- 40 -------------------|<------- 40 -------|
-            |               |                           |                   |
-6 s         |               |<----------- 40 -----------|<------- 40 -------|
-```
-
-```text title="share_loads=True, the default"
-time      call 1          call 2                      @cache             database
-            |               |                           |                   |
-0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-1 s         |               |--- get_price("Kettle") -->|                   |
-            |             waits                         |                   |
-            |               |                           |                   |
-5 s         |<------------------- 40 -------------------|<------- 40 -------|
-            |               |<----------- 40 -----------|                   |
-6 s         |               |                           |                   |
-```
-
-Ten processes are still ten loads. Give the function `lock_ttl`, and the processes share a load too:
+Give the function `lock_ttl`, and every process shares one load of a key:
 
 === "Sync"
 
@@ -61,30 +35,6 @@ Ten processes are still ten loads. Give the function `lock_ttl`, and the process
         row = await fetch_one("SELECT price FROM products WHERE name = ?", product)
         return row["price"]
     ```
-
-```text title="without"
-time    process 1       process 2                     @cache             database
-            |               |                           |                   |
-0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-1 s         |               |--- get_price("Kettle") -->|----- SELECT ----->|
-            |               |                           |                   |
-            |               |                           |                   |
-5 s         |<------------------- 40 -------------------|<------- 40 -------|
-            |               |                           |                   |
-6 s         |               |<----------- 40 -----------|<------- 40 -------|
-```
-
-```text title="with lock_ttl=30"
-time    process 1       process 2                     @cache             database
-            |               |                           |                   |
-0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
-1 s         |               |--- get_price("Kettle") -->|                   |
-            |             waits                         |                   |
-            |               |                           |                   |
-5 s         |<------------------- 40 -------------------|<------- 40 -------|
-            |               |<----------- 40 -----------|                   |
-6 s         |               |                           |                   |
-```
 
 ??? example "The whole example"
 
@@ -119,6 +69,30 @@ When several calls in one process miss the same key at the same time, they share
 first call loads, and the others wait for it and get its result. This is on by default. Set
 [`share_loads`][pashe.options.Stampede(share_loads)] to `False` to turn it off.
 
+```text title="share_loads=False"
+time      call 1          call 2                      @cache             database
+            |               |                           |                   |
+0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
+1 s         |               |--- get_price("Kettle") -->|----- SELECT ----->|
+            |               |                           |                   |
+            |               |                           |                   |
+5 s         |<------------------- 40 -------------------|<------- 40 -------|
+            |               |                           |                   |
+6 s         |               |<----------- 40 -----------|<------- 40 -------|
+```
+
+```text title="share_loads=True, the default"
+time      call 1          call 2                      @cache             database
+            |               |                           |                   |
+0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
+1 s         |               |--- get_price("Kettle") -->|                   |
+            |             waits                         |                   |
+            |               |                           |                   |
+5 s         |<------------------- 40 -------------------|<------- 40 -------|
+            |               |<----------- 40 -----------|                   |
+6 s         |               |                           |                   |
+```
+
 === "Sync"
 
     ```python hl_lines="7 32 39"
@@ -145,6 +119,30 @@ it. If your callers change what the function returns, turn `share_loads` off for
 `share_loads` still leaves one load per process. With ten processes, that's ten loads. Take a
 lock in the backend with [`lock_ttl`][pashe.options.Stampede(lock_ttl)], and you're down to one
 load for all of them.
+
+```text title="without"
+time    process 1       process 2                     @cache             database
+            |               |                           |                   |
+0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
+1 s         |               |--- get_price("Kettle") -->|----- SELECT ----->|
+            |               |                           |                   |
+            |               |                           |                   |
+5 s         |<------------------- 40 -------------------|<------- 40 -------|
+            |               |                           |                   |
+6 s         |               |<----------- 40 -----------|<------- 40 -------|
+```
+
+```text title="with lock_ttl=30"
+time    process 1       process 2                     @cache             database
+            |               |                           |                   |
+0 s         |----------- get_price("Kettle") ---------->|----- SELECT ----->|
+1 s         |               |--- get_price("Kettle") -->|                   |
+            |             waits                         |                   |
+            |               |                           |                   |
+5 s         |<------------------- 40 -------------------|<------- 40 -------|
+            |               |<----------- 40 -----------|                   |
+6 s         |               |                           |                   |
+```
 
 #### Lock time
 

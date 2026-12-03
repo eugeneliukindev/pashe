@@ -3,7 +3,6 @@ from psycopg_pool import AsyncConnectionPool
 from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.contrib.psycopg import AsyncPsycopgBackend, AsyncPsycopgBus
-from pashe.buses import Invalidation
 
 pool = AsyncConnectionPool(
     "postgresql://localhost/shop",
@@ -14,6 +13,6 @@ pool = AsyncConnectionPool(
 backend = AsyncNearCacheBackend(
     AsyncMemoryBackend(max_entries=1000),
     AsyncPsycopgBackend(pool),
-    invalidation=Invalidation(AsyncPsycopgBus(pool)),
+    bus=AsyncPsycopgBus(pool),
 )
 cache = AsyncCache(backend)

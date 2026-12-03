@@ -90,10 +90,68 @@ takes you there in two minutes.
 
     Invalidating tags costs one call to the backend, no matter how many entries they cover.
 
+-   :material-language-python:{ .lg .middle } **Typed to the end**
+
+    ---
+
+    A cached function keeps the type of the function it caches, checked by mypy and pyright. A
+    stored result comes back as its [return annotation](concepts/cache/codecs/types.md) says.
+
+-   :material-database:{ .lg .middle } **The backend you already run**
+
+    ---
+
+    [Redis, Valkey, Dragonfly, KeyDB, Garnet](concepts/backends/index.md#supported-servers) and
+    their clusters, Postgres, memcached, SQLite or memory. Swap one for another in one line.
+
+-   :material-lightning-bolt:{ .lg .middle } **A near cache**
+
+    ---
+
+    A [copy in memory](concepts/backends/near-cache-backend/index.md) answers a hit without a round
+    trip, and a bus over Redis, Postgres or NATS drops the copies every process keeps.
+
+-   :material-shield-check:{ .lg .middle } **Up while Redis is down**
+
+    ---
+
+    A [fallback](concepts/cache/fallback.md) in memory serves while Redis is down, and a
+    [circuit breaker](concepts/breakers/circuit-breaker.md) stops waiting on a dead server.
+
+-   :material-lock:{ .lg .middle } **Locks and rate limits**
+
+    ---
+
+    [Locks](concepts/locks.md) and [rate limits](concepts/rate-limiter/index.md) over the same
+    backend, shared by every process.
+
+-   :material-web:{ .lg .middle } **HTTP caching and CDNs**
+
+    ---
+
+    [`Cache-Control` and `ETag`](integrations/http-caching/cache-headers.md) from the cached calls of
+    a request, and [purges](integrations/http-caching/cdn/index.md) of Cloudflare and Fastly.
+    FastAPI, Starlette, Litestar, Flask and Django.
+
+-   :material-chart-line:{ .lg .middle } **Seen in your metrics**
+
+    ---
+
+    [Hooks](concepts/hooks/index.md) for every call and error, with Prometheus, OpenTelemetry,
+    Sentry and logging out of the box.
+
+-   :material-test-tube:{ .lg .middle } **Tested against real servers**
+
+    ---
+
+    Every backend runs its tests against the servers themselves, in Docker, on CPython and on
+    free-threaded Python. The core needs no dependency.
+
 </div>
 
-There's more: near caches, a fallback for when Redis is down, distributed locks, rate limits, HTTP
-caching headers and purges of a CDN. [How it works](concepts.md) shows how the parts fit.
+There's more: [codecs](concepts/cache/codecs/index.md) and [compressors](concepts/cache/compressors/index.md),
+[encryption](concepts/cache/ciphers/aes.md) of stored results, and a [memo](concepts/memo.md) for one request.
+[How it works](concepts.md) shows how the parts fit.
 
 Writing code with an AI assistant? Give it [`llms.txt`](llms.txt) or [`llms-full.txt`](llms-full.txt), or press
 **Copy as Markdown** next to the title of any page.

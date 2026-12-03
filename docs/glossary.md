@@ -60,7 +60,7 @@ that lives in the cache works only in its own process. See
 | copy | an entry a near cache stores in the memory of one process; it's dropped when the bus says the key changed |
 | local, shared | the memory of a near cache in this process, and the backend behind it |
 | bus | what tells the near cache in every process that keys changed: `RedisPubSubBus`, `PsycopgBus`, `AsyncNATSBus` |
-| invalidation | how near caches tell each other which keys changed, so each drops its copies: `Invalidation`; `invalidate_tags` is another thing, of results |
+| invalidation | how near caches tell each other which keys changed, so each drops its copies: the `bus` of a `NearCacheBackend`; `invalidate_tags` is another thing, of results |
 | store, keep | put somewhere, and leave there for a time |
 | publish, subscribe | send the keys that changed over a bus, and receive them |
 | drop, clear | remove the copy of one key, and remove every copy |

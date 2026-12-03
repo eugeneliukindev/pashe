@@ -203,7 +203,7 @@ async def test_a_copy_of_a_near_cache_is_encrypted() -> None:
     await get_email(1)
 
     raw = await local.get("user:1")
-    await cache.aclose()
+    await cache.close()
     assert raw is not None
     assert _EMAIL.encode() not in raw
 

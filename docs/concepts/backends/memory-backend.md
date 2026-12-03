@@ -1,8 +1,11 @@
 # MemoryBackend
 
-[`MemoryBackend`][pashe.backends.MemoryBackend] stores entries in the process's own memory.
+[`MemoryBackend`][pashe.backends.MemoryBackend] stores entries in the process's own memory. Other processes don't see
+its entries. Use it for tests, for a single process, as a fallback, and as the local side of a near cache.
 
 ## Basic usage
+
+Make it with its limits:
 
 === "Sync"
 
@@ -15,10 +18,6 @@
     ```python hl_lines="1 3"
     --8<-- "backends/memory_async.py"
     ```
-
-Other processes don't see its entries.
-
-Use it for tests, for a single process, as a fallback, and as the local side of a near cache.
 
 ## Parameters
 

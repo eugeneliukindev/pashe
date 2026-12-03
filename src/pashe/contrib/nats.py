@@ -46,13 +46,10 @@ class AsyncNATSBus(AsyncInvalidationBus):
     Examples:
         >>> import nats
         >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
-        >>> from pashe.buses import Invalidation
         >>> from pashe.contrib.nats import AsyncNATSBus
         >>> async def connect(shared) -> AsyncNearCacheBackend:
         ...     client = await nats.connect("nats://localhost:4222")
-        ...     return AsyncNearCacheBackend(
-        ...         AsyncMemoryBackend(max_entries=1000), shared, invalidation=Invalidation(AsyncNATSBus(client))
-        ...     )
+        ...     return AsyncNearCacheBackend(AsyncMemoryBackend(max_entries=1000), shared, bus=AsyncNATSBus(client))
     """
 
     __slots__ = ("_breaker", "_client", "_subject")

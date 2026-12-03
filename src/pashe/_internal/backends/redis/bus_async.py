@@ -41,7 +41,6 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
 
         >>> import redis
         >>> from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
-        >>> from pashe._internal.buses.invalidation import Invalidation
         >>> from pashe.breakers import CircuitBreaker
         >>> from pashe.contrib.redis import AsyncRedisBackend, AsyncRedisPubSubBus, PubSubDelivery
         >>> client = redis.asyncio.Redis.from_url("redis://localhost:6379/0", socket_timeout=1)
@@ -49,9 +48,7 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
         >>> backend = AsyncNearCacheBackend(
         ...     AsyncMemoryBackend(max_entries=1000),
         ...     AsyncRedisBackend(client, breaker=breaker),
-        ...     invalidation=Invalidation(
-        ...         AsyncRedisPubSubBus(client, delivery=PubSubDelivery.SHARDED, breaker=breaker)
-        ...     ),
+        ...     bus=AsyncRedisPubSubBus(client, delivery=PubSubDelivery.SHARDED, breaker=breaker),
         ... )
     """
 

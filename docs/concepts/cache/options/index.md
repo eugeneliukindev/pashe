@@ -112,5 +112,5 @@ To drop results when the data changes, see
 
 ## Share a group
 
-A group is a frozen value. Create one, such as `SLOW_API = Stale(if_error=IfError(stale_for=600))`, and give it
+A group is a frozen value. Create one, such as `SLOW_API = Stale(if_error=600)`, and give it
 to every function that calls that API.

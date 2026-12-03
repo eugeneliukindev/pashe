@@ -233,7 +233,7 @@ class Stale:
         self,
         *,
         while_revalidate: Duration = 0,
-        if_error: IfError | None = None,
+        if_error: Duration | IfError | None = None,
         if_slow: IfSlow | None = None,
         refresh_timeout: Duration = 60,
     ) -> None:
@@ -241,7 +241,8 @@ class Stale:
 
         Args:
             while_revalidate: seconds or a timedelta.
-            if_error: an IfError, or None to raise every error.
+            if_error: an IfError; seconds or a timedelta, as IfError of every Exception for that long; or
+                None to raise every error.
             if_slow: an IfSlow, or None to wait for every load.
             refresh_timeout: seconds or a timedelta, more than 0.
 
@@ -250,6 +251,8 @@ class Stale:
             InvalidOptionsError: while_revalidate is negative, or refresh_timeout is not positive.
         """
         object.__setattr__(self, "while_revalidate", parse_seconds("Stale.while_revalidate", while_revalidate, _WINDOW))
+        if if_error is not None and not isinstance(if_error, IfError):
+            if_error = IfError(stale_for=if_error)
         object.__setattr__(self, "if_error", if_error)
         object.__setattr__(self, "if_slow", if_slow)
         object.__setattr__(

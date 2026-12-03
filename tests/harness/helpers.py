@@ -437,7 +437,7 @@ async def close(closing: EitherCache | EitherBackend) -> None:
     if isinstance(closing, Cache | Backend):
         closing.close()
     else:
-        await closing.aclose()
+        await closing.close()
 
 
 @overload

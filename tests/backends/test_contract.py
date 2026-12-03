@@ -44,7 +44,7 @@ async def backend(
     driven = _awaited(created) if isinstance(created, Backend) else created
 
     yield driven
-    await driven.aclose()
+    await driven.close()
 
 
 @pytest.fixture(params=[name for name in STORE_PARAMS if getattr(name, "values", (name,))[0] != "memcached"])
@@ -54,7 +54,7 @@ async def scanning_backend(request: pytest.FixtureRequest, side: Side) -> AsyncI
     driven = _awaited(created) if isinstance(created, Backend) else created
 
     yield driven  # type: ignore[misc]  # a scanning backend of either side
-    await driven.aclose()
+    await driven.close()
 
 
 async def test_delete_all(scanning_backend: AsyncScanningBackend, key_prefix: str) -> None:
@@ -240,7 +240,7 @@ class _AwaitSync:
         self._backend = backend
 
     def __getattr__(self, name: str) -> Callable[..., object]:
-        method = getattr(self._backend, "close" if name == "aclose" else name)
+        method = getattr(self._backend, name)
 
         async def call(*args: object, **kwargs: object) -> object:
             return method(*args, **kwargs)

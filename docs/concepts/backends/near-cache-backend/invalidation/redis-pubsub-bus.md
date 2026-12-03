@@ -6,17 +6,17 @@ The near cache that writes publishes the keys it changed, and every other one dr
 
 ## Basic usage
 
-Pass it to the near cache in its [`invalidation`][pashe.backends.NearCacheBackend(invalidation)]:
+Pass it to the near cache as its [`bus`][pashe.backends.NearCacheBackend(bus)]:
 
 === "Sync"
 
-    ```python hl_lines="5 12"
+    ```python hl_lines="5 11"
     --8<-- "backends/bus_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="5 12"
+    ```python hl_lines="5 11"
     --8<-- "backends/bus_async.py"
     ```
 
@@ -54,17 +54,17 @@ cache the same `delivery`, as the same channel.
 ### `breaker`
 
 Give the bus the [`breaker`][pashe.contrib.redis.RedisPubSubBus(breaker)] of the backend over the same Redis, so both
-skip it together: see [CircuitBreaker](../../circuit-breaker/index.md).
+skip it together: see [CircuitBreaker](../../../breakers/circuit-breaker.md).
 
 === "Sync"
 
-    ```python hl_lines="6 14"
+    ```python hl_lines="6 13"
     --8<-- "backends/bus_breaker_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="6 14"
+    ```python hl_lines="6 13"
     --8<-- "backends/bus_breaker_async.py"
     ```
 

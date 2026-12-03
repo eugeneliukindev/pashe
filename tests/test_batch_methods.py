@@ -9,7 +9,7 @@ import pytest
 import pashe
 from pashe.errors import BackendError
 from pashe.hooks import CacheStatus
-from pashe.options import Fallback, IfError, Stale, Store
+from pashe.options import Fallback, Stale, Store
 from tests.harness.helpers import RecordingHook, batch_function, call
 
 if TYPE_CHECKING:
@@ -29,7 +29,7 @@ async def test_get_reads_the_fresh_results_and_loads_nothing(new_process_cache: 
 
 
 async def test_get_leaves_out_a_result_past_its_ttl(new_process_cache: NewCache, clock: Clock) -> None:
-    get_items = batch_function(new_process_cache(clock=clock), [], stale=Stale(if_error=IfError(stale_for=60)))
+    get_items = batch_function(new_process_cache(clock=clock), [], stale=Stale(if_error=60))
     await call(get_items, [1])
 
     clock.now += 61

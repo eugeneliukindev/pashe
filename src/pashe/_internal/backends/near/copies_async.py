@@ -61,5 +61,5 @@ class AsyncCopies:
             self._all += 1
         await self._local.clear()
 
-    async def aclose(self) -> None:
-        await self._local.aclose()
+    async def close(self) -> None:
+        await self._local.close()

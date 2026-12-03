@@ -77,11 +77,12 @@ nav = [
                 { "AsyncNATSBus" = "concepts/backends/near-cache-backend/invalidation/nats-bus.md" },
                 { "InvalidationBus" = "concepts/backends/near-cache-backend/invalidation/invalidation-bus.md" },
             ] },
-            { "CircuitBreaker" = [
-                "concepts/backends/circuit-breaker/index.md",
-                { "Breaker" = "concepts/backends/circuit-breaker/breaker.md" },
-            ] },
             { "Backend" = "concepts/backends/backend.md" },
+        ] },
+        { "Breakers" = [
+            "concepts/breakers/index.md",
+            { "CircuitBreaker" = "concepts/breakers/circuit-breaker.md" },
+            { "Breaker" = "concepts/breakers/breaker.md" },
         ] },
         { "Locks" = "concepts/locks.md" },
         { "RateLimiter" = [
@@ -324,7 +325,7 @@ scoped_crossrefs = true
 
 # Old URL -> new page, such as "guides/failures/stale.md" = "guides/stale.md", once a published page moves
 [project.plugins.redirects]
-redirect_maps = { "integrations/asgi/cache-headers/index.md" = "integrations/http-caching/cache-headers.md", "integrations/asgi/endpoints.md" = "integrations/http-caching/endpoints.md", "integrations/asgi/cache-headers/cdn/index.md" = "integrations/http-caching/cdn/index.md", "integrations/asgi/cache-headers/cdn/purger.md" = "integrations/http-caching/cdn/purger.md", "integrations/asgi/cache-headers/cdn/cloudflare.md" = "integrations/http-caching/cdn/cloudflare.md", "integrations/asgi/cache-headers/cdn/fastly.md" = "integrations/http-caching/cdn/fastly.md", "integrations/asgi/rate-limit.md" = "integrations/rate-limit.md", "integrations/asgi/fastapi.md" = "integrations/frameworks/fastapi.md", "integrations/asgi/starlette.md" = "integrations/frameworks/starlette.md", "integrations/asgi/litestar.md" = "integrations/frameworks/litestar.md", "integrations/wsgi/flask.md" = "integrations/frameworks/flask.md", "integrations/wsgi/django.md" = "integrations/frameworks/django.md", "integrations/sqlalchemy.md" = "integrations/frameworks/sqlalchemy.md", "integrations/asgi/index.md" = "integrations/http-caching/cache-headers.md", "integrations/wsgi/index.md" = "integrations/http-caching/cache-headers.md" }
+redirect_maps = { "concepts/backends/circuit-breaker/index.md" = "concepts/breakers/circuit-breaker.md", "concepts/backends/circuit-breaker/breaker.md" = "concepts/breakers/breaker.md", "integrations/asgi/cache-headers/index.md" = "integrations/http-caching/cache-headers.md", "integrations/asgi/endpoints.md" = "integrations/http-caching/endpoints.md", "integrations/asgi/cache-headers/cdn/index.md" = "integrations/http-caching/cdn/index.md", "integrations/asgi/cache-headers/cdn/purger.md" = "integrations/http-caching/cdn/purger.md", "integrations/asgi/cache-headers/cdn/cloudflare.md" = "integrations/http-caching/cdn/cloudflare.md", "integrations/asgi/cache-headers/cdn/fastly.md" = "integrations/http-caching/cdn/fastly.md", "integrations/asgi/rate-limit.md" = "integrations/rate-limit.md", "integrations/asgi/fastapi.md" = "integrations/frameworks/fastapi.md", "integrations/asgi/starlette.md" = "integrations/frameworks/starlette.md", "integrations/asgi/litestar.md" = "integrations/frameworks/litestar.md", "integrations/wsgi/flask.md" = "integrations/frameworks/flask.md", "integrations/wsgi/django.md" = "integrations/frameworks/django.md", "integrations/sqlalchemy.md" = "integrations/frameworks/sqlalchemy.md", "integrations/asgi/index.md" = "integrations/http-caching/cache-headers.md", "integrations/wsgi/index.md" = "integrations/http-caching/cache-headers.md" }
 
 # The description of a page for search engines and link previews, from its first paragraph
 [project.plugins.meta-descriptions]

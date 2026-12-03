@@ -1,6 +1,7 @@
 # OrjsonCodec
 
-[`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec] stores JSON, fast.
+[`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec] stores JSON, fast: if your values are plain JSON data, it encodes
+and decodes them faster.
 
 !!! note ""
 
@@ -8,8 +9,7 @@
 
 ## Basic usage
 
-If your values are plain JSON data, it encodes
-and decodes them faster.
+Give it to the cache as its `codec`:
 
 === "Sync"
 
@@ -26,6 +26,8 @@ and decodes them faster.
 
     --8<-- "codecs/orjson_async.use"
     ```
+
+## How it works
 
 It reads back the same types as `JSONCodec`, `dict`s and `list`s. So it refuses the same return
 types when you decorate the function.

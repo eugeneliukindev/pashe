@@ -5,7 +5,6 @@ from pashe import AsyncCache
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.contrib.nats import AsyncNATSBus
 from pashe.contrib.redis import AsyncRedisBackend
-from pashe.buses import Invalidation
 
 
 async def start() -> AsyncCache:  # when the application starts
@@ -13,6 +12,6 @@ async def start() -> AsyncCache:  # when the application starts
     backend = AsyncNearCacheBackend(
         AsyncMemoryBackend(max_entries=1000),
         AsyncRedisBackend(redis.asyncio.Redis.from_url("redis://localhost:6379")),
-        invalidation=Invalidation(AsyncNATSBus(client)),
+        bus=AsyncNATSBus(client),
     )
     return AsyncCache(backend)

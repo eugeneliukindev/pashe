@@ -1,16 +1,20 @@
 # CircuitBreaker
 
 ```python
-from pashe.breakers import CircuitBreaker, NoOpBreaker
+from pashe.breakers import CircuitBreaker
 ```
 
-[`CircuitBreaker`][pashe.breakers.CircuitBreaker] skips a server for a while once it has failed several times in a row.
+A Redis that is down makes every call wait for its connection's timeout before it loads.
+[`CircuitBreaker`][pashe.breakers.CircuitBreaker] skips the server for a while once it has failed several times in a
+row.
+
+!!! note ""
+
+    Needs a backend or a bus that takes a `breaker`: see [Who takes a breaker](index.md#who-takes-a-breaker).
 
 ## Basic usage
 
-Until Redis is back, every call waits for its connection's timeout before it loads. Two settings
-cut that wait short: short client timeouts, and a
-breaker.
+Give it to the backend as its `breaker`, with short timeouts of the client:
 
 === "Sync"
 
@@ -27,6 +31,8 @@ breaker.
 
     --8<-- "breakers/circuit_breaker_async.use"
     ```
+
+## How it works
 
 ```text title="Timeline"
         your code                 @cache            Redis              database
@@ -51,28 +57,6 @@ breaker.
             |----- get_user(1) ---->|------ GET ----->|                   |
 ```
 
-## Parameters
-
-### `max_failures`
-
-After [`max_failures`][pashe.breakers.CircuitBreaker(max_failures)] failures in a row it opens, 5 by default.
-A low one opens at a passing glitch, a high one makes more calls wait.
-
-### `open_for`
-
-It skips the server for [`open_for`][pashe.breakers.CircuitBreaker(open_for)], 10 seconds by default.
-Then one call tries the server.
-
-### `hooks`
-
-They hear when it opens and closes, through `on_circuit`: see [Hooks](../../hooks/index.md).
-
-### `clock`
-
-It tells the time. A test gives a clock of its own: see [Testing](../../testing.md#clock).
-
-## States
-
 ```mermaid
 stateDiagram-v2
     direction LR
@@ -91,18 +75,22 @@ With 5 failures and 10 seconds, the defaults:
 | the next ones, for 10 s | each skips Redis at once: [`CircuitOpenError`][pashe.errors.CircuitOpenError], a `BackendError`, goes to `on_error` |
 | after 10 s | one call tries Redis: if Redis answers, the breaker closes; if it fails, the breaker opens for 10 s more |
 
-## Who takes a breaker
+## Parameters
 
-[`RedisBackend`](../redis-backend.md#breaker), [`PsycopgBackend`](../postgres-backend.md#breaker),
-[`MemcachedBackend`](../memcached-backend.md) and the buses, such as
-[`RedisPubSubBus`](../near-cache-backend/invalidation/redis-pubsub-bus.md#breaker), take it as `breaker`. Give one breaker to everything
-over the same server, so all skip it together, such as a backend and the bus of its near cache. A hook hears through
-`on_circuit` when the breaker opens and closes, so you can alert when Redis is down.
+### `max_failures`
 
-## Choosing a breaker
+After [`max_failures`][pashe.breakers.CircuitBreaker(max_failures)] failures in a row it opens, 5 by default.
+A low one opens at a passing glitch, a high one makes more calls wait.
 
-| Breaker | Take it when |
-| --- | --- |
-| [`CircuitBreaker`](index.md) | a server that's down makes every call wait for its timeout |
-| `NoOpBreaker`, the default | that wait is fine: it skips nothing |
-| [your own](breaker.md) | calls should stop on another sign than failures in a row |
+### `open_for`
+
+It skips the server for [`open_for`][pashe.breakers.CircuitBreaker(open_for)], 10 seconds by default.
+Then one call tries the server.
+
+### `hooks`
+
+They hear when it opens and closes, through `on_circuit`: see [Hooks](../hooks/index.md).
+
+### `clock`
+
+It tells the time. A test gives a clock of its own: see [Testing](../testing.md#clock).

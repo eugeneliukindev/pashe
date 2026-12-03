@@ -37,5 +37,5 @@ async def main() -> None:
     await get_rate()
     clock.now += 70  # past the TTL, inside the stale window
     await get_rate()
-    await cache.aclose()  # waits for the refresh in the background
+    await cache.close()  # waits for the refresh in the background
     assert statuses == [CacheStatus.MISS, CacheStatus.STALE_WHILE_REVALIDATE]

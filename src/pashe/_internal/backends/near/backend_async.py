@@ -10,6 +10,7 @@ from pashe._internal.backends.backend_async import AsyncBackend
 from pashe._internal.backends.memory_async import AsyncMemoryBackend
 from pashe._internal.backends.near.copies_async import AsyncCopies
 from pashe._internal.backends.near.peers_async import AsyncNoOpPeers, AsyncPeers
+from pashe._internal.backoff import Backoff
 from pashe._internal.buses.bus_async import AsyncInvalidationBus
 from pashe._internal.checks import parse_positive_seconds, validate_type
 from pashe._internal.hooks import Hooks
@@ -19,7 +20,6 @@ from pashe.hooks import Hook, NearClearEvent, NearReadEvent
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
-    from pashe._internal.buses.invalidation import Invalidation
     from pashe.options import Duration
 
 
@@ -47,7 +47,7 @@ class AsyncNearCacheBackend(AsyncBackend):
         >>> await shared.set("user:1", b"Grace")
         >>> await near.get("user:1")
         b'Ada'
-        >>> await near.aclose()
+        >>> await near.close()
     """
 
     __slots__ = ("_copies", "_hooks", "_peers", "_shared")
@@ -59,7 +59,8 @@ class AsyncNearCacheBackend(AsyncBackend):
         /,
         *,
         local_ttl: Duration = 5,
-        invalidation: Invalidation[AsyncInvalidationBus] | None = None,
+        bus: AsyncInvalidationBus | None = None,
+        resubscribe: Backoff = Backoff(),  # noqa: WPS404 - frozen, safe to share
         hooks: list[Hook] | tuple[Hook, ...] = (),
     ) -> None:
         """Create a near cache.
@@ -68,8 +69,10 @@ class AsyncNearCacheBackend(AsyncBackend):
             local: where copies live; its limits bound them.
             shared: where entries live for every cache.
             local_ttl: how long a copy read from shared is kept in local: seconds or a timedelta.
-            invalidation: how this near cache tells the others which keys it changed, and receives theirs;
-                none by default: a copy of a key another one changed lives out local_ttl.
+            bus: tells the other near caches which keys this one changed, and brings theirs; none by
+                default: a copy of a key another one changed lives out local_ttl.
+            resubscribe: how long it waits before it subscribes again after it lost the bus; until then it
+                has no copies and reads shared.
             hooks: what the near cache tells of its reads and of its copies dropped at once, for
                 metrics; give it the hooks of the cache over it to see both.
 
@@ -80,8 +83,7 @@ class AsyncNearCacheBackend(AsyncBackend):
         validate_type("local", local, AsyncMemoryBackend)
         validate_type("shared", shared, AsyncBackend)
         local_ttl = parse_positive_seconds("local_ttl", local_ttl, "how long a copy is kept")
-        if invalidation is not None:
-            validate_type("Invalidation.bus", invalidation.bus, AsyncInvalidationBus)
+        validate_type("bus", bus, AsyncInvalidationBus | None)
         if not shared.shared_by_processes:
             msg = (
                 f"a near cache stores copies of shared in this process, but {type(shared).__name__} lives "
@@ -93,7 +95,7 @@ class AsyncNearCacheBackend(AsyncBackend):
         self._hooks = Hooks(hooks)
         self._copies = AsyncCopies(local, local_ttl)
         self._peers: AsyncPeers | AsyncNoOpPeers = (
-            AsyncNoOpPeers() if invalidation is None else AsyncPeers(invalidation, self._on_changed, self._hooks)
+            AsyncNoOpPeers() if bus is None else AsyncPeers(bus, self._on_changed, self._hooks, resubscribe=resubscribe)
         )
 
     @property
@@ -206,15 +208,15 @@ class AsyncNearCacheBackend(AsyncBackend):
         await self._peers.open()
 
     @override
-    async def aclose(self) -> None:
+    async def close(self) -> None:
         """Unsubscribe from the bus, and close both backends; the bus shares a client, so it stays open.
 
         Each is closed even when one before it fails; the error of the last one that failed is raised.
         """
         async with contextlib.AsyncExitStack() as closing:
-            closing.push_async_callback(self._shared.aclose)
-            closing.push_async_callback(self._copies.aclose)
-            closing.push_async_callback(self._peers.aclose)
+            closing.push_async_callback(self._shared.close)
+            closing.push_async_callback(self._copies.close)
+            closing.push_async_callback(self._peers.close)
 
     async def _change[T](self, keys: Sequence[str], write: Callable[[], Awaitable[T]]) -> T:
         # a write that failed may have changed them; one that answers False did not

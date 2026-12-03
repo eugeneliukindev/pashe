@@ -89,4 +89,4 @@ is read together with the entry, in the same round trip: see [tags](cache/tags.m
 ## Don't wait for what is down
 
 redis-py tries a failed command again for seconds, and each call waits. Turn its retries off, shorten `socket_timeout`,
-and give the backend a breaker: see [RedisBackend](backends/redis-backend.md#retries) and [CircuitBreaker](backends/circuit-breaker/index.md).
+and give the backend a breaker: see [RedisBackend](backends/redis-backend.md#retries) and [CircuitBreaker](breakers/circuit-breaker.md).

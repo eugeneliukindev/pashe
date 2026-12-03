@@ -235,7 +235,7 @@ class AsyncRedisBackend(AsyncScanningBackend):
             await self._client.ping()
 
     @override
-    async def aclose(self) -> None:
+    async def close(self) -> None:
         await self._client.aclose()
         await adisconnect_cluster_pools(self._client)
 

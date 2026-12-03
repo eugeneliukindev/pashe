@@ -8,5 +8,3 @@
 ::: pashe.buses.InvalidationBus
 
 ::: pashe.buses.AsyncInvalidationBus
-
-::: pashe.buses.Invalidation

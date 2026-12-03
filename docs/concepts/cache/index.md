@@ -1,6 +1,7 @@
 # Cache
 
-[`Cache`][pashe.Cache] joins a backend with the options its functions share.
+[`Cache`][pashe.Cache] joins a backend with the options its functions share. `Cache` is for `def` functions, and
+`AsyncCache` for `async def` ones.
 
 !!! note ""
 
@@ -18,7 +19,7 @@
     @cache(key="user:{user_id}")  # 300 s, and the stale window of the cache
     def get_user(user_id: int) -> User: ...
 
-    @cache(ttl=60, stale=Stale(if_error=IfError(stale_for=600)))  # its own ttl, and its own Stale, whole
+    @cache(ttl=60, stale=Stale(if_error=600))  # its own ttl, and its own Stale, whole
     def get_rate(currency: str) -> float: ...
     ```
 
@@ -26,32 +27,17 @@
 
 ## Basic usage
 
-A cache needs a backend, the place where results live:
+Give a cache a backend, the place where results live, and decorate a function: its results are stored there.
 
 === "Sync"
 
-    ```python
+    ```python hl_lines="4 7"
     from pashe import Cache
     from pashe.backends import MemoryBackend
 
     cache = Cache(MemoryBackend())  # this process alone
-    ```
 
-=== "Async"
 
-    ```python
-    from pashe import AsyncCache
-    from pashe.backends import AsyncMemoryBackend
-
-    cache = AsyncCache(AsyncMemoryBackend())  # this process alone
-    ```
-
-Then decorate a function, and its results are stored there. `Cache` is for `def` functions, and `AsyncCache` for
-`async def` ones:
-
-=== "Sync"
-
-    ```python
     @cache(ttl=300, key="user:{user_id}")
     def get_user(user_id: int) -> dict:
         return fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
@@ -59,11 +45,19 @@ Then decorate a function, and its results are stored there. `Cache` is for `def`
 
 === "Async"
 
-    ```python
+    ```python hl_lines="4 7"
+    from pashe import AsyncCache
+    from pashe.backends import AsyncMemoryBackend
+
+    cache = AsyncCache(AsyncMemoryBackend())  # this process alone
+
+
     @cache(ttl=300, key="user:{user_id}")
     async def get_user(user_id: int) -> dict:
         return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
     ```
+
+## Parameters
 
 Every other option has a default, so you only pass the ones you need. Here they all are:
 
@@ -98,8 +92,6 @@ Every other option has a default, so you only pass the ones you need. Here they 
     7. Where results go while the backend fails.
     8. The secret of {email:hmac} in keys and tags.
     9. Seconds of the Unix time: a fake one in tests.
-
-## Parameters
 
 | Parameter | Default | Change it when |
 | --- | --- | --- |
@@ -241,10 +233,10 @@ readiness check of your service: while Redis is down your functions still work, 
 starts on its first call. Call it in each worker, after the fork: see
 [First cache](../../getting-started.md#open-and-close-it).
 
-### `close` and `aclose`
+### `close`
 
-Close the cache when your application stops: it closes its backend and its fallback. An `AsyncCache` closes with
-`aclose`, as `contextlib.aclosing` names it. In a script, use a `with` block.
+Close the cache when your application stops: it closes its backend and its fallback. In a script, use a `with`
+block.
 In an application, close it in its lifespan, as [First cache](../../getting-started.md#open-and-close-it) shows.
 
 ## When the backend fails

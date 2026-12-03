@@ -184,8 +184,8 @@ class AsyncMemcachedBackend(AsyncBackend):
         await self._response(protocol.NO_OP)
 
     @override
-    async def aclose(self) -> None:
-        await self._connections.aclose()
+    async def close(self) -> None:
+        await self._connections.close()
 
     async def _responses(self, commands: Sequence[bytes]) -> list[protocol.Response]:
         """Send commands at once through the breaker; a response pashe doesn't know is a RuntimeError."""

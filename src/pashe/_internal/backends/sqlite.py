@@ -308,7 +308,7 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
         >>> from pashe.backends import AsyncSQLiteBackend
         >>> cache = AsyncCache(AsyncSQLiteBackend(":memory:"))
         >>> import asyncio
-        >>> asyncio.run(cache.aclose())
+        >>> asyncio.run(cache.close())
     """
 
     __slots__ = ("_sync",)
@@ -414,7 +414,7 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
         await asyncio.to_thread(self._sync.ping)
 
     @override
-    async def aclose(self) -> None:
+    async def close(self) -> None:
         await asyncio.to_thread(self._sync.close)
 
 

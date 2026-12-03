@@ -15,7 +15,6 @@ from prometheus_client import CollectorRegistry
 from pashe import Cache, RateLimiter
 from pashe.backends import MemoryBackend, NearCacheBackend
 from pashe.breakers import CircuitBreaker
-from pashe.buses import Invalidation
 from pashe.contrib.opentelemetry import OpenTelemetryMetricsHook, OpenTelemetrySpanEventsHook
 from pashe.contrib.prometheus import PrometheusMetricsHook
 from pashe.errors import RateLimitedError
@@ -122,7 +121,7 @@ def _scenario(hook: Hook) -> None:
     get_rate()
 
     wire = MemoryBus()
-    near = NearCacheBackend(MemoryBackend(), MemoryBackend(), invalidation=Invalidation(wire), hooks=[hook])
+    near = NearCacheBackend(MemoryBackend(), MemoryBackend(), bus=wire, hooks=[hook])
     wait_subscribed(near)
     near.set("k", b"v")
     near.get_many(["k", "missing"])

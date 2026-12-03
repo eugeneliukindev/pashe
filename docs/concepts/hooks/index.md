@@ -83,7 +83,7 @@ A near cache dropped every copy: see [`on_near_clear`](../backends/near-cache-ba
 
 #### `CircuitEvent`
 
-`on_circuit` gets a [`CircuitEvent`][pashe.hooks.CircuitEvent] when a [breaker](../backends/circuit-breaker/index.md) opens or closes: whether it is
+`on_circuit` gets a [`CircuitEvent`][pashe.hooks.CircuitEvent] when a [breaker](../breakers/circuit-breaker.md) opens or closes: whether it is
 `open`, and the `failures` in a row that opened it.
 
 ## Labels

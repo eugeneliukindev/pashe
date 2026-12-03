@@ -149,7 +149,7 @@ class AsyncBasePostgresBackend(AsyncScanningBackend):
         await self._run("SELECT 1")
 
     @override
-    async def aclose(self) -> None:
+    async def close(self) -> None:
         """Close nothing: the pool belongs to whoever made it."""
 
     @abstractmethod

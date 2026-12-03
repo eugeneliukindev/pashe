@@ -68,7 +68,7 @@ class AsyncMemcachedConnections:
             self._idle.append((reader, writer))
         return responses
 
-    async def aclose(self) -> None:
+    async def close(self) -> None:
         """Close every connection; one a call still holds closes as the call ends."""
         self._closed = True
         while self._idle:

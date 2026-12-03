@@ -10,8 +10,8 @@ from pashe.hooks import ErrorEvent, Operation
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
 
+    from pashe._internal.backoff import Backoff
     from pashe._internal.buses.bus_async import AsyncInvalidationBus
-    from pashe._internal.buses.invalidation import Invalidation
     from pashe._internal.hooks import Hooks
 
 
@@ -20,26 +20,30 @@ class AsyncPeers:
     # The other near caches over the same shared backend: tells them what changed here, and receives what changed
     # there. The subscription is of one process, and of one loop: in another it starts anew.
     __slots__ = (
+        "_bus",
         "_closed",
         "_hooks",
-        "_invalidation",
         "_lock",
         "_missed",
         "_on_changed",
+        "_resubscribe",
         "_subscribed",
         "_subscription",
     )
 
     def __init__(
         self,
-        invalidation: Invalidation[AsyncInvalidationBus],
+        bus: AsyncInvalidationBus,
         on_changed: Callable[[Sequence[str] | None], Awaitable[None]],
         hooks: Hooks,
+        *,
+        resubscribe: Backoff,
     ) -> None:
         """``on_changed``: takes the keys that changed there; None for every key, as each subscription begins."""
-        self._invalidation = invalidation
+        self._bus = bus
         self._on_changed = on_changed
         self._hooks = hooks
+        self._resubscribe = resubscribe
 
         # shortcut: a fork while another thread holds it leaves the child unsubscribed, with no copies; a lock of
         # the process if that is ever met
@@ -70,15 +74,15 @@ class AsyncPeers:
         try:
             # messages that did not reach them: they drop every copy, as after a lost connection
             if self._missed:
-                await self._invalidation.bus.publish(None)
+                await self._bus.publish(None)
                 self._missed = False
-            await self._invalidation.bus.publish(keys)
+            await self._bus.publish(keys)
         except BackendError as error:
             # until a publish goes through, the others keep their copies up to their TTL
             self._missed = True
             self._hooks.on_error(ErrorEvent(Operation.PUBLISH, keys[0] if len(keys) == 1 else "", error))
 
-    async def aclose(self) -> None:
+    async def close(self) -> None:
         with self._lock:
             # a call after it subscribes to nothing, which no one would stop
             self._closed = True
@@ -94,7 +98,7 @@ class AsyncPeers:
         try:  # noqa: WPS229 - whatever fails, the lock is released
             if self._closed or self._subscription is not gone:
                 return
-            subscription = AsyncSubscription(self._invalidation, self._on_keys, self._on_failure)
+            subscription = AsyncSubscription(self._bus, self._on_keys, self._on_failure, resubscribe=self._resubscribe)
             self._subscribed = False
             subscription.start()
             self._subscription = subscription
@@ -116,7 +120,7 @@ class AsyncPeers:
 
 @final
 class AsyncNoOpPeers:
-    # What a near cache has unless it is given an invalidation: no peers to hear of, so every copy lives out its TTL.
+    # What a near cache has unless it is given a bus: no peers to hear of, so every copy lives out its TTL.
     __slots__ = ()
 
     def receives_every_change(self) -> bool:
@@ -128,5 +132,5 @@ class AsyncNoOpPeers:
     async def publish(self, keys: Sequence[str]) -> None:
         """Tell nobody."""
 
-    async def aclose(self) -> None:
+    async def close(self) -> None:
         """Close nothing."""

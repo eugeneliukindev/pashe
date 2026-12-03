@@ -352,13 +352,13 @@ class AsyncBackend(ABC):
         """
 
     @abstractmethod
-    async def aclose(self) -> None:
+    async def close(self) -> None:
         """Release what the backend owns, such as its client.
 
         Examples:
             >>> from pashe.backends import AsyncMemoryBackend
             >>> backend = AsyncMemoryBackend()
-            >>> await backend.aclose()
+            >>> await backend.close()
         """
         raise NotImplementedError
 

@@ -26,18 +26,6 @@ Make a client of redis-py, and give it to the backend:
     --8<-- "backends/redis_async.py"
     ```
 
-[`AsyncRedisBackend`][pashe.contrib.redis.AsyncRedisBackend] takes a `redis.asyncio.Redis`. The
-backend takes over its client and closes it when it's done.
-
-Which servers it works with: [Supported servers](index.md#supported-servers).
-
-The [`client`][pashe.contrib.redis.RedisBackend(client)] is made by redis-py, with two requirements.
-The backend refuses another client when
-it's created.
-
-1. `decode_responses` is off, because a backend stores bytes.
-2. `socket_timeout` is set, so a Redis that hangs fails the call instead of holding it.
-
 ## Parameters
 
 | Parameter | Default | Change it when |
@@ -47,7 +35,14 @@ it's created.
 
 ### `client`
 
-What you set on the [`client`][pashe.contrib.redis.RedisBackend(client)] decides how long a call waits.
+The [`client`][pashe.contrib.redis.RedisBackend(client)] is made by redis-py, with two requirements. The backend
+refuses another client when it's created.
+
+1. `decode_responses` is off, because a backend stores bytes.
+2. `socket_timeout` is set, so a Redis that hangs fails the call instead of holding it.
+
+[`AsyncRedisBackend`][pashe.contrib.redis.AsyncRedisBackend] takes a `redis.asyncio.Redis`. The backend takes over its
+client and closes it when it's done. What you set on the client decides how long a call waits.
 
 #### Timeouts
 
@@ -103,4 +98,4 @@ When Redis is down, a cached call loads from the source, and the error goes to `
 
 Every call waits for the timeout meanwhile. [`breaker`][pashe.contrib.redis.RedisBackend(breaker)] skips Redis for a
 while after it failed several times in a row, so calls don't wait for its timeout:
-see [CircuitBreaker](circuit-breaker/index.md).
+see [CircuitBreaker](../breakers/circuit-breaker.md).

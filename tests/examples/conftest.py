@@ -48,7 +48,7 @@ async def fresh_examples(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Asy
     }
     for cache in caches.values():  # a cache closes its backend, such as the file of SQLite
         if isinstance(cache, AsyncCache):
-            await cache.aclose()
+            await cache.close()
         else:
             cache.close()
     # a backend that locks or a rate limiter take is the page's to close: they don't own it
@@ -61,7 +61,7 @@ async def fresh_examples(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Asy
     }
     for backend in backends.values():  # a second close of the one a cache closed already does nothing
         if isinstance(backend, AsyncSQLiteBackend):
-            await backend.aclose()
+            await backend.close()
         else:
             backend.close()
     for module in examples:  # what a page opens apart from a cache, such as the stand-ins of the shop

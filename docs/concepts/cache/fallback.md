@@ -1,13 +1,12 @@
 # Fallback
 
+While Redis is down, your cached functions keep working, but every call hits the source.
 [`Fallback`][pashe.options.Fallback] keeps results in memory while the backend is down. It goes to `Cache(...)` alone:
 every function of the cache shares it.
 
 ## Basic usage
 
-Redis goes down. Your cached functions keep working: each call loads from the source, and the error goes to
-`on_error`. But now every call hits the source. Give the cache a fallback, and the source gets one load per key and
-process instead:
+Give it to the cache as its `fallback`:
 
 === "Sync"
 
@@ -24,6 +23,11 @@ process instead:
 
     --8<-- "staleness/fallback_async.use"
     ```
+
+## How it works
+
+Without a fallback, each call loads from the source while Redis is down, and the error goes to `on_error`. With one,
+the source gets one load per key and process instead:
 
 ```text title="without"
 time    your code                 @cache            Redis              database
@@ -102,5 +106,5 @@ It serves [values](values.md#failures) too.
 | You have | Use | See |
 | --- | --- | --- |
 | a Redis outage shouldn't send every call to the source | `fallback=Fallback(MemoryBackend())` | [Basic usage](#basic-usage) |
-| a Redis that's down makes every call wait for its timeout | `CircuitBreaker` given to `RedisBackend` | [CircuitBreaker](../backends/circuit-breaker/index.md) |
+| a Redis that's down makes every call wait for its timeout | `CircuitBreaker` given to `RedisBackend` | [CircuitBreaker](../breakers/circuit-breaker.md) |
 | no Redis outage worth planning for, as with memory or SQLite | neither | |

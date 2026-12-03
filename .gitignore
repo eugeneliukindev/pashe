@@ -10,6 +10,11 @@ coverage/
 .unasyncd_cache/
 site/
 .nox/
+.import_linter_cache
+.grimp_cache
+.cache/
+.rumdl_cache/
+
 
 # what just bench measured, made again on each run
 benchmarks/results.json

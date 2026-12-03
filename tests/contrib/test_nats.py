@@ -14,7 +14,6 @@ from nats.aio.client import Client
 
 from pashe.backends import AsyncMemoryBackend, AsyncNearCacheBackend
 from pashe.breakers import CircuitBreaker
-from pashe.buses import Invalidation
 from pashe.contrib.nats import AsyncNATSBus
 from pashe.errors import BackendError, CircuitOpenError, InvalidOptionsError
 from pashe.options import Backoff
@@ -40,7 +39,7 @@ async def test_a_bus_drops_the_copies_of_other_processes(client: Client, key_pre
             AsyncMemoryBackend(),
             shared,
             local_ttl=600,
-            invalidation=Invalidation(AsyncNATSBus(client, subject=subject)),
+            bus=AsyncNATSBus(client, subject=subject),
         )
         for _ in range(2)
     )
@@ -52,8 +51,8 @@ async def test_a_bus_drops_the_copies_of_other_processes(client: Client, key_pre
     await first.set("k", b"after")
 
     await _reads(second, b"after")
-    await first.aclose()
-    await second.aclose()
+    await first.close()
+    await second.close()
 
 
 @pytest.mark.nats
@@ -99,7 +98,8 @@ async def test_a_bus_whose_connection_breaks_is_lost_until_it_is_back(nats_url: 
             AsyncMemoryBackend(),
             shared,
             local_ttl=600,
-            invalidation=Invalidation(bus, resubscribe=Backoff(first=0.05, longest=0.1)),
+            bus=bus,
+            resubscribe=Backoff(first=0.05, longest=0.1),
         )
         await shared.set("k", b"old")
         await _copies(near, shared)
@@ -109,7 +109,7 @@ async def test_a_bus_whose_connection_breaks_is_lost_until_it_is_back(nats_url: 
 
         await _reads(near, b"new")
         await _copies(near, shared)
-        await near.aclose()
+        await near.close()
         await client.close()
 
 

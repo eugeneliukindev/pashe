@@ -272,7 +272,7 @@ layers = [
     # the engine, apart from its checks, which the public types below take too
     "pashe._internal.side_async : pashe._internal.side_sync : pashe._internal.breakers : pashe._internal.cache : pashe._internal.backends.backend_async : pashe._internal.backends.backend_sync : pashe._internal.backends.prefixed_async : pashe._internal.backends.prefixed_sync : pashe._internal.backends.memory_async : pashe._internal.backends.memory_sync : pashe._internal.backends.counters : pashe._internal.backends.near : pashe._internal.backends.redis : pashe._internal.backends.memcached : pashe._internal.backends.postgres : pashe._internal.keys.templates : pashe._internal.keys.template : pashe._internal.keys.entry_key : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.buses.messages : pashe._internal.buses.bus_async : pashe._internal.buses.bus_sync : pashe._internal.web : pashe._internal.cdn : pashe._internal.types.results",
     "pashe._internal.keys.layout",
-    "pashe.ciphers | pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.limits | pashe._internal.buses.invalidation",
+    "pashe.ciphers | pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.limits",
     "pashe._internal.backoff",
     "pashe._internal.checks | pashe._internal.types.json",
     "pashe.errors",
@@ -936,7 +936,6 @@ validate_async = "validate_sync"
 AbstractAsyncContextManager = "AbstractContextManager"
 AsyncLock = "Lock"
 "pashe._internal.locks.lock_async.AsyncLock" = "pashe._internal.locks.lock_sync.Lock"
-aclose = "close"
 AsyncBackend = "Backend"
 "pashe._internal.backends.backend_async.AsyncBackend" = "pashe._internal.backends.backend_sync.Backend"
 AsyncValues = "Values"
@@ -988,6 +987,7 @@ AsyncCache = "Cache"
 [tool.unasyncd.per_file_add_replacements."src/pashe/_internal/backends/redis/backend_async.py"]
 "redis.asyncio.Redis" = "redis.Redis"
 "redis.asyncio.cluster.RedisCluster" = "redis.cluster.RedisCluster"
+aclose = "close"
 
 [tool.unasyncd.per_file_add_replacements."src/pashe/_internal/backends/redis/bus_async.py"]
 "redis.asyncio.Redis" = "redis.Redis"

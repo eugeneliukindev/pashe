@@ -86,7 +86,7 @@ class _AsyncOwning(AsyncPrefixedBackend):  # type: ignore[misc]  # as above
         self._pool = pool
 
     @override
-    async def aclose(self) -> None:
-        await super().aclose()
+    async def close(self) -> None:
+        await super().close()
         if self._pool is not None:
             await self._pool.close()

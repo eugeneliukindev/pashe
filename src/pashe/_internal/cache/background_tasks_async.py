@@ -30,6 +30,6 @@ class AsyncBackgroundTasks:
         task.add_done_callback(self._tasks.discard)
         return task
 
-    async def aclose(self) -> None:
+    async def close(self) -> None:
         self._stopped = True
         await asyncio.gather(*self._tasks, return_exceptions=True)

@@ -668,7 +668,7 @@ async def test_a_refresh_in_the_background_slower_than_its_window_still_stores(
     version = 2
 
     stale = await get_version()
-    await cache.aclose()
+    await cache.close()
     # a closed backend takes no calls
     later = new_process_cache(clock=clock)
     assert isinstance(later, AsyncCache)
@@ -699,7 +699,7 @@ async def test_a_refresh_in_the_background_longer_than_refresh_for_is_cancelled_
     version = 2
 
     assert await get_version() == 1
-    await cache.aclose()
+    await cache.close()
 
     assert [(event.operation, type(event.error)) for event in errors] == [(Operation.REFRESH, TimeoutError)]
 
@@ -743,7 +743,7 @@ async def test_a_stale_result_whose_window_ends_while_the_load_fails_still_answe
 
     decorator: Any = cache.batch if batch else cache
     function: Any = load_many if batch else load_one
-    get_items = decorator(ttl=60, stale=Stale(if_error=IfError(stale_for=600)))(side.function(function))
+    get_items = decorator(ttl=60, stale=Stale(if_error=600))(side.function(function))
     asked: Any = [1] if batch else 1
     expected: Any = {1: 1} if batch else 1
     await call(get_items, asked)
@@ -775,7 +775,7 @@ def test_one_error_stands_for_a_tuple_of_it() -> None:
 async def test_stale_if_error_takes_a_timedelta(clock: Clock) -> None:
     cache = AsyncCache(AsyncMemoryBackend(), clock=clock)
     source = Source()
-    stale = Stale(if_error=IfError(stale_for=timedelta(minutes=1)))
+    stale = Stale(if_error=timedelta(minutes=1))
     get_user = cached_function(cache, source, ttl=timedelta(seconds=10), stale=stale)
     await get_user(1)
     clock.now += 30
@@ -888,14 +888,14 @@ async def test_a_load_past_its_timeout_is_cancelled() -> None:
 
     assert cancelled.is_set()
     assert raised.value.timeout_seconds == 0.01
-    await cache.aclose()
+    await cache.close()
 
 
 async def test_a_load_past_its_timeout_answers_stale_if_error(clock: Clock) -> None:
     cache = AsyncCache(AsyncMemoryBackend(), clock=clock)
     slow = False
 
-    @cache(ttl=60, stale=Stale(if_error=IfError(stale_for=600)), load=Load(timeout=0.01))
+    @cache(ttl=60, stale=Stale(if_error=600), load=Load(timeout=0.01))
     async def get_user(user_id: int) -> int:
         if slow:
             await asyncio.sleep(10)
@@ -906,7 +906,7 @@ async def test_a_load_past_its_timeout_answers_stale_if_error(clock: Clock) -> N
     slow = True
 
     assert await get_user(1) == 1
-    await cache.aclose()
+    await cache.close()
 
 
 async def test_a_timeout_error_of_the_load_itself_passes_as_it_is() -> None:
@@ -920,7 +920,7 @@ async def test_a_timeout_error_of_the_load_itself_passes_as_it_is() -> None:
         await get_user(1)
 
     assert not isinstance(raised.value, LoadTimeoutError)
-    await cache.aclose()
+    await cache.close()
 
 
 async def test_a_timeout_counts_the_wait_for_a_place_too() -> None:
@@ -940,7 +940,7 @@ async def test_a_timeout_counts_the_wait_for_a_place_too() -> None:
     release.set()
     with pytest.raises(LoadTimeoutError):
         await holder
-    await cache.aclose()
+    await cache.close()
 
 
 async def test_the_key_of_a_not_found_starts_with_the_prefix_of_the_cache(side: Side) -> None:
@@ -1149,7 +1149,7 @@ async def test_a_load_that_started_before_invalidate_is_neither_shared_nor_store
 
 @pytest.mark.parametrize(
     "stale",
-    [Stale(if_error=IfError(stale_for=60)), Stale(if_slow=IfSlow(stale_for=60, after=30))],
+    [Stale(if_error=60), Stale(if_slow=IfSlow(stale_for=60, after=30))],
     ids=["if_error", "if_slow"],
 )
 def test_a_stale_result_answers_at_once_while_every_place_is_taken(clock: Clock, stale: Stale) -> None:
@@ -1330,7 +1330,7 @@ async def test_an_entry_of_the_fallback_past_its_windows_is_a_miss(side: Side, c
     backend = side.failing_memory()
     cache = side.new_cache(backend, fallback=Fallback(side.memory(), ttl=600), clock=clock)
     source = Source()
-    get_user = cached_function(cache, source, ttl=0, stale=Stale(if_error=IfError(stale_for=30)))
+    get_user = cached_function(cache, source, ttl=0, stale=Stale(if_error=30))
     backend.down = True
     await call(get_user, 1)
     clock.now += 31
@@ -1721,7 +1721,7 @@ async def test_a_batch_answers_stale_results_when_its_load_fails(new_process_cac
     errors: list[Exception] = []
     asked: list[list[int]] = []
     cache = new_process_cache(clock=clock, hooks=[RecordingHook(errors=error_events)])
-    get_items = batch_function(cache, asked, stale=Stale(if_error=IfError(stale_for=600)), errors=errors)
+    get_items = batch_function(cache, asked, stale=Stale(if_error=600), errors=errors)
     await call(get_items, [1, 2])
     clock.now += 61
     errors.append(ConnectionError("the source is down"))
@@ -1737,9 +1737,7 @@ async def test_a_batch_raises_when_an_item_it_loads_has_no_stale_result(
     clock: Clock,
 ) -> None:
     errors: list[Exception] = []
-    get_items = batch_function(
-        new_process_cache(clock=clock), [], stale=Stale(if_error=IfError(stale_for=600)), errors=errors
-    )
+    get_items = batch_function(new_process_cache(clock=clock), [], stale=Stale(if_error=600), errors=errors)
     await call(get_items, [1])
     clock.now += 61
     errors.append(ConnectionError("the source is down"))
@@ -1911,6 +1909,7 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
         (lambda: IfSlow(stale_for=600, after=0), r"IfSlow\.after is 0"),
         (lambda: IfSlow(stale_for=0, after=1), r"IfSlow\.stale_for is 0"),
         (lambda: IfError(stale_for=-1), r"IfError\.stale_for is -1"),
+        (lambda: Stale(if_error=0), r"IfError\.stale_for is 0"),
         (lambda: Stale(while_revalidate=-1), r"Stale\.while_revalidate is -1"),
         (lambda: Stampede(refresh_early=-1), r"Stampede\.refresh_early is -1"),
         (lambda: XFetch(beta=0), r"XFetch\.beta is 0"),
@@ -1944,6 +1943,12 @@ def test_an_entry_of_the_format_before_is_a_miss() -> None:
 def test_options_that_cannot_work_together_are_refused(make: Callable[[], object], message: str) -> None:
     with pytest.raises(InvalidOptionsError, match=message):
         make()
+
+
+def test_a_duration_as_if_error_answers_every_error_for_that_long() -> None:
+    stale = Stale(if_error=timedelta(minutes=10))
+
+    assert stale.if_error == IfError(stale_for=600)
 
 
 @pytest.mark.parametrize(

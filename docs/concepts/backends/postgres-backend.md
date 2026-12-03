@@ -31,16 +31,15 @@ Make a pool, give it to the backend, and create the table once, with [`create_ta
     --8<-- "backends/asyncpg_async.py"
     ```
 
-[`AsyncPsycopgBackend`][pashe.contrib.psycopg.AsyncPsycopgBackend] of psycopg takes an `AsyncConnectionPool`, and
-[`AsyncpgBackend`][pashe.contrib.asyncpg.AsyncpgBackend] a pool of asyncpg. They share a table:
-tags, locks and rate limits too.
-
 ## Parameters
 
 ### `pool`
 
 [`pool`][pashe.contrib.psycopg.PsycopgBackend(pool)] is yours: open it before the first call, and close it after the
 cache. The backend never does.
+[`AsyncPsycopgBackend`][pashe.contrib.psycopg.AsyncPsycopgBackend] of psycopg takes an `AsyncConnectionPool`, and
+[`AsyncpgBackend`][pashe.contrib.asyncpg.AsyncpgBackend] a pool of asyncpg. They share a table: tags, locks and rate
+limits too.
 
 #### Timeouts
 
@@ -71,7 +70,7 @@ for a connection and its answer. Then it raises `BackendError`.
 
 ### `breaker`
 
-[`breaker`][pashe.contrib.psycopg.PsycopgBackend(breaker)] skips a server that's down: see [CircuitBreaker](circuit-breaker/index.md).
+[`breaker`][pashe.contrib.psycopg.PsycopgBackend(breaker)] skips a server that's down: see [CircuitBreaker](../breakers/circuit-breaker.md).
 
 ## Methods
 

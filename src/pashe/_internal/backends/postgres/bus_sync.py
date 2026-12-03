@@ -29,13 +29,12 @@ class PsycopgBus(InvalidationBus):
     Examples:
         >>> import psycopg_pool
         >>> from pashe.backends import MemoryBackend, NearCacheBackend
-        >>> from pashe._internal.buses.invalidation import Invalidation
         >>> from pashe.contrib.psycopg import PsycopgBackend, PsycopgBus
         >>> pool = psycopg_pool.ConnectionPool("postgresql://localhost/shop", open=False)
         >>> backend = NearCacheBackend(
         ...     MemoryBackend(max_entries=1000),
         ...     PsycopgBackend(pool),
-        ...     invalidation=Invalidation(PsycopgBus(pool)),
+        ...     bus=PsycopgBus(pool),
         ... )
     """
 
