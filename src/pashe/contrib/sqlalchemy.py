@@ -130,10 +130,10 @@ class _Pending:
             self._callbacks.setdefault(transaction.parent, []).extend(callbacks)
             return
 
-        _run(callbacks)
+        _run_callbacks(callbacks)
 
 
-def _run(callbacks: list[_Callback]) -> None:  # noqa: WPS231 - every callback, and what each of its errors means
+def _run_callbacks(callbacks: list[_Callback]) -> None:  # noqa: WPS231 - every callback, and what each of its errors means
     """Run every callback: one that fails leaves the others their turn, as each covers a write of its own."""
     failed: list[Exception] = []
     for callback in callbacks:

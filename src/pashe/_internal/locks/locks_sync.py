@@ -137,7 +137,7 @@ class Locks:
     ) -> Lock | None:
         """Take the lock key now if it is free, for a ``with`` block.
 
-        The block releases it; a lock taken and never used in a block expires after ttl.
+        The block releases it; a lock acquired and never used in a block expires after ttl.
 
         Args:
             key: the name of the lock.
@@ -145,7 +145,7 @@ class Locks:
             max_holders: as in lock.
 
         Returns:
-            The lock, taken, for a ``with`` block; None if max_holders others hold it.
+            The lock, acquired, for a ``with`` block; None if max_holders others hold it.
 
         Raises:
             TypeError: an argument is not of the type its annotation names.

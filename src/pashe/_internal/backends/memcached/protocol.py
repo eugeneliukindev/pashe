@@ -118,13 +118,13 @@ def parse_header(line: bytes) -> tuple[Response, int | None]:  # noqa: WPS238 - 
         msg = f"memcached: {text}"
         raise BackendError(msg)
     if code in {b"CLIENT_ERROR", b"ERROR"}:
-        msg = f"memcached refused a command of pashe: {text}"
+        msg = f"memcached: refused a command of pashe: {text}"
         raise RuntimeError(msg)
 
     try:
         known = Code(code)
     except ValueError:
-        msg = f"memcached answered {code!r}, which pashe doesn't know"
+        msg = f"memcached: answered {code!r}, which pashe doesn't know"
         raise RuntimeError(msg) from None
 
     if known is Code.VALUE:

@@ -21,31 +21,31 @@ _NO_CACHE: Final = contextvars.ContextVar("pashe_no_cache", default=False)
 
 @final
 class Memo:
-    # The answers a memo block keeps: of every cache, whose owner tells its keys from those of another.
+    # The answers a memo block keeps: of every cache, each telling its keys from those of another.
     __slots__ = ("_answers",)
 
     def __init__(self) -> None:
         self._answers: dict[tuple[object, str], Answer[Any] | NotFoundAnswer] = {}
 
-    def get(self, owner: object, key: str) -> Answer[Any] | NotFoundAnswer | None:
-        return self._answers.get((owner, key))
+    def get(self, cache: object, key: str) -> Answer[Any] | NotFoundAnswer | None:
+        return self._answers.get((cache, key))
 
     def set(
         self,
-        owner: object,
+        cache: object,
         key: str,
         answer: Answer[Any] | NotFoundAnswer,
     ) -> None:
         """Keep answer as the calls after it get it: from the memo, so a hit with no load."""
-        self._answers[owner, key] = (
+        self._answers[cache, key] = (
             dataclasses.replace(answer, status=CacheStatus.HIT, load_seconds=0)
             if isinstance(answer, Answer)
             else answer
         )
 
-    def delete_many(self, owner: object, keys: Iterable[str]) -> None:
+    def delete_many(self, cache: object, keys: Iterable[str]) -> None:
         for key in keys:
-            self._answers.pop((owner, key), None)
+            self._answers.pop((cache, key), None)
 
     def clear(self) -> None:
         self._answers.clear()

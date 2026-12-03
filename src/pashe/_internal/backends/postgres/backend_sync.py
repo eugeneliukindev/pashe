@@ -44,7 +44,7 @@ class BasePostgresBackend(ScanningBackend):
         Raises:
             BackendError: Postgres cannot be reached.
         """
-        self._run(backend_base.CREATE_TABLE)
+        self._run_query(backend_base.CREATE_TABLE)
 
     def delete_expired(self) -> int:
         """Delete every entry past its TTL, which no read returns.
@@ -57,10 +57,10 @@ class BasePostgresBackend(ScanningBackend):
         Raises:
             BackendError: Postgres cannot be reached.
         """
-        deleted_now = len(self._run(backend_base.DELETE_EXPIRED, _EXPIRED_PER_DELETE))
+        deleted_now = len(self._run_query(backend_base.DELETE_EXPIRED, _EXPIRED_PER_DELETE))
         deleted = deleted_now
         while deleted_now == _EXPIRED_PER_DELETE:
-            deleted_now = len(self._run(backend_base.DELETE_EXPIRED, _EXPIRED_PER_DELETE))  # noqa: WPS476 - a batch at a time
+            deleted_now = len(self._run_query(backend_base.DELETE_EXPIRED, _EXPIRED_PER_DELETE))  # noqa: WPS476 - a batch at a time
             deleted += deleted_now
         return deleted
 
@@ -69,14 +69,14 @@ class BasePostgresBackend(ScanningBackend):
         if not keys:
             return []
         encoded = _encoded(keys)
-        found: dict[bytes, bytes] = dict(self._run(backend_base.GET_MANY, encoded))
+        found: dict[bytes, bytes] = dict(self._run_query(backend_base.GET_MANY, encoded))
         return [found.get(key) for key in encoded]
 
     @override
     def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
         if not values:
             return
-        self._run(backend_base.SET_MANY, _encoded(values), list(values.values()), ttl)
+        self._run_query(backend_base.SET_MANY, _encoded(values), list(values.values()), ttl)
         self._delete_some_expired(len(values))
 
     @override
@@ -88,7 +88,7 @@ class BasePostgresBackend(ScanningBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        added = bool(self._run(backend_base.ADD, key.encode(), value, ttl))
+        added = bool(self._run_query(backend_base.ADD, key.encode(), value, ttl))
         self._delete_some_expired(1)
         return added
 
@@ -100,15 +100,15 @@ class BasePostgresBackend(ScanningBackend):
     def delete_many(self, keys: Sequence[str], /) -> int:
         if not keys:
             return 0
-        return _live_count(self._run(backend_base.DELETE_MANY, _encoded(keys)))
+        return _live_count(self._run_query(backend_base.DELETE_MANY, _encoded(keys)))
 
     @override
     def delete_all(self, start: str = "", /, *, but: str = "") -> int:
-        return _live_count(self._run(backend_base.DELETE_STARTING_WITH, start.encode(), but.encode()))
+        return _live_count(self._run_query(backend_base.DELETE_STARTING_WITH, start.encode(), but.encode()))
 
     @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        return bool(self._run(backend_base.DELETE_IF_EQUALS, key.encode(), value))
+        return bool(self._run_query(backend_base.DELETE_IF_EQUALS, key.encode(), value))
 
     @override
     def expire_if_equals(
@@ -118,7 +118,7 @@ class BasePostgresBackend(ScanningBackend):
         ttl: float,
         /,
     ) -> bool:
-        return bool(self._run(backend_base.EXPIRE_IF_EQUALS, key.encode(), value, ttl))
+        return bool(self._run_query(backend_base.EXPIRE_IF_EQUALS, key.encode(), value, ttl))
 
     @override
     def incr(
@@ -131,7 +131,7 @@ class BasePostgresBackend(ScanningBackend):
     ) -> int:
         validate_int64("postgres.by", by)
 
-        rows = self._run(backend_base.INCR, key.encode(), by, ttl)
+        rows = self._run_query(backend_base.INCR, key.encode(), by, ttl)
         if not rows:
             msg = "postgres: value is not an integer"
             raise EntryTypeError(msg)
@@ -142,16 +142,16 @@ class BasePostgresBackend(ScanningBackend):
 
     @override
     def expire(self, key: str, ttl: float, /) -> bool:
-        return bool(self._run(backend_base.EXPIRE, key.encode(), ttl))
+        return bool(self._run_query(backend_base.EXPIRE, key.encode(), ttl))
 
     @override
     def ttl(self, key: str, /) -> float | None:
-        rows = self._run(backend_base.TTL, key.encode())
+        rows = self._run_query(backend_base.TTL, key.encode())
         return rows[0][0] if rows else None
 
     @override
     def ping(self) -> None:
-        self._run("SELECT 1")
+        self._run_query("SELECT 1")
 
     @override
     def open(self) -> None:
@@ -166,7 +166,7 @@ class BasePostgresBackend(ScanningBackend):
         """The rows of query, none for a statement that has none; the errors of the library as those of pashe."""
         raise NotImplementedError
 
-    def _run(self, query: str, *args: object) -> Sequence[backend_base.Row]:
+    def _run_query(self, query: str, *args: object) -> Sequence[backend_base.Row]:
         prepared = self._queries.get(query)
         if prepared is None:
             prepared = query.format(table=self._table)
@@ -178,7 +178,7 @@ class BasePostgresBackend(ScanningBackend):
     def _delete_some_expired(self, rows_written: int) -> None:
         """Postgres keeps an expired row: a write deletes some, so no table grows faster than it shrinks."""
         if RANDOM.random() < rows_written * _DELETE_EXPIRED_CHANCE:
-            self._run(backend_base.DELETE_EXPIRED, _EXPIRED_PER_DELETE)
+            self._run_query(backend_base.DELETE_EXPIRED, _EXPIRED_PER_DELETE)
 
 
 def _live_count(rows: Iterable[backend_base.Row]) -> int:

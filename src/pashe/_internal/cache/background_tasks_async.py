@@ -11,11 +11,11 @@ if TYPE_CHECKING:
 
 @final
 class AsyncBackgroundTasks:
-    __slots__ = ("_stopped", "_tasks")
+    __slots__ = ("_closed", "_tasks")
 
     def __init__(self) -> None:
         self._tasks: set[asyncio.Task[object]] = set()
-        self._stopped = False
+        self._closed = False
 
     def spawn[**P, T](
         self,
@@ -23,7 +23,7 @@ class AsyncBackgroundTasks:
         *args: P.args,
         **kwargs: P.kwargs,
     ) -> asyncio.Task[T] | None:
-        if self._stopped:
+        if self._closed:
             return None
 
         task = asyncio.create_task(work(*args, **kwargs))
@@ -32,5 +32,5 @@ class AsyncBackgroundTasks:
         return task
 
     async def close(self) -> None:
-        self._stopped = True
+        self._closed = True
         await asyncio.gather(*self._tasks, return_exceptions=True)

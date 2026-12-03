@@ -102,7 +102,7 @@ class SQLiteBackend(ScanningBackend):
 
     It needs no server and no extra: sqlite3 of the standard library. Every process that opens the
     file sees the same entries, and locks, counters and rate limits hold across them, as SQLite
-    writes one at a time. Expired entries are never returned; every write drops some of them. Keep the file on
+    writes one at a time. Expired entries are never returned; every write deletes some of them. Keep the file on
     a local disk: SQLite locks do not hold over a network file system.
 
     Examples:
@@ -130,8 +130,8 @@ class SQLiteBackend(ScanningBackend):
                 this object alone.
             timeout: how long a call waits while another process writes the file, seconds or a
                 timedelta, 0 or more; then it raises BackendError. 5 by default, as sqlite3 waits.
-            max_entries: the most entries the file keeps, 1 or more: past it, a write evicts the one that would
-                expire first; locks and counts stay. None by default: the file keeps every live entry.
+            max_entries: the most entries the file stores, 1 or more: past it, a write evicts the one that would
+                expire first; locks and counts stay. None by default: the file stores every live entry.
             clock: seconds of the Unix time, which every process reads alike; for tests.
 
         Raises:
@@ -142,7 +142,7 @@ class SQLiteBackend(ScanningBackend):
         seconds = parse_seconds("timeout", timeout, "how long a call waits for the write of another process")
         validate_type("max_entries", max_entries, int | None)
         if max_entries is not None and max_entries < 1:
-            msg = f"max_entries is {max_entries}: the most entries the file keeps, 1 or more, or None for no limit"
+            msg = f"max_entries is {max_entries}: the most entries the file stores, 1 or more, or None for no limit"
             raise InvalidOptionsError(msg)
 
         self._clock = clock
@@ -343,8 +343,8 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
                 this object alone.
             timeout: how long a call waits while another process writes the file, seconds or a
                 timedelta, 0 or more; then it raises BackendError. 5 by default, as sqlite3 waits.
-            max_entries: the most entries the file keeps, 1 or more: past it, a write evicts the one that would
-                expire first; locks and counts stay. None by default: the file keeps every live entry.
+            max_entries: the most entries the file stores, 1 or more: past it, a write evicts the one that would
+                expire first; locks and counts stay. None by default: the file stores every live entry.
             clock: seconds of the Unix time, which every process reads alike; for tests.
 
         Raises:

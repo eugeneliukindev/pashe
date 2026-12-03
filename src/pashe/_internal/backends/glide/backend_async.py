@@ -15,6 +15,7 @@ from pashe._internal.backends.redis.commands import (
     EXPIRE_IF_EQUALS,
     INCR_WITH_TTL,
     milliseconds,
+    px,
     seconds_left,
 )
 from pashe._internal.breakers import Breaker, NoOpBreaker
@@ -97,14 +98,14 @@ class AsyncGlideBackend(AsyncScanningBackend):
 
     @override
     async def get(self, key: str, /) -> bytes | None:
-        async with self._session() as client:
+        async with self._guarded() as client:
             return await client.get(key)
 
     @override
     async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         if not keys:
             return []
-        async with self._session() as client:
+        async with self._guarded() as client:
             return await client.mget(list(keys))
 
     @override
@@ -116,14 +117,14 @@ class AsyncGlideBackend(AsyncScanningBackend):
         *,
         ttl: float | None = None,
     ) -> None:
-        async with self._session() as client:
+        async with self._guarded() as client:
             await client.set(key, value, expiry=_expiry(ttl))
 
     @override
     async def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
         if not values:
             return
-        async with self._session() as client:
+        async with self._guarded() as client:
             if isinstance(client, glide.GlideClusterClient):
                 cluster_batch = glide.ClusterBatch(is_atomic=False)
                 for key, value in values.items():
@@ -144,13 +145,13 @@ class AsyncGlideBackend(AsyncScanningBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        expiry = "" if ttl is None else str(milliseconds(ttl))
-        async with self._session() as client:
+        expiry = px(ttl) or ""
+        async with self._guarded() as client:
             return bool(await client.invoke_script(self._add, keys=[key], args=[value, expiry]))
 
     @override
     async def delete(self, key: str, /) -> bool:
-        async with self._session() as client:
+        async with self._guarded() as client:
             return bool(await client.delete([key]))
 
     @override
@@ -159,13 +160,13 @@ class AsyncGlideBackend(AsyncScanningBackend):
         # the start as it is, not as a pattern
         match = f"{_GLOB_SPECIAL.sub(r'\\\g<0>', start)}*"
 
-        removed = 0
-        async with self._session() as client:
+        deleted = 0
+        async with self._guarded() as client:
             async for keys in _scanned(client, match):
                 page: list[glide.TEncodable] = [key for key in keys if spared is None or not key.startswith(spared)]
                 if page:
-                    removed += await client.unlink(page)  # noqa: WPS476 - a page a round trip
-        return removed
+                    deleted += await client.unlink(page)  # noqa: WPS476 - a page a round trip
+        return deleted
 
     @override
     async def incr(
@@ -178,7 +179,7 @@ class AsyncGlideBackend(AsyncScanningBackend):
     ) -> int:
         validate_int64("glide.by", by)
 
-        async with self._session() as client:
+        async with self._guarded() as client:
             if ttl is None:
                 return await client.incrby(key, by)
             answer = await client.invoke_script(self._incr_with_ttl, keys=[key], args=[str(by), str(milliseconds(ttl))])
@@ -186,17 +187,17 @@ class AsyncGlideBackend(AsyncScanningBackend):
 
     @override
     async def expire(self, key: str, ttl: float, /) -> bool:
-        async with self._session() as client:
+        async with self._guarded() as client:
             return await client.pexpire(key, milliseconds(ttl))
 
     @override
     async def ttl(self, key: str, /) -> float | None:
-        async with self._session() as client:
+        async with self._guarded() as client:
             return seconds_left(await client.pttl(key))
 
     @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        async with self._session() as client:
+        async with self._guarded() as client:
             return bool(await client.invoke_script(self._delete_if_equals, keys=[key], args=[value]))
 
     @override
@@ -207,7 +208,7 @@ class AsyncGlideBackend(AsyncScanningBackend):
         ttl: float,
         /,
     ) -> bool:
-        async with self._session() as client:
+        async with self._guarded() as client:
             answer = await client.invoke_script(
                 self._expire_if_equals, keys=[key], args=[value, str(milliseconds(ttl))]
             )
@@ -217,12 +218,12 @@ class AsyncGlideBackend(AsyncScanningBackend):
     async def delete_many(self, keys: Sequence[str], /) -> int:
         if not keys:
             return 0
-        async with self._session() as client:
+        async with self._guarded() as client:
             return await client.delete(list(keys))
 
     @override
     async def ping(self) -> None:
-        async with self._session() as client:
+        async with self._guarded() as client:
             await client.ping()
 
     @override
@@ -237,7 +238,7 @@ class AsyncGlideBackend(AsyncScanningBackend):
         if self._opened:
             return
 
-        with self._guarded():
+        with self._breaker.guarding(), _translated_errors():
             if isinstance(self._configuration, glide.GlideClusterClientConfiguration):
                 created: _Client = await glide.GlideClusterClient.create(self._configuration)
             else:
@@ -260,27 +261,11 @@ class AsyncGlideBackend(AsyncScanningBackend):
             await self._client.close()
 
     @contextlib.asynccontextmanager
-    async def _session(self) -> AsyncIterator[_Client]:
-        """Around every command: the client, created by its first one; the breaker counts it; errors become pashe's."""
+    async def _guarded(self) -> AsyncIterator[_Client]:
+        """Around every call of Redis: the client, created by the first one; the breaker counts it; errors as pashe's."""
         await self.open()  # one field to read once the client is made
-        with self._guarded():
+        with self._breaker.guarding(), _translated_errors():
             yield self._client
-
-    @contextlib.contextmanager
-    def _guarded(self) -> Generator[None]:
-        """Around every call of Redis: the breaker counts it, and its errors become those of pashe.
-
-        An outage becomes BackendError, and an answer a caller tells apart becomes its own error; the rest,
-        such as a bad argument or a script that fails, shows a bug of pashe and goes up as it is.
-        """
-        with self._breaker.guarding():
-            try:
-                yield
-            except glide.GlideError as error:
-                translated = _translated(error)
-                if translated is None:
-                    raise
-                raise translated from error
 
 
 async def _scanned(client: _Client, match: str) -> AsyncIterator[list[bytes]]:
@@ -301,6 +286,22 @@ async def _scanned(client: _Client, match: str) -> AsyncIterator[list[bytes]]:
         yield cast("list[bytes]", answer[1])
         if cursor == _SCAN_DONE:
             return
+
+
+@contextlib.contextmanager
+def _translated_errors() -> Generator[None]:
+    """The errors of GLIDE raised as those of pashe.
+
+    An outage becomes BackendError, and an answer a caller tells apart becomes its own error; the rest,
+    such as a bad argument or a script that fails, shows a bug of pashe and goes up as it is.
+    """
+    try:
+        yield
+    except glide.GlideError as error:
+        translated = _translated(error)
+        if translated is None:
+            raise
+        raise translated from error
 
 
 def _expiry(ttl: float | None) -> glide.ExpirySet | None:

@@ -17,25 +17,25 @@ if TYPE_CHECKING:
 
 @final
 class AsyncSubscription:
-    """Hands the keys a bus receives to on_keys in a task of its own, until stopped.
+    """Hands the keys a bus receives to on_received in a task of its own, until stopped.
 
-    It is of the process and the loop it was started in. A failure of the bus, or of on_keys, goes to
+    It is of the process and the loop it was started in. A failure of the bus, or of on_received, goes to
     on_failure; after it, it subscribes again, ever less often while it keeps failing. A stream that
     ends has nothing more to tell, and the task ends with it.
     """
 
-    __slots__ = ("_answered", "_bus", "_loop", "_on_failure", "_on_keys", "_pid", "_resubscribe", "_task")
+    __slots__ = ("_answered", "_bus", "_loop", "_on_failure", "_on_received", "_pid", "_resubscribe", "_task")
 
     def __init__(
         self,
         bus: AsyncInvalidationBus,
-        on_keys: Callable[[Changes], Awaitable[None]],
+        on_received: Callable[[Changes], Awaitable[None]],
         on_failure: Callable[[Exception], Awaitable[None]],
         *,
         resubscribe: Backoff,
     ) -> None:
         self._bus = bus
-        self._on_keys = on_keys
+        self._on_received = on_received
         self._on_failure = on_failure
         self._resubscribe = resubscribe
 
@@ -102,7 +102,7 @@ class AsyncSubscription:
                     stream = self._bus.subscribe()
                 async with contextlib.aclosing(stream) as opened:
                     async for keys in opened:
-                        await self._on_keys(keys)
+                        await self._on_received(keys)
                         self._answered.set()
                 self._answered.set()
                 return  # noqa: TRY300 - after the stream, not a part of what may fail

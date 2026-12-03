@@ -35,20 +35,20 @@ class FallbackStorage:
     ) -> list[bytes | None]:
         """What it has of keys, for the backend that just failed: the hooks hear of error_event."""
         self._hooks.on_error(error_event)
-        return [self._get(key) for key in keys]  # noqa: WPS476 - a local backend, nothing to win at once
+        return [self._get_one(key) for key in keys]  # noqa: WPS476 - a local backend, nothing to win at once
 
     def set_many(self, by_key: Sequence[tuple[str, NewEntry]]) -> list[bool]:
         """Keep each while it is fresh, or for the ttl of the fallback if that is shorter; whether each is kept."""
-        return [self._set(key, new) for key, new in by_key]  # noqa: WPS476 - as above
+        return [self._set_one(key, new) for key, new in by_key]  # noqa: WPS476 - as above
 
-    def _get(self, key: str) -> bytes | None:
+    def _get_one(self, key: str) -> bytes | None:
         try:
             return self._fallback.backend.get(key)
         except BackendError as error:
             self._hooks.on_error(ErrorEvent(Operation.FALLBACK_GET, key, error))
             return None
 
-    def _set(self, key: str, new: NewEntry) -> bool:
+    def _set_one(self, key: str, new: NewEntry) -> bool:
         ttl = min(new.fresh_seconds, self._fallback.ttl) if new.fresh_seconds > 0 else self._fallback.ttl
         try:
             self._fallback.backend.set(key, new.entry.to_bytes([]), ttl=ttl)

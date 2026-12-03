@@ -81,7 +81,7 @@ class MemcachedBackend(Backend):
     def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         if not keys:
             return []
-        responses = self._responses([protocol.get(key, b"v") for key in keys])
+        responses = self._send_commands([protocol.get(key, b"v") for key in keys])
         return [response.value for response in responses]
 
     @override
@@ -89,7 +89,7 @@ class MemcachedBackend(Backend):
         if not values:
             return
         flags = protocol.ttl_flag(ttl, time.time())
-        self._responses([protocol.store(key, value, flags) for key, value in values.items()])
+        self._send_commands([protocol.store(key, value, flags) for key, value in values.items()])
 
     @override
     def add(
@@ -142,7 +142,7 @@ class MemcachedBackend(Backend):
     def delete_many(self, keys: Sequence[str], /) -> int:
         if not keys:
             return 0
-        responses = self._responses([protocol.delete(key) for key in dict.fromkeys(keys)])
+        responses = self._send_commands([protocol.delete(key) for key in dict.fromkeys(keys)])
         return sum(response.code == protocol.Code.DONE for response in responses)
 
     @override
@@ -195,14 +195,14 @@ class MemcachedBackend(Backend):
     def close(self) -> None:
         self._connections.close()
 
-    def _responses(self, commands: Sequence[bytes]) -> list[protocol.Response]:
+    def _send_commands(self, commands: Sequence[bytes]) -> list[protocol.Response]:
         """Send commands at once through the breaker."""
         with self._breaker.guarding():
             return self._connections.send(commands)
 
     def _response(self, command: bytes) -> protocol.Response:
-        """Send one command; as _responses."""
-        return (self._responses([command]))[0]
+        """Send one command; as _send_commands."""
+        return (self._send_commands([command]))[0]
 
     def _if_equals(
         self,

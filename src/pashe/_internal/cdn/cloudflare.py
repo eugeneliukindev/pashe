@@ -59,7 +59,7 @@ class Cloudflare(PurgeAPI):
         ]
 
     @override
-    def check(self, response: HTTPResponse, /) -> None:
+    def validate(self, response: HTTPResponse, /) -> None:
         try:
             answer: object = json.loads(response.body)
         except ValueError:

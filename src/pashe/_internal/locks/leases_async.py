@@ -25,7 +25,7 @@ _PAUSES_PER_TTL: Final = 10
 
 @final
 class AsyncLeases:
-    # The locks taken in one backend, each in one of its slots. A failing backend raises.
+    # The locks acquired in one backend, each in one of its slots. A failing backend raises.
     __slots__ = ("_backend", "_hooks")
 
     def __init__(self, backend: AsyncBackend, *, hooks: Hook) -> None:
@@ -41,8 +41,8 @@ class AsyncLeases:
         timeout: float | None = None,  # noqa: ASYNC109 - bounds the wait, not the block that holds the lock
         key: str,
     ) -> AsyncLease | None:
-        """A slot of the lock, waiting while each is taken; None after timeout."""
-        # a check every tenth of ttl at most, so a lock given back is taken soon
+        """A slot of the lock, waiting while each is held; None after timeout."""
+        # a check every tenth of ttl at most, so a lock released is acquired soon
         longest = max(_FIRST_PAUSE_SECONDS, min(_LONGEST_PAUSE_SECONDS, ttl / _PAUSES_PER_TTL))
         pauses = Delays(Backoff(first=_FIRST_PAUSE_SECONDS, longest=longest))
         deadline = None if timeout is None else time.monotonic() + timeout
@@ -73,7 +73,7 @@ class AsyncLeases:
             lease = AsyncLease(
                 self._backend, slot, secrets.token_hex(_TOKEN_BYTES).encode(), key=key, hooks=self._hooks
             )
-            if await lease.acquire(ttl):  # noqa: WPS476 - the next slot only if this one is taken
+            if await lease.acquire(ttl):  # noqa: WPS476 - the next slot only if this one is held
                 return lease
 
         return None
@@ -81,7 +81,7 @@ class AsyncLeases:
 
 @final
 class AsyncLease:
-    # A lock taken in the backend: only its holder, by its token, extends and releases it.
+    # A lock acquired in the backend: only its holder, by its token, extends and releases it.
     __slots__ = ("_backend", "_hooks", "_key", "_slot", "_token")
 
     def __init__(

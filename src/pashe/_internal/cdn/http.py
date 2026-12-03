@@ -62,7 +62,7 @@ class HTTPResponse:
 class PurgeAPI(ABC):
     """What one CDN asks of a purge, with no input or output of its own: subclass it for a CDN pashe has none for.
 
-    A purger sends what requests gives, and hands each response to check.
+    A purger sends what requests gives, and hands each response to validate.
 
     Examples:
         >>> from pashe.cdn import HTTPRequest, HTTPResponse, Purger, PurgeAPI
@@ -73,7 +73,7 @@ class PurgeAPI(ABC):
         ...             HTTPRequest(method="PURGE", url="http://varnish/", headers={"xkey": " ".join(tags)}, body=b"")
         ...         ]
         ...
-        ...     def check(self, response):
+        ...     def validate(self, response):
         ...         if response.status != 200:
         ...             raise PurgeError(f"Varnish answered {response.status}", response.status)
         >>> purger = Purger(lambda request: HTTPResponse(status=200, body=b""), Varnish())
@@ -97,7 +97,7 @@ class PurgeAPI(ABC):
         """
 
     @abstractmethod
-    def check(self, response: HTTPResponse, /) -> None:
+    def validate(self, response: HTTPResponse, /) -> None:
         """Return if the CDN accepted the request this answers.
 
         Args:

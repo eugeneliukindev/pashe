@@ -60,7 +60,7 @@ class Fastly(PurgeAPI):
         ]
 
     @override
-    def check(self, response: HTTPResponse, /) -> None:
+    def validate(self, response: HTTPResponse, /) -> None:
         if not HTTPStatus.OK <= response.status < HTTPStatus.MULTIPLE_CHOICES:
             reason = f"Fastly answered {response.status}"
             raise PurgeError(reason, response.status)

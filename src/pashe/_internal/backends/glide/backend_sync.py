@@ -17,6 +17,7 @@ from pashe._internal.backends.redis.commands import (
     EXPIRE_IF_EQUALS,
     INCR_WITH_TTL,
     milliseconds,
+    px,
     seconds_left,
 )
 from pashe._internal.breakers import Breaker, NoOpBreaker
@@ -101,14 +102,14 @@ class GlideBackend(ScanningBackend):
 
     @override
     def get(self, key: str, /) -> bytes | None:
-        with self._session() as client:
+        with self._guarded() as client:
             return client.get(key)
 
     @override
     def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         if not keys:
             return []
-        with self._session() as client:
+        with self._guarded() as client:
             return client.mget(list(keys))
 
     @override
@@ -120,14 +121,14 @@ class GlideBackend(ScanningBackend):
         *,
         ttl: float | None = None,
     ) -> None:
-        with self._session() as client:
+        with self._guarded() as client:
             client.set(key, value, expiry=_expiry(ttl))
 
     @override
     def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
         if not values:
             return
-        with self._session() as client:
+        with self._guarded() as client:
             if isinstance(client, glide_sync.GlideClusterClient):
                 cluster_batch = glide_sync.ClusterBatch(is_atomic=False)
                 for key, value in values.items():
@@ -148,13 +149,13 @@ class GlideBackend(ScanningBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        expiry = "" if ttl is None else str(milliseconds(ttl))
-        with self._session() as client:
+        expiry = px(ttl) or ""
+        with self._guarded() as client:
             return bool(client.invoke_script(self._add, keys=[key], args=[value, expiry]))
 
     @override
     def delete(self, key: str, /) -> bool:
-        with self._session() as client:
+        with self._guarded() as client:
             return bool(client.delete([key]))
 
     @override
@@ -163,15 +164,15 @@ class GlideBackend(ScanningBackend):
         # the start as it is, not as a pattern
         match = f"{_GLOB_SPECIAL.sub(r'\\\g<0>', start)}*"
 
-        removed = 0
-        with self._session() as client:
+        deleted = 0
+        with self._guarded() as client:
             for keys in _scanned(client, match):
                 page: list[glide_sync.TEncodable] = [
                     key for key in keys if spared is None or not key.startswith(spared)
                 ]
                 if page:
-                    removed += client.unlink(page)  # noqa: WPS476 - a page a round trip
-        return removed
+                    deleted += client.unlink(page)  # noqa: WPS476 - a page a round trip
+        return deleted
 
     @override
     def incr(
@@ -184,7 +185,7 @@ class GlideBackend(ScanningBackend):
     ) -> int:
         validate_int64("glide.by", by)
 
-        with self._session() as client:
+        with self._guarded() as client:
             if ttl is None:
                 return client.incrby(key, by)
             answer = client.invoke_script(self._incr_with_ttl, keys=[key], args=[str(by), str(milliseconds(ttl))])
@@ -192,17 +193,17 @@ class GlideBackend(ScanningBackend):
 
     @override
     def expire(self, key: str, ttl: float, /) -> bool:
-        with self._session() as client:
+        with self._guarded() as client:
             return client.pexpire(key, milliseconds(ttl))
 
     @override
     def ttl(self, key: str, /) -> float | None:
-        with self._session() as client:
+        with self._guarded() as client:
             return seconds_left(client.pttl(key))
 
     @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        with self._session() as client:
+        with self._guarded() as client:
             return bool(client.invoke_script(self._delete_if_equals, keys=[key], args=[value]))
 
     @override
@@ -213,7 +214,7 @@ class GlideBackend(ScanningBackend):
         ttl: float,
         /,
     ) -> bool:
-        with self._session() as client:
+        with self._guarded() as client:
             answer = client.invoke_script(self._expire_if_equals, keys=[key], args=[value, str(milliseconds(ttl))])
             return bool(answer)
 
@@ -221,12 +222,12 @@ class GlideBackend(ScanningBackend):
     def delete_many(self, keys: Sequence[str], /) -> int:
         if not keys:
             return 0
-        with self._session() as client:
+        with self._guarded() as client:
             return client.delete(list(keys))
 
     @override
     def ping(self) -> None:
-        with self._session() as client:
+        with self._guarded() as client:
             client.ping()
 
     @override
@@ -241,7 +242,7 @@ class GlideBackend(ScanningBackend):
         if self._opened:
             return
 
-        with self._guarded():
+        with self._breaker.guarding(), _translated_errors():
             if isinstance(self._configuration, glide_sync.GlideClusterClientConfiguration):
                 created: _Client = glide_sync.GlideClusterClient.create(self._configuration)
             else:
@@ -264,27 +265,11 @@ class GlideBackend(ScanningBackend):
             self._client.close()
 
     @contextlib.contextmanager
-    def _session(self) -> Iterator[_Client]:
-        """Around every command: the client, created by its first one; the breaker counts it; errors become pashe's."""
+    def _guarded(self) -> Iterator[_Client]:
+        """Around every call of Redis: the client, created by the first one; the breaker counts it; errors as pashe's."""
         self.open()  # one field to read once the client is made
-        with self._guarded():
+        with self._breaker.guarding(), _translated_errors():
             yield self._client
-
-    @contextlib.contextmanager
-    def _guarded(self) -> Generator[None]:
-        """Around every call of Redis: the breaker counts it, and its errors become those of pashe.
-
-        An outage becomes BackendError, and an answer a caller tells apart becomes its own error; the rest,
-        such as a bad argument or a script that fails, shows a bug of pashe and goes up as it is.
-        """
-        with self._breaker.guarding():
-            try:
-                yield
-            except glide_sync.GlideError as error:
-                translated = _translated(error)
-                if translated is None:
-                    raise
-                raise translated from error
 
 
 def _scanned(client: _Client, match: str) -> Iterator[list[bytes]]:
@@ -305,6 +290,22 @@ def _scanned(client: _Client, match: str) -> Iterator[list[bytes]]:
         yield cast("list[bytes]", answer[1])
         if cursor == _SCAN_DONE:
             return
+
+
+@contextlib.contextmanager
+def _translated_errors() -> Generator[None]:
+    """The errors of GLIDE raised as those of pashe.
+
+    An outage becomes BackendError, and an answer a caller tells apart becomes its own error; the rest,
+    such as a bad argument or a script that fails, shows a bug of pashe and goes up as it is.
+    """
+    try:
+        yield
+    except glide_sync.GlideError as error:
+        translated = _translated(error)
+        if translated is None:
+            raise
+        raise translated from error
 
 
 def _expiry(ttl: float | None) -> glide_sync.ExpirySet | None:

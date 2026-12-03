@@ -23,8 +23,8 @@ class AsyncMemoryBackend(AsyncScanningBackend):
     as read: no entry moves. A hand walks from the oldest, spares a read entry once, and evicts the
     first unread one, so an entry read once and never again goes soon, and one read often stays.
 
-    Its entries live in this object alone. Expired entries are never returned; they are dropped
-    when read or evicted, there is no background purge.
+    Its entries live in this object alone. Expired entries are never returned; they are deleted
+    when read or evicted, with no deletion in the background.
 
     Examples:
         >>> from pashe import AsyncCache

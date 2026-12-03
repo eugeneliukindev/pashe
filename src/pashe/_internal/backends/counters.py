@@ -20,7 +20,7 @@ def validate_int64(name: str, value: int) -> None:
 
 
 def parse_counter(where: str, data: bytes) -> int:
-    """The integer incr stores, as ASCII decimal: any other value is not a counter; where names what kept it."""
+    """The integer incr stores, as ASCII decimal: any other value is not a counter; where names what stored it."""
     if _DECIMAL.fullmatch(data) is None:
         msg = f"{where}: value is not an integer"
         raise EntryTypeError(msg)

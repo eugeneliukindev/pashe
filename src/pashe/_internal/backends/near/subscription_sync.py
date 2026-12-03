@@ -17,9 +17,9 @@ if TYPE_CHECKING:
 
 @final
 class Subscription:
-    """Hands the keys a bus receives to on_keys in a thread of its own, until stopped.
+    """Hands the keys a bus receives to on_received in a thread of its own, until stopped.
 
-    It is of the process it was started in. A failure of the bus, or of on_keys, goes to on_failure; after
+    It is of the process it was started in. A failure of the bus, or of on_received, goes to on_failure; after
     it, it subscribes again, ever less often while it keeps failing. A stream that ends has nothing more to
     tell, and the thread ends with it. The thread checks whether it is stopped between items, so
     stop waits as long as the stream takes to yield one: an InvalidationBus yields at least once a second.
@@ -30,7 +30,7 @@ class Subscription:
         "_bus",
         "_failure",
         "_on_failure",
-        "_on_keys",
+        "_on_received",
         "_pid",
         "_resubscribe",
         "_stopped",
@@ -40,13 +40,13 @@ class Subscription:
     def __init__(
         self,
         bus: InvalidationBus,
-        on_keys: Callable[[Changes], None],
+        on_received: Callable[[Changes], None],
         on_failure: Callable[[Exception], None],
         *,
         resubscribe: Backoff,
     ) -> None:
         self._bus = bus
-        self._on_keys = on_keys
+        self._on_received = on_received
         self._on_failure = on_failure
         self._resubscribe = resubscribe
 
@@ -115,7 +115,7 @@ class Subscription:
                     for keys in opened:
                         if self._stopped.is_set():
                             return
-                        self._on_keys(keys)
+                        self._on_received(keys)
                         self._answered.set()
                 self._answered.set()
                 return  # noqa: TRY300 - after the stream, not a part of what may fail

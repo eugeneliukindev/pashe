@@ -121,4 +121,4 @@ class AsyncPurger:
 
     async def _purge(self, requests: Sequence[HTTPRequest]) -> None:
         for request in requests:
-            self._api.check(await self._send(request))  # noqa: WPS476 - rare: more tags than one request takes
+            self._api.validate(await self._send(request))  # noqa: WPS476 - rare: more tags than one request takes

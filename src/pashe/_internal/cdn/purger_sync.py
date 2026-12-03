@@ -123,4 +123,4 @@ class Purger:
 
     def _purge(self, requests: Sequence[HTTPRequest]) -> None:
         for request in requests:
-            self._api.check(self._send(request))  # noqa: WPS476 - rare: more tags than one request takes
+            self._api.validate(self._send(request))  # noqa: WPS476 - rare: more tags than one request takes

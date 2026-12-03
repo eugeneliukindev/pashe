@@ -12,12 +12,12 @@ if TYPE_CHECKING:
 
 @final
 class BackgroundTasks:
-    __slots__ = ("_executor", "_lock", "_stopped")
+    __slots__ = ("_closed", "_executor", "_lock")
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._executor: futures.ThreadPoolExecutor | None = None
-        self._stopped = False
+        self._closed = False
 
     def spawn[**P, T](
         self,
@@ -26,7 +26,7 @@ class BackgroundTasks:
         **kwargs: P.kwargs,
     ) -> futures.Future[T] | None:
         with self._lock:
-            if self._stopped:
+            if self._closed:
                 return None
 
             if self._executor is None:
@@ -35,7 +35,7 @@ class BackgroundTasks:
 
     def close(self) -> None:
         with self._lock:
-            self._stopped = True
+            self._closed = True
             executor = self._executor
 
         if executor is not None:

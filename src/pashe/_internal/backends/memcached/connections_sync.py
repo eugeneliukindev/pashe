@@ -155,7 +155,7 @@ class _Connection:
         self._sock.settimeout(_left(deadline))
         chunk = self._sock.recv(_CHUNK_BYTES)
         if not chunk:
-            msg = "memcached: the connection closed in the middle of a response"
+            msg = "the connection closed in the middle of a response"
             raise EOFError(msg)
         self._buffer += chunk
 
@@ -169,6 +169,6 @@ def _left(deadline: float) -> float:
     """The seconds left until deadline: none left is a timeout, before the call waits at all."""
     left = deadline - time.monotonic()
     if left <= 0:
-        msg = "memcached took longer than the timeout"
+        msg = "took longer than the timeout"
         raise TimeoutError(msg)
     return left

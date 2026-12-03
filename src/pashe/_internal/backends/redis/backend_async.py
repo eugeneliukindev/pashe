@@ -166,7 +166,7 @@ class AsyncRedisBackend(AsyncScanningBackend):
         escaped = _GLOB_SPECIAL.sub(r"\\\g<0>", start)
         match = f"{escaped}*"
 
-        removed = 0
+        deleted = 0
         page: list[bytes] = []
         with self._guarded():
             # SCAN walks every node of a cluster; UNLINK splits a page by slot and frees it in the background
@@ -174,11 +174,11 @@ class AsyncRedisBackend(AsyncScanningBackend):
                 if spared is None or not key.startswith(spared):
                     page.append(key)
                 if len(page) == _SCAN_PAGE:
-                    removed += await self._client.unlink(*page)
+                    deleted += await self._client.unlink(*page)
                     page.clear()
             if page:
-                removed += await self._client.unlink(*page)
-        return removed
+                deleted += await self._client.unlink(*page)
+        return deleted
 
     @override
     async def incr(

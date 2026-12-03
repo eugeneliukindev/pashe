@@ -81,7 +81,7 @@ class AsyncMemcachedBackend(AsyncBackend):
     async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         if not keys:
             return []
-        responses = await self._responses([protocol.get(key, b"v") for key in keys])
+        responses = await self._send_commands([protocol.get(key, b"v") for key in keys])
         return [response.value for response in responses]
 
     @override
@@ -89,7 +89,7 @@ class AsyncMemcachedBackend(AsyncBackend):
         if not values:
             return
         flags = protocol.ttl_flag(ttl, time.time())
-        await self._responses([protocol.store(key, value, flags) for key, value in values.items()])
+        await self._send_commands([protocol.store(key, value, flags) for key, value in values.items()])
 
     @override
     async def add(
@@ -142,7 +142,7 @@ class AsyncMemcachedBackend(AsyncBackend):
     async def delete_many(self, keys: Sequence[str], /) -> int:
         if not keys:
             return 0
-        responses = await self._responses([protocol.delete(key) for key in dict.fromkeys(keys)])
+        responses = await self._send_commands([protocol.delete(key) for key in dict.fromkeys(keys)])
         return sum(response.code == protocol.Code.DONE for response in responses)
 
     @override
@@ -195,14 +195,14 @@ class AsyncMemcachedBackend(AsyncBackend):
     async def close(self) -> None:
         await self._connections.close()
 
-    async def _responses(self, commands: Sequence[bytes]) -> list[protocol.Response]:
+    async def _send_commands(self, commands: Sequence[bytes]) -> list[protocol.Response]:
         """Send commands at once through the breaker."""
         with self._breaker.guarding():
             return await self._connections.send(commands)
 
     async def _response(self, command: bytes) -> protocol.Response:
-        """Send one command; as _responses."""
-        return (await self._responses([command]))[0]
+        """Send one command; as _send_commands."""
+        return (await self._send_commands([command]))[0]
 
     async def _if_equals(
         self,
