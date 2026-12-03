@@ -86,7 +86,8 @@ that rebuilds types from the return annotation: `MsgspecJSONCodec`, `MsgspecMsgp
 ## get_user is annotated with User, which is not defined yet
 
 The cache reads a function's annotations when it decorates it, so it knows which type to
-rebuild. Define or import the class above the function, and not only under `TYPE_CHECKING`.
+rebuild. Define or import the class above the function, and not only under `TYPE_CHECKING`: see
+[Imports under TYPE_CHECKING](../concepts/cache/codecs/types.md#imports-under-type_checking).
 
 ```python hl_lines="10"
 --8<-- "errors/type_undefined.py"

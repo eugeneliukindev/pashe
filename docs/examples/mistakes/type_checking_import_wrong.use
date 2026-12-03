@@ -1,0 +1,3 @@
+@cache(ttl=60, key="birthday:{user_id}")  # raises InvalidOptionsError
+def get_birthday(user_id: int) -> date:
+    return date(1815, 12, 10)

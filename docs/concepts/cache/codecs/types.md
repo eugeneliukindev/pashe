@@ -96,6 +96,43 @@ If your function has no return annotation, or part of
 its type is `Any`, a hit gets whatever the codec reads on its own: for example, a list instead of a
 tuple under `JSONCodec`.
 
+## Imports under TYPE_CHECKING
+
+The cache reads the return annotation when it decorates the function, so the type must exist at run time by then:
+
+| Annotation | Works |
+| --- | --- |
+| `-> User`, with `User` defined or imported above the function | yes |
+| `-> "User"`, with `User` defined or imported above the function | yes |
+| `-> User` under `from __future__ import annotations`, with `User` defined or imported above the function | yes |
+| `-> User`, with `User` imported only under `if TYPE_CHECKING:` | no: `InvalidOptionsError` when you decorate |
+| `-> User`, with `User` defined below the function | no: `InvalidOptionsError` when you decorate |
+
+Ruff's [flake8-type-checking rules](https://docs.astral.sh/ruff/rules/#flake8-type-checking-tc) move an import used only
+in annotations under `TYPE_CHECKING` for you: keep the import of a cached function's result type at run time.
+
+!!! failure "Don't: import the result type only for the type checker"
+
+    ```python hl_lines="10 14"
+    --8<-- "mistakes/type_checking_import_wrong.py"
+
+    --8<-- "mistakes/type_checking_import_wrong.use"
+    ```
+
+    It fails as the function is decorated, when your app starts:
+
+    ```text
+    InvalidOptionsError: get_birthday is annotated with date, which is not defined yet: define or import it above get_birthday; a method that returns its own class takes the decorator after the class, as Node.load = cache(...)(Node.load)
+    ```
+
+!!! success "Do: import it at run time"
+
+    ```python hl_lines="3"
+    --8<-- "mistakes/type_checking_import_right.py"
+
+    --8<-- "mistakes/type_checking_import_right.use"
+    ```
+
 ## Type changes
 
 An entry remembers the shape of its type: its classes, their fields and the fields' types. Say a
