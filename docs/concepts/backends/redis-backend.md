@@ -9,7 +9,6 @@ node or in a cluster. Every process that uses the same server shares the entries
     Needs the [`redis` extra](../../installation.md#backends-and-buses), or the [`glide`
     extra](../../installation.md#backends-and-buses) for Valkey GLIDE.
     Shared by every process of every machine.
-    It finds its keys, so `delete_all` works.
 
 ## Basic usage
 

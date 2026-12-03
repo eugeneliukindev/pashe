@@ -1,7 +1,7 @@
 # Backend
 
 ```python
-from pashe.backends import AsyncBackend, AsyncScanningBackend, Backend, ScanningBackend
+from pashe.backends import AsyncBackend, Backend
 ```
 
 [`Backend`][pashe.backends.Backend] is the base class of a backend of your own.
@@ -22,7 +22,7 @@ async one awaits nothing.
 
 === "Sync"
 
-    ```python hl_lines="9 35 120"
+    ```python hl_lines="9 35 127"
     --8<-- "backends/custom_sync.py"
 
     --8<-- "backends/custom_sync.use"
@@ -30,7 +30,7 @@ async one awaits nothing.
 
 === "Async"
 
-    ```python hl_lines="10 37 112"
+    ```python hl_lines="10 37 118"
     --8<-- "backends/custom_async.py"
 
     --8<-- "backends/custom_async.use"
@@ -48,12 +48,10 @@ Some part of a cache uses every method:
 
 ## `delete_all`
 
-Can your store find its keys by how they start? Subclass
-[`ScanningBackend`][pashe.backends.ScanningBackend] instead, or
-[`AsyncScanningBackend`][pashe.backends.AsyncScanningBackend], and implement
-[`delete_all`][pashe.backends.ScanningBackend.delete_all] too. Its
-`but` is the start of keys it leaves, such as those of pashe itself:
-[`cache.delete_all()`](../cache/tags.md#delete_all) needs it.
+[`delete_all`][pashe.backends.Backend.delete_all] removes every key that starts with `start`, but those that start
+with `but`, such as the keys of pashe itself: [`cache.delete_all()`](../cache/tags.md#delete_all) needs it. A store
+that finds its keys by how they start does it at once; one that can't walks every key it holds, as
+[memcached](memcached-backend.md#delete_all) does, slowly but by the contract.
 
 ## `without_copies`
 

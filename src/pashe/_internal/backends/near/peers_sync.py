@@ -73,7 +73,8 @@ class Peers:
         if subscription is not None and subscription.here:
             subscription.answered()
 
-    def publish(self, keys: Sequence[str]) -> None:
+    def publish(self, keys: Sequence[str] | None) -> None:
+        """Tell the others which keys changed here; None for every key, so they drop every copy."""
         try:
             # messages that did not reach them: they drop every copy, as after a lost connection
             if self._missed:
@@ -83,7 +84,9 @@ class Peers:
         except BackendError as error:
             # until a publish goes through, the others keep their copies up to their TTL
             self._missed = True
-            self._hooks.on_error(ErrorEvent(Operation.PUBLISH, keys[0] if len(keys) == 1 else "", error))
+            self._hooks.on_error(
+                ErrorEvent(Operation.PUBLISH, keys[0] if keys is not None and len(keys) == 1 else "", error)
+            )
 
     def close(self) -> None:
         with self._lock:
@@ -134,7 +137,7 @@ class NoOpPeers:
     def open(self) -> None:
         """Subscribe to nothing."""
 
-    def publish(self, keys: Sequence[str]) -> None:
+    def publish(self, keys: Sequence[str] | None) -> None:
         """Tell nobody."""
 
     def close(self) -> None:

@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
     from pashe._internal.backends.backend_sync import Backend
-    from pashe._internal.backends.prefixed_sync import PrefixedBackend
+    from pashe._internal.backends.keyspace_sync import KeyspaceBackend
     from pashe._internal.keys.entry_key import EntryKey
     from pashe.options import Fallback
 
@@ -29,7 +29,7 @@ class Storage:
 
     def __init__(
         self,
-        backend: PrefixedBackend,
+        backend: KeyspaceBackend,
         *,
         fallback: Fallback[Backend] | None,
         hooks: Hook,

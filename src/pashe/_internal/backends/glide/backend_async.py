@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Final, cast, final, override
 
 import glide
 
-from pashe._internal.backends.backend_async import AsyncScanningBackend
+from pashe._internal.backends.backend_async import AsyncBackend
 from pashe._internal.backends.counters import validate_int64
 from pashe._internal.backends.redis.commands import (
     ADD,
@@ -37,7 +37,7 @@ type _Client = glide.GlideClient | glide.GlideClusterClient
 
 
 @final
-class AsyncGlideBackend(AsyncScanningBackend):
+class AsyncGlideBackend(AsyncBackend):
     """A backend over Redis or Valkey through a client of Valkey GLIDE of its side, of one node or of a cluster.
 
     The backend creates the client on its first command, or in open, and closes it in close. On a cluster

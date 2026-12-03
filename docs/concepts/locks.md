@@ -57,7 +57,7 @@ Put the work under a lock, and give the lock a name:
 
     === "Async"
 
-        ```python hl_lines="7 35"
+        ```python hl_lines="7 31 35"
         --8<-- "locks_and_rate_limits/lock_async.py"
 
         --8<-- "locks_and_rate_limits/lock_async.use"

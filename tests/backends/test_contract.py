@@ -23,7 +23,7 @@ from tests.harness.stores import SERVED, STORE_PARAMS, STORES
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable
 
-    from pashe.backends import AsyncBackend, AsyncScanningBackend
+    from pashe.backends import AsyncBackend
     from tests.harness.containers import Endpoint
     from tests.harness.helpers import EitherBackend, Side
 
@@ -51,25 +51,26 @@ async def backend(
     await driven.close()
 
 
-@pytest.fixture(params=[name for name in STORE_PARAMS if getattr(name, "values", (name,))[0] != "memcached"])
-async def scanning_backend(request: pytest.FixtureRequest, side: Side) -> AsyncIterator[AsyncScanningBackend]:
-    """An empty backend of every store that finds its keys, unprefixed: delete_all is under test."""
-    created = STORES[request.param](request, side)()
+@pytest.fixture(params=[*STORE_PARAMS, "near"])
+async def unprefixed_backend(request: pytest.FixtureRequest, side: Side) -> AsyncIterator[AsyncBackend]:
+    """An empty backend of every store, and a near cache over memory, with no prefix: delete_all is under test."""
+    created: EitherBackend = side.near() if request.param == "near" else STORES[request.param](request, side)()
     driven = _awaited(created) if isinstance(created, Backend) else created
 
-    yield driven  # type: ignore[misc]  # a scanning backend of either side
+    yield driven
     await driven.close()
 
 
-async def test_delete_all(scanning_backend: AsyncScanningBackend, key_prefix: str) -> None:
-    keys = [f"{key_prefix}a", f"{key_prefix}*b", f"{key_prefix}__lock"]
-    await scanning_backend.set_many(dict.fromkeys(keys, b"1"))
+async def test_delete_all(unprefixed_backend: AsyncBackend, key_prefix: str) -> None:
+    long = "x" * 300  # past what memcached takes in a key, which keeps its start readable
+    keys = [f"{key_prefix}a", f"{key_prefix}*b", f"{key_prefix}__lock", f"{key_prefix}{long}", f"{key_prefix}__{long}"]
+    await unprefixed_backend.set_many(dict.fromkeys(keys, b"1"))
 
-    starred = await scanning_backend.delete_all(f"{key_prefix}*")
-    spared = await scanning_backend.delete_all(key_prefix, but=f"{key_prefix}__")
+    starred = await unprefixed_backend.delete_all(f"{key_prefix}*")
+    spared = await unprefixed_backend.delete_all(key_prefix, but=f"{key_prefix}__")
 
-    assert (starred, spared) == (1, 1)
-    assert await scanning_backend.get_many(keys) == [None, None, b"1"]
+    assert (starred, spared) == (1, 2)
+    assert await unprefixed_backend.get_many(keys) == [None, None, b"1", None, b"1"]
 
 
 def test_redis_needs_bytes() -> None:

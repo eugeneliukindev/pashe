@@ -85,7 +85,7 @@ sequenceDiagram
 
     === "Sync"
 
-        ```python hl_lines="7 31-33 38"
+        ```python hl_lines="7 30-33 38"
         --8<-- "backends/near_cache_sync.py"
 
         --8<-- "backends/near_cache_sync.use"

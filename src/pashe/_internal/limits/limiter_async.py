@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Final, Protocol, Self, assert_never, final, ov
 
 from pashe._internal.backends.backend_async import AsyncBackend
 from pashe._internal.backends.counters import parse_counter
-from pashe._internal.backends.prefixed_async import AsyncPrefixedBackend
+from pashe._internal.backends.keyspace_async import AsyncKeyspaceBackend
 from pashe._internal.checks import validate_type
 from pashe._internal.hooks import Hooks
 from pashe._internal.keys.layout import KeyPrefix
@@ -83,7 +83,7 @@ class AsyncRateLimiter:
             )
             warnings.warn(msg, OneProcessWarning, stacklevel=2)
 
-        self._backend = AsyncPrefixedBackend(backend.without_copies, prefix, owner=type(self).__name__)
+        self._backend = AsyncKeyspaceBackend(backend.without_copies, prefix, owner=type(self).__name__)
         self._hooks = Hooks(hooks)
         self._templates = Templates(hmac_key, owner=type(self).__name__)
         self._clock = clock

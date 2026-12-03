@@ -4,13 +4,22 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from typing import TYPE_CHECKING, final
+from typing import TYPE_CHECKING, Final, Literal, final
 
-from pashe._internal.backends.memcached.protocol import Response, parse_header
+from pashe._internal.backends.memcached.protocol import (
+    DUMP_KEYS,
+    DumpEnd,
+    Response,
+    parse_dump_line,
+    parse_header,
+)
 from pashe.errors import BackendError
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import AsyncIterator, Sequence
+
+_BUSY_PAUSE_SECONDS: Final = 0.1
+_BUSY_TRIES: Final = 50  # 5 seconds for another dump of the keys to end
 
 type _Connection = tuple[asyncio.StreamReader, asyncio.StreamWriter]
 
@@ -73,6 +82,21 @@ class AsyncMemcachedConnections:
             self._idle.append((reader, writer))
         return responses
 
+    async def dump_keys(self) -> AsyncIterator[bytes]:
+        """Every key the server holds, as it stores it, over a connection of its own: each line within the timeout.
+
+        A server that runs another dump is waited for; one that refuses, or fails, raises BackendError.
+        """
+        reader, writer = await self._open()
+        try:
+            async for key in _dumped(reader, writer, line_seconds=self._timeout):
+                yield key
+        except OSError as error:
+            msg = f"memcached: {error!r}"
+            raise BackendError(msg) from error
+        finally:
+            await _close(writer)
+
     async def close(self) -> None:
         """Close every connection; one a call still holds closes as the call ends."""
         self._closed = True
@@ -96,6 +120,39 @@ class AsyncMemcachedConnections:
         except OSError as error:
             msg = f"memcached: can't connect to {self._host}:{self._port}: {error!r}"
             raise BackendError(msg) from error
+
+
+async def _dumped(
+    reader: asyncio.StreamReader,
+    writer: asyncio.StreamWriter,
+    *,
+    line_seconds: float,
+) -> AsyncIterator[bytes]:
+    """The keys of a dump, asked anew while the server runs another; each line read within line_seconds."""
+    for _ in range(_BUSY_TRIES):
+        writer.write(DUMP_KEYS)
+        async for parsed in _parsed_lines(reader, line_seconds=line_seconds):
+            if parsed is DumpEnd.BUSY:
+                break
+            yield parsed
+        else:
+            return
+        await asyncio.sleep(_BUSY_PAUSE_SECONDS)  # noqa: WPS476 - the server runs one dump at a time
+    msg = "memcached: another dump of its keys ran past 5 seconds"
+    raise BackendError(msg)
+
+
+async def _parsed_lines(
+    reader: asyncio.StreamReader, *, line_seconds: float
+) -> AsyncIterator[bytes | Literal[DumpEnd.BUSY]]:
+    """The keys of one dump, or BUSY alone, until its end."""
+    while True:
+        async with asyncio.timeout(line_seconds):
+            parsed = parse_dump_line(await reader.readline())  # noqa: WPS476 - a line at a time
+        if parsed is DumpEnd.END:
+            return
+        if parsed:
+            yield parsed
 
 
 async def _close(writer: asyncio.StreamWriter) -> None:

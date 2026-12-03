@@ -21,8 +21,8 @@ from redis import Redis
 from redis.cluster import RedisCluster
 
 from pashe import AsyncCache, AsyncLocks, AsyncRateLimiter, Cache, Locks, RateLimiter
-from pashe._internal.backends.prefixed_async import AsyncPrefixedBackend
-from pashe._internal.backends.prefixed_sync import PrefixedBackend
+from pashe._internal.backends.keyspace_async import AsyncKeyspaceBackend
+from pashe._internal.backends.keyspace_sync import KeyspaceBackend
 from pashe.backends import (
     AsyncBackend,
     AsyncMemcachedBackend,
@@ -124,11 +124,11 @@ class Side:
             return AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncMemoryBackend())
         return NearCacheBackend(MemoryBackend(), MemoryBackend())
 
-    def prefixed(self, backend: EitherBackend, prefix: str) -> PrefixedBackend | AsyncPrefixedBackend:
+    def prefixed(self, backend: EitherBackend, prefix: str) -> KeyspaceBackend | AsyncKeyspaceBackend:
         """Return backend with every key under prefix; closing it closes backend. A backend of the other side is a TypeError."""
         if self.is_async:
-            return _AsyncClosingPrefixed(_async(backend), prefix)
-        return _ClosingPrefixed(_sync(backend), prefix)
+            return _AsyncClosingKeyspace(_async(backend), prefix)
+        return _ClosingKeyspace(_sync(backend), prefix)
 
     # Any: the result is that of function on the sync side and an awaitable of it on the async one, and
     # the cache that decorates it is a union of both sides, which no type ties to the side of the function
@@ -606,7 +606,7 @@ def _async(backend: EitherBackend) -> AsyncBackend:
     return backend
 
 
-class _ClosingPrefixed(PrefixedBackend):  # type: ignore[misc]  # a test owns the backend under the prefix
+class _ClosingKeyspace(KeyspaceBackend):  # type: ignore[misc]  # a test owns the backend under the prefix
     def __init__(self, backend: Backend, prefix: str) -> None:
         super().__init__(backend, prefix, owner="the test")
 
@@ -616,7 +616,7 @@ class _ClosingPrefixed(PrefixedBackend):  # type: ignore[misc]  # a test owns th
         self.backend.close()
 
 
-class _AsyncClosingPrefixed(AsyncPrefixedBackend):  # type: ignore[misc]  # as above
+class _AsyncClosingKeyspace(AsyncKeyspaceBackend):  # type: ignore[misc]  # as above
     def __init__(self, backend: AsyncBackend, prefix: str) -> None:
         super().__init__(backend, prefix, owner="the test")
 

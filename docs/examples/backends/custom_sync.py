@@ -68,6 +68,13 @@ class DictBackend(Backend):
             self.entries.pop(key, None)
             return existed
 
+    def delete_all(self, start="", /, *, but=""):
+        with self.lock:
+            deleted = [key for key in self.entries if key.startswith(start) and not (but and key.startswith(but))]
+            for key in deleted:
+                del self.entries[key]
+            return len(deleted)
+
     def delete_if_equals(self, key, value, /):
         with self.lock:
             if self._live(key) != value:

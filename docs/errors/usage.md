@@ -168,15 +168,6 @@ in a migration.
 --8<-- "errors/postgres_table.py"
 ```
 
-## MemcachedBackend cannot find its keys: delete_all needs a subclass of ScanningBackend
-
-`delete_all` scans the keys of the backend, and memcached can't list them, nor can a near
-cache. Use `cache.invalidate_all()`: the entries are misses at once, and go with their TTL.
-
-```python hl_lines="7"
---8<-- "errors/delete_all.py"
-```
-
 ## Cache is closed: a closed one opens no more, make a new one
 
 A cache, locks or a rate limiter refuse every call after their `close()`, and a closed one opens no more, as a client of

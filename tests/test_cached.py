@@ -364,11 +364,15 @@ async def test_delete_all_starting_with_removes_those_entries_alone(side: Side) 
     assert (users.calls, orders.calls) == (2, 1)
 
 
-async def test_delete_all_refuses_a_backend_that_cannot_find_its_keys(side: Side) -> None:
-    cache = side.new_cache(side.near())
+async def test_delete_all_over_a_near_cache_drops_its_copies(side: Side) -> None:
+    cache, source = side.new_cache(side.near()), Source()
+    get_user = cached_function(cache, source, ttl=60, key="user:{user_id}")
+    await call(get_user, 1)
 
-    with pytest.raises(TypeError, match="cannot find its keys"):
-        await call(cache.delete_all)
+    deleted = await call(cache.delete_all)
+    await call(get_user, 1)
+
+    assert (deleted, source.calls) == (1, 2)
 
 
 async def test_delete_all_refuses_the_keys_of_the_cache_own(side: Side) -> None:

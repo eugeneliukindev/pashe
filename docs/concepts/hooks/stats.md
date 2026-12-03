@@ -14,7 +14,7 @@ test, this hook is enough.
 
 === "Sync"
 
-    ```python hl_lines="6 29 32 40"
+    ```python hl_lines="6 28-29 32 40"
     --8<-- "observability/stats_sync.py"
 
     --8<-- "observability/stats_sync.use"
@@ -22,7 +22,7 @@ test, this hook is enough.
 
 === "Async"
 
-    ```python hl_lines="8 35"
+    ```python hl_lines="8 31 35"
     --8<-- "observability/stats_async.py"
 
     --8<-- "observability/stats_async.use"

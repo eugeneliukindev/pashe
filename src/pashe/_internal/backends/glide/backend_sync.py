@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Final, cast, final, override
 
 import glide_sync
 
-from pashe._internal.backends.backend_sync import ScanningBackend
+from pashe._internal.backends.backend_sync import Backend
 from pashe._internal.backends.counters import validate_int64
 from pashe._internal.backends.redis.commands import (
     ADD,
@@ -39,7 +39,7 @@ type _Client = glide_sync.GlideClient | glide_sync.GlideClusterClient
 
 
 @final
-class GlideBackend(ScanningBackend):
+class GlideBackend(Backend):
     """A backend over Redis or Valkey through a client of Valkey GLIDE of its side, of one node or of a cluster.
 
     The backend creates the client on its first command, or in open, and closes it in close. On a cluster

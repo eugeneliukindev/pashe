@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import TYPE_CHECKING, Final, override
 
-from pashe._internal.backends.backend_async import AsyncScanningBackend
+from pashe._internal.backends.backend_async import AsyncBackend
 from pashe._internal.backends.counters import validate_int64
 from pashe._internal.backends.postgres import backend_base
 from pashe._internal.breakers import Breaker, NoOpBreaker
@@ -18,7 +18,7 @@ _EXPIRED_PER_DELETE: Final = 1000  # a statement of milliseconds
 _DELETE_EXPIRED_CHANCE: Final = 1 / _EXPIRED_PER_DELETE
 
 
-class AsyncBasePostgresBackend(AsyncScanningBackend):
+class AsyncBasePostgresBackend(AsyncBackend):
     # What the backends of every library do alike; each runs a query through its own pool.
     __slots__ = ("_breaker", "_queries", "_table")
 

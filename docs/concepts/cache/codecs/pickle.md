@@ -28,7 +28,7 @@ Give it to the cache as its `codec`, with a `secret`:
 
 === "Async"
 
-    ```python hl_lines="9 43"
+    ```python hl_lines="9 33 43"
     --8<-- "codecs/pickle_async.py"
 
     --8<-- "codecs/pickle_async.use"

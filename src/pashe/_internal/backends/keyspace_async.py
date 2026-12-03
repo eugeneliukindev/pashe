@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.backends.backend_async import AsyncBackend, AsyncScanningBackend
+from pashe._internal.backends.backend_async import AsyncBackend
 from pashe.errors import ClosedError
 
 if TYPE_CHECKING:
@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 
 @final
-class AsyncPrefixedBackend(AsyncBackend):
+class AsyncKeyspaceBackend(AsyncBackend):
     """A backend under a prefix, as a cache, locks and a rate limiter reach it.
 
     It opens on its first command, or before with open. Close puts a closed backend in its place, which refuses
@@ -115,17 +115,9 @@ class AsyncPrefixedBackend(AsyncBackend):
     async def ttl(self, key: str, /) -> float | None:
         return await self._backend.ttl(self._full_key(key))
 
+    @override
     async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
-        """As delete_all of the backend under the prefix: start and but are under it; but "" keeps nothing.
-
-        TypeError when that backend cannot find its keys, as a memcached or a near cache cannot.
-        """
-        if not isinstance(self._backend, AsyncScanningBackend):
-            msg = (
-                f"{type(self._backend).__name__} cannot find its keys: delete_all needs a subclass of "
-                f"{AsyncScanningBackend.__name__}"
-            )
-            raise TypeError(msg)
+        """As delete_all of the backend under the prefix: start and but are under it; but "" keeps nothing."""
         spared = self._full_key(but) if but else ""
         return await self._backend.delete_all(self._full_key(start), but=spared)
 
@@ -148,7 +140,7 @@ class AsyncPrefixedBackend(AsyncBackend):
 
 
 @final
-class _AsyncClosedBackend(AsyncScanningBackend):
+class _AsyncClosedBackend(AsyncBackend):
     """Where the commands of a closed cache, locks or rate limiter go: each one is refused."""
 
     __slots__ = ("_owner",)

@@ -181,6 +181,15 @@ class NearCacheBackend(Backend):
         return self._change(keys, functools.partial(self._shared.delete_many, keys))
 
     @override
+    def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        """As the contract says, in the shared backend; every near cache, here and by the bus, drops every copy."""
+        try:
+            return self._shared.delete_all(start, but=but)
+        finally:
+            self._copies.clear()
+            self._peers.publish(None)
+
+    @override
     def incr(
         self,
         key: str,

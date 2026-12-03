@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, final, override
 
-from pashe._internal.backends.backend_async import AsyncScanningBackend
+from pashe._internal.backends.backend_async import AsyncBackend
 from pashe._internal.backends.counters import parse_counter, validate_int64
 from pashe._internal.checks import validate_type
 from pashe.errors import EntryTooLargeError, InvalidOptionsError
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
 
-class AsyncMemoryBackend(AsyncScanningBackend):
+class AsyncMemoryBackend(AsyncBackend):
     """A backend in memory, with a TTL per entry, safe for threads; past its limits it evicts by SIEVE.
 
     SIEVE (Zhang et al., NSDI 2024) keeps entries in the order they came, and a hit only marks one

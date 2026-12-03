@@ -40,13 +40,13 @@ expire. In a test, you move both clocks forward instead of sleeping:
 
 === "Sync"
 
-    ```python hl_lines="19 28 38"
+    ```python hl_lines="11 19 28 38"
     --8<-- "testing/stale_clock_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="19 28 38 40"
+    ```python hl_lines="11 19 28 38 40"
     --8<-- "testing/stale_clock_async.py"
     ```
 

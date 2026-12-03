@@ -12,7 +12,7 @@ Make one cache for the whole application, in a module of its own, as the module 
 functions that read your data, and call them from the endpoints. Open and close the cache in the lifespan of the
 application:
 
-```python hl_lines="13 18 26 30"
+```python hl_lines="13 18 25-26 30"
 --8<-- "web/fastapi_app.py"
 ```
 

@@ -12,6 +12,7 @@ import hashlib
 import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, final
+from urllib.parse import unquote_to_bytes
 
 from pashe.errors import BackendError, EntryTooLargeError
 
@@ -19,12 +20,19 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
 NO_OP: Final = b"mn\r\n"
+# One line for every key the server holds, walking its hash table: so a key read often is seen once too
+DUMP_KEYS: Final = b"lru_crawler metadump hash\r\n"
 
 
 _MAX_KEY_BYTES: Final = 186  # base64 of 187 bytes is 252, past the 250 memcached takes
-# A digest starts with a byte no key of text starts with, so it can't be taken for a short key
+# The digest of a long key comes after a byte no key of text holds, so it can't be taken for a short key
 _DIGEST_MARK: Final = b"\x00"
 _DIGEST_BYTES: Final = 32
+# The start of a long key stays readable before its digest, so delete_all tells which start it has
+_READABLE_BYTES: Final = _MAX_KEY_BYTES - len(_DIGEST_MARK) - _DIGEST_BYTES
+_DUMP_END: Final = b"END\r\n"
+_DUMP_STARTED: Final = b"OK\r\n"  # what newer servers answer before the keys
+_DUMP_KEY: Final = b"key="
 _MAX_RELATIVE_TTL_SECONDS: Final = 2_592_000  # 30 days: memcached reads a longer TTL as a Unix time
 _NO_EXPIRY: Final = b"-1"
 # The clock of memcached ticks once a second, so an item of T1 may expire the moment after it is
@@ -85,6 +93,49 @@ def delete(key: str, flags: bytes = b"") -> bytes:
     return b"md %b b %b\r\n" % (_encoded(key), flags)
 
 
+def delete_stored(stored: bytes) -> bytes:
+    """An md of a key as the server stores it, as a dump of its keys gives it."""
+    return b"md %b b\r\n" % base64.b64encode(stored)
+
+
+def starts_with(stored: bytes, start: str) -> bool:
+    """Whether the key stored as stored starts with start.
+
+    A long key keeps only its start readable: a start longer than that matches by its own start, so
+    delete_all deletes more rather than less, and spares more by but.
+    """
+    wanted = start.encode()
+    if len(stored) == _MAX_KEY_BYTES and stored[_READABLE_BYTES : _READABLE_BYTES + 1] == _DIGEST_MARK:
+        return stored[:_READABLE_BYTES].startswith(wanted[:_READABLE_BYTES])
+    return stored.startswith(wanted)
+
+
+def parse_dump_line(line: bytes) -> bytes | DumpEnd:
+    """The key, as the server stores it, of a line of DUMP_KEYS; b"" for a line with none.
+
+    A server that refuses the command, as one run with no_lru_crawler, or a connection that closes, raises BackendError.
+    """
+    if line == _DUMP_END:
+        return DumpEnd.END
+    if line.startswith(b"BUSY"):
+        return DumpEnd.BUSY
+    if line == _DUMP_STARTED:
+        return b""
+    if line.startswith(_DUMP_KEY):
+        return unquote_to_bytes(line[len(_DUMP_KEY) :].split(b" ", 1)[0])
+    answer = line.decode(errors="replace").strip() or "the connection closed"
+    msg = f"memcached: can't list its keys: {answer}"
+    raise BackendError(msg)
+
+
+@final
+class DumpEnd(enum.Enum):
+    """What ends the lines of a dump of the keys."""
+
+    END = enum.auto()  # every key is listed
+    BUSY = enum.auto()  # another dump runs: one runs at a time on a server
+
+
 def ttl_flag(ttl: float | None, now: float) -> bytes:
     """The T flag for at least ttl seconds from now, in whole ones and one tick more; None never expires.
 
@@ -136,7 +187,7 @@ def parse_header(line: bytes) -> tuple[Response, int | None]:  # noqa: WPS238 - 
 def _encoded(key: str) -> bytes:
     raw = key.encode()
     if len(raw) > _MAX_KEY_BYTES:
-        raw = _DIGEST_MARK + hashlib.blake2b(raw, digest_size=_DIGEST_BYTES).digest()
+        raw = raw[:_READABLE_BYTES] + _DIGEST_MARK + hashlib.blake2b(raw, digest_size=_DIGEST_BYTES).digest()
     return base64.b64encode(raw)
 
 

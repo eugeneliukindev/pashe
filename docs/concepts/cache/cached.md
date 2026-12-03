@@ -41,7 +41,7 @@ Decorate the function: `ttl` is how long a result stays fresh, and `key` names t
 
     === "Sync"
 
-        ```python hl_lines="30-32"
+        ```python hl_lines="27 30-32"
         --8<-- "caching_functions/decorator_sync.py"
 
         --8<-- "caching_functions/decorator_sync.use"
@@ -49,7 +49,7 @@ Decorate the function: `ttl` is how long a result stays fresh, and `key` names t
 
     === "Async"
 
-        ```python hl_lines="33-35"
+        ```python hl_lines="30 33-35"
         --8<-- "caching_functions/decorator_async.py"
 
         --8<-- "caching_functions/decorator_async.use"

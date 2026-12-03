@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Self, final, override
 
 from pashe._internal.backends.backend_sync import Backend
-from pashe._internal.backends.prefixed_sync import PrefixedBackend
+from pashe._internal.backends.keyspace_sync import KeyspaceBackend
 from pashe._internal.cache.answer import CallReporter
 from pashe._internal.cache.background_refresh_sync import BackgroundRefresh
 from pashe._internal.cache.background_tasks_sync import BackgroundTasks
@@ -175,13 +175,13 @@ class Cache:
                 raise InvalidOptionsError(msg)
 
         owner = type(self).__name__
-        self._backend = PrefixedBackend(backend, prefix, owner=owner)
+        self._backend = KeyspaceBackend(backend, prefix, owner=owner)
         self._encoding = DEFAULT_ENCODING.override(codec=codec, compressor=compressor, cipher=cipher)
         self._hooks = Hooks(hooks, key_prefix=prefix)
         self._fallback = (
             None
             if fallback is None
-            else Fallback(PrefixedBackend(fallback.backend, prefix, owner=owner), ttl=fallback.ttl)
+            else Fallback(KeyspaceBackend(fallback.backend, prefix, owner=owner), ttl=fallback.ttl)
         )
         self._templates = Templates(hmac_key, owner=type(self).__name__, prefix=prefix)
         self._clock = clock
@@ -190,7 +190,7 @@ class Cache:
         self._background = BackgroundTasks()
         self._storage = Storage(self._backend, fallback=self._fallback, hooks=self._hooks)
         self._local_writes = LocalWrites(self._storage, clock=self._clock)
-        self._lease_backend = PrefixedBackend(backend.without_copies, prefix, owner=owner)
+        self._lease_backend = KeyspaceBackend(backend.without_copies, prefix, owner=owner)
         self._leases = Leases(self._lease_backend, hooks=self._hooks)
 
     def __call__(  # noqa: PLR0913, WPS211 - every option of a cached function, each by its name
@@ -485,7 +485,7 @@ class Cache:
 
         invalidate_all makes the entries misses at once, and they take space until their TTL
         ends; this removes them. The keys of the cache's own, such as its locks and rate limits,
-        stay. An entry stored meanwhile may stay or go.
+        stay. An entry stored meanwhile may stay or go. Over memcached it walks every key of the server.
 
         Args:
             starting_with: only the entries whose key starts with it, after the prefix of the
@@ -495,7 +495,6 @@ class Cache:
             How many keys were removed.
 
         Raises:
-            TypeError: the backend cannot find its keys, as a memcached or a near cache cannot.
             InvalidOptionsError: starting_with starts with ``"__"``, as the keys of the cache's own do.
             BackendError: the backend failed; the keys removed before stay removed.
 
@@ -706,7 +705,7 @@ class Cache:
         backend, prefix = self._backend.backend, self._backend.prefix
         return f"{type(self).__name__}({backend!r}, prefix={prefix!r})"
 
-    def _owned(self) -> list[PrefixedBackend]:
+    def _owned(self) -> list[KeyspaceBackend]:
         """The backends the cache was given, and closes: its own and the fallback; the locks share the first."""
         owned = [self._backend]
         if self._fallback is not None:

@@ -34,7 +34,7 @@ its hooks in list order, in the same task or thread as the call.
 
 === "Async"
 
-    ```python hl_lines="46"
+    ```python hl_lines="43 46"
     --8<-- "observability/hooks_async.py"
 
     --8<-- "observability/hooks_async.use"

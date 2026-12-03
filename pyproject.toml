@@ -202,6 +202,8 @@ fail_under = 93  # covdefaults asks for 100; the run is at 94.05 and the bar may
 exclude_also = ["@abstractmethod"]
 
 [tool.coverage.run]
+concurrency = ["multiprocessing", "thread"]
+parallel = true
 plugins = ["covdefaults"]
 source = ["pashe"]
 data_file = "coverage/.coverage"
@@ -267,6 +269,7 @@ per-file-ignores = [
     "src/pashe/wsgi.py: WPS201",
     "src/pashe/_internal/cache/function_calls_async.py: WPS201",
     "src/pashe/_internal/cache/batch_calls_async.py: WPS201",  # the order of a batch, over every part it goes through  # the order of a call, over every part it goes through  # both middlewares of WSGI, each over the module of the headers it shares
+    "src/pashe/_internal/backends/memcached/protocol.py: WPS202",  # a function for each command of memcached it sends
     "src/pashe/_internal/web/headers.py: WPS202",
     "src/pashe/_internal/keys/template.py: WPS232",  # the language of templates, each case read in place
     "src/pashe/asgi.py: WPS201, WPS226",
@@ -292,7 +295,7 @@ layers = [
     "pashe.asgi | pashe.backends | pashe.breakers | pashe.buses | pashe.cdn | pashe.locks | pashe.web | pashe.wsgi",
     "pashe._internal.backends.sqlite",
     # the engine, apart from its checks, which the public types below take too
-    "pashe._internal.side_async : pashe._internal.side_sync : pashe._internal.breakers : pashe._internal.cache : pashe._internal.backends.backend_async : pashe._internal.backends.backend_sync : pashe._internal.backends.prefixed_async : pashe._internal.backends.prefixed_sync : pashe._internal.backends.memory_async : pashe._internal.backends.memory_sync : pashe._internal.backends.counters : pashe._internal.backends.near : pashe._internal.backends.redis : pashe._internal.backends.memcached : pashe._internal.backends.postgres : pashe._internal.keys.templates : pashe._internal.keys.template : pashe._internal.keys.entry_key : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.buses.messages : pashe._internal.buses.bus_async : pashe._internal.buses.bus_sync : pashe._internal.web : pashe._internal.cdn : pashe._internal.types.results",
+    "pashe._internal.side_async : pashe._internal.side_sync : pashe._internal.breakers : pashe._internal.cache : pashe._internal.backends.backend_async : pashe._internal.backends.backend_sync : pashe._internal.backends.keyspace_async : pashe._internal.backends.keyspace_sync : pashe._internal.backends.memory_async : pashe._internal.backends.memory_sync : pashe._internal.backends.counters : pashe._internal.backends.near : pashe._internal.backends.redis : pashe._internal.backends.memcached : pashe._internal.backends.postgres : pashe._internal.keys.templates : pashe._internal.keys.template : pashe._internal.keys.entry_key : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.buses.messages : pashe._internal.buses.bus_async : pashe._internal.buses.bus_sync : pashe._internal.web : pashe._internal.cdn : pashe._internal.types.results",
     "pashe._internal.keys.layout",
     "pashe.ciphers | pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.limits",
     "pashe._internal.backoff",
@@ -317,7 +320,7 @@ source_modules = [
     "pashe._internal.backends.postgres.backend_async",
     "pashe._internal.backends.postgres.bus_async",
     "pashe._internal.backends.postgres.psycopg_async",
-    "pashe._internal.backends.prefixed_async",
+    "pashe._internal.backends.keyspace_async",
     "pashe._internal.backends.redis.backend_async",
     "pashe._internal.backends.redis.bus_async",
     "pashe._internal.backends.redis.pubsub_async",
@@ -356,7 +359,7 @@ forbidden_modules = [
     "pashe._internal.backends.postgres.backend_sync",
     "pashe._internal.backends.postgres.bus_sync",
     "pashe._internal.backends.postgres.psycopg_sync",
-    "pashe._internal.backends.prefixed_sync",
+    "pashe._internal.backends.keyspace_sync",
     "pashe._internal.backends.redis.backend_sync",
     "pashe._internal.backends.redis.bus_sync",
     "pashe._internal.backends.redis.pubsub_sync",
@@ -399,7 +402,7 @@ source_modules = [
     "pashe._internal.backends.postgres.backend_sync",
     "pashe._internal.backends.postgres.bus_sync",
     "pashe._internal.backends.postgres.psycopg_sync",
-    "pashe._internal.backends.prefixed_sync",
+    "pashe._internal.backends.keyspace_sync",
     "pashe._internal.backends.redis.backend_sync",
     "pashe._internal.backends.redis.bus_sync",
     "pashe._internal.backends.redis.pubsub_sync",
@@ -438,7 +441,7 @@ forbidden_modules = [
     "pashe._internal.backends.postgres.backend_async",
     "pashe._internal.backends.postgres.bus_async",
     "pashe._internal.backends.postgres.psycopg_async",
-    "pashe._internal.backends.prefixed_async",
+    "pashe._internal.backends.keyspace_async",
     "pashe._internal.backends.redis.backend_async",
     "pashe._internal.backends.redis.bus_async",
     "pashe._internal.backends.redis.pubsub_async",
@@ -516,7 +519,7 @@ forbidden_modules = [
     "pashe._internal.backends.postgres.backend_async",
     "pashe._internal.backends.postgres.bus_async",
     "pashe._internal.backends.postgres.psycopg_async",
-    "pashe._internal.backends.prefixed_async",
+    "pashe._internal.backends.keyspace_async",
     "pashe._internal.backends.redis.backend_async",
     "pashe._internal.backends.redis.bus_async",
     "pashe._internal.backends.redis.pubsub_async",
@@ -553,7 +556,7 @@ forbidden_modules = [
     "pashe._internal.backends.postgres.backend_sync",
     "pashe._internal.backends.postgres.bus_sync",
     "pashe._internal.backends.postgres.psycopg_sync",
-    "pashe._internal.backends.prefixed_sync",
+    "pashe._internal.backends.keyspace_sync",
     "pashe._internal.backends.redis.backend_sync",
     "pashe._internal.backends.redis.bus_sync",
     "pashe._internal.backends.redis.pubsub_sync",
@@ -909,8 +912,8 @@ AsyncBackgroundRefresh = "BackgroundRefresh"
 "pashe._internal.cache.background_refresh_async.AsyncBackgroundRefresh" = "pashe._internal.cache.background_refresh_sync.BackgroundRefresh"
 AsyncLoadAndSet = "LoadAndSet"
 "pashe._internal.cache.background_refresh_async.AsyncLoadAndSet" = "pashe._internal.cache.background_refresh_sync.LoadAndSet"
-AsyncPrefixedBackend = "PrefixedBackend"
-"pashe._internal.backends.prefixed_async.AsyncPrefixedBackend" = "pashe._internal.backends.prefixed_sync.PrefixedBackend"
+AsyncKeyspaceBackend = "KeyspaceBackend"
+"pashe._internal.backends.keyspace_async.AsyncKeyspaceBackend" = "pashe._internal.backends.keyspace_sync.KeyspaceBackend"
 asubscribe_classic = "subscribe_classic"
 "pashe._internal.backends.redis.pubsub_async.asubscribe_classic" = "pashe._internal.backends.redis.pubsub_sync.subscribe_classic"
 asubscribe_sharded = "subscribe_sharded"
@@ -948,8 +951,6 @@ AsyncBackend = "Backend"
 "pashe._internal.backends.backend_async.AsyncBackend" = "pashe._internal.backends.backend_sync.Backend"
 AsyncValues = "Values"
 "pashe._internal.cache.values_async.AsyncValues" = "pashe._internal.cache.values_sync.Values"
-AsyncScanningBackend = "ScanningBackend"
-"pashe._internal.backends.backend_async.AsyncScanningBackend" = "pashe._internal.backends.backend_sync.ScanningBackend"
 AsyncBasePostgresBackend = "BasePostgresBackend"
 "pashe._internal.backends.postgres.backend_async.AsyncBasePostgresBackend" = "pashe._internal.backends.postgres.backend_sync.BasePostgresBackend"
 AsyncPsycopgBackend = "PsycopgBackend"
@@ -1006,7 +1007,7 @@ AsyncCache = "Cache"
 "src/pashe/_internal/backends/postgres/backend_async.py" = "src/pashe/_internal/backends/postgres/backend_sync.py"
 "src/pashe/_internal/backends/postgres/bus_async.py" = "src/pashe/_internal/backends/postgres/bus_sync.py"
 "src/pashe/_internal/backends/postgres/psycopg_async.py" = "src/pashe/_internal/backends/postgres/psycopg_sync.py"
-"src/pashe/_internal/backends/prefixed_async.py" = "src/pashe/_internal/backends/prefixed_sync.py"
+"src/pashe/_internal/backends/keyspace_async.py" = "src/pashe/_internal/backends/keyspace_sync.py"
 "src/pashe/_internal/backends/redis/backend_async.py" = "src/pashe/_internal/backends/redis/backend_sync.py"
 "src/pashe/_internal/backends/redis/bus_async.py" = "src/pashe/_internal/backends/redis/bus_sync.py"
 "src/pashe/_internal/buses/bus_async.py" = "src/pashe/_internal/buses/bus_sync.py"

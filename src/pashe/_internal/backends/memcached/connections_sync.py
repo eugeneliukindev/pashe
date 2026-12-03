@@ -5,16 +5,25 @@ from __future__ import annotations
 import socket
 import threading
 import time
-from typing import TYPE_CHECKING, Final, final
+from typing import TYPE_CHECKING, Final, Literal, final
 
-from pashe._internal.backends.memcached.protocol import Response, parse_header
+from pashe._internal.backends.memcached.protocol import (
+    DUMP_KEYS,
+    DumpEnd,
+    Response,
+    parse_dump_line,
+    parse_header,
+)
 from pashe.errors import BackendError
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
 
 _CHUNK_BYTES: Final = 65536
 _LINE_END: Final = b"\r\n"
+_DUMP_LINE_END: Final = b"\n"  # a line of a dump of the keys ends with \n alone
+_BUSY_PAUSE_SECONDS: Final = 0.1
+_BUSY_TRIES: Final = 50  # 5 seconds for another dump of the keys to end
 
 
 @final
@@ -77,6 +86,20 @@ class MemcachedConnections:
         stream.close()
         return responses
 
+    def dump_keys(self) -> Iterator[bytes]:
+        """Every key the server holds, as it stores it, over a connection of its own: each line within the timeout.
+
+        A server that runs another dump is waited for; one that refuses, or fails, raises BackendError.
+        """
+        stream = self._open()
+        try:
+            yield from _dumped(stream, line_seconds=self._timeout)
+        except (OSError, EOFError) as error:
+            msg = f"memcached: {error!r}"
+            raise BackendError(msg) from error
+        finally:
+            stream.close()
+
     def close(self) -> None:
         """Close every connection; one a call still holds closes as the call ends."""
         with self._lock:
@@ -120,13 +143,13 @@ class _Connection:
         self._sock.settimeout(_left(deadline))
         self._sock.sendall(data)
 
-    def read_line(self, deadline: float) -> bytes:
+    def read_line(self, deadline: float, *, line_end: bytes = _LINE_END) -> bytes:
         """A line with its line end; EOFError if the connection closes before its end."""
-        end = self._buffer.find(_LINE_END)
+        end = self._buffer.find(line_end)
         while end == -1:
             self._fill(deadline)
-            end = self._buffer.find(_LINE_END)
-        return self._take(end + len(_LINE_END))
+            end = self._buffer.find(line_end)
+        return self._take(end + len(line_end))
 
     def read_exactly(self, size: int, deadline: float) -> bytes:
         """Size bytes; EOFError if the connection closes before them."""
@@ -163,6 +186,31 @@ class _Connection:
         taken = bytes(self._buffer[:size])
         self._buffer = self._buffer[size:]
         return taken
+
+
+def _dumped(stream: _Connection, *, line_seconds: float) -> Iterator[bytes]:
+    """The keys of a dump, asked anew while the server runs another; each line read within line_seconds."""
+    for _ in range(_BUSY_TRIES):
+        stream.send(DUMP_KEYS, time.monotonic() + line_seconds)
+        for parsed in _parsed_lines(stream, line_seconds=line_seconds):
+            if parsed is DumpEnd.BUSY:
+                break
+            yield parsed
+        else:
+            return
+        time.sleep(_BUSY_PAUSE_SECONDS)  # the server runs one dump at a time
+    msg = "memcached: another dump of its keys ran past 5 seconds"
+    raise BackendError(msg)
+
+
+def _parsed_lines(stream: _Connection, *, line_seconds: float) -> Iterator[bytes | Literal[DumpEnd.BUSY]]:
+    """The keys of one dump, or BUSY alone, until its end."""
+    while True:
+        parsed = parse_dump_line(stream.read_line(time.monotonic() + line_seconds, line_end=_DUMP_LINE_END))
+        if parsed is DumpEnd.END:
+            return
+        if parsed:
+            yield parsed
 
 
 def _left(deadline: float) -> float:

@@ -14,7 +14,7 @@ extra, records the same metrics as [`OpenTelemetryMetricsHook`](opentelemetry-me
 
 === "Async"
 
-    ```python hl_lines="3 6-7"
+    ```python hl_lines="3 5-7"
     --8<-- "observability/prometheus_async.py"
     ```
 

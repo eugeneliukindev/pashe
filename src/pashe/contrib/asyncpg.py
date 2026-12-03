@@ -57,7 +57,7 @@ class AsyncpgBackend(AsyncBasePostgresBackend):
         /,
         *,
         table: str = "pashe_cache",
-        timeout: Duration = 1,
+        timeout: Duration = 1,  # the same for the backend and the bus
         breaker: Breaker | None = None,
     ) -> None:
         """Create a backend over pool, which it does not close.
@@ -117,7 +117,7 @@ class AsyncpgBus(AsyncInvalidationBus):
         /,
         *,
         channel: str = "pashe_invalidation",
-        timeout: Duration = 1,
+        timeout: Duration = 1,  # the same for the backend and the bus
         breaker: Breaker | None = None,
     ) -> None:
         """Create a bus over pool, which it does not close.

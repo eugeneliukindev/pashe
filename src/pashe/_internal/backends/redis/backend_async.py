@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Final, final, override
 # this import too: redis loads its asyncio package whatever is imported.
 import redis.asyncio.cluster  # noqa: WPS301 - it names redis.asyncio and its cluster too
 
-from pashe._internal.backends.backend_async import AsyncScanningBackend
+from pashe._internal.backends.backend_async import AsyncBackend
 from pashe._internal.backends.counters import validate_int64
 from pashe._internal.backends.redis.clients import adisconnect_cluster_pools, translated_errors, validate_client
 from pashe._internal.backends.redis.commands import (
@@ -39,7 +39,7 @@ _SCAN_PAGE: Final = 1000  # keys per SCAN and per UNLINK: a few dozen KB a round
 
 
 @final
-class AsyncRedisBackend(AsyncScanningBackend):
+class AsyncRedisBackend(AsyncBackend):
     """A backend over Redis or Valkey through a redis-py client of its side, of one node or of a cluster.
 
     ``redis.Redis`` or ``redis.cluster.RedisCluster`` for sync code, their ``redis.asyncio``

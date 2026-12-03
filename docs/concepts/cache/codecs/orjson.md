@@ -21,7 +21,7 @@ Give it to the cache as its `codec`:
 
 === "Async"
 
-    ```python hl_lines="8 34"
+    ```python hl_lines="8 31 34"
     --8<-- "codecs/orjson_async.py"
 
     --8<-- "codecs/orjson_async.use"

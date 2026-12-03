@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
     from pashe._internal.backends.backend_async import AsyncBackend
-    from pashe._internal.backends.prefixed_async import AsyncPrefixedBackend
+    from pashe._internal.backends.keyspace_async import AsyncKeyspaceBackend
     from pashe._internal.keys.entry_key import EntryKey
     from pashe.options import Fallback
 
@@ -27,7 +27,7 @@ class AsyncStorage:
 
     def __init__(
         self,
-        backend: AsyncPrefixedBackend,
+        backend: AsyncKeyspaceBackend,
         *,
         fallback: Fallback[AsyncBackend] | None,
         hooks: Hook,

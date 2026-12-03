@@ -70,7 +70,7 @@ has a count of their own:
 
     === "Sync"
 
-        ```python hl_lines="4 31"
+        ```python hl_lines="4 28 31"
         --8<-- "locks_and_rate_limits/limited_sync.py"
 
         --8<-- "locks_and_rate_limits/limited_sync.use"

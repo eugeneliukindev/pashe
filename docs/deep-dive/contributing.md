@@ -59,9 +59,9 @@ When you change one side, change the other too.
 In a module of the async side:
 
 - every import is absolute and names the object, such as
-  `from pashe._internal.backends.prefixed_async import AsyncPrefixedBackend`;
+  `from pashe._internal.backends.keyspace_async import AsyncKeyspaceBackend`;
 - an async name differs from its sync twin, the way the public `AsyncCache` and `Cache` do:
-  `AsyncPrefixedBackend` and `PrefixedBackend`, `ashield` and `shield`, `AsyncSharedLoads`
+  `AsyncKeyspaceBackend` and `KeyspaceBackend`, `ashield` and `shield`, `AsyncSharedLoads`
   and `SharedLoads`. List it in `[tool.unasyncd.add_replacements]` in `pyproject.toml`, both bare
   and by its full name.
 

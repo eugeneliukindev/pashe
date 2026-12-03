@@ -11,7 +11,7 @@ CDN, such as [`Cloudflare`](cloudflare.md) or [`Fastly`](fastly.md), and sends i
 
 === "Sync"
 
-    ```python hl_lines="1 7 32 40"
+    ```python hl_lines="1 7 32 40 51"
     from pashe.cdn import Purger
 
     --8<-- "web/cdn_purge_sync.py"

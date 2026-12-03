@@ -52,6 +52,16 @@ def hanging_up_port() -> Iterator[int]:
 
 
 @pytest.fixture
+def no_crawler_port() -> Iterator[int]:
+    """A port whose server refuses to list its keys, as a memcached run with -o no_lru_crawler."""
+    with socketserver.ThreadingTCPServer(("127.0.0.1", 0), _RefusesToListKeys) as server:
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield server.server_address[1]
+        server.shutdown()
+
+
+@pytest.fixture
 def trickling_port() -> Iterator[int]:
     """A port whose server takes 0.05 s for each byte of an answer."""
     with socketserver.ThreadingTCPServer(("127.0.0.1", 0), _AnswersByTheByte) as server:
@@ -73,6 +83,32 @@ async def test_a_key_longer_than_memcached_takes_is_kept(backend: EitherBackend,
 
 
 @pytest.mark.memcached
+async def test_delete_all_tells_a_long_key_by_its_start(backend: EitherBackend, key_prefix: str) -> None:
+    kept, gone = f"{key_prefix}keep:" + "x" * 300, f"{key_prefix}drop:" + "x" * 300
+    await call(backend.set_many, {kept: b"1", gone: b"2"})
+
+    deleted = await call(backend.delete_all, f"{key_prefix}drop:")
+
+    assert deleted == 1
+    assert await call(backend.get_many, [kept, gone]) == [b"1", None]
+
+
+async def test_delete_all_over_a_memcached_that_lists_no_keys_raises_backend_error(
+    side: Side,
+    no_crawler_port: int,
+) -> None:
+    backend = (
+        AsyncMemcachedBackend("127.0.0.1", port=no_crawler_port, timeout=1)
+        if side.is_async
+        else MemcachedBackend("127.0.0.1", port=no_crawler_port, timeout=1)
+    )
+
+    with pytest.raises(BackendError, match="can't list its keys: ERROR"):
+        await call(backend.delete_all)
+
+    await close(backend)
+
+
 async def test_a_ttl_past_30_days_holds_as_long(backend: EitherBackend, key_prefix: str) -> None:
     # memcached reads it as a Unix time
     await call(backend.set, f"{key_prefix}k", b"1", ttl=40 * _DAY)
@@ -187,6 +223,15 @@ class _AnswersOnceThenHangsUp(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         self.rfile.readline()
         self.wfile.write(b"MN\r\n")
+
+
+class _RefusesToListKeys(socketserver.StreamRequestHandler):
+    """A memcached run with -o no_lru_crawler: it answers an error to a dump of its keys."""
+
+    @override
+    def handle(self) -> None:
+        self.rfile.readline()
+        self.wfile.write(b"ERROR\r\n")
 
 
 class _AnswersByTheByte(socketserver.StreamRequestHandler):

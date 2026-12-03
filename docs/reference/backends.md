@@ -9,10 +9,6 @@
 
 ::: pashe.backends.AsyncBackend
 
-::: pashe.backends.ScanningBackend
-
-::: pashe.backends.AsyncScanningBackend
-
 ::: pashe.backends.MemoryBackend
     options:
       filters: ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)", "!^get$", "!^get_many$", "!^set$", "!^set_many$", "!^add$", "!^delete$", "!^incr$", "!^expire$", "!^ttl$", "!^delete_if_equals$", "!^expire_if_equals$", "!^ping$", "!^close$", "!^clear$", "!^delete_many$", "!^delete_all$"]  # its base tells the contract; the library calls the rest

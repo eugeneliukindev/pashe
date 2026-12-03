@@ -10,8 +10,8 @@ import threading
 import time
 from typing import TYPE_CHECKING, Final, final, override
 
-from pashe._internal.backends.backend_async import AsyncScanningBackend
-from pashe._internal.backends.backend_sync import ScanningBackend
+from pashe._internal.backends.backend_async import AsyncBackend
+from pashe._internal.backends.backend_sync import Backend
 from pashe._internal.backends.counters import parse_counter, validate_int64
 from pashe._internal.checks import parse_seconds, validate_type
 from pashe.errors import BackendError, InvalidOptionsError
@@ -97,7 +97,7 @@ _EXPIRE_IF_EQUALS: Final = (
 
 
 @final
-class SQLiteBackend(ScanningBackend):
+class SQLiteBackend(Backend):
     """A backend in a file of SQLite: it outlives a restart, and every process on the machine shares it.
 
     It needs no server and no extra: sqlite3 of the standard library. Every process that opens the
@@ -119,7 +119,7 @@ class SQLiteBackend(ScanningBackend):
         path: str | os.PathLike[str],
         /,
         *,
-        timeout: Duration = 5,
+        timeout: Duration = 5,  # as sqlite3 waits; the same for both sides
         max_entries: int | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
@@ -314,7 +314,7 @@ class SQLiteBackend(ScanningBackend):
 
 
 @final
-class AsyncSQLiteBackend(AsyncScanningBackend):
+class AsyncSQLiteBackend(AsyncBackend):
     """SQLiteBackend for async code: every call runs in a thread, so a wait for the file blocks no task.
 
     Examples:
@@ -332,7 +332,7 @@ class AsyncSQLiteBackend(AsyncScanningBackend):
         path: str | os.PathLike[str],
         /,
         *,
-        timeout: Duration = 5,
+        timeout: Duration = 5,  # as sqlite3 waits; the same for both sides
         max_entries: int | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:

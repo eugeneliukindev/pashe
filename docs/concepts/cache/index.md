@@ -80,7 +80,7 @@ function.
 
 !!! failure "Don't: decorate an async def with a Cache"
 
-    ```python hl_lines="4 7"
+    ```python hl_lines="4 6-7"
     --8<-- "mistakes/async_under_cache_wrong.py"
 
     --8<-- "mistakes/async_under_cache_wrong.use"
@@ -92,7 +92,7 @@ function.
 
 !!! success "Do: use an AsyncCache"
 
-    ```python hl_lines="1 4"
+    ```python hl_lines="1 4 7"
     --8<-- "mistakes/async_under_cache_right.py"
 
     --8<-- "mistakes/async_under_cache_right.use"

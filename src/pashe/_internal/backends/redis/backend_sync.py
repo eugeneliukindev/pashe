@@ -20,7 +20,7 @@ import redis
 import redis.asyncio.cluster  # noqa: WPS301 - it names redis.asyncio and its cluster too
 import redis.cluster
 
-from pashe._internal.backends.backend_sync import ScanningBackend
+from pashe._internal.backends.backend_sync import Backend
 from pashe._internal.backends.counters import validate_int64
 from pashe._internal.backends.redis.clients import (
     disconnect_cluster_pools,
@@ -48,7 +48,7 @@ _SCAN_PAGE: Final = 1000  # keys per SCAN and per UNLINK: a few dozen KB a round
 
 
 @final
-class RedisBackend(ScanningBackend):
+class RedisBackend(Backend):
     """A backend over Redis or Valkey through a redis-py client of its side, of one node or of a cluster.
 
     ``redis.Redis`` or ``redis.cluster.RedisCluster`` for sync code, their ``redis.asyncio``

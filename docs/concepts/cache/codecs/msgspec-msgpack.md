@@ -21,7 +21,7 @@ Does your function return dataclasses? `JSONCodec` refuses them: JSON gives `dic
 
 === "Async"
 
-    ```python hl_lines="9 41"
+    ```python hl_lines="9 32 41"
     --8<-- "codecs/msgspec_async.py"
 
     --8<-- "codecs/msgspec_async.use"

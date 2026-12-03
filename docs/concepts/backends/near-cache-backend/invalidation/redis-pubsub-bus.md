@@ -58,13 +58,13 @@ skip it together: see [CircuitBreaker](../../../breakers/circuit-breaker.md).
 
 === "Sync"
 
-    ```python hl_lines="6 13"
+    ```python hl_lines="6 9 12-13"
     --8<-- "backends/bus_breaker_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="6 13"
+    ```python hl_lines="6 9 12-13"
     --8<-- "backends/bus_breaker_async.py"
     ```
 

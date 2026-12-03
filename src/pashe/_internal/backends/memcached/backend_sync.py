@@ -24,6 +24,7 @@ _MAX_PORT: Final = 65535
 # A key that changes under every turn of a CAS loop: a server that keeps answering EX, as memcached
 # before 1.6.13 does to a delete under a CAS token, fails the call instead of holding it forever
 _TURNS: Final = 100
+_DELETE_PAGE: Final = 1000  # keys per send of delete_all: a few dozen KB a round trip
 
 
 @final
@@ -146,6 +147,26 @@ class MemcachedBackend(Backend):
         return sum(response.code == protocol.Code.DONE for response in responses)
 
     @override
+    def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        """As the contract says, over a dump of every key the server holds, which it walks whole.
+
+        memcached lists no keys by their start, so this reads every key of the server, those of other
+        applications too, and deletes the ones that match: a call as long as the server is big.
+        """
+        deleted = 0
+        page: list[bytes] = []
+        with self._breaker.guarding():
+            for stored in self._connections.dump_keys():
+                if protocol.starts_with(stored, start) and not (but and protocol.starts_with(stored, but)):
+                    page.append(stored)
+                if len(page) == _DELETE_PAGE:
+                    deleted += self._delete_stored(page)  # noqa: WPS476 - a page a round trip
+                    page.clear()
+            if page:
+                deleted += self._delete_stored(page)
+        return deleted
+
+    @override
     def incr(
         self,
         key: str,
@@ -194,6 +215,11 @@ class MemcachedBackend(Backend):
     @override
     def close(self) -> None:
         self._connections.close()
+
+    def _delete_stored(self, page: Sequence[bytes]) -> int:
+        """Delete the keys of page, as the server stores them, in one send; how many it held."""
+        responses = self._connections.send([protocol.delete_stored(stored) for stored in page])
+        return sum(response.code == protocol.Code.DONE for response in responses)
 
     def _send_commands(self, commands: Sequence[bytes]) -> list[protocol.Response]:
         """Send commands at once through the breaker."""

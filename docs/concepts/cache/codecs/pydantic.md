@@ -21,7 +21,7 @@ it. You get them back, validated.
 
 === "Async"
 
-    ```python hl_lines="9 40"
+    ```python hl_lines="9 32 40"
     --8<-- "codecs/pydantic_async.py"
 
     --8<-- "codecs/pydantic_async.use"

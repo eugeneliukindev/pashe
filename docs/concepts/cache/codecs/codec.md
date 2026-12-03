@@ -14,7 +14,7 @@ decorate the function. Without it, you only find a wrong type when a value is re
 
 === "Sync"
 
-    ```python hl_lines="6 49"
+    ```python hl_lines="6 30 49"
     --8<-- "codecs/custom_sync.py"
 
     --8<-- "codecs/custom_sync.use"
@@ -22,7 +22,7 @@ decorate the function. Without it, you only find a wrong type when a value is re
 
 === "Async"
 
-    ```python hl_lines="8 52"
+    ```python hl_lines="8 33 52"
     --8<-- "codecs/custom_async.py"
 
     --8<-- "codecs/custom_async.use"

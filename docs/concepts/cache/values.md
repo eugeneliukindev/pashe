@@ -82,7 +82,7 @@ stale window of `Stale`.
 
 === "Sync"
 
-    ```python hl_lines="9"
+    ```python hl_lines="5 9"
     --8<-- "values/ttl_sync.py"
 
     --8<-- "values/ttl_sync.use"
@@ -90,7 +90,7 @@ stale window of `Stale`.
 
 === "Async"
 
-    ```python hl_lines="9"
+    ```python hl_lines="5 9"
     --8<-- "values/ttl_async.py"
 
     --8<-- "values/ttl_async.use"

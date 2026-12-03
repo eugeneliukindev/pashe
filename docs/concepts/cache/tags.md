@@ -250,8 +250,9 @@ keys it removed.
 #### Cost
 
 It's a scan of every key of the backend, a page at a time: on Redis, `SCAN` and `UNLINK`, on Postgres one `DELETE`. A
-big database takes a while, though no call blocks Redis for long. Only a backend that can find its keys does it: memory,
-SQLite, Redis and Postgres. Memcached can't, and neither can a near cache.
+big database takes a while, though no call blocks Redis for long. memcached lists no keys by how they start, so it walks
+every key of its server: see [MemcachedBackend](../backends/memcached-backend.md#delete_all). A near cache deletes in
+its shared backend, and every near cache drops all its copies.
 
 ## Batches
 

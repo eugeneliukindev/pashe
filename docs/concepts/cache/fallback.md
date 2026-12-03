@@ -10,7 +10,7 @@ Give it to the cache as its `fallback`:
 
 === "Sync"
 
-    ```python hl_lines="11 39"
+    ```python hl_lines="11 36 39"
     --8<-- "staleness/fallback_sync.py"
 
     --8<-- "staleness/fallback_sync.use"
@@ -18,7 +18,7 @@ Give it to the cache as its `fallback`:
 
 === "Async"
 
-    ```python hl_lines="12 41"
+    ```python hl_lines="12 38 41"
     --8<-- "staleness/fallback_async.py"
 
     --8<-- "staleness/fallback_async.use"

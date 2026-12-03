@@ -179,6 +179,15 @@ class AsyncNearCacheBackend(AsyncBackend):
         return await self._change(keys, functools.partial(self._shared.delete_many, keys))
 
     @override
+    async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
+        """As the contract says, in the shared backend; every near cache, here and by the bus, drops every copy."""
+        try:
+            return await self._shared.delete_all(start, but=but)
+        finally:
+            await self._copies.clear()
+            await self._peers.publish(None)
+
+    @override
     async def incr(
         self,
         key: str,
