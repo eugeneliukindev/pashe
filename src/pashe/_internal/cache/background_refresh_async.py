@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import enum
 import functools
-from typing import TYPE_CHECKING, Any, final
+from typing import TYPE_CHECKING, final
 
 from pashe._internal.keys.layout import KeyPrefix
 from pashe.errors import BackendError
@@ -51,12 +51,12 @@ class AsyncBackgroundRefresh[R]:
         else:
             self._on_done(key, task)
 
-    async def start_many[T](self, keys: Sequence[str], load: Callable[[list[int]], Awaitable[T]]) -> None:
+    async def start_many[T](self, keys: Sequence[str], load: Callable[[Sequence[int]], Awaitable[T]]) -> None:
         """Refresh in the background, in one load, the keys no other call refreshes already; the call answers at once.
 
         ``load``: of the positions in keys whose lock this refresh holds.
         """
-        held = await self._acquire_many(keys, take_unavailable=False)
+        held = await self._acquire_many(keys, when_unavailable=_WhenUnavailable.SKIP)
         if not held:
             return
 
@@ -74,7 +74,7 @@ class AsyncBackgroundRefresh[R]:
     async def start_many_and_wait[T](
         self,
         keys: Sequence[str],
-        load: Callable[[list[int]], Awaitable[T]],
+        load: Callable[[Sequence[int]], Awaitable[T]],
         *,
         slow_after: float,
     ) -> T | None:
@@ -83,7 +83,7 @@ class AsyncBackgroundRefresh[R]:
         ``load``: of the positions in keys it loads. None when it is slower or every key is
         refreshed already, and the stale results answer; a slower load goes on in the background.
         """
-        held = await self._acquire_many(keys, take_unavailable=True)
+        held = await self._acquire_many(keys, when_unavailable=_WhenUnavailable.LOAD)
         if not held:
             return None
 
@@ -138,12 +138,11 @@ class AsyncBackgroundRefresh[R]:
         self,
         keys: Sequence[str],
         *,
-        take_unavailable: bool,
+        when_unavailable: _WhenUnavailable,
     ) -> dict[int, AsyncLease | None]:
         """The locks of the refreshes of keys, by their position, the busy ones left out.
 
-        ``take_unavailable``: whether a key whose lock the failing backend could not give is
-        refreshed anyway, with no lock, as None.
+        A key whose lock the failing backend could not give is left out too, or loaded with no lock, as None.
         """
         held: dict[int, AsyncLease | None] = {}
         for position, key in enumerate(keys):
@@ -151,7 +150,7 @@ class AsyncBackgroundRefresh[R]:
             if acquired is _NotAcquired.BUSY:
                 continue
             if isinstance(acquired, _NotAcquired):
-                if take_unavailable:
+                if when_unavailable is _WhenUnavailable.LOAD:
                     held[position] = None
                 continue
             held[position] = acquired
@@ -181,17 +180,24 @@ class AsyncBackgroundRefresh[R]:
             for lease in leases:
                 await lease.release()  # noqa: WPS476 - each lock its own call
 
-    def _on_done(self, key: str, task: asyncio.Task[Any]) -> None:
+    def _on_done[T](self, key: str, task: asyncio.Task[T]) -> None:
         """Let task go on with nobody to wait for it: the hooks hear of its error, which no call gets."""
         task.add_done_callback(functools.partial(self._report_unread, key))
 
-    def _report_unread(self, key: str, task: asyncio.Task[Any]) -> None:
+    def _report_unread[T](self, key: str, task: asyncio.Task[T]) -> None:
         if task.cancelled():
             return
 
         error = task.exception()
         if isinstance(error, Exception):
             self._hooks.on_error(ErrorEvent(Operation.REFRESH, key, error))
+
+
+@final
+class _WhenUnavailable(enum.Enum):
+    # what a refresh of many keys does with a key whose lock the failing backend could not give
+    SKIP = enum.auto()  # leaves it out: nobody waits for it
+    LOAD = enum.auto()  # loads it with no lock: a call waits for its answer
 
 
 @final

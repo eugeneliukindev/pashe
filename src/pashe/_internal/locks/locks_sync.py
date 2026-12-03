@@ -216,7 +216,7 @@ class Locks:
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
                 lock = Lock(
                     self._leases,
-                    key=keys.key(args, kwargs),
+                    key=keys.format(args, kwargs)[0],
                     ttl=ttl_seconds,
                     timeout=timeout_seconds,
                     max_holders=max_holders,

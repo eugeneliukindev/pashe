@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import functools
-from typing import TYPE_CHECKING, final
+from typing import TYPE_CHECKING, NamedTuple, final
 
 from pashe._internal.cache.answer import Answer, Miss, StaleWindow
 from pashe._internal.cache.context import in_no_cache
@@ -74,7 +74,7 @@ class BatchCalls[K: Hashable, R]:
     def get_or_load(self, entry_keys: Mapping[K, EntryKey], load: BatchFunction[K, R]) -> dict[K, R]:
         local_writes = self._local_writes
         remembers = local_writes.remembers
-        states = {item: local_writes.get_stamp(entry_key.key) for item, entry_key in entry_keys.items() if remembers}
+        states = {item: local_writes.stamp(entry_key.key) for item, entry_key in entry_keys.items() if remembers}
 
         answers = self._answer(entry_keys, load)
         for answered in answers.keys() & states.keys():
@@ -103,7 +103,7 @@ class BatchCalls[K: Hashable, R]:
 
     def _answer(self, entry_keys: Mapping[K, EntryKey], load: BatchFunction[K, R]) -> _Answers[K, R]:
         """The answers of the items that have one, reported: cached, or loaded in one call."""
-        answers, missing, due = self._split_answered(entry_keys)
+        answers, missing, due = self._split(entry_keys)
         for answered in answers:
             self._reporter.report(entry_keys[answered], answers[answered])
         if due:
@@ -119,10 +119,10 @@ class BatchCalls[K: Hashable, R]:
 
         return answers | loaded
 
-    def _split_answered(  # noqa: WPS210, WPS231 - one read of every item, and what each answer is
+    def _split(  # noqa: WPS210, WPS231 - one read of every item, and what each answer is
         self,
         entry_keys: Mapping[K, EntryKey],
-    ) -> tuple[_Answers[K, R], _Cached[K, R], _Cached[K, R]]:
+    ) -> _Split[K, R]:
         """The answers of the items that have one, what the others have instead, and the items due for a refresh.
 
         An answer is due by Stale.while_revalidate or Stampede.refresh_early; the others have a stale result or none.
@@ -136,7 +136,7 @@ class BatchCalls[K: Hashable, R]:
 
         asked = {unknown: entry_keys[unknown] for unknown in entry_keys if unknown not in answers}
         if not asked:
-            return answers, {}, {}
+            return _Split(answers, {}, {})
 
         missing: dict[K, CachedResult[R]] = {}
         due: dict[K, CachedResult[R]] = {}
@@ -154,13 +154,13 @@ class BatchCalls[K: Hashable, R]:
             else:
                 missing[asked_item] = cached
 
-        return answers, missing, due
+        return _Split(answers, missing, due)
 
     def _refresh_in_background(self, due: Mapping[K, CachedResult[R]], load: BatchFunction[K, R]) -> None:
         """One load in the background of the due items no other call refreshes already."""
         items = list(due)
 
-        def refresh(positions: list[int]) -> _Answers[K, R]:  # noqa: WPS430 - over the due items of this call
+        def refresh(positions: Sequence[int]) -> _Answers[K, R]:  # noqa: WPS430 - over the due items of this call
             held = {items[position]: due[items[position]] for position in positions}
             return self._load_and_set(held, load, Stopwatch(), when_full=WhenFull.REFUSE)
 
@@ -178,14 +178,14 @@ class BatchCalls[K: Hashable, R]:
             cached.stale is not None and StaleWindow.IF_SLOW in cached.stale.windows for cached in missing.values()
         )
         if if_slow is not None and every_slow_stale:
-            return self._load_or_serve_stale(missing, load, stopwatch, slow_after=if_slow.after)
+            return self._serve_stale_or_load(missing, load, stopwatch, slow_after=if_slow.after)
 
         if self._policy.stampede.lock_ttl > 0 and any(cached.stale is None for cached in missing.values()):
             return self._load_under_locks(missing, load, stopwatch)
 
-        return self._load_or_stale_if_error(missing, load, stopwatch)
+        return self._load_or_serve_stale_if_error(missing, load, stopwatch)
 
-    def _load_or_serve_stale(  # noqa: WPS210, WPS231 - one load, and each way a stale result answers for it
+    def _serve_stale_or_load(  # noqa: WPS210, WPS231 - one load, and each way a stale result answers for it
         self,
         missing: Mapping[K, CachedResult[R]],
         load: BatchFunction[K, R],
@@ -200,7 +200,7 @@ class BatchCalls[K: Hashable, R]:
         items = list(missing)
         loading: set[K] = set()
 
-        def load_held(positions: list[int]) -> _Answers[K, R]:  # noqa: WPS430 - over the items of this call
+        def load_held(positions: Sequence[int]) -> _Answers[K, R]:  # noqa: WPS430 - over the items of this call
             held = {items[position]: missing[items[position]] for position in positions}
             loading.update(held)
             return self._load_and_set(held, load, stopwatch, when_full=WhenFull.REFUSE)
@@ -211,7 +211,12 @@ class BatchCalls[K: Hashable, R]:
         except LoadLimitError as error:
             # the load refused at a full limit, as the stale results answer what it refused
             self._hooks.on_error(ErrorEvent(Operation.LOAD, "", error))
-            loaded = None
+            now = self._clock()
+            return {
+                item: cached.stale.refused_answer(answered_at=now, load_seconds=stopwatch.seconds)
+                for item, cached in missing.items()
+                if cached.stale is not None
+            }
         except Exception as error:
             stale = self._stale_answers(missing, error, load_seconds=stopwatch.seconds)
             if stale is None:
@@ -230,7 +235,7 @@ class BatchCalls[K: Hashable, R]:
                 )
         return answers
 
-    def _load_under_locks(
+    def _load_under_locks(  # noqa: WPS210, WPS231 - the locks, the read after the wait and the load in one body
         self,
         missing: Mapping[K, CachedResult[R]],
         load: BatchFunction[K, R],
@@ -243,13 +248,22 @@ class BatchCalls[K: Hashable, R]:
         """
         cold = {item: cached for item, cached in missing.items() if cached.stale is None}
         order = sorted(cold, key=lambda item: cold[item].stored.entry_key.key)
-        leases: list[Lease] = []
-        try:  # noqa: WPS229 - the locks go back whatever the read and the load do
-            if not self._lock_loads([cold[item].stored.entry_key.key for item in order], leases):
-                return self._load_or_stale_if_error(missing, load, stopwatch)
+        leases = self._lock_loads([cold[item].stored.entry_key.key for item in order])
+        if leases is None:
+            return self._load_or_serve_stale_if_error(missing, load, stopwatch)
 
-            # what the loads this batch waited for left: an answer is a hit, the rest still loads
-            again = dict(zip(order, self._get_again([cold[item] for item in order]), strict=True))
+        try:  # noqa: WPS229 - the locks go back whatever the read after the wait and the load do
+            # what the loads this batch waited for left; a backend that fails now leaves them as they were
+            waited = [cold[item] for item in order]
+            try:  # noqa: WPS505 - the read after the wait, inside the hold of the locks
+                stored = self._call_results.get_many(
+                    [cached.stored.entry_key for cached in waited], on_error=OnError.RAISE
+                )
+            except BackendError as error:
+                self._hooks.on_error(ErrorEvent(Operation.GET, "", error))
+                stored = waited
+
+            again = dict(zip(order, stored, strict=True))
             hits = {
                 item: dataclasses.replace(cached.answer, status=CacheStatus.HIT)
                 for item, cached in again.items()
@@ -259,13 +273,17 @@ class BatchCalls[K: Hashable, R]:
 
             if not still:
                 return hits
-            return hits | self._load_or_stale_if_error(still, load, stopwatch)
+            return hits | self._load_or_serve_stale_if_error(still, load, stopwatch)
         finally:
             for lease in leases:
                 lease.release()  # noqa: WPS476 - each lock its own call
 
-    def _lock_loads(self, keys: Sequence[str], leases: list[Lease]) -> bool:
-        """Take the load lock of each key into leases, waiting while another load holds it; False if the backend failed."""
+    def _lock_loads(self, keys: Sequence[str]) -> list[Lease] | None:
+        """The load lock of each key, waiting while another load holds it; None if the backend failed.
+
+        The locks it took before the backend failed go back first.
+        """
+        leases: list[Lease] = []
         try:
             for key in keys:
                 # with no timeout, a lease always comes
@@ -276,18 +294,12 @@ class BatchCalls[K: Hashable, R]:
                     leases.append(lease)
         except BackendError as error:
             self._hooks.on_error(ErrorEvent(Operation.LOAD_LOCK, "", error))
-            return False
-        return True
+            for taken in leases:
+                taken.release()  # noqa: WPS476 - each lock its own call
+            return None
+        return leases
 
-    def _get_again(self, cached: Sequence[CachedResult[R]]) -> Sequence[CachedResult[R]]:
-        """What the loads a batch waited for left; a backend that fails now leaves cached as it was."""
-        try:
-            return self._call_results.get_many([one.stored.entry_key for one in cached], on_error=OnError.RAISE)
-        except BackendError as error:
-            self._hooks.on_error(ErrorEvent(Operation.GET, "", error))
-            return cached
-
-    def _load_or_stale_if_error(
+    def _load_or_serve_stale_if_error(
         self,
         missing: Mapping[K, CachedResult[R]],
         load: BatchFunction[K, R],
@@ -342,3 +354,11 @@ class BatchCalls[K: Hashable, R]:
                 return None
             answers[item] = answer
         return answers
+
+
+@final
+class _Split[K: Hashable, R](NamedTuple):
+    # the items of a call by what the cache has for them
+    answers: _Answers[K, R]  # an answer each, fresh or stale while it refreshes
+    missing: _Cached[K, R]  # none to answer with: a stale result or nothing
+    due: _Cached[K, R]  # answered, and to refresh in the background

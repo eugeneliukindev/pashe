@@ -14,7 +14,7 @@ from redis.cluster import ClusterPubSub
 
 from pashe._internal.backends.redis.clients import translated_errors
 from pashe._internal.backends.redis.pubsub_base import SHARD_UNSUBSCRIBED
-from pashe._internal.buses.messages import IDLE_SECONDS, decode_message
+from pashe._internal.buses.messages import IDLE_SECONDS, Changes, decode_message
 from pashe.errors import BackendError
 
 if TYPE_CHECKING:
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from pashe._internal.backends.redis.pubsub_base import PubSubMessage
 
 
-def classic_changes(client: Client, channel: str) -> Generator[list[str] | None]:
+def subscribe_classic(client: Client, channel: str) -> Generator[Changes]:
     """The keys published on channel; None once subscribed and once redis-py reconnected.
 
     BackendError: the connection is lost.
@@ -37,7 +37,7 @@ def classic_changes(client: Client, channel: str) -> Generator[list[str] | None]
             yield [] if received is None else decode_message(received["data"])
 
 
-def sharded_changes(client: Client, channel: str) -> Generator[list[str] | None]:
+def subscribe_sharded(client: Client, channel: str) -> Generator[Changes]:
     """The keys published on the shard channel; None once subscribed and once redis-py reconnected.
 
     BackendError: the connection is lost, or the slot of the channel moved.
@@ -47,7 +47,7 @@ def sharded_changes(client: Client, channel: str) -> Generator[list[str] | None]
         pubsub.ssubscribe(channel)
 
         read = pubsub.get_sharded_message if isinstance(pubsub, ClusterPubSub) else pubsub.get_message
-        while True:  # noqa: WPS457 - as in classic_changes
+        while True:  # noqa: WPS457 - as in subscribe_classic
             received = cast("PubSubMessage | None", read(timeout=IDLE_SECONDS))
             if received is None:
                 yield []

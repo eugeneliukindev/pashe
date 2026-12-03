@@ -167,7 +167,7 @@ class SQLiteBackend(ScanningBackend):
     @override
     def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         found: dict[str, bytes] = {}
-        with self._lock, _translated_errors():
+        with self._guarded():
             now = self._clock()
             for part in itertools.batched(dict.fromkeys(keys), _MAX_KEYS_PER_QUERY):
                 query = _GET_MANY.format(", ".join("?" * len(part)))
@@ -176,7 +176,7 @@ class SQLiteBackend(ScanningBackend):
 
     @override
     def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
-        with self._lock, _translated_errors(), self._transaction():
+        with self._guarded(), self._transaction():
             now = self._clock()
             expires_at = _expires_at(now, ttl)
             self._connection.executemany(_SET, [(key, value, expires_at) for key, value in values.items()])
@@ -192,7 +192,7 @@ class SQLiteBackend(ScanningBackend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        with self._lock, _translated_errors(), self._transaction():
+        with self._guarded(), self._transaction():
             now = self._clock()
             added = self._connection.execute(_ADD, (key, value, _expires_at(now, ttl), now)).rowcount > 0
             self._connection.execute(_DELETE_EXPIRED, (now, _EXPIRED_PER_WRITE))
@@ -200,13 +200,13 @@ class SQLiteBackend(ScanningBackend):
 
     @override
     def delete(self, key: str, /) -> bool:
-        with self._lock, _translated_errors():
+        with self._guarded():
             return self._connection.execute(_DELETE, (key, self._clock())).rowcount > 0
 
     @override
     def delete_many(self, keys: Sequence[str], /) -> int:
         deleted = 0
-        with self._lock, _translated_errors(), self._transaction():
+        with self._guarded(), self._transaction():
             now = self._clock()
             for part in itertools.batched(dict.fromkeys(keys), _MAX_KEYS_PER_QUERY):
                 query = _DELETE_MANY.format(", ".join("?" * len(part)))
@@ -215,7 +215,7 @@ class SQLiteBackend(ScanningBackend):
 
     @override
     def delete_all(self, start: str = "", /, *, but: str = "") -> int:
-        with self._lock, _translated_errors():
+        with self._guarded():
             arguments = (len(start), start, but, len(but), but, self._clock())
             return self._connection.execute(_DELETE_STARTING_WITH, arguments).rowcount
 
@@ -230,7 +230,7 @@ class SQLiteBackend(ScanningBackend):
     ) -> int:
         validate_int64("sqlite.by", by)
 
-        with self._lock, _translated_errors(), self._transaction():
+        with self._guarded(), self._transaction():
             now = self._clock()
             row = self._connection.execute(_GET_WITH_EXPIRY, (key, now)).fetchone()
             value, expires_at = (b"0", _expires_at(now, ttl)) if row is None else row
@@ -244,13 +244,13 @@ class SQLiteBackend(ScanningBackend):
 
     @override
     def expire(self, key: str, ttl: float, /) -> bool:
-        with self._lock, _translated_errors():
+        with self._guarded():
             now = self._clock()
             return self._connection.execute(_EXPIRE, (now + ttl, key, now)).rowcount > 0
 
     @override
     def ttl(self, key: str, /) -> float | None:
-        with self._lock, _translated_errors():
+        with self._guarded():
             now = self._clock()
             row = self._connection.execute(_GET_WITH_EXPIRY, (key, now)).fetchone()
         if row is None:
@@ -259,7 +259,7 @@ class SQLiteBackend(ScanningBackend):
 
     @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
-        with self._lock, _translated_errors():
+        with self._guarded():
             return self._connection.execute(_DELETE_IF_EQUALS, (key, self._clock(), value)).rowcount > 0
 
     @override
@@ -270,13 +270,13 @@ class SQLiteBackend(ScanningBackend):
         ttl: float,
         /,
     ) -> bool:
-        with self._lock, _translated_errors():
+        with self._guarded():
             now = self._clock()
             return self._connection.execute(_EXPIRE_IF_EQUALS, (now + ttl, key, now, value)).rowcount > 0
 
     @override
     def ping(self) -> None:
-        with self._lock, _translated_errors():
+        with self._guarded():
             self._connection.execute("SELECT 1")
 
     @override
@@ -294,6 +294,12 @@ class SQLiteBackend(ScanningBackend):
         entries = self._connection.execute(_COUNT_EVICTABLE).fetchone()[0]
         if entries > self._max_entries:
             self._connection.execute(_EVICT, (entries - self._max_entries,))
+
+    @contextlib.contextmanager
+    def _guarded(self) -> Generator[None]:
+        """The lock of the connection, and the errors of sqlite3 raised as those of pashe."""
+        with self._lock, _translated_errors():
+            yield
 
     @contextlib.contextmanager
     def _transaction(self) -> Generator[None]:

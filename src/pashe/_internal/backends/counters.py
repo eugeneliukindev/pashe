@@ -19,15 +19,15 @@ def validate_int64(name: str, value: int) -> None:
         raise OverflowError(msg)
 
 
-def parse_counter(source: str, data: bytes) -> int:
-    """The integer incr stores, as ASCII decimal: any other value is not a counter."""
+def parse_counter(where: str, data: bytes) -> int:
+    """The integer incr stores, as ASCII decimal: any other value is not a counter; where names what kept it."""
     if _DECIMAL.fullmatch(data) is None:
-        msg = f"{source}: value is not an integer"
+        msg = f"{where}: value is not an integer"
         raise EntryTypeError(msg)
 
     parsed = int(data)
     try:
-        validate_int64(f"{source}.value", parsed)
+        validate_int64(f"{where}.value", parsed)
     except OverflowError as error:
         raise EntryTypeError(str(error)) from error
     return parsed

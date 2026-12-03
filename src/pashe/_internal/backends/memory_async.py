@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import math
 import threading
 import time
@@ -34,12 +35,10 @@ class AsyncMemoryBackend(AsyncScanningBackend):
     __slots__ = (
         "_clock",
         "_entries",
-        "_hand",
         "_lock",
         "_max_bytes",
         "_max_entries",
-        "_newest",
-        "_oldest",
+        "_sieve",
         "_used_bytes",
     )
 
@@ -77,12 +76,8 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         self._clock = clock
 
         self._lock = threading.Lock()
-        # The entries in the order they came, linked by their keys from the oldest to the newest; the
-        # hand of SIEVE is the next one it looks at, None for the oldest.
         self._entries: dict[str, _Entry] = {}
-        self._oldest: str | None = None
-        self._newest: str | None = None
-        self._hand: str | None = None
+        self._sieve = _Sieve()
         self._used_bytes = 0
 
     @property
@@ -93,12 +88,12 @@ class AsyncMemoryBackend(AsyncScanningBackend):
     @override
     async def get(self, key: str, /) -> bytes | None:
         with self._lock:
-            return self._value(key)
+            return self._live_value(key)
 
     @override
     async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         with self._lock:
-            return [self._value(key) for key in keys]
+            return [self._live_value(key) for key in keys]
 
     @override
     async def set(
@@ -297,9 +292,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         """
         with self._lock:
             self._entries.clear()
-            self._oldest = None
-            self._newest = None
-            self._hand = None
+            self._sieve = _Sieve()
             self._used_bytes = 0
 
     @override
@@ -314,7 +307,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
     def __repr__(self) -> str:
         return f"{type(self).__name__}(entries={len(self._entries)}, max_entries={self._max_entries})"
 
-    def _value(self, key: str) -> bytes | None:
+    def _live_value(self, key: str) -> bytes | None:
         entry = self._live(key)
         return entry and entry.value
 
@@ -333,12 +326,8 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         if self._max_bytes is not None and size > self._max_bytes:
             raise EntryTooLargeError(size, self._max_bytes)
 
-        self._entries[key] = _Entry(value, expires_at, pinned, older=self._newest)
-        if self._newest is None:
-            self._oldest = key
-        else:
-            self._entries[self._newest].newer = key
-        self._newest = key
+        self._entries[key] = _Entry(value, expires_at, pinned)
+        self._sieve.add(key)
 
         self._used_bytes += size
         self._evict()
@@ -354,23 +343,13 @@ class AsyncMemoryBackend(AsyncScanningBackend):
             self._delete(key)
             return None
 
-        entry.read = True
+        self._sieve.mark_read(key)
         return entry
 
     def _delete(self, key: str) -> None:
         entry = self._entries.pop(key)
         self._used_bytes -= _size(key, entry.value)
-        if self._hand == key:
-            self._hand = entry.newer
-
-        if entry.older is None:
-            self._oldest = entry.newer
-        else:
-            self._entries[entry.older].newer = entry.newer
-        if entry.newer is None:
-            self._newest = entry.older
-        else:
-            self._entries[entry.newer].older = entry.older
+        self._sieve.remove(key)
 
     def _evict(self) -> None:
         """Evict by SIEVE until the limits hold; the newest entry always fits.
@@ -382,22 +361,7 @@ class AsyncMemoryBackend(AsyncScanningBackend):
         while len(self._entries) > self._max_entries or (
             self._max_bytes is not None and self._used_bytes > self._max_bytes
         ):
-            victim = self._victim(now)
-            self._hand = victim
-            self._delete(victim)
-
-    def _victim(self, now: float) -> str:
-        """The entry the hand stops at: the first one not read since it passed, nor live state."""
-        key = self._oldest if self._hand is None else self._hand
-        # two rounds clear every mark: then only state is left
-        for _ in range(2 * len(self._entries)):
-            entry = self._entries[key]  # type: ignore[index]  # a key of the list: it links only those
-            spared = entry.read or (entry.pinned and not _is_expired(entry, now))
-            if key != self._newest and not spared:
-                return key  # type: ignore[return-value]
-            entry.read = False
-            key = self._oldest if entry.newer is None else entry.newer
-        return self._oldest  # type: ignore[return-value]  # more entries than the limit: one at least
+            self._delete(self._sieve.victim(functools.partial(_is_live_state, self._entries, now)))
 
 
 @final
@@ -406,9 +370,74 @@ class _Entry:
     value: bytes
     expires_at: float | None
     pinned: bool = False
-    read: bool = False
-    older: str | None = None
-    newer: str | None = None
+
+
+@final
+class _Sieve:
+    """The keys in the order they came, and the hand of SIEVE that picks the one to evict.
+
+    A ring of nodes from the oldest to the newest around a node of no key, so every node has both neighbors.
+    """
+
+    __slots__ = ("_hand", "_nodes", "_ring")
+
+    def __init__(self) -> None:
+        self._ring = _Node("")
+        self._nodes: dict[str, _Node] = {}
+        self._hand = self._ring  # the next node it looks at: the ring itself for the oldest
+
+    def add(self, key: str) -> None:
+        """Add key as the newest."""
+        node = _Node(key)
+        newest = self._ring.older
+        node.older = newest
+        node.newer = self._ring
+        newest.newer = node
+        self._ring.older = node
+        self._nodes[key] = node
+
+    def remove(self, key: str) -> None:
+        node = self._nodes.pop(key)
+        if self._hand is node:
+            self._hand = node.newer
+
+        node.older.newer = node.newer
+        node.newer.older = node.older
+
+    def mark_read(self, key: str) -> None:
+        self._nodes[key].read = True
+
+    def victim(self, pinned: Callable[[str], bool]) -> str:
+        """The key the hand stops at: the first one not read since it passed, nor pinned, nor the newest.
+
+        Two rounds clear every mark: if only pinned keys are left, the oldest. It needs a key at least.
+        """
+        newest = self._ring.older
+        node = self._hand
+        for _ in range(2 * len(self._nodes) + 2):  # the ring counts as a step of each round
+            if node is self._ring:
+                node = node.newer
+                continue
+
+            if node is not newest and not node.read and not pinned(node.key):
+                self._hand = node
+                return node.key
+
+            node.read = False
+            node = node.newer
+        return self._ring.newer.key
+
+
+@final
+class _Node:
+    __slots__ = ("key", "newer", "older", "read")
+
+    def __init__(self, key: str) -> None:
+        self.key = key
+
+        self.older: _Node = self
+        self.newer: _Node = self
+        self.read = False
 
 
 def _size(key: str, value: bytes) -> int:
@@ -417,3 +446,9 @@ def _size(key: str, value: bytes) -> int:
 
 def _is_expired(entry: _Entry, now: float) -> bool:
     return entry.expires_at is not None and now >= entry.expires_at
+
+
+def _is_live_state(entries: Mapping[str, _Entry], now: float, key: str) -> bool:
+    """Whether key holds a live lock or counter, which eviction spares as a read entry is."""
+    entry = entries[key]
+    return entry.pinned and not _is_expired(entry, now)

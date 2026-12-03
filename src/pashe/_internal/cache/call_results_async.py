@@ -36,20 +36,20 @@ class AsyncCallResults[R]:
 
     async def get(self, entry_key: EntryKey, *, on_error: OnError) -> CachedResult[R]:
         # before the read: a write that comes during it is seen too
-        last_write = self._local_writes.get_last_write(entry_key.key)
+        last_write = self._local_writes.last_write(entry_key.key)
         stored = await self._storage.get(entry_key, on_error=on_error)
         answer, stale = self._entry_codec.decode(stored)
         return CachedResult(answer=answer, stale=stale, stored=stored, last_write=last_write)
 
     async def get_stored(self, entry_key: EntryKey) -> CachedResult[R]:
         """Nothing, whatever is stored, which is not decoded: for a load whose result takes its place."""
-        last_write = self._local_writes.get_last_write(entry_key.key)
+        last_write = self._local_writes.last_write(entry_key.key)
         stored = await self._storage.get(entry_key, on_error=OnError.IGNORE)
         return CachedResult(answer=None, stale=None, stored=stored, last_write=last_write)
 
     async def get_many(self, entry_keys: Sequence[EntryKey], *, on_error: OnError) -> list[CachedResult[R]]:
         """As get for each, in one read of the backend."""
-        last_writes = [self._local_writes.get_last_write(entry_key.key) for entry_key in entry_keys]
+        last_writes = [self._local_writes.last_write(entry_key.key) for entry_key in entry_keys]
         stored = await self._storage.get_many(entry_keys, on_error=on_error)
 
         cached: list[CachedResult[R]] = []
@@ -60,7 +60,7 @@ class AsyncCallResults[R]:
         return cached
 
     async def get_many_stored(self, entry_keys: Sequence[EntryKey]) -> list[CachedResult[R]]:
-        last_writes = [self._local_writes.get_last_write(entry_key.key) for entry_key in entry_keys]
+        last_writes = [self._local_writes.last_write(entry_key.key) for entry_key in entry_keys]
         stored = await self._storage.get_many(entry_keys, on_error=OnError.IGNORE)
 
         return [
@@ -163,4 +163,4 @@ class AsyncCallResults[R]:
 
     def _is_current(self, cached: CachedResult[R]) -> bool:
         """Whether no write by hand came since cached was read: what a load after it returned is old otherwise."""
-        return cached.last_write is self._local_writes.get_last_write(cached.stored.entry_key.key)
+        return cached.last_write is self._local_writes.last_write(cached.stored.entry_key.key)

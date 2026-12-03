@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final, assert_never, final
 
-from pashe._internal.checks import validate_item_types, validate_type
+from pashe._internal.checks import parse_strings
 from pashe._internal.web.tags import HEADER_BYTES, is_plain_tag
 from pashe.hooks import CacheStatus
 
@@ -100,13 +100,18 @@ class TagHeader(enum.Enum):
     XKEY = "xkey"
     """xkey of the Varnish module, tags apart by spaces."""
 
+    @property
+    def separator(self) -> str:
+        """What stands between two tags in the header: a comma or a space."""
+        return "," if self in {TagHeader.CACHE_TAG, TagHeader.EDGE_CACHE_TAG} else " "
+
 
 _BODY_HEADERS: Final = frozenset((Header.CONTENT_LENGTH, Header.CONTENT_TYPE))  # a 304 has no body they describe
 
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
-class HeaderPolicy:
+class CacheHeaderOptions:
     # the options of the headers of caching
     sharing: Sharing
     tag_header: TagHeader | None
@@ -115,8 +120,8 @@ class HeaderPolicy:
 
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
-class Response:
-    # a response with the headers of caching added, or turned into a 304
+class WebResponse:
+    # what a middleware sends: a response with the headers of caching added, a 304, or a 429
     status: int
     headers: Headers
     body: bytes
@@ -129,10 +134,10 @@ def add_cache_headers(
     *,
     client_etags: frozenset[str],
     events: Sequence[CallEvent],
-    header_policy: HeaderPolicy,
+    header_options: CacheHeaderOptions,
     no_cache_asked: bool,
     authorized: bool,
-) -> Response:
+) -> WebResponse:
     """``status``: one gets_cache_headers lets through.
 
     ``authorized``: whether the request carries Authorization; such a response, and one that sets a cookie, belongs to
@@ -144,28 +149,28 @@ def add_cache_headers(
     # .value: a WSGI server, such as wsgiref, takes a name of type str only, not a StrEnum
     full = [*headers, *([] if Header.ETAG in present else [(Header.ETAG.value, etag)])]
 
-    if events and header_policy.vary:
+    if events and header_options.vary:
         # one Vary: that of the response, then those of the policy
         named = [present[Header.VARY]] if Header.VARY in present else []
         full = [header for header in full if header[0].lower() != Header.VARY]
-        full.append((Header.VARY.value, ", ".join(dict.fromkeys([*named, *header_policy.vary]))))
+        full.append((Header.VARY.value, ", ".join(dict.fromkeys([*named, *header_options.vary]))))
 
     if events:
         full += _freshness_headers(
             events,
-            header_policy,
+            header_options,
             has_cache_control=Header.CACHE_CONTROL in present,
             no_cache_asked=no_cache_asked,
             personal=authorized or Header.SET_COOKIE in present,
         )
 
     if has_matching_etag(client_etags, etag):
-        return Response(
+        return WebResponse(
             status=HTTPStatus.NOT_MODIFIED,
             headers=[(name, value) for name, value in full if name.lower() not in _BODY_HEADERS],
             body=b"",
         )
-    return Response(status=status, headers=full, body=body)
+    return WebResponse(status=status, headers=full, body=body)
 
 
 def asks_no_cache[R](
@@ -192,10 +197,8 @@ def gets_cache_headers(status: int) -> bool:
     return status == HTTPStatus.OK
 
 
-def parse_header_policy(sharing: object, tag_header: object, vary: object) -> HeaderPolicy:
-    validate_type("vary", vary, list | tuple)
-    validate_item_types("vary", vary, str)  # type: ignore[arg-type]  # a list or a tuple: just checked
-    return HeaderPolicy(sharing=sharing, tag_header=tag_header, vary=tuple(vary))  # type: ignore[arg-type]  # just checked
+def parse_header_options(sharing: Sharing, tag_header: TagHeader | None, vary: object) -> CacheHeaderOptions:
+    return CacheHeaderOptions(sharing=sharing, tag_header=tag_header, vary=parse_strings("vary", vary))
 
 
 def parse_if_none_match(if_none_match: str | None) -> frozenset[str]:
@@ -210,7 +213,7 @@ def has_matching_etag(client_etags: frozenset[str], etag: str) -> bool:
     return _ANY in client_etags or etag.removeprefix(_WEAK) in client_etags
 
 
-def too_many_requests(retry_after_seconds: float) -> Response:
+def too_many_requests(retry_after_seconds: float) -> WebResponse:
     """The answer to a request over its rate limit: 429, and Retry-After in whole seconds, rounded up, not too early."""
     body = b"Too Many Requests"
     headers = [
@@ -218,7 +221,7 @@ def too_many_requests(retry_after_seconds: float) -> Response:
         (Header.CONTENT_TYPE.value, "text/plain; charset=utf-8"),
         (Header.CONTENT_LENGTH.value, str(len(body))),
     ]
-    return Response(status=HTTPStatus.TOO_MANY_REQUESTS.value, headers=headers, body=body)
+    return WebResponse(status=HTTPStatus.TOO_MANY_REQUESTS.value, headers=headers, body=body)
 
 
 def rate_limit_headers(state: RateLimitState) -> dict[str, str]:
@@ -236,7 +239,7 @@ def _directives(value: str | None) -> set[str]:
 
 def _freshness_headers(  # noqa: WPS210, WPS231 - one response, read top down: how fresh, who keeps it, its tags, its status
     events: Sequence[CallEvent],
-    header_policy: HeaderPolicy,
+    header_options: CacheHeaderOptions,
     *,
     has_cache_control: bool,
     no_cache_asked: bool,
@@ -266,8 +269,8 @@ def _freshness_headers(  # noqa: WPS210, WPS231 - one response, read top down: h
 
     # Its tags: a shared cache keeps the response only if a purge could reach every tag of it.
     tags = sorted({tag for event in events for tag in event.tags})
-    tag_header = header_policy.tag_header
-    separator = "," if tag_header in {TagHeader.CACHE_TAG, TagHeader.EDGE_CACHE_TAG} else " "
+    tag_header = header_options.tag_header
+    separator = " " if tag_header is None else tag_header.separator
     named = tag_header is None or (
         all(is_plain_tag(tag, separator=separator) for tag in tags)
         and sum(len(tag) + 1 for tag in tags) <= HEADER_BYTES
@@ -277,7 +280,7 @@ def _freshness_headers(  # noqa: WPS210, WPS231 - one response, read top down: h
     # Who keeps it: the client alone, every shared cache, or a CDN by its own header while the client asks each time.
     added: Headers = []
     if not has_cache_control:
-        sharing = header_policy.sharing
+        sharing = header_options.sharing
         match sharing:
             case Sharing.PRIVATE | Sharing.PUBLIC:
                 who = sharing.value if shared else Sharing.PRIVATE.value

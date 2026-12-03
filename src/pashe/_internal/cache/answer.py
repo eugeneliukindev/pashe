@@ -93,6 +93,11 @@ class StaleResult[R]:
             stored_load_seconds=self.load_seconds,
         )
 
+    def refused_answer(self, *, answered_at: float, load_seconds: float) -> Answer[R]:
+        """What answers a load refused at a full limit: STALE_IF_SLOW in the window of if_slow, else STALE_IF_ERROR."""
+        status = CacheStatus.STALE_IF_SLOW if StaleWindow.IF_SLOW in self.windows else CacheStatus.STALE_IF_ERROR
+        return self.answer(status, answered_at=answered_at, load_seconds=load_seconds)
+
 
 @final
 @dataclass(slots=True, kw_only=True)  # not frozen: made on every read, and frozen takes twice as long to make

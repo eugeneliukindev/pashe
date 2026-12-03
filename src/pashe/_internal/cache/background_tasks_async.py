@@ -14,7 +14,7 @@ class AsyncBackgroundTasks:
     __slots__ = ("_stopped", "_tasks")
 
     def __init__(self) -> None:
-        self._tasks: set[asyncio.Task[Any]] = set()
+        self._tasks: set[asyncio.Task[object]] = set()
         self._stopped = False
 
     def spawn[**P, T](

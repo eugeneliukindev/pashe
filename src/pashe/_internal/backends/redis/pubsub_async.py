@@ -11,7 +11,7 @@ import redis.asyncio.cluster  # noqa: WPS301 - it names redis, its asyncio packa
 
 from pashe._internal.backends.redis.clients import translated_errors
 from pashe._internal.backends.redis.pubsub_base import SHARD_UNSUBSCRIBED
-from pashe._internal.buses.messages import IDLE_SECONDS, decode_message
+from pashe._internal.buses.messages import IDLE_SECONDS, Changes, decode_message
 from pashe.errors import BackendError
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from pashe._internal.backends.redis.pubsub_base import PubSubMessage
 
 
-async def aclassic_changes(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
+async def asubscribe_classic(client: AsyncClient, channel: str) -> AsyncGenerator[Changes]:
     """The keys published on channel; None once subscribed and once redis-py reconnected.
 
     BackendError: the connection is lost.
@@ -39,7 +39,7 @@ async def aclassic_changes(client: AsyncClient, channel: str) -> AsyncGenerator[
                     yield decode_message(received["data"])
 
 
-async def asharded_changes(client: AsyncClient, channel: str) -> AsyncGenerator[list[str] | None]:
+async def asubscribe_sharded(client: AsyncClient, channel: str) -> AsyncGenerator[Changes]:
     """The keys published on the shard channel; None once subscribed and once redis-py reconnected.
 
     BackendError: the connection is lost, or the slot of the channel moved.
@@ -53,7 +53,7 @@ async def asharded_changes(client: AsyncClient, channel: str) -> AsyncGenerator[
 
             cluster = isinstance(pubsub, redis.asyncio.cluster.ClusterPubSub)
             read = pubsub.get_sharded_message if cluster else pubsub.get_message
-            while True:  # noqa: WPS457 - as in classic_changes
+            while True:  # noqa: WPS457 - as in subscribe_classic
                 received = cast("PubSubMessage | None", await read(timeout=IDLE_SECONDS))
                 if received is None:
                     continue

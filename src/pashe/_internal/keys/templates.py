@@ -59,13 +59,13 @@ class Templates:
         invalidate_all needs no scan. A lambda has no name of its own, and a template that names
         no parameter of function is refused here, as it is decorated.
         """
-        name = key_name(function) if key_template is None else qualified_name(function)
+        name = default_key_name(function) if key_template is None else qualified_name(function)
         own_tag = _own_tag(function, key_template)
         signature = inspect.signature(function)
 
         # no self or cls: every instance of a class shares the results of its method
         if key_template is None:
-            bound = _bound_parameter(function, signature)
+            bound = _self_parameter(function, signature)
             fields = "".join(
                 f":{parameter}={{{parameter}!r}}" for parameter in signature.parameters if parameter != bound
             )
@@ -89,7 +89,7 @@ class Templates:
         """The key and the tags of an item of a batch function, which a template names {}; by default its repr."""
         own_tag = _own_tag(function, key_template)
         if key_template is None:
-            key_template = self.parse_template(f"{key_name(function)}:{{!r}}")
+            key_template = self.parse_template(f"{default_key_name(function)}:{{!r}}")
 
         return KeyTemplates(
             key_template,
@@ -124,14 +124,17 @@ class Templates:
             own_tag=OwnTag.FUNCTION + key_template.text,
         )
 
-    def call_tags(self, function: Callable[..., object], tag_templates: tuple[Template, ...]) -> CallTags:
-        arguments = _Arguments(inspect.signature(function), qualified_name(function), tag_templates)
-        return CallTags(tag_templates, arguments)
+    def call_tags(self, function: Callable[..., object], tag_templates: tuple[Template, ...]) -> CallTemplates:
+        return CallTemplates(
+            tag_templates, _Arguments(inspect.signature(function), qualified_name(function), tag_templates)
+        )
 
-    def call_key(self, function: Callable[..., object], key_template: Template | None) -> CallKey:
-        """The key of a call of function: its name for every call, unless key_template names more."""
-        template = key_template or self.parse_template(key_name(function))
-        return CallKey(template, _Arguments(inspect.signature(function), qualified_name(function), (template,)))
+    def call_key(self, function: Callable[..., object], key_template: Template | None) -> CallTemplates:
+        """The key of a call of function, alone in what format returns: its name, unless key_template names more."""
+        template = key_template or self.parse_template(default_key_name(function))
+        return CallTemplates(
+            (template,), _Arguments(inspect.signature(function), qualified_name(function), (template,))
+        )
 
     def parse_template(self, text: str) -> Template:
         return Template(text, hmac_key=self._hmac_key, owner=self._owner)
@@ -173,28 +176,17 @@ class KeyTemplates:
 
 
 @final
-class CallTags:
-    __slots__ = ("_arguments", "_tag_templates")
+class CallTemplates:
+    # Templates filled from the arguments of a call, such as the tags a write invalidates or the key of a lock.
+    __slots__ = ("_arguments", "_templates")
 
-    def __init__(self, tag_templates: tuple[Template, ...], arguments: _Arguments) -> None:
-        self._tag_templates = tag_templates
+    def __init__(self, templates: tuple[Template, ...], arguments: _Arguments) -> None:
+        self._templates = templates
         self._arguments = arguments
 
-    def tags(self, args: Sequence[object], kwargs: Mapping[str, object]) -> tuple[str, ...]:
+    def format(self, args: Sequence[object], kwargs: Mapping[str, object]) -> tuple[str, ...]:
         fields = self._arguments.fields(args, kwargs)
-        return tuple(tag.format(*fields) for tag in self._tag_templates)
-
-
-@final
-class CallKey:
-    __slots__ = ("_arguments", "_key_template")
-
-    def __init__(self, key_template: Template, arguments: _Arguments) -> None:
-        self._key_template = key_template
-        self._arguments = arguments
-
-    def key(self, args: Sequence[object], kwargs: Mapping[str, object]) -> str:
-        return self._key_template.format(*self._arguments.fields(args, kwargs))
+        return tuple(template.format(*fields) for template in self._templates)
 
 
 def _own_tag(function: Callable[..., object], key_template: Template | None) -> str:
@@ -208,7 +200,7 @@ def _own_tag(function: Callable[..., object], key_template: Template | None) -> 
     return OwnTag.FUNCTION + key_template.text
 
 
-def key_name(function: Callable[..., object]) -> str:
+def default_key_name(function: Callable[..., object]) -> str:
     """The qualified name a key starts with when no template names it: a lambda has none of its own."""
     name = qualified_name(function)
     if name.endswith(_LAMBDA):
@@ -259,7 +251,7 @@ class _Arguments:
         return (), bound.arguments
 
 
-def _bound_parameter(function: Callable[..., object], signature: inspect.Signature) -> str | None:
+def _self_parameter(function: Callable[..., object], signature: inspect.Signature) -> str | None:
     """The self or cls of a method, which its keys leave out; None for a function."""
     owner = function.__qualname__.rpartition(".")[0]
     first = next(iter(signature.parameters), None)

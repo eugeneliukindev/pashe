@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Final, final, override
 from urllib.parse import quote
 
 from pashe._internal.cdn.http import HTTPRequest, PurgeAPI
+from pashe._internal.web.headers import TagHeader
 from pashe._internal.web.tags import parse_purge_tags
 from pashe.errors import PurgeError
 
@@ -50,7 +51,7 @@ class Fastly(PurgeAPI):
 
     @override
     def requests(self, tags: Sequence[str], /) -> list[HTTPRequest]:
-        parsed = parse_purge_tags(tags, separator=" ")
+        parsed = parse_purge_tags(tags, separator=TagHeader.SURROGATE_KEY.separator)
         return [
             HTTPRequest(
                 method="POST", url=self._url, headers=self._headers, body=json.dumps({"surrogate_keys": batch}).encode()

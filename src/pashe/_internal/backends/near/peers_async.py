@@ -101,14 +101,16 @@ class AsyncPeers:
             if self._closed or self._subscription is not gone:
                 return
 
-            subscription = AsyncSubscription(self._bus, self._on_keys, self._on_failure, resubscribe=self._resubscribe)
+            subscription = AsyncSubscription(
+                self._bus, self._on_received, self._on_failure, resubscribe=self._resubscribe
+            )
             self._subscribed = False
             subscription.start()
             self._subscription = subscription
         finally:
             self._lock.release()
 
-    async def _on_keys(self, keys: list[str] | None) -> None:
+    async def _on_received(self, keys: Sequence[str] | None) -> None:
         if keys is None:
             await self._on_changed(None)
             # after it, and not on an empty list, which a bus may yield before it is subscribed

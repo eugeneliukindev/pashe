@@ -13,7 +13,7 @@ import contextlib
 from typing import TYPE_CHECKING, Any, final, override
 
 from pashe._internal.backends.postgres.backend_async import AsyncBasePostgresBackend
-from pashe._internal.backends.postgres.bus_base import MAX_BYTES, parse_channel
+from pashe._internal.backends.postgres.bus_base import MAX_PAYLOAD_BYTES, parse_channel
 from pashe._internal.backends.postgres.errors import translated
 from pashe._internal.breakers import Breaker, NoOpBreaker
 from pashe._internal.buses.bus_async import AsyncInvalidationBus
@@ -145,7 +145,7 @@ class AsyncpgBus(AsyncInvalidationBus):
     async def publish(self, keys: Sequence[str] | None, /) -> None:
         with self._breaker.guarding(), _translated_errors():
             async with asyncio.timeout(self._timeout), self._pool.acquire() as connection:
-                for message in encode_messages(keys, max_bytes=MAX_BYTES):
+                for message in encode_messages(keys, max_bytes=MAX_PAYLOAD_BYTES):
                     await connection.execute("SELECT pg_notify($1, $2)", self._channel, message)  # noqa: WPS476 - one connection
 
     @override

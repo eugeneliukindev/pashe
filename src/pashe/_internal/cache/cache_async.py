@@ -248,10 +248,8 @@ class AsyncCache:
             >>> await get_user(1)
             {'id': 1}
         """
-        policy = Policy.of(
-            **self._defaults.override(
-                ttl=ttl, stale=stale, stampede=stampede, load=load, store=store, not_found=not_found
-            )
+        policy = self._defaults.policy(
+            ttl=ttl, stale=stale, stampede=stampede, load=load, store=store, not_found=not_found
         )
         avalidate_load_timeout(policy.load.timeout)
         encoding = self._encoding.override(codec=codec, compressor=compressor, cipher=cipher)
@@ -333,10 +331,8 @@ class AsyncCache:
             >>> await get_users([1, 2])
             {1: {'id': 1}, 2: {'id': 2}}
         """
-        policy = Policy.of(
-            **self._defaults.override(
-                ttl=ttl, stale=stale, stampede=stampede, load=load, store=store, not_found=NotFound()
-            )
+        policy = self._defaults.policy(
+            ttl=ttl, stale=stale, stampede=stampede, load=load, store=store, not_found=NotFound()
         )
         avalidate_load_timeout(policy.load.timeout)
         encoding = self._encoding.override(codec=codec, compressor=compressor, cipher=cipher)
@@ -431,10 +427,8 @@ class AsyncCache:
             True
         """
         keys = self._templates.for_values(name, tags)
-        policy = Policy.of(
-            **self._defaults.override(
-                ttl=ttl, stale=stale, stampede=stampede, load=load, store=store, not_found=not_found
-            )
+        policy = self._defaults.policy(
+            ttl=ttl, stale=stale, stampede=stampede, load=load, store=store, not_found=not_found
         )
         avalidate_load_timeout(policy.load.timeout)
         encoding = self._encoding.override(codec=codec, compressor=compressor, cipher=cipher)
@@ -559,7 +553,7 @@ class AsyncCache:
 
             @functools.wraps(function)
             async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-                filled = keys.tags(args, kwargs)
+                filled = keys.format(args, kwargs)
                 try:
                     return await function(*args, **kwargs)
                 finally:
@@ -772,7 +766,7 @@ class _Defaults:
     store: Store
     not_found: NotFound
 
-    def override(
+    def policy(
         self,
         *,
         ttl: TTL | None,
@@ -781,17 +775,19 @@ class _Defaults:
         load: Load | None,
         store: Store | None,
         not_found: NotFound | None,
-    ) -> dict[str, Any]:
-        """The options of a function, each it leaves out the one of the cache; a ttl neither gives is refused."""
-        if ttl is None and self.ttl is None:
-            msg = "ttl is given neither to the decorator nor to the cache: give one, such as ttl=60"
-            raise InvalidOptionsError(msg)
+    ) -> Policy:
+        """The policy of a function, each option it leaves out the one of the cache; a ttl neither gives is refused."""
+        if ttl is None:
+            if self.ttl is None:
+                msg = "ttl is given neither to the decorator nor to the cache: give one, such as ttl=60"
+                raise InvalidOptionsError(msg)
+            ttl = self.ttl
 
-        return {
-            "ttl": self.ttl if ttl is None else ttl,
-            "stale": self.stale if stale is None else stale,
-            "stampede": self.stampede if stampede is None else stampede,
-            "load": self.load if load is None else load,
-            "store": self.store if store is None else store,
-            "not_found": self.not_found if not_found is None else not_found,
-        }
+        return Policy.of(
+            ttl=ttl,
+            stale=self.stale if stale is None else stale,
+            stampede=self.stampede if stampede is None else stampede,
+            load=self.load if load is None else load,
+            store=self.store if store is None else store,
+            not_found=self.not_found if not_found is None else not_found,
+        )

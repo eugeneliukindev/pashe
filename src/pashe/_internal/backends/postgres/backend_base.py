@@ -9,12 +9,15 @@ wait, and no deadlock is left.
 from __future__ import annotations
 
 import re
-from typing import Final
+from typing import Any, Final
 
 from pashe._internal.checks import validate_type
 from pashe.errors import InvalidOptionsError
 
 # two processes that create it at once would both find none, so the second waits
+type Row = tuple[Any, ...]
+"""A row a driver returns."""
+
 CREATE_TABLE: Final = """
 DO $$ BEGIN
     PERFORM pg_advisory_xact_lock(hashtext('{table}'));

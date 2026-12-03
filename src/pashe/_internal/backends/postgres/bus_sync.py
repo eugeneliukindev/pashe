@@ -7,11 +7,11 @@ from typing import TYPE_CHECKING, Any, final, override
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
-from pashe._internal.backends.postgres.bus_base import MAX_BYTES, NOTIFY, parse_channel
+from pashe._internal.backends.postgres.bus_base import MAX_PAYLOAD_BYTES, NOTIFY, parse_channel
 from pashe._internal.backends.postgres.psycopg_base import translated_errors
 from pashe._internal.breakers import Breaker, NoOpBreaker
 from pashe._internal.buses.bus_sync import InvalidationBus
-from pashe._internal.buses.messages import IDLE_SECONDS, decode_message, encode_messages
+from pashe._internal.buses.messages import IDLE_SECONDS, Changes, decode_message, encode_messages
 from pashe._internal.checks import validate_type
 
 if TYPE_CHECKING:
@@ -69,11 +69,11 @@ class PsycopgBus(InvalidationBus):
     @override
     def publish(self, keys: Sequence[str] | None, /) -> None:
         with self._breaker.guarding(), translated_errors(), self._pool.connection() as connection:
-            for message in encode_messages(keys, max_bytes=MAX_BYTES):
+            for message in encode_messages(keys, max_bytes=MAX_PAYLOAD_BYTES):
                 connection.execute(NOTIFY, (self._channel, message))  # noqa: WPS476 - one connection
 
     @override
-    def subscribe(self) -> Generator[list[str] | None, None]:
+    def subscribe(self) -> Generator[Changes, None]:
         with translated_errors():
             connection = self._pool.getconn()
             try:  # noqa: WPS229 - whatever of subscribing fails, the connection goes back

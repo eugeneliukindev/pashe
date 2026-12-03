@@ -18,7 +18,7 @@ import redis.cluster
 
 from pashe._internal.backends.redis.clients import translated_errors
 from pashe._internal.backends.redis.pubsub_base import PubSubDelivery
-from pashe._internal.backends.redis.pubsub_sync import classic_changes, sharded_changes
+from pashe._internal.backends.redis.pubsub_sync import subscribe_classic, subscribe_sharded
 from pashe._internal.breakers import Breaker, NoOpBreaker
 from pashe._internal.buses.bus_sync import InvalidationBus
 from pashe._internal.buses.messages import encode_message
@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
 
     from pashe._internal.backends.redis.clients import Client
+    from pashe._internal.buses.messages import Changes
 
 
 @final
@@ -96,14 +97,14 @@ class RedisPubSubBus(InvalidationBus):
 
         # the one place a delivery is told apart: a new one fails the type checkers here, until it is handled
         self._send: Callable[[str, str], object]
-        self._subscribe: Callable[[Client, str], Generator[list[str] | None, None]]
+        self._subscribe: Callable[[Client, str], Generator[Changes, None]]
         match delivery:
             case PubSubDelivery.CLASSIC:
                 self._send = client.publish
-                self._subscribe = classic_changes
+                self._subscribe = subscribe_classic
             case PubSubDelivery.SHARDED:
                 self._send = client.spublish
-                self._subscribe = sharded_changes
+                self._subscribe = subscribe_sharded
             case _:
                 assert_never(delivery)
 
@@ -114,5 +115,5 @@ class RedisPubSubBus(InvalidationBus):
             self._send(self._channel, message)
 
     @override
-    def subscribe(self) -> Generator[list[str] | None, None]:
+    def subscribe(self) -> Generator[Changes, None]:
         return self._subscribe(self._client, self._channel)

@@ -40,9 +40,9 @@ class AsyncTagVersions:
         return [KeyPrefix.TAG + tag for tag in tags]
 
     async def get(self, tags: Sequence[str]) -> list[bytes]:
-        return await self.versions_of(tags, await self._backend.get_many(self.keys(tags)))
+        return await self.versions(tags, await self._backend.get_many(self.keys(tags)))
 
-    async def versions_of(self, tags: Sequence[str], raws: Sequence[bytes | None]) -> list[bytes]:
+    async def versions(self, tags: Sequence[str], raws: Sequence[bytes | None]) -> list[bytes]:
         """The version of each tag, from what the backend stores under its key; a missing one starts."""
         versions = [raw or await self._add_version(tag) for tag, raw in zip(tags, raws, strict=True)]  # noqa: WPS476 - once per new tag
         if tags and RANDOM.random() < self._renew_chance:

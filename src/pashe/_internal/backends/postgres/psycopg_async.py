@@ -11,6 +11,7 @@ from pashe._internal.backends.postgres.psycopg_base import translated_errors
 from pashe._internal.checks import validate_type
 
 if TYPE_CHECKING:
+    from pashe._internal.backends.postgres.backend_base import Row
     from pashe._internal.breakers import Breaker
 
 
@@ -60,7 +61,7 @@ class AsyncPsycopgBackend(AsyncBasePostgresBackend):
         self._pool = pool
 
     @override
-    async def _fetch(self, query: str, *args: object) -> list[tuple[Any, ...]]:
+    async def _fetch(self, query: str, *args: object) -> list[Row]:
         with translated_errors():
             async with self._pool.connection() as connection:
                 # tuples and bytes, whatever the pool gives its connections

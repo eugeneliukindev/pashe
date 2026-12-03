@@ -57,7 +57,7 @@ class EntryCodec[R]:
             self._hooks.on_error(ErrorEvent(Operation.DECODE, entry_key.key, error))
             return None, None
 
-        answer = self._policy.answer_for(result, entry, now, place=stored.place)
+        answer = self._policy.fresh_answer(result, entry, now, place=stored.place)
         return answer, (self._policy.stale_result(result, entry, now) if answer is None else None)
 
     def encode_loaded(
@@ -139,7 +139,7 @@ class EntryCodec[R]:
         except (CodecError, CompressorError, CipherError) as error:
             self._hooks.on_error(ErrorEvent(Operation.ENCODE, entry_key.key, error))
             return None
-        if not self._policy.fits(payload):
+        if not self._policy.fits_max_bytes(payload):
             return None
 
         made_at = self._clock()

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, final
 
 from pashe._internal.cache.entry import Packing
-from pashe._internal.types.results import fingerprint
+from pashe._internal.types.results import type_fingerprint
 from pashe.ciphers import Cipher, NoOpCipher
 from pashe.codecs import Codec, JSONCodec
 from pashe.compressors import Compressor, NoOpCompressor
@@ -57,7 +57,7 @@ class PayloadCodec[R]:
         self._type: Any = type_
         self._encoding = encoding
 
-        self.type_fingerprint = fingerprint(type_)
+        self.type_fingerprint = type_fingerprint(type_)
         # whether a result came back from the codec as it went in: then every other one does too
         self._checked = False
 

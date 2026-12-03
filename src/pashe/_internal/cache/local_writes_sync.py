@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
-from typing import TYPE_CHECKING, Any, Final, final
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, final
 
 from pashe._internal.cache.answer import Answer
 from pashe._internal.cache.context import active_memo, clear_memo, in_no_cache
@@ -16,6 +16,13 @@ if TYPE_CHECKING:
     from pashe._internal.keys.entry_key import EntryKey
 
 _BUCKETS: Final = 1024
+
+
+@final
+class Stamp(NamedTuple):
+    # what a call started under: an answer or a load of another stamp is old
+    invalidations: int
+    last_write: object  # of the slot of its key
 
 
 @final
@@ -38,13 +45,13 @@ class LocalWrites:
         """Whether a memo block is around, and it may answer: inside no_cache it may not."""
         return active_memo() is not None and not in_no_cache()
 
-    def get_last_write(self, key: str) -> object:
+    def last_write(self, key: str) -> object:
         """Another object after each set and delete of key by hand."""
         return self._last_writes[hash(key) % _BUCKETS]
 
-    def get_stamp(self, key: str) -> tuple[int, object]:
+    def stamp(self, key: str) -> Stamp:
         """Another one after each write of key by hand and each invalidation."""
-        return self._invalidations, self.get_last_write(key)
+        return Stamp(self._invalidations, self.last_write(key))
 
     def get_remembered(self, entry_key: EntryKey) -> Answer[Any] | NotFoundAnswer | None:
         """What the memo block around keeps of key."""
@@ -57,11 +64,11 @@ class LocalWrites:
         entry_key: EntryKey,
         answer: Answer[Any] | NotFoundAnswer,
         *,
-        state: tuple[int, object],
+        state: Stamp,
     ) -> None:
         """Keep answer for the memo block around. ``state``: of the start of the call; a later one makes answer old."""
         memo = active_memo() if self.remembers else None
-        if memo is not None and state == self.get_stamp(entry_key.key):
+        if memo is not None and state == self.stamp(entry_key.key):
             memo.set(self, entry_key.key, answer)
 
     def delete_remembered(self, keys: Iterable[str]) -> None:

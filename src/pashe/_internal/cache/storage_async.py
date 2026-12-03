@@ -45,7 +45,7 @@ class AsyncStorage:
         key, tags = entry_key.key, entry_key.tags
         try:
             raw, *raw_versions = await self._backend.get_many([key, *self._tag_versions.keys(tags)])
-            tag_versions = await self._tag_versions.versions_of(tags, raw_versions)
+            tag_versions = await self._tag_versions.versions(tags, raw_versions)
         except BackendError as error:
             raws = await self._fallback.stand_in([key], ErrorEvent(Operation.GET, key, error), on_error)
             return self._stored_entry(entry_key, raws[0], [], place=Place.FALLBACK)
@@ -62,7 +62,7 @@ class AsyncStorage:
             raws = await self._backend.get_many(
                 [*(entry_key.key for entry_key in entry_keys), *self._tag_versions.keys(every_tag)]
             )
-            tag_versions = await self._tag_versions.versions_of(every_tag, raws[len(entry_keys) :])
+            tag_versions = await self._tag_versions.versions(every_tag, raws[len(entry_keys) :])
         except BackendError as error:
             keys = [entry_key.key for entry_key in entry_keys]
             raws = await self._fallback.stand_in(keys, ErrorEvent(Operation.GET_MANY, "", error), on_error)

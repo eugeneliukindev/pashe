@@ -8,6 +8,9 @@ from typing import TYPE_CHECKING, Final
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
 
+type Changes = list[str] | None
+"""The keys that changed, as a bus carries them; None for every key, as after a reconnect."""
+
 IDLE_SECONDS: Final = 1.0  # how often a bus that hears nothing looks around, and a sync one lets its reader stop
 _KEYS: Final = "keys"  # the field decode_message matches by its literal
 
@@ -16,7 +19,7 @@ def encode_message(keys: Sequence[str] | None) -> str:
     return json.dumps({_KEYS: keys and list(keys)})
 
 
-def decode_message(data: object) -> list[str] | None:
+def decode_message(data: object) -> Changes:
     """The keys of a message.
 
     None for every key: for a reply to subscribing, whose data is a number, and for a message pashe cannot read.

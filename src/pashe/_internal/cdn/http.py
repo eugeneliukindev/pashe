@@ -83,7 +83,7 @@ class PurgeAPI(ABC):
     __slots__ = ()
 
     @abstractmethod
-    def requests(self, tags: Sequence[str], /) -> list[HTTPRequest]:
+    def requests(self, tags: Sequence[str], /) -> Sequence[HTTPRequest]:
         """The requests that purge tags, none for no tags.
 
         Args:

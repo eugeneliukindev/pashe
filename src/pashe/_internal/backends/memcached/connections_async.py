@@ -6,11 +6,13 @@ import asyncio
 import contextlib
 from typing import TYPE_CHECKING, final
 
-from pashe._internal.backends.memcached.protocol import Response, read_header
+from pashe._internal.backends.memcached.protocol import Response, parse_header
 from pashe.errors import BackendError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+type _Connection = tuple[asyncio.StreamReader, asyncio.StreamWriter]
 
 
 @final
@@ -33,7 +35,7 @@ class AsyncMemcachedConnections:
         self._port = port
         self._timeout = timeout
 
-        self._idle: list[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = []
+        self._idle: list[_Connection] = []
         self._closed = False
 
     async def send(self, commands: Sequence[bytes]) -> list[Response]:
@@ -42,7 +44,7 @@ class AsyncMemcachedConnections:
         A memcached that can't be reached, takes longer or fails a command raises BackendError; the
         connection of a call that raised is closed, as a response may be left unread on it.
         """
-        reader, writer = self._reusable() or await self._open()
+        reader, writer = self._idle_connection() or await self._open()
         responses: list[Response] = []
 
         try:  # noqa: WPS229 - the call the except closes the connection of
@@ -50,7 +52,7 @@ class AsyncMemcachedConnections:
                 writer.write(b"".join(commands))
                 await writer.drain()
                 for _ in commands:
-                    response, size = read_header(await reader.readline())  # noqa: WPS476
+                    response, size = parse_header(await reader.readline())  # noqa: WPS476
                     if size is not None:
                         data = await reader.readexactly(size + 2)  # noqa: WPS476 - the value and its \r\n
                         response = Response(code=response.code, flags=response.flags, value=data[:-2])
@@ -78,7 +80,7 @@ class AsyncMemcachedConnections:
             _, writer = self._idle.pop()
             await _close(writer)
 
-    def _reusable(self) -> tuple[asyncio.StreamReader, asyncio.StreamWriter] | None:
+    def _idle_connection(self) -> _Connection | None:
         """An idle connection memcached still keeps open; one it closed, as on a restart, is dropped."""
         while self._idle:
             reader, writer = self._idle.pop()
@@ -87,7 +89,7 @@ class AsyncMemcachedConnections:
             writer.close()
         return None
 
-    async def _open(self) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    async def _open(self) -> _Connection:
         try:
             async with asyncio.timeout(self._timeout):
                 return await asyncio.open_connection(self._host, self._port)

@@ -101,7 +101,7 @@ class AsyncPurger:
             @functools.wraps(function)
             async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
                 # before the write: a tag that cannot be purged is told while nothing has changed
-                requests = self._api.requests(keys.tags(args, kwargs))
+                requests = self._api.requests(keys.format(args, kwargs))
                 try:
                     written = await function(*args, **kwargs)
                 except BaseException as error:

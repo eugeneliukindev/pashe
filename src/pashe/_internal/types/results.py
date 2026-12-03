@@ -47,7 +47,7 @@ def item_result_type(function: Callable[..., object]) -> object:
 
 
 @functools.cache
-def fingerprint(form: object) -> bytes:
+def type_fingerprint(form: object) -> bytes:
     return hashlib.blake2b(_describe(form, frozenset()).encode(), digest_size=_FINGERPRINT_BYTES).hexdigest().encode()
 
 

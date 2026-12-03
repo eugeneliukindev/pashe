@@ -6,7 +6,7 @@ import concurrent.futures
 import contextlib
 import enum
 import functools
-from typing import TYPE_CHECKING, Any, final
+from typing import TYPE_CHECKING, final
 
 from pashe._internal.keys.layout import KeyPrefix
 from pashe.errors import BackendError
@@ -54,12 +54,12 @@ class BackgroundRefresh[R]:
         else:
             self._on_done(key, task)
 
-    def start_many[T](self, keys: Sequence[str], load: Callable[[list[int]], T]) -> None:
+    def start_many[T](self, keys: Sequence[str], load: Callable[[Sequence[int]], T]) -> None:
         """Refresh in the background, in one load, the keys no other call refreshes already; the call answers at once.
 
         ``load``: of the positions in keys whose lock this refresh holds.
         """
-        held = self._acquire_many(keys, take_unavailable=False)
+        held = self._acquire_many(keys, when_unavailable=_WhenUnavailable.SKIP)
         if not held:
             return
 
@@ -77,7 +77,7 @@ class BackgroundRefresh[R]:
     def start_many_and_wait[T](
         self,
         keys: Sequence[str],
-        load: Callable[[list[int]], T],
+        load: Callable[[Sequence[int]], T],
         *,
         slow_after: float,
     ) -> T | None:
@@ -86,7 +86,7 @@ class BackgroundRefresh[R]:
         ``load``: of the positions in keys it loads. None when it is slower or every key is
         refreshed already, and the stale results answer; a slower load goes on in the background.
         """
-        held = self._acquire_many(keys, take_unavailable=True)
+        held = self._acquire_many(keys, when_unavailable=_WhenUnavailable.LOAD)
         if not held:
             return None
 
@@ -141,12 +141,11 @@ class BackgroundRefresh[R]:
         self,
         keys: Sequence[str],
         *,
-        take_unavailable: bool,
+        when_unavailable: _WhenUnavailable,
     ) -> dict[int, Lease | None]:
         """The locks of the refreshes of keys, by their position, the busy ones left out.
 
-        ``take_unavailable``: whether a key whose lock the failing backend could not give is
-        refreshed anyway, with no lock, as None.
+        A key whose lock the failing backend could not give is left out too, or loaded with no lock, as None.
         """
         held: dict[int, Lease | None] = {}
         for position, key in enumerate(keys):
@@ -154,7 +153,7 @@ class BackgroundRefresh[R]:
             if acquired is _NotAcquired.BUSY:
                 continue
             if isinstance(acquired, _NotAcquired):
-                if take_unavailable:
+                if when_unavailable is _WhenUnavailable.LOAD:
                     held[position] = None
                 continue
             held[position] = acquired
@@ -184,17 +183,24 @@ class BackgroundRefresh[R]:
             for lease in leases:
                 lease.release()  # noqa: WPS476 - each lock its own call
 
-    def _on_done(self, key: str, task: concurrent.futures.Future[Any]) -> None:
+    def _on_done[T](self, key: str, task: concurrent.futures.Future[T]) -> None:
         """Let task go on with nobody to wait for it: the hooks hear of its error, which no call gets."""
         task.add_done_callback(functools.partial(self._report_unread, key))
 
-    def _report_unread(self, key: str, task: concurrent.futures.Future[Any]) -> None:
+    def _report_unread[T](self, key: str, task: concurrent.futures.Future[T]) -> None:
         if task.cancelled():
             return
 
         error = task.exception()
         if isinstance(error, Exception):
             self._hooks.on_error(ErrorEvent(Operation.REFRESH, key, error))
+
+
+@final
+class _WhenUnavailable(enum.Enum):
+    # what a refresh of many keys does with a key whose lock the failing backend could not give
+    SKIP = enum.auto()  # leaves it out: nobody waits for it
+    LOAD = enum.auto()  # loads it with no lock: a call waits for its answer
 
 
 @final

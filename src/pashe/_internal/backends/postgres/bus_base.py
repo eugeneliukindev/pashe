@@ -6,7 +6,7 @@ from pashe._internal.checks import validate_type
 from pashe.errors import InvalidOptionsError
 
 NOTIFY: Final = "SELECT pg_notify(%s, %s)"
-MAX_BYTES: Final = 7999  # of the payload of a NOTIFY
+MAX_PAYLOAD_BYTES: Final = 7999  # of the payload of a NOTIFY
 _MAX_CHANNEL_BYTES: Final = 63  # of a name of Postgres: it cuts a longer one, so two could be one
 
 

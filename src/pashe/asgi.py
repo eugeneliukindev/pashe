@@ -22,14 +22,14 @@ from pashe._internal.cache.context import no_cache
 from pashe._internal.checks import validate_type
 from pashe._internal.limits.limiter_base import parse_cost
 from pashe._internal.web.headers import (  # noqa: WPS235 - the headers of caching are one module, read whole
+    CacheHeaderOptions,
     Header,
-    HeaderPolicy,
     Sharing,
     TagHeader,
     add_cache_headers,
     asks_no_cache,
     gets_cache_headers,
-    parse_header_policy,
+    parse_header_options,
     parse_if_none_match,
     rate_limit_headers,
     too_many_requests,
@@ -108,7 +108,7 @@ class CacheHeadersMiddleware:
         (<HTTPStatus.NOT_MODIFIED: 304>, b'')
     """
 
-    __slots__ = ("_app", "_bypass_when", "_header_policy")
+    __slots__ = ("_app", "_bypass_when", "_header_options")
 
     def __init__(
         self,
@@ -140,7 +140,7 @@ class CacheHeadersMiddleware:
             TypeError: vary is not a list or a tuple of str.
         """
         self._app = app
-        self._header_policy = parse_header_policy(sharing, tag_header, vary)
+        self._header_options = parse_header_options(sharing, tag_header, vary)
         self._bypass_when = bypass_when
 
     async def __call__(
@@ -160,7 +160,7 @@ class CacheHeadersMiddleware:
             await self._app(scope, receive, send)
             return
 
-        headers = _joined(scope["headers"])
+        headers = _header_dict(scope["headers"])
         no_cache_asked = asks_no_cache(
             self._bypass_when,
             scope,
@@ -173,7 +173,7 @@ class CacheHeadersMiddleware:
                 send,
                 client_etags=parse_if_none_match(headers.get(Header.IF_NONE_MATCH)),
                 events=events,
-                header_policy=self._header_policy,
+                header_options=self._header_options,
                 no_cache_asked=no_cache_asked,
                 authorized=Header.AUTHORIZATION in headers,
             )
@@ -289,13 +289,13 @@ class RateLimitMiddleware:
             await self._app(scope, receive, send)
             return
 
-        told = _RateLimitHeadersSender(send, _encoded(rate_limit_headers(state).items()))
+        told = _WithRateLimitHeaders(send, _encoded(rate_limit_headers(state).items()))
         await self._app(scope, receive, told.send)
 
 
 @final
 class _HeldResponse:
-    __slots__ = ("_authorized", "_client_etags", "_events", "_header_policy", "_no_cache_asked", "_send", "_start")
+    __slots__ = ("_authorized", "_client_etags", "_events", "_header_options", "_no_cache_asked", "_send", "_start")
 
     def __init__(
         self,
@@ -303,14 +303,14 @@ class _HeldResponse:
         *,
         client_etags: frozenset[str],
         events: Sequence[CallEvent],
-        header_policy: HeaderPolicy,
+        header_options: CacheHeaderOptions,
         no_cache_asked: bool,
         authorized: bool,
     ) -> None:
         self._send = send
         self._client_etags = client_etags
         self._events = events
-        self._header_policy = header_policy
+        self._header_options = header_options
         self._no_cache_asked = no_cache_asked
         self._authorized = authorized
 
@@ -337,7 +337,7 @@ class _HeldResponse:
             whole,
             client_etags=self._client_etags,
             events=self._events,
-            header_policy=self._header_policy,
+            header_options=self._header_options,
             no_cache_asked=self._no_cache_asked,
             authorized=self._authorized,
         )
@@ -349,7 +349,7 @@ class _HeldResponse:
 
 
 @final
-class _RateLimitHeadersSender:
+class _WithRateLimitHeaders:
     __slots__ = ("_headers", "_send")
 
     def __init__(self, send: Send, headers: list[tuple[bytes, bytes]]) -> None:
@@ -362,7 +362,7 @@ class _RateLimitHeadersSender:
         await self._send(message)
 
 
-def _joined(raw: Iterable[tuple[bytes, bytes]]) -> dict[str, str]:
+def _header_dict(raw: Iterable[tuple[bytes, bytes]]) -> dict[str, str]:
     # one value a name, repeated lines joined with commas, as a WSGI server joins them
     joined: dict[str, str] = {}
     for name, value in _decoded(raw):

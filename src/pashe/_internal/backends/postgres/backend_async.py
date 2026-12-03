@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING, Any, Final, override
+from typing import TYPE_CHECKING, Final, override
 
 from pashe._internal.backends.backend_async import AsyncScanningBackend
 from pashe._internal.backends.counters import validate_int64
@@ -20,7 +20,7 @@ _DELETE_EXPIRED_CHANCE: Final = 1 / _EXPIRED_PER_DELETE
 
 class AsyncBasePostgresBackend(AsyncScanningBackend):
     # What the backends of every library do alike; each runs a query through its own pool.
-    __slots__ = ("_breaker", "_table")
+    __slots__ = ("_breaker", "_queries", "_table")
 
     def __init__(
         self,
@@ -30,6 +30,8 @@ class AsyncBasePostgresBackend(AsyncScanningBackend):
     ) -> None:
         self._table = backend_base.parse_table(table)
         self._breaker = NoOpBreaker() if breaker is None else breaker
+
+        self._queries: dict[str, str] = {}  # each query with the table in it, formatted at its first run
 
     async def create_table(self) -> None:
         """Create the table of the backend, unless there is one.
@@ -96,11 +98,11 @@ class AsyncBasePostgresBackend(AsyncScanningBackend):
     async def delete_many(self, keys: Sequence[str], /) -> int:
         if not keys:
             return 0
-        return _live(await self._run(backend_base.DELETE_MANY, _encoded(keys)))
+        return _live_count(await self._run(backend_base.DELETE_MANY, _encoded(keys)))
 
     @override
     async def delete_all(self, start: str = "", /, *, but: str = "") -> int:
-        return _live(await self._run(backend_base.DELETE_STARTING_WITH, start.encode(), but.encode()))
+        return _live_count(await self._run(backend_base.DELETE_STARTING_WITH, start.encode(), but.encode()))
 
     @override
     async def delete_if_equals(self, key: str, value: bytes, /) -> bool:
@@ -154,13 +156,18 @@ class AsyncBasePostgresBackend(AsyncScanningBackend):
         """Close nothing: the pool belongs to whoever made it."""
 
     @abstractmethod
-    async def _fetch(self, query: str, *args: object) -> list[tuple[Any, ...]]:
+    async def _fetch(self, query: str, *args: object) -> Sequence[backend_base.Row]:
         """The rows of query, none for a statement that has none; the errors of the library as those of pashe."""
         raise NotImplementedError
 
-    async def _run(self, query: str, *args: object) -> list[tuple[Any, ...]]:
+    async def _run(self, query: str, *args: object) -> Sequence[backend_base.Row]:
+        prepared = self._queries.get(query)
+        if prepared is None:
+            prepared = query.format(table=self._table)
+            self._queries[query] = prepared
+
         with self._breaker.guarding():
-            return await self._fetch(query.format(table=self._table), *args)
+            return await self._fetch(prepared, *args)
 
     async def _delete_some_expired(self, rows_written: int) -> None:
         """Postgres keeps an expired row: a write deletes some, so no table grows faster than it shrinks."""
@@ -168,7 +175,7 @@ class AsyncBasePostgresBackend(AsyncScanningBackend):
             await self._run(backend_base.DELETE_EXPIRED, _EXPIRED_PER_DELETE)
 
 
-def _live(rows: list[tuple[Any, ...]]) -> int:
+def _live_count(rows: Iterable[backend_base.Row]) -> int:
     """How many of the rows were live: an expired one is deleted too, and did not exist for a caller."""
     return sum(row[0] for row in rows)
 

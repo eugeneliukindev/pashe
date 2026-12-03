@@ -17,7 +17,7 @@ from redis import Redis, ResponseError
 from redis.cluster import RedisCluster
 
 from pashe import Cache
-from pashe._internal.backends.redis.pubsub_sync import classic_changes, sharded_changes
+from pashe._internal.backends.redis.pubsub_sync import subscribe_classic, subscribe_sharded
 from pashe.backends import (
     AsyncMemoryBackend,
     AsyncNearCacheBackend,
@@ -551,7 +551,7 @@ def test_a_read_after_close_subscribes_to_no_bus() -> None:
 
 
 def test_a_sharded_subscription_is_lost_once_its_slot_moved() -> None:
-    changes = sharded_changes(_MovesTheSlot(), "c")  # type: ignore[arg-type]
+    changes = subscribe_sharded(_MovesTheSlot(), "c")  # type: ignore[arg-type]
 
     assert next(changes) is None
     with pytest.raises(BackendError, match="the slot of c moved"):
@@ -559,7 +559,7 @@ def test_a_sharded_subscription_is_lost_once_its_slot_moved() -> None:
 
 
 def test_a_subscription_is_subscribed_once_redis_says_so_and_again_after_redis_py_reconnected() -> None:
-    changes = classic_changes(_ConfirmsLate(), "c")  # type: ignore[arg-type]
+    changes = subscribe_classic(_ConfirmsLate(), "c")  # type: ignore[arg-type]
 
     heard = [next(changes) for _ in range(4)]
 
@@ -568,7 +568,7 @@ def test_a_subscription_is_subscribed_once_redis_says_so_and_again_after_redis_p
 
 
 def test_a_pub_sub_subscription_that_lost_its_connection_is_an_outage() -> None:
-    changes = classic_changes(_Refuses(redis.ConnectionError("lost")), "c")  # type: ignore[arg-type]
+    changes = subscribe_classic(_Refuses(redis.ConnectionError("lost")), "c")  # type: ignore[arg-type]
 
     with pytest.raises(BackendError):
         next(changes)
@@ -599,7 +599,7 @@ def test_a_near_cache_keeps_no_copy_while_its_bus_is_lost_and_subscribes_again()
 
 
 def test_a_pub_sub_subscription_raises_what_no_reconnect_fixes() -> None:
-    changes = classic_changes(_Refuses(ResponseError("NOPERM this user has no permissions")), "c")  # type: ignore[arg-type]
+    changes = subscribe_classic(_Refuses(ResponseError("NOPERM this user has no permissions")), "c")  # type: ignore[arg-type]
 
     with pytest.raises(ResponseError):
         next(changes)

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, assert_never, final, override
 import redis.asyncio.cluster  # noqa: WPS301 - it names redis.asyncio and its cluster too
 
 from pashe._internal.backends.redis.clients import translated_errors
-from pashe._internal.backends.redis.pubsub_async import aclassic_changes, asharded_changes
+from pashe._internal.backends.redis.pubsub_async import asubscribe_classic, asubscribe_sharded
 from pashe._internal.backends.redis.pubsub_base import PubSubDelivery
 from pashe._internal.breakers import Breaker, NoOpBreaker
 from pashe._internal.buses.bus_async import AsyncInvalidationBus
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 
     from pashe._internal.backends.redis.clients import AsyncClient
+    from pashe._internal.buses.messages import Changes
 
 
 @final
@@ -91,14 +92,14 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
 
         # the one place a delivery is told apart: a new one fails the type checkers here, until it is handled
         self._send: Callable[[str, str], Awaitable[object]]
-        self._subscribe: Callable[[AsyncClient, str], AsyncGenerator[list[str] | None]]
+        self._subscribe: Callable[[AsyncClient, str], AsyncGenerator[Changes]]
         match delivery:
             case PubSubDelivery.CLASSIC:
                 self._send = client.publish
-                self._subscribe = aclassic_changes
+                self._subscribe = asubscribe_classic
             case PubSubDelivery.SHARDED:
                 self._send = client.spublish
-                self._subscribe = asharded_changes
+                self._subscribe = asubscribe_sharded
             case _:
                 assert_never(delivery)
 
@@ -109,5 +110,5 @@ class AsyncRedisPubSubBus(AsyncInvalidationBus):
             await self._send(self._channel, message)
 
     @override
-    def subscribe(self) -> AsyncGenerator[list[str] | None]:
+    def subscribe(self) -> AsyncGenerator[Changes]:
         return self._subscribe(self._client, self._channel)

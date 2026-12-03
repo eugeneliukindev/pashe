@@ -5,10 +5,11 @@ from __future__ import annotations
 import itertools
 import json
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, Final, final, override
+from typing import TYPE_CHECKING, Final, final, override
 from urllib.parse import quote
 
 from pashe._internal.cdn.http import HTTPRequest, PurgeAPI
+from pashe._internal.web.headers import TagHeader
 from pashe._internal.web.tags import parse_purge_tags
 from pashe.errors import PurgeError
 
@@ -51,7 +52,7 @@ class Cloudflare(PurgeAPI):
 
     @override
     def requests(self, tags: Sequence[str], /) -> list[HTTPRequest]:
-        parsed = parse_purge_tags(tags, separator=",")
+        parsed = parse_purge_tags(tags, separator=TagHeader.CACHE_TAG.separator)
         return [
             HTTPRequest(method="POST", url=self._url, headers=self._headers, body=json.dumps({"tags": batch}).encode())
             for batch in itertools.batched(parsed, _TAGS_PER_REQUEST)
@@ -60,7 +61,7 @@ class Cloudflare(PurgeAPI):
     @override
     def check(self, response: HTTPResponse, /) -> None:
         try:
-            answer: Any = json.loads(response.body)
+            answer: object = json.loads(response.body)
         except ValueError:
             # a page of a proxy, not of the API: no success
             answer = None
@@ -68,7 +69,7 @@ class Cloudflare(PurgeAPI):
         match answer:
             case {"success": True} if response.status == HTTPStatus.OK:
                 return
-            case {"errors": errors} if errors:
+            case {"errors": object() as errors} if errors:
                 reason = f"Cloudflare answered {response.status}: {errors}"
             case _:
                 reason = f"Cloudflare answered {response.status}"

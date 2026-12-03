@@ -9,6 +9,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Final,
+    TypeGuard,
     get_args,
 )
 
@@ -108,9 +109,17 @@ def parse_secret(name: str, secret: object) -> bytes:
 
 
 def parse_old_secrets(name: str, old_secrets: object) -> list[bytes]:
-    validate_type(name, old_secrets, list | tuple)
-    listed: list[object] | tuple[object, ...] = old_secrets  # type: ignore[assignment]  # just checked
-    return [parse_secret(f"{name}[{index}]", old_secret) for index, old_secret in enumerate(listed)]
+    if not _is_list_or_tuple(old_secrets):
+        raise _type_error(name, old_secrets, list | tuple)
+    return [parse_secret(f"{name}[{index}]", old_secret) for index, old_secret in enumerate(old_secrets)]
+
+
+def parse_strings(name: str, value: object) -> tuple[str, ...]:
+    """A list or a tuple of str, as a tuple: a lone str is refused, as it would split into letters."""
+    if not _is_list_or_tuple(value):
+        raise _type_error(name, value, list | tuple)
+    validate_item_types(name, value, str)
+    return tuple(str(item) for item in value)
 
 
 def parse_seconds(
@@ -199,6 +208,10 @@ def duration_seconds(duration: Duration, /) -> float:
 
 def is_async(function: Callable[..., object]) -> bool:
     return inspect.iscoroutinefunction(function) or inspect.iscoroutinefunction(type(function).__call__)
+
+
+def _is_list_or_tuple(value: object) -> TypeGuard[list[object] | tuple[object, ...]]:
+    return isinstance(value, list | tuple)
 
 
 def _type_error(

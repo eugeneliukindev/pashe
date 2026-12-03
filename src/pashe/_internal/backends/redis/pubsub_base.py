@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import enum
-from typing import Final, TypedDict, final
+from typing import Final, Literal, TypedDict, final
 
 SHARD_UNSUBSCRIBED: Final = "sunsubscribe"  # Redis moved the slot of a shard channel, and dropped its subscribers
 
@@ -20,7 +20,18 @@ class PubSubDelivery(enum.StrEnum):
 class PubSubMessage(TypedDict):
     """What get_message of the pub/sub of redis-py gives: a message, or a reply to subscribing."""
 
-    type: str
+    type: Literal[
+        "subscribe",
+        "unsubscribe",
+        "psubscribe",
+        "punsubscribe",
+        "ssubscribe",
+        "sunsubscribe",
+        "message",
+        "pmessage",
+        "smessage",
+        "pong",
+    ]
     pattern: bytes | None
     channel: bytes | str
     data: bytes | int

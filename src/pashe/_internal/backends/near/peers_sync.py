@@ -103,14 +103,14 @@ class Peers:
             if self._closed or self._subscription is not gone:
                 return
 
-            subscription = Subscription(self._bus, self._on_keys, self._on_failure, resubscribe=self._resubscribe)
+            subscription = Subscription(self._bus, self._on_received, self._on_failure, resubscribe=self._resubscribe)
             self._subscribed = False
             subscription.start()
             self._subscription = subscription
         finally:
             self._lock.release()
 
-    def _on_keys(self, keys: list[str] | None) -> None:
+    def _on_received(self, keys: Sequence[str] | None) -> None:
         if keys is None:
             self._on_changed(None)
             # after it, and not on an empty list, which a bus may yield before it is subscribed

@@ -102,24 +102,24 @@ class MemcachedBackend(Backend):
     ) -> bool:
         for _ in range(_TURNS):
             flags = protocol.ttl_flag(ttl, time.time())
-            if (self._response(protocol.store(key, value, b"%b ME" % flags))).code == protocol.DONE:
+            if (self._response(protocol.store(key, value, b"%b ME" % flags))).code == protocol.Code.DONE:
                 return True
 
             current = self._response(protocol.get(key, b"v c"))
-            if current.code == protocol.MISS:
+            if current.code == protocol.Code.MISS:
                 continue
             if current.value != value:
                 return False
 
             # the key holds this very value: a repeat of a call whose response was lost takes it again
             taken = self._response(protocol.store(key, value, b"%b C%d" % (flags, current.cas)))
-            if taken.code == protocol.DONE:
+            if taken.code == protocol.Code.DONE:
                 return True
-        raise _kept_changing(key)
+        raise _contention_error(key)
 
     @override
     def delete(self, key: str, /) -> bool:
-        return (self._response(protocol.delete(key))).code == protocol.DONE
+        return (self._response(protocol.delete(key))).code == protocol.Code.DONE
 
     @override
     def delete_if_equals(self, key: str, value: bytes, /) -> bool:
@@ -143,7 +143,7 @@ class MemcachedBackend(Backend):
         if not keys:
             return 0
         responses = self._responses([protocol.delete(key) for key in dict.fromkeys(keys)])
-        return sum(response.code == protocol.DONE for response in responses)
+        return sum(response.code == protocol.Code.DONE for response in responses)
 
     @override
     def incr(
@@ -159,7 +159,7 @@ class MemcachedBackend(Backend):
         # the counters of memcached hold no sign and stop at 0: pashe counts itself, under a CAS token
         for _ in range(_TURNS):
             current = self._response(protocol.get(key, b"v c t"))
-            if current.code == protocol.MISS:
+            if current.code == protocol.Code.MISS:
                 new = by
                 flags = b"%b ME" % protocol.ttl_flag(ttl, time.time())
             else:
@@ -170,18 +170,18 @@ class MemcachedBackend(Backend):
                 ttl_left = protocol.ttl_flag(None if math.isinf(left) else left, time.time())
                 flags = b"%b C%d" % (ttl_left, current.cas)
 
-            if (self._response(protocol.store(key, str(new).encode(), flags))).code == protocol.DONE:
+            if (self._response(protocol.store(key, str(new).encode(), flags))).code == protocol.Code.DONE:
                 return new
-        raise _kept_changing(key)
+        raise _contention_error(key)
 
     @override
     def expire(self, key: str, ttl: float, /) -> bool:
-        return (self._response(protocol.get(key, protocol.ttl_flag(ttl, time.time())))).code == protocol.DONE
+        return (self._response(protocol.get(key, protocol.ttl_flag(ttl, time.time())))).code == protocol.Code.DONE
 
     @override
     def ttl(self, key: str, /) -> float | None:
         response = self._response(protocol.get(key, b"t"))
-        return None if response.code == protocol.MISS else response.seconds_left
+        return None if response.code == protocol.Code.MISS else response.seconds_left
 
     @override
     def ping(self) -> None:
@@ -192,15 +192,9 @@ class MemcachedBackend(Backend):
         self._connections.close()
 
     def _responses(self, commands: Sequence[bytes]) -> list[protocol.Response]:
-        """Send commands at once through the breaker; a response pashe doesn't know is a RuntimeError."""
+        """Send commands at once through the breaker."""
         with self._breaker.guarding():
-            responses = self._connections.send(commands)
-
-        for response in responses:
-            if response.code not in protocol.KNOWN:
-                msg = f"memcached answered {response.code!r}, which pashe doesn't know"
-                raise RuntimeError(msg)
-        return responses
+            return self._connections.send(commands)
 
     def _response(self, command: bytes) -> protocol.Response:
         """Send one command; as _responses."""
@@ -215,15 +209,15 @@ class MemcachedBackend(Backend):
         """Send command of the CAS token of key while key holds value; whether memcached took it."""
         for _ in range(_TURNS):
             current = self._response(protocol.get(key, b"v c"))
-            if current.code == protocol.MISS or current.value != value:
+            if current.code == protocol.Code.MISS or current.value != value:
                 return False
 
             done = self._response(command(current.cas))
-            if done.code != protocol.EXISTS:
-                return done.code == protocol.DONE
-        raise _kept_changing(key)
+            if done.code != protocol.Code.EXISTS:
+                return done.code == protocol.Code.DONE
+        raise _contention_error(key)
 
 
-def _kept_changing(key: str) -> BackendError:
+def _contention_error(key: str) -> BackendError:
     msg = f"memcached: {key!r} changed under each of {_TURNS} tries"
     return BackendError(msg)

@@ -7,24 +7,19 @@ encoded key at most, so a longer key goes as a digest of it.
 from __future__ import annotations
 
 import base64
+import enum
 import hashlib
 import math
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final, final
 
 from pashe.errors import BackendError, EntryTooLargeError
 
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
 NO_OP: Final = b"mn\r\n"
 
-# The responses of memcached by their codes
-DONE: Final = b"HD"  # stored, deleted, or found by an mg without v
-VALUE: Final = b"VA"
-MISS: Final = b"EN"
-NOT_STORED: Final = b"NS"  # an add over a key that holds a value
-EXISTS: Final = b"EX"  # a CAS token that no longer matches
-NOT_FOUND: Final = b"NF"  # a CAS or a delete over a key that holds nothing
-NO_OP_DONE: Final = b"MN"
-KNOWN: Final = frozenset((DONE, VALUE, MISS, NOT_STORED, EXISTS, NOT_FOUND, NO_OP_DONE))
 
 _MAX_KEY_BYTES: Final = 186  # base64 of 187 bytes is 252, past the 250 memcached takes
 # A digest starts with a byte no key of text starts with, so it can't be taken for a short key
@@ -37,12 +32,26 @@ _NO_EXPIRY: Final = b"-1"
 _TICK_SECONDS: Final = 1
 
 
+@final
+@enum.unique
+class Code(bytes, enum.Enum):
+    """The code a response of memcached starts with."""
+
+    DONE = b"HD"  # stored, deleted, or found by an mg without v
+    VALUE = b"VA"
+    MISS = b"EN"
+    NOT_STORED = b"NS"  # an add over a key that holds a value
+    EXISTS = b"EX"  # a CAS token that no longer matches
+    NOT_FOUND = b"NF"  # a CAS or a delete over a key that holds nothing
+    NO_OP_DONE = b"MN"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Response:
-    """One response of memcached: its code, such as HD or EN, its flags, and the value of a VA."""
+    """One response of memcached: its code, its flags, and the value of a VA."""
 
-    code: bytes
-    flags: dict[bytes, bytes]
+    code: Code
+    flags: Mapping[bytes, bytes]
     value: bytes | None = None
 
     @property
@@ -90,11 +99,11 @@ def ttl_flag(ttl: float | None, now: float) -> bytes:
     return b"T%d" % seconds
 
 
-def read_header(line: bytes) -> tuple[Response, int | None]:  # noqa: WPS238 - an error of its own for each kind of response
+def parse_header(line: bytes) -> tuple[Response, int | None]:  # noqa: WPS238 - an error of its own for each kind of response
     """The response a line starts, and the size of the value that follows it, for a VA.
 
     A value too large is EntryTooLargeError, another SERVER_ERROR BackendError; a command memcached
-    refused as malformed is a bug of pashe, a RuntimeError.
+    refused as malformed, or a code pashe doesn't know, is a bug of pashe, a RuntimeError.
     """
     if not line.endswith(b"\r\n"):
         msg = "memcached: the connection closed in the middle of a response"
@@ -112,10 +121,16 @@ def read_header(line: bytes) -> tuple[Response, int | None]:  # noqa: WPS238 - a
         msg = f"memcached refused a command of pashe: {text}"
         raise RuntimeError(msg)
 
-    if code == VALUE:
+    try:
+        known = Code(code)
+    except ValueError:
+        msg = f"memcached answered {code!r}, which pashe doesn't know"
+        raise RuntimeError(msg) from None
+
+    if known is Code.VALUE:
         size, *tokens = tokens
-        return Response(code=code, flags=_flags(tokens)), int(size)
-    return Response(code=code, flags=_flags(tokens)), None
+        return Response(code=known, flags=_flags(tokens)), int(size)
+    return Response(code=known, flags=_flags(tokens)), None
 
 
 def _encoded(key: str) -> bytes:
@@ -125,5 +140,5 @@ def _encoded(key: str) -> bytes:
     return base64.b64encode(raw)
 
 
-def _flags(tokens: list[bytes]) -> dict[bytes, bytes]:
+def _flags(tokens: Iterable[bytes]) -> dict[bytes, bytes]:
     return {token[:1]: token[1:] for token in tokens}

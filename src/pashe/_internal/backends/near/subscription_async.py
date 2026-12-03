@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
     from pashe._internal.backoff import Backoff
     from pashe._internal.buses.bus_async import AsyncInvalidationBus
+    from pashe._internal.buses.messages import Changes
 
 
 @final
@@ -28,7 +29,7 @@ class AsyncSubscription:
     def __init__(
         self,
         bus: AsyncInvalidationBus,
-        on_keys: Callable[[list[str] | None], Awaitable[None]],
+        on_keys: Callable[[Changes], Awaitable[None]],
         on_failure: Callable[[Exception], Awaitable[None]],
         *,
         resubscribe: Backoff,
@@ -92,7 +93,7 @@ class AsyncSubscription:
         if failure is not None:
             raise failure
 
-    async def _receive(self, stream: AsyncGenerator[list[str] | None] | None) -> None:
+    async def _receive(self, stream: AsyncGenerator[Changes] | None) -> None:
         """None: open the stream again first."""
         delays = Delays(self._resubscribe)
         while True:

@@ -13,6 +13,7 @@ from pashe._internal.backends.postgres.psycopg_base import translated_errors
 from pashe._internal.checks import validate_type
 
 if TYPE_CHECKING:
+    from pashe._internal.backends.postgres.backend_base import Row
     from pashe._internal.breakers import Breaker
 
 
@@ -62,7 +63,7 @@ class PsycopgBackend(BasePostgresBackend):
         self._pool = pool
 
     @override
-    def _fetch(self, query: str, *args: object) -> list[tuple[Any, ...]]:
+    def _fetch(self, query: str, *args: object) -> list[Row]:
         with translated_errors(), self._pool.connection() as connection:
             # tuples and bytes, whatever the pool gives its connections
             cursor = RawCursor(connection, row_factory=tuple_row)

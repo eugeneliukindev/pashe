@@ -7,7 +7,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, Final, final
 
-from pashe._internal.backends.memcached.protocol import Response, read_header
+from pashe._internal.backends.memcached.protocol import Response, parse_header
 from pashe.errors import BackendError
 
 if TYPE_CHECKING:
@@ -49,13 +49,13 @@ class MemcachedConnections:
         is closed, as a response may be left unread on it.
         """
         deadline = time.monotonic() + self._timeout
-        stream = self._reusable() or self._open()
+        stream = self._idle_connection() or self._open()
         responses: list[Response] = []
 
         try:  # noqa: WPS229 - the call the except closes the connection of
             stream.send(b"".join(commands), deadline)
             for _ in commands:
-                response, size = read_header(stream.read_line(deadline))
+                response, size = parse_header(stream.read_line(deadline))
                 if size is not None:
                     data = stream.read_exactly(size + 2, deadline)
                     response = Response(code=response.code, flags=response.flags, value=data[:-2])
@@ -87,7 +87,7 @@ class MemcachedConnections:
         for stream in idle:
             stream.close()
 
-    def _reusable(self) -> _Connection | None:
+    def _idle_connection(self) -> _Connection | None:
         """An idle connection memcached still keeps open; one it closed, as on a restart, is dropped."""
         with self._lock:
             while self._idle:

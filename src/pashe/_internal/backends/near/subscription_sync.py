@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
     from pashe._internal.backoff import Backoff
     from pashe._internal.buses.bus_sync import InvalidationBus
+    from pashe._internal.buses.messages import Changes
 
 
 @final
@@ -39,7 +40,7 @@ class Subscription:
     def __init__(
         self,
         bus: InvalidationBus,
-        on_keys: Callable[[list[str] | None], None],
+        on_keys: Callable[[Changes], None],
         on_failure: Callable[[Exception], None],
         *,
         resubscribe: Backoff,
@@ -97,13 +98,13 @@ class Subscription:
         if self._failure is not None:
             raise self._failure
 
-    def _receive_reporting(self, stream: Generator[list[str] | None] | None) -> None:
+    def _receive_reporting(self, stream: Generator[Changes] | None) -> None:
         try:
             self._receive(stream)
         except Exception as error:  # noqa: BLE001 - not dropped: stop raises it, as on the async side
             self._failure = error
 
-    def _receive(self, stream: Generator[list[str] | None] | None) -> None:
+    def _receive(self, stream: Generator[Changes] | None) -> None:
         """None: open the stream again first."""
         delays = Delays(self._resubscribe)
         while not self._stopped.is_set():

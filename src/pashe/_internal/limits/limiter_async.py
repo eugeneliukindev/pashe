@@ -132,7 +132,7 @@ class AsyncRateLimiter:
         cost = parse_cost(limit, cost)
 
         try:
-            state = await self._counts(limit).count(key, cost)
+            state = await self._counter(limit).count(key, cost)
         except RateLimitedError:
             self._hooks.on_rate_limit(RateLimitEvent(key, allowed=False))
             raise
@@ -173,7 +173,7 @@ class AsyncRateLimiter:
         """
         validate_type("limit", limit, LIMIT)
         validate_type("key", key, str)
-        return await self._counts(limit).peek(key)
+        return await self._counter(limit).peek(key)
 
     async def reset(self, limit: Limit, key: str, /) -> None:
         """Forget every call counted for key, a ban of FixedWindow included: the next call has the whole limit.
@@ -198,7 +198,7 @@ class AsyncRateLimiter:
         """
         validate_type("limit", limit, LIMIT)
         validate_type("key", key, str)
-        await self._counts(limit).reset(key)
+        await self._counter(limit).reset(key)
 
     def limited(
         self,
@@ -249,7 +249,7 @@ class AsyncRateLimiter:
 
             @functools.wraps(function)
             async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-                await self.count(limit, keys.key(args, kwargs), cost=cost, fail_open=fail_open)
+                await self.count(limit, keys.format(args, kwargs)[0], cost=cost, fail_open=fail_open)
                 return await function(*args, **kwargs)
 
             return wrapper
@@ -262,18 +262,18 @@ class AsyncRateLimiter:
         backend, prefix = self._backend.backend, self._backend.prefix
         return f"{type(self).__name__}({backend!r}, prefix={prefix!r})"
 
-    def _counts(self, limit: Limit) -> _AsyncWindowCounts:
+    def _counter(self, limit: Limit) -> _AsyncCounter:
         """The counters of limit, by its kind of window."""
         match limit:
             case SlidingWindow():
-                return _AsyncSlidingCounts(self._backend, limit, hooks=self._hooks, clock=self._clock)
+                return _AsyncSlidingCounter(self._backend, limit, hooks=self._hooks, clock=self._clock)
             case FixedWindow():
-                return _AsyncFixedCounts(self._backend, limit, hooks=self._hooks)
+                return _AsyncFixedCounter(self._backend, limit, hooks=self._hooks)
             case _:
                 assert_never(limit)
 
 
-class _AsyncWindowCounts(Protocol):
+class _AsyncCounter(Protocol):
     # The counters of one limit in the backend: how a call is counted, what is left, and how to forget every call.
 
     async def count(self, key: str, cost: int) -> RateLimitState:
@@ -286,7 +286,7 @@ class _AsyncWindowCounts(Protocol):
 
 
 @final
-class _AsyncSlidingCounts:
+class _AsyncSlidingCounter:
     # A sliding window, from two counters of fixed windows: the current one counts in full, the previous one by how
     # much of it the sliding window still overlaps.
     __slots__ = ("_backend", "_clock", "_hooks", "_limit")
@@ -341,7 +341,7 @@ class _AsyncSlidingCounts:
         limit = self._limit
         window = int(now // limit.per)
         previous = window - 1
-        counters = f"{KeyPrefix.SLIDING_WINDOW}{limit.calls}/{_seconds(limit.per)}:{key}"
+        counters = f"{KeyPrefix.SLIDING_WINDOW}{limit.calls}/{_seconds_text(limit.per)}:{key}"
         return f"{counters}:w{window}", f"{counters}:w{previous}"
 
     def _retry_after(
@@ -371,7 +371,7 @@ class _AsyncSlidingCounts:
 
 
 @final
-class _AsyncFixedCounts:
+class _AsyncFixedCounter:
     # A fixed window, from its first call: one counter, and over the limit a ban as long as ban_for.
     __slots__ = ("_backend", "_hooks", "_limit")
 
@@ -414,7 +414,9 @@ class _AsyncFixedCounts:
 
     def _counter(self, key: str) -> str:
         limit = self._limit
-        return f"{KeyPrefix.FIXED_WINDOW}{limit.calls}/{_seconds(limit.per)}/{_seconds(limit.ban_seconds)}:{key}"
+        return (
+            f"{KeyPrefix.FIXED_WINDOW}{limit.calls}/{_seconds_text(limit.per)}/{_seconds_text(limit.ban_seconds)}:{key}"
+        )
 
 
 def _count_of(counter: bytes | None) -> int:
@@ -422,7 +424,7 @@ def _count_of(counter: bytes | None) -> int:
     return 0 if counter is None else parse_counter("rate limit", counter)
 
 
-def _seconds(seconds: float) -> str:
+def _seconds_text(seconds: float) -> str:
     """Seconds as a key names them, 60 and 60.0 alike: 60s, 0.5s; the repr of a float, so no two collide."""
     number = f"{float(seconds)!r}".removesuffix(".0")
     return f"{number}s"

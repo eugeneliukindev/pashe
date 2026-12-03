@@ -29,7 +29,7 @@ from pashe._internal.web.headers import (  # noqa: WPS235 - the headers of cachi
     add_cache_headers,
     asks_no_cache,
     gets_cache_headers,
-    parse_header_policy,
+    parse_header_options,
     parse_if_none_match,
     rate_limit_headers,
     too_many_requests,
@@ -84,7 +84,7 @@ class CacheHeadersMiddleware:
         [b'0.92']
     """
 
-    __slots__ = ("_app", "_bypass_when", "_header_policy")
+    __slots__ = ("_app", "_bypass_when", "_header_options")
 
     def __init__(
         self,
@@ -117,7 +117,7 @@ class CacheHeadersMiddleware:
             TypeError: vary is not a list or a tuple of str.
         """
         self._app = app
-        self._header_policy = parse_header_policy(sharing, tag_header, vary)
+        self._header_options = parse_header_options(sharing, tag_header, vary)
         self._bypass_when = bypass_when
 
     def __call__(self, environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:  # noqa: WPS210 - one request, start to end
@@ -166,7 +166,7 @@ class CacheHeadersMiddleware:
                 body,
                 client_etags=parse_if_none_match(environ.get(_IF_NONE_MATCH)),
                 events=events,
-                header_policy=self._header_policy,
+                header_options=self._header_options,
                 no_cache_asked=no_cache_asked,
                 authorized=_AUTHORIZATION in environ,
             )

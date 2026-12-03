@@ -11,7 +11,7 @@ import hmac
 import json
 import string
 import uuid
-from typing import TYPE_CHECKING, Final, final, override
+from typing import TYPE_CHECKING, Final, Literal, final, override
 
 from pashe.errors import InvalidOptionsError
 
@@ -23,6 +23,8 @@ _DIGEST_BYTES: Final = 16  # 128 bits: no two values of a cache collide in pract
 _COMPACT: Final = (",", ":")
 
 # The text of these is the same in every process: no address of an object, no order of a set.
+type _Conversion = Literal["r", "s"] | None  # noqa: WPS226 - of a field, {x!r} or {x!s}: a key takes no !a
+
 _STABLE_TYPES: Final = (str, int, float, bool, type(None), dt.date, dt.time, uuid.UUID, decimal.Decimal)
 
 
@@ -55,9 +57,12 @@ class Template:
             spec = spec or ""  # noqa: PLW2901 - none is an empty one
 
             # What a key takes: !r or !s, a plain spec, a digest by its name; hmac only with a secret.
-            if conversion not in {None, "r", "s"}:
-                msg = f"{text!r} converts a field with !{conversion}: a key takes !r or !s"
-                raise InvalidOptionsError(msg)  # noqa: WPS204 - each refusal of a template raises its own message
+            match conversion:  # noqa: WPS365 - a match narrows the str of the parser to _Conversion
+                case None | "r" | "s":
+                    written: _Conversion = conversion
+                case _:
+                    msg = f"{text!r} converts a field with !{conversion}: a key takes !r or !s"
+                    raise InvalidOptionsError(msg)  # noqa: WPS204 - each refusal of a template raises its own message
             if "{" in spec:
                 msg = f"{text!r} puts a field into the spec {spec!r}: a key takes a plain spec"
                 raise InvalidOptionsError(msg)
@@ -83,7 +88,7 @@ class Template:
                     name=name,
                     argument=argument,
                     has_path=field_name != str(argument),
-                    to_text=_value_text(name, conversion=conversion, spec=spec, hmac_key=hmac_key),
+                    to_text=_field_writer(name, conversion=written, spec=spec, hmac_key=hmac_key),
                 )
             )
             before = ""
@@ -151,10 +156,10 @@ class _Field:
     to_text: Callable[[object], str]
 
 
-def _value_text(  # noqa: WPS231 - one choice of how a field writes its value, each case read in place
+def _field_writer(  # noqa: WPS231 - one choice of how a field writes its value, each case read in place
     name: str,
     *,
-    conversion: str | None,
+    conversion: _Conversion,
     spec: str,
     hmac_key: bytes,
 ) -> Callable[[object], str]:
@@ -201,7 +206,7 @@ def _value_text(  # noqa: WPS231 - one choice of how a field writes its value, e
     return to_text
 
 
-def _plain(value: object) -> object:
+def _json_default(value: object) -> object:
     """What json writes for a value it has no form of: the canonical form of a key's digest."""
     match value:
         case _ if dataclasses.is_dataclass(value) and not isinstance(value, type):
@@ -222,5 +227,5 @@ def _plain(value: object) -> object:
 
 # one encoder for every key: json.dumps with options builds a new one on each call
 _CANONICAL: Final = json.JSONEncoder(
-    sort_keys=True, separators=_COMPACT, ensure_ascii=False, allow_nan=False, default=_plain
+    sort_keys=True, separators=_COMPACT, ensure_ascii=False, allow_nan=False, default=_json_default
 )

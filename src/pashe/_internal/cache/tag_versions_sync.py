@@ -42,9 +42,9 @@ class TagVersions:
         return [KeyPrefix.TAG + tag for tag in tags]
 
     def get(self, tags: Sequence[str]) -> list[bytes]:
-        return self.versions_of(tags, self._backend.get_many(self.keys(tags)))
+        return self.versions(tags, self._backend.get_many(self.keys(tags)))
 
-    def versions_of(self, tags: Sequence[str], raws: Sequence[bytes | None]) -> list[bytes]:
+    def versions(self, tags: Sequence[str], raws: Sequence[bytes | None]) -> list[bytes]:
         """The version of each tag, from what the backend stores under its key; a missing one starts."""
         versions = [raw or self._add_version(tag) for tag, raw in zip(tags, raws, strict=True)]  # noqa: WPS476 - once per new tag
         if tags and RANDOM.random() < self._renew_chance:

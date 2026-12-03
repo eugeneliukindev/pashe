@@ -76,7 +76,7 @@ def validate_client(client: Client | AsyncClient) -> None:
         raise InvalidOptionsError(msg)
 
 
-def _default_timeout() -> object:
+def _default_timeout() -> float | None:
     """What a connection of a client not given socket_timeout takes, as from_url: 5 seconds from redis-py 8, none before.
 
     None when redis-py names no such parameter any more: the client must then give one.
@@ -122,9 +122,7 @@ def seconds_left(pttl: int) -> float | None:
     return pttl / _MILLISECONDS_PER_SECOND
 
 
-def disconnect_cluster_pools(
-    client: Client | AsyncClient,
-) -> None:
+def disconnect_cluster_pools(client: Client) -> None:
     """Close the sockets of every node of a sync cluster; any other client closes its own.
 
     RedisCluster.from_url builds the client of each node over a pool its close does not close, so
@@ -134,9 +132,7 @@ def disconnect_cluster_pools(
         client.disconnect_connection_pools()  # type: ignore[no-untyped-call]  # redis-py leaves it untyped
 
 
-async def adisconnect_cluster_pools(
-    client: Client | AsyncClient,
-) -> None:
+async def adisconnect_cluster_pools(client: AsyncClient) -> None:
     """Close the sockets of every node of an async cluster; any other client closes its own.
 
     The twin unasyncd turns into disconnect_cluster_pools, which the sync side needs: without this

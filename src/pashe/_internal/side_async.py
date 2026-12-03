@@ -8,7 +8,7 @@ from pashe._internal.checks import is_async
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-ashield: Final = asyncio.shield
+ashield: Final = asyncio.shield  # a name of its own, as unasyncd turns it into the shield of the sync side
 
 
 class AsyncDecorator(Protocol):

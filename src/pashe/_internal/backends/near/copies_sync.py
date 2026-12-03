@@ -20,18 +20,18 @@ _STRIPES: Final = 256
 class Copies:
     # The copies of one process. A value read before its key was dropped is never stored: set takes the
     # version of the key before the read, and a drop changes it.
-    __slots__ = ("_all", "_local", "_local_ttl", "_lock", "_stripes")
+    __slots__ = ("_clears", "_drops", "_local", "_local_ttl", "_lock")
 
     def __init__(self, local: MemoryBackend, local_ttl: float) -> None:
         self._local = local
         self._local_ttl = local_ttl
 
         self._lock = threading.Lock()
-        self._all = 0
-        self._stripes = [0] * _STRIPES  # noqa: WPS435 - ints are immutable: no item is shared
+        self._clears = 0
+        self._drops = [0] * _STRIPES  # noqa: WPS435 - ints are immutable: no item is shared
 
     def version(self, key: str) -> int:
-        return self._all + self._stripes[hash(key) % _STRIPES]
+        return self._clears + self._drops[hash(key) % _STRIPES]
 
     def get_many(self, keys: Sequence[str]) -> list[bytes | None]:
         return self._local.get_many(keys)
@@ -57,13 +57,13 @@ class Copies:
     def drop(self, keys: Sequence[str]) -> None:
         with self._lock:
             for key in keys:
-                self._stripes[hash(key) % _STRIPES] += 1
+                self._drops[hash(key) % _STRIPES] += 1
 
         self._local.delete_many(keys)
 
     def clear(self) -> None:
         with self._lock:
-            self._all += 1
+            self._clears += 1
 
         self._local.clear()
 

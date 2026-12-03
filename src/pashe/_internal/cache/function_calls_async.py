@@ -109,7 +109,7 @@ class AsyncFunctionCalls[R]:
         if remembered is not None:
             return remembered
 
-        state = local_writes.get_stamp(entry_key.key)
+        state = local_writes.stamp(entry_key.key)
         if self._policy.stampede.share_loads:
             # a load that started before a write by hand or an invalidation is shared with no call after it
             answer = await self._shared_loads.share((entry_key.key, state), self._cached_or_loaded, call)
@@ -183,9 +183,7 @@ class AsyncFunctionCalls[R]:
             stale_answer: Answer[R] | None
             if isinstance(error, LoadLimitError) and when_full is WhenFull.REFUSE:
                 # the load refused at a full limit, as a stale result can answer what it refused
-                in_slow = StaleWindow.IF_SLOW in stale.windows
-                status = CacheStatus.STALE_IF_SLOW if in_slow else CacheStatus.STALE_IF_ERROR
-                stale_answer = stale.answer(status, answered_at=self._clock(), load_seconds=call.load_seconds)
+                stale_answer = stale.refused_answer(answered_at=self._clock(), load_seconds=call.load_seconds)
             else:
                 stale_answer = self._policy.stale_answer(stale, error, self._clock(), load_seconds=call.load_seconds)
 

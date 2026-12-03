@@ -118,10 +118,10 @@ class Policy:
         """How long the backend keeps a result: fresh, then its stale windows."""
         return fresh_seconds + self.stale_seconds
 
-    def fits(self, payload: bytes) -> bool:
+    def fits_max_bytes(self, payload: bytes) -> bool:
         return self.store.max_bytes is None or len(payload) <= self.store.max_bytes
 
-    def answer_for[R](
+    def fresh_answer[R](
         self,
         result: R,
         entry: Entry,
