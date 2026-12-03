@@ -369,16 +369,19 @@ body {
   white-space: nowrap;
 }
 
-/* Code in a heading or in the table of contents reads as the heading: no box of its own */
+/* A name in a heading or in the navigation: no box of its own, but the font of code and the blue of the brand, the same
+   on the page and in the contents, so a name stands apart from the sections around it */
 .md-typeset h1:not(.doc-heading) code,
 .md-typeset h2:not(.doc-heading) code,
 .md-typeset h3:not(.doc-heading) code,
 .md-typeset h4:not(.doc-heading) code,
 .md-nav code {
   padding: 0;
-  font: inherit;  /* as the words beside it: "max_entries and max_bytes" is one line of one size */
+  font-family: var(--md-code-font-family);
+  font-size: 0.95em;  /* the letters of code run wider: one size with the words beside it */
+  font-weight: inherit;
   letter-spacing: inherit;
-  color: inherit;
+  color: var(--md-primary-fg-color);
   background-color: transparent;
 }
 
@@ -386,8 +389,15 @@ body {
 [data-md-color-scheme="slate"] .md-typeset h2:not(.doc-heading) code,
 [data-md-color-scheme="slate"] .md-typeset h3:not(.doc-heading) code,
 [data-md-color-scheme="slate"] .md-typeset h4:not(.doc-heading) code {
-  color: inherit;
+  color: var(--md-primary-fg-color);
   background-color: transparent;
+}
+
+/* The contents on the right: a line and a gap before each section, so the blocks of a page stand apart */
+.md-nav--secondary > .md-nav__list > .md-nav__item + .md-nav__item {
+  margin-top: 0.3rem;
+  padding-top: 0.3rem;
+  border-top: 0.05rem solid var(--md-default-fg-color--lightest);
 }
 
 /* The copy button on the dark code of both schemes: the theme gives it the color of the text */

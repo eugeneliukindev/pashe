@@ -178,8 +178,10 @@ def test_equal_values_give_one_canonical_form(values: dict[str, object]) -> None
     reversed_order = dict(reversed(values.items()))
     assert canonical_bytes(values) == canonical_bytes(reversed_order)
     assert canonical_bytes(set(values)) == canonical_bytes(set(reversed_order))
-    # a set of mixed types has no order of its own: its members sort by their canonical form
-    assert canonical_bytes(set(values.values())) == canonical_bytes(set(reversed_order.values()))
+    # a set of mixed types has no order of its own: its members sort by their canonical form. The same members, as
+    # False and 0 are equal to Python yet another key, so one set of them keeps whichever came first
+    members = list(set(values.values()))
+    assert canonical_bytes(set(members)) == canonical_bytes(set(reversed(members)))  # noqa: C414 - the order it tests
 
 
 @pytest.mark.parametrize("raw", [b"", b"2 x", b"1 1764000300.0 0.25", b"1 soon 0.25 result plain 96 0b\n{}"])

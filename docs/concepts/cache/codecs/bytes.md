@@ -1,4 +1,4 @@
-# BytesCodec
+# Bytes
 
 ```python
 from pashe.codecs import BytesCodec
@@ -30,4 +30,4 @@ Give it to the cache as its `codec`:
 ## How it works
 
 The return annotation is exactly `bytes` or `str`, and says which one comes back. Any other is refused when you decorate
-the function. Only a few functions return text? Give it to [those alone](../cached.md#codec).
+the function. Only a few functions return text? Give it to [those alone](../options/index.md#store-a-function-in-its-own-format).

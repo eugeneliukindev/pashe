@@ -23,7 +23,7 @@ application:
   another endpoint, a task or a test calls it too. To keep whole responses, see
   [Cached endpoints](../http-caching/endpoints.md).
 - **`async with cache, limiter:` in the lifespan** runs `open()` as each worker starts and `close()` as it stops, after
-  its last request: see [Opening and closing](../../concepts/cache/index.md#open). Without it the first call
+  its last request: see [Opening and closing](../../concepts/cache/index.md#open-it-where-the-application-starts). Without it the first call
   connects, but the cache never closes: a client and its connections stay open until the process exits.
 - **Tests** run the lifespan when they use `TestClient` as a context manager: `with TestClient(app) as client:`.
 
@@ -44,10 +44,11 @@ application:
 --8<-- "web/rate_limit_route_fastapi.py"
 ```
 
-## `rate_limit`
+## Limit with a dependency
 
 [`rate_limit`][pashe.contrib.fastapi.rate_limit] is a dependency. It takes the arguments of
-[`RateLimitMiddleware`](../rate-limit.md#parameters), and its `key` takes the `Request` and other dependencies.
+[`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware], and its [`key`][pashe.contrib.fastapi.rate_limit(key)] is a
+dependency: it takes the `Request` and whatever other dependencies give, such as the current user.
 
 ```python hl_lines="12 29 31 36 41"
 --8<-- "web/fastapi_async.py"
@@ -59,17 +60,11 @@ application:
     your proxy, so [`key`][pashe.contrib.fastapi.rate_limit(key)] reads the client's. Never take the first address of
     `X-Forwarded-For`: the client writes it.
 
-### Parameters
-
-It takes the [parameters of `RateLimitMiddleware`](../rate-limit.md#parameters), and its
-[`key`][pashe.contrib.fastapi.rate_limit(key)] is a dependency: it takes the `Request` and whatever other dependencies
-give, such as the current user.
-
 ### Counting
 
 `rate_limit` counts every request to the route. It tells the client what's left in
 `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. Over the limit, it raises
-[`RateLimitedError`][pashe.errors.RateLimitedError]: answer it with [`rate_limited`](#rate_limited), or with a handler
+[`RateLimitedError`][pashe.errors.RateLimitedError]: answer it with [`rate_limited`](#answer-over-the-limit), or with a handler
 of your own in the error format your API already uses, as the example above does.
 
 ### Responses
@@ -100,7 +95,7 @@ content-type: application/json
 {"detail":"rate limited, retry after 18.351s"}
 ```
 
-## `rate_limited`
+## Answer over the limit
 
 [`rate_limited`][pashe.contrib.fastapi.rate_limited] answers a `RateLimitedError` as
 [`RateLimitMiddleware`](../rate-limit.md) does: `429 Too Many Requests` with `Retry-After`. Give it to the application,

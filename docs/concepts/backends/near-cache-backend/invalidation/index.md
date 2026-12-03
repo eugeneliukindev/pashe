@@ -1,4 +1,4 @@
-# Invalidation
+# Invalidation buses
 
 Process 2 changes a price, and process 1 keeps its old copy for up to `local_ttl`. With a bus, the near caches of every
 process tell each other which keys changed.
@@ -121,7 +121,7 @@ Redis as it is. The next call takes the new price from there:
 
 !!! tip "`delete` or a tag, when processes write at once"
 
-    A [`set`](../../../cache/cached.md#set) may lose to a load of another process that read the old row: see
+    A [`set`](../../../cache/cached.md#store-a-result-you-know) may lose to a load of another process that read the old row: see
     [Races](../../../cache/cached.md#races). After a `delete` Redis has nothing, so the next call asks the database.
 
 ## When there are copies
@@ -129,9 +129,10 @@ Redis as it is. The next call takes the new price from there:
 Only while the process is subscribed, and each subscription begins with none: a message sent while nobody listened is
 lost, so no copy of before may answer. Without a subscription every read goes to the shared backend. So it is:
 
-1. Before the bus has answered. [`open`](../../../cache/index.md#open) of the cache subscribes and waits for it, else
+1. Before the bus has answered. [`open`](../../../cache/index.md#open-it-where-the-application-starts) of the cache subscribes and waits for it, else
    the first read of a process subscribes.
-2. While the bus is lost, until it answers again, as [`resubscribe`](../index.md#resubscribe) says. The hooks hear of it.
+2. While the bus is lost, until it answers again, as
+   [`resubscribe`](../index.md#resubscribe-after-a-loss) says. The hooks hear of it.
 3. In a process just forked, such as a worker of `gunicorn --preload`.
 4. In a new event loop, such as a second `asyncio.run`. While two loops run in two threads, the one that subscribed
    has the copies.

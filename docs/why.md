@@ -68,7 +68,7 @@ The source goes down, and your service goes on.
     --8<-- "staleness/if_error_seconds_async.use"
     ```
 
-Learn more: [`if_error`](concepts/cache/options/stale.md#if_error).
+Learn more: [`if_error`](concepts/cache/options/stale.md#answer-while-the-source-is-down).
 
 ## One load instead of a thousand
 

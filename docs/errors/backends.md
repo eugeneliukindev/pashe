@@ -66,7 +66,7 @@ storing, and takes such a result for a miss.
 
 A value was encrypted with another secret, changed since, or moved from another key. A cached function takes it for a
 miss. Many at once after a deploy? The secret was changed with nothing in
-[`old_secrets`](../concepts/cache/ciphers/aes.md#old_secrets). Many at once with no deploy? Somebody else writes to your
+[`old_secrets`](../concepts/cache/ciphers/aes.md#change-the-secret). Many at once with no deploy? Somebody else writes to your
 Redis.
 
 ```python hl_lines="7"
@@ -77,7 +77,7 @@ Redis.
 
 What is stored under a key of the cache is not what the cache stores there: another service writes to the same keys. An
 entry is a miss then. What is no version under the key of a tag is raised, as no call can tell which entries are live:
-delete that key, and give each service a [`prefix`](../concepts/cache/index.md#prefix) of its own.
+delete that key, and give each service a [`prefix`](../concepts/cache/index.md#share-one-redis-between-services) of its own.
 
 ```python hl_lines="16"
 --8<-- "errors/entry_error.py"

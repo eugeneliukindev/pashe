@@ -64,7 +64,7 @@ msgspec gives you your types back too: see [msgspec](cache/codecs/msgspec-msgpac
 
 A value of kilobytes takes memory in Redis and time on the network. 100 products as MessagePack are 8 693 bytes, and 631
 with zstd, for 16 us to compress and 6.5 us to restore. Small values stay as they are: see
-[Compressors](cache/compressors/index.md#min_bytes).
+[Compressors](cache/compressors/index.md#small-values).
 
 ## Keep hot keys near
 
@@ -74,7 +74,7 @@ reads, so store copies of them in the process: see [NearCacheBackend](backends/n
 ## Don't store what is cheap
 
 A result the source returns in a millisecond costs a write and takes room. Keep only the slow ones, with
-`Store(slower_than=1)`: see [`slower_than`](cache/options/store.md#slower_than).
+`Store(slower_than=1)`: see [`slower_than`](cache/options/store.md#store-only-slow-loads).
 
 ## Don't let everybody load
 

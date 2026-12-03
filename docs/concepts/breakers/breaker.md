@@ -1,4 +1,4 @@
-# Breaker
+# Custom breaker
 
 ```python
 from pashe.breakers import Breaker
@@ -26,7 +26,7 @@ Subclass it for another policy. This one skips Redis while your own flag says so
     --8<-- "breakers/custom_async.use"
     ```
 
-## Methods
+## Implement the methods
 
 A breaker writes four methods:
 

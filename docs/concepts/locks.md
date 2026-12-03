@@ -97,42 +97,10 @@ sequenceDiagram
     end
 ```
 
-## Parameters
-
-### `backend`
-
-[`backend`][pashe.Locks(backend)]: where the locks live: see [Where it works](#where-it-works). The locks don't mix with
-the entries of a cache, even over the same backend and `prefix`. They open and close as a cache does, with
-`async with`, `with`, `open()` and `close()`, and refuse every call with `ClosedError` once closed; closing them leaves
-the backend open: it belongs to whoever made it.
-
-### `prefix`
-
-[`prefix`][pashe.Locks(prefix)]: it goes before every key, as the [`prefix`](cache/index.md#prefix) of a cache does.
-
-### `hooks`
-
-[`hooks`][pashe.Locks(hooks)]: they hear of the errors of the backend: see [Hooks](hooks/index.md).
-
-### `hmac_key`
-
-[`hmac_key`][pashe.Locks(hmac_key)]: it signs the private parts of keys, as the [`hmac_key`](cache/index.md#hmac_key) of
-a cache does.
-
-## Methods
-
-### `lock`
-
 [`lock`][pashe.Locks.lock] gives a [`Lock`][pashe.locks.Lock] for a `with` block: entering it takes the lock, leaving it
-releases it, as in [Basic usage](#basic-usage).
+releases it, as in [Basic usage](#basic-usage). Its [`key`][pashe.Locks.lock(key)] names the lock.
 
-#### Parameters
-
-##### `key`
-
-[`key`][pashe.Locks.lock(key)] names the lock.
-
-##### `ttl`
+## Free the lock of a dead process
 
 While the block runs, its lock is extended to `ttl` again, every third of it. So the block can run longer than `ttl`.
 When a process dies, nobody extends its lock, and it frees itself within `ttl`.
@@ -172,7 +140,7 @@ sequenceDiagram
     end
 ```
 
-##### `timeout`
+## Wait for a lock
 
 By default, entering a lock waits as long as someone else holds it, with no limit. Set `timeout` to cap the wait: when
 it runs out, you get [`LockTimeoutError`][pashe.errors.LockTimeoutError].
@@ -220,7 +188,7 @@ sequenceDiagram
     end
 ```
 
-##### `max_holders`
+## Let a few hold it at once
 
 Sometimes a few at once is fine, but not more. With `max_holders=3` a lock is a semaphore across processes: a fourth
 waits while three hold it. Each holder is extended and released on its own.
@@ -284,7 +252,7 @@ sequenceDiagram
     the backend, and the first one is the key itself. A lock on the key with fewer holders checks
     fewer of them, and lets in more than either number says.
 
-### `try_lock`
+## Skip work another process runs
 
 Is another process already building the report? Then there may be no need to wait for it. `try_lock` takes the lock
 only if it's free right now, and gives you `None` when someone holds it. It never waits, so it takes no `timeout`.
@@ -365,7 +333,7 @@ Process 2 asks for a lock that process 1 holds:
         Note over p2: has gone on
     ```
 
-### `locked`
+## Lock a whole function
 
 `@locks.locked` runs every call of a function under a lock, as if you put `with locks.lock(...)` around it. Its
 [`key`][pashe.Locks.locked(key)] is a template over the arguments, the same as for `@cache`. Without a key, all calls
@@ -391,7 +359,18 @@ of the function share one lock. It takes `ttl`, `timeout` and `max_holders` as `
 
     Here each waiter runs the function itself once the lock is free. Want one load for the whole service, with the
     waiters getting its result? Give the cached function `Stampede(lock_ttl=...)`: see
-    [`lock_ttl`](cache/options/stampede.md#lock_ttl).
+    [`lock_ttl`](cache/options/stampede.md#share-one-load-across-processes).
+
+## Set up the locks
+
+[`backend`][pashe.Locks(backend)] is where the locks live: see [Where it works](#where-it-works). The locks don't mix
+with the entries of a cache, even over the same backend and `prefix`. They open and close as a cache does, with
+`async with`, `with`, `open()` and `close()`, and refuse every call with `ClosedError` once closed; closing them leaves
+the backend open: it belongs to whoever made it.
+
+[`prefix`][pashe.Locks(prefix)] goes before every key, as the [`prefix`](cache/index.md#share-one-redis-between-services) of a cache does.
+[`hmac_key`][pashe.Locks(hmac_key)] signs the private parts of keys, as the [`hmac_key`](cache/index.md#hide-personal-data-in-keys-and-tags) of a
+cache does. [`hooks`][pashe.Locks(hooks)] hear of the errors of the backend: see [Hooks](hooks/index.md).
 
 ## Lost locks
 
@@ -434,7 +413,7 @@ sequenceDiagram
     end
 ```
 
-### `fence`
+## Refuse a late write
 
 `LockLostError` comes after the fact. A process can also stop for longer than `ttl` with no error at all, such as in a
 pause of the garbage collector, and then write as if it still held the lock, over the work of the next holder. No check
@@ -479,8 +458,8 @@ and over memory one process. See [Where each feature works](../choosing.md#where
 | You have | Use | See |
 | --- | --- | --- |
 | a block that only one process at a time may run | `with locks.lock(...)` | [Basic usage](#basic-usage) |
-| a job that should skip when another process is already running it | `locks.try_lock(...)` | [`try_lock`](#try_lock) |
-| a function that one process at a time may run, where each call does its own work | `@locks.locked(...)` | [`locked`](#locked) |
-| a function that a few may run at once, such as three exports | `@locks.locked(..., max_holders=3)` | [`max_holders`](#max_holders) |
-| a write that a holder who lost the lock must not make, such as after a long pause | `lock.fence()` | [`fence`](#fence) |
-| a cached function whose load only one process should run, while the others take its result | `Stampede(lock_ttl=...)` | [`lock_ttl`](cache/options/stampede.md#lock_ttl) |
+| a job that should skip when another process is already running it | `locks.try_lock(...)` | [`try_lock`](#skip-work-another-process-runs) |
+| a function that one process at a time may run, where each call does its own work | `@locks.locked(...)` | [`locked`](#lock-a-whole-function) |
+| a function that a few may run at once, such as three exports | `@locks.locked(..., max_holders=3)` | [`max_holders`](#let-a-few-hold-it-at-once) |
+| a write that a holder who lost the lock must not make, such as after a long pause | `lock.fence()` | [`fence`](#refuse-a-late-write) |
+| a cached function whose load only one process should run, while the others take its result | `Stampede(lock_ttl=...)` | [`lock_ttl`](cache/options/stampede.md#share-one-load-across-processes) |

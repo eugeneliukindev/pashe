@@ -1,4 +1,4 @@
-# key
+# Keys
 
 ```python
 from pashe import AsyncCache, Cache
@@ -201,7 +201,7 @@ they must not be readable in the backend. Put a digest of them in the key instea
     --8<-- "caching_functions/digest_keys_async.use"
     ```
 
-### `hmac_key`
+### Keep personal data unreadable
 
 `hmac` needs the cache's [`hmac_key`][pashe.Cache(hmac_key)], 16 bytes or more.
 
@@ -233,7 +233,7 @@ Any other value raises `TypeError`, and so does a dataclass whose fields point b
     to the database, and they may point back to it. Put its id in the key, `key="orders:{user.id}"`.
     Better yet, pass the id itself to the cached function: `get_orders(user_id: int)`.
 
-## `format`
+## Find the key of a call
 
 [`cache.format`][pashe.Cache.format] fills in a template the way the cache does, digests too.
 Use it to find an entry yourself, such as with `redis-cli`.

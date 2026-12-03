@@ -37,7 +37,7 @@ names what the API calls it, and "Also called" what other libraries and standard
 | prefix | the start of every key a cache writes, so services that share a backend don't meet | [`prefix`][pashe.Cache(prefix)] | namespace |
 | template | a key or a tag with argument names in braces, such as `"user:{user_id}"` | | |
 | digest | a short hash of an argument in a key, such as `{filters:blake2b}`, for a value with no stable text or one that mustn't show | | |
-| [ttl](concepts/cache/cached.md#ttl) | how long what is stored lives or is held: a result, a "not found", a lock | [`ttl`][pashe.Cache.__call__(ttl)] | time to live, expiry |
+| [ttl](concepts/cache/options/index.md#set-how-long-a-result-lives) | how long what is stored lives or is held: a result, a "not found", a lock | [`ttl`][pashe.Cache.__call__(ttl)] | time to live, expiry |
 | fresh, stale | an entry within its `ttl`, or past it and still kept | | |
 | [stale window](concepts/cache/options/stale.md) | how long past its `ttl` a stale result still answers, one for each case of `Stale`; always two words | [`Stale`][pashe.options.Stale] | grace (Varnish), `stale-while-revalidate`, `stale-if-error` (RFC 5861) |
 | lifetime | how long an entry stays in the backend: its `ttl`, then its longest stale window | | |
@@ -102,7 +102,7 @@ names what the API calls it, and "Also called" what other libraries and standard
 
 | Word | What it is | In code | Also called |
 | --- | --- | --- | --- |
-| [sharing](integrations/http-caching/cache-headers.md#sharing) | who may keep a response: the client alone, every shared cache, or a CDN | [`Sharing`][pashe.web.Sharing] | `private`, `public` |
+| [sharing](integrations/http-caching/cache-headers.md#share-a-response-with-proxies) | who may keep a response: the client alone, every shared cache, or a CDN | [`Sharing`][pashe.web.Sharing] | `private`, `public` |
 | shared cache | an HTTP cache between the client and your service, such as a CDN or a proxy; not a `Cache` | | proxy cache |
 | [CDN](integrations/http-caching/cdn/index.md) | a shared cache close to your users, which you purge by tag | | edge cache |
 | purge | tell a CDN to remove the responses of a tag | [`Purger`][pashe.cdn.Purger] | invalidation (CDN) |

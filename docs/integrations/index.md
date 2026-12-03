@@ -8,8 +8,8 @@ pashe works in any Python service; these pages show what it adds to a web framew
 | a CDN that keeps responses and purges them by tag | [CDN](http-caching/cdn/index.md) | any |
 | an endpoint whose result is cached | [Cached endpoints](http-caching/endpoints.md) | any |
 | a rate limit of the application or of a route | [`RateLimitMiddleware`](rate-limit.md) | any ASGI or WSGI one |
-| a rate limit as a dependency of a route | [`rate_limit`](frameworks/fastapi.md#rate_limit) | FastAPI |
-| the cache of Django over a pashe cache | [`PasheCache`](frameworks/django.md#pashecache) | Django |
+| a rate limit as a dependency of a route | [`rate_limit`](frameworks/fastapi.md#limit-with-a-dependency) | FastAPI |
+| the cache of Django over a pashe cache | [`PasheCache`](frameworks/django.md#give-django-a-pashe-cache) | Django |
 | an invalidation after the commit of a transaction | [`after_commit`](frameworks/sqlalchemy.md) | SQLAlchemy |
 
 Each framework page shows where its middlewares go: [FastAPI](frameworks/fastapi.md),

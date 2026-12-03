@@ -1,4 +1,4 @@
-# PsycopgBackend
+# Postgres
 
 [`PsycopgBackend`][pashe.contrib.psycopg.PsycopgBackend] stores entries in a table of Postgres 14 or later, for a
 service that has Postgres and no Redis. Every process that uses the same table shares the entries.
@@ -12,7 +12,7 @@ psycopg also needs libpq: install `psycopg[binary]`, or the libpq of your system
 
 ## Basic usage
 
-Make a pool, give it to the backend, and create the table once, with [`create_table`](#create_table):
+Make a pool, give it to the backend, and create the table once, with [`create_table`](#create-the-table):
 
 === "Sync"
 
@@ -32,9 +32,7 @@ Make a pool, give it to the backend, and create the table once, with [`create_ta
     --8<-- "backends/asyncpg_async.py"
     ```
 
-## Parameters
-
-### `pool`
+## Give it a pool
 
 [`pool`][pashe.contrib.psycopg.PsycopgBackend(pool)] is yours: open it before the first call, and close it after the
 cache. The backend never does.
@@ -42,41 +40,12 @@ cache. The backend never does.
 [`AsyncpgBackend`][pashe.contrib.asyncpg.AsyncpgBackend] a pool of asyncpg. They share a table: tags, locks and rate
 limits too.
 
-#### Timeouts
-
-With psycopg set two. `timeout` of the pool is 30 seconds by default, and each call would wait that long for a Postgres
-that's down. `statement_timeout` of its connections is none by default, so a query may hang a call. With asyncpg the
-backend has a [`timeout`](#timeout) for both.
-
-#### Autocommit
-
-Each query of the backend is one statement, atomic on its own. `autocommit=True` spares psycopg the `BEGIN` and the
-`COMMIT` around it, two more round trips. asyncpg starts no transaction.
-
-#### PgBouncer
-
-In transaction mode, before PgBouncer 1.21, turn prepared statements off: `prepare_threshold=None` with psycopg,
-`statement_cache_size=0` with asyncpg.
-
-### `table`
+## Name the table
 
 [`table`][pashe.contrib.psycopg.PsycopgBackend(table)] is where the entries are, `pashe_cache` by default. It may name
 a schema, such as `cache.entries`, which must be there already. The name is of lower case letters, digits and `_`.
 
-### `timeout`
-
-asyncpg doesn't limit the wait for a connection of a busy pool, so `AsyncpgBackend`
-does: [`timeout`][pashe.contrib.asyncpg.AsyncpgBackend(timeout)], 1 second by default, is the most a call waits
-for a connection and its answer. Then it raises `BackendError`.
-
-### `breaker`
-
-[`breaker`][pashe.contrib.psycopg.PsycopgBackend(breaker)] skips a server that's down: see
-[CircuitBreaker](../breakers/circuit-breaker.md).
-
-## Methods
-
-### `create_table`
+## Create the table
 
 [`create_table`][pashe.contrib.psycopg.PsycopgBackend.create_table] creates the table unless there is one. Any number
 of processes may call it at once. In a migration, write the same by hand:
@@ -95,12 +64,37 @@ CREATE UNLOGGED TABLE IF NOT EXISTS pashe_cache (
     misses, and locks and the counts of rate limits are gone. Replicas have none of it, so a failover starts empty too.
     When entries must outlive a crash, create the table without `UNLOGGED`.
 
-### `delete_expired`
+## Remove expired rows
 
 Postgres has no TTL, so an expired entry stays in the table, and no read returns it. A write deletes up to 1000 of them,
 by a chance of one in a thousand for each row it wrote, so the table doesn't grow faster than it shrinks.
 [`delete_expired`][pashe.contrib.psycopg.PsycopgBackend.delete_expired] deletes them all: call it on a schedule when
 the table grows past what you want.
+
+## Skip a dead server
+
+[`breaker`][pashe.contrib.psycopg.PsycopgBackend(breaker)] skips a server that's down: see
+[CircuitBreaker](../breakers/circuit-breaker.md).
+
+## Timeouts
+
+With psycopg set two. `timeout` of the pool is 30 seconds by default, and each call would wait that long for a Postgres
+that's down. `statement_timeout` of its connections is none by default, so a query may hang a call. With asyncpg the
+backend has a `timeout` for both.
+
+asyncpg doesn't limit the wait for a connection of a busy pool, so `AsyncpgBackend`
+does: [`timeout`][pashe.contrib.asyncpg.AsyncpgBackend(timeout)], 1 second by default, is the most a call waits
+for a connection and its answer. Then it raises `BackendError`.
+
+## Autocommit
+
+Each query of the backend is one statement, atomic on its own. `autocommit=True` spares psycopg the `BEGIN` and the
+`COMMIT` around it, two more round trips. asyncpg starts no transaction.
+
+## PgBouncer
+
+In transaction mode, before PgBouncer 1.21, turn prepared statements off: `prepare_threshold=None` with psycopg,
+`statement_cache_size=0` with asyncpg.
 
 ## Limits
 

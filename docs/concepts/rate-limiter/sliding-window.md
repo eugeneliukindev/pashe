@@ -1,4 +1,4 @@
-# SlidingWindow
+# Sliding window
 
 A limit per window lets a burst of twice the calls through across the boundary between two windows.
 [`SlidingWindow`][pashe.limits.SlidingWindow] limits the calls in any span of time.
@@ -57,13 +57,7 @@ sequenceDiagram
     limiter-->>p2: through
 ```
 
-## Parameters
+## Set the limit
 
-### `calls`
-
-[`calls`][pashe.limits.SlidingWindow(calls)] is how many calls pass.
-
-### `per`
-
-[`per`][pashe.limits.SlidingWindow(per)] is the seconds of the span. `per_second`, `per_minute` and `per_hour` set it
-for you: `SlidingWindow.per_minute(100)`.
+[`calls`][pashe.limits.SlidingWindow(calls)] is how many calls pass. [`per`][pashe.limits.SlidingWindow(per)] is the
+seconds of the span. `per_second`, `per_minute` and `per_hour` set it for you: `SlidingWindow.per_minute(100)`.

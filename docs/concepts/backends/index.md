@@ -10,20 +10,6 @@ from pashe.contrib.redis import RedisBackend
 A backend stores bytes. The cache encodes values with its codec. It stores its own keys, for tags,
 locks and rate limits, under `prefix + "__"`.
 
-## Choosing a backend
-
-| You have | Use |
-| --- | --- |
-| one process, or tests | [`MemoryBackend`](memory-backend.md) |
-| several processes on one machine and no Redis, or entries that outlive a restart | [`SQLiteBackend`](sqlite-backend.md) |
-| several processes or machines | [`RedisBackend`](redis-backend.md), with `fallback=Fallback(MemoryBackend())`, so a failing Redis doesn't send every call to the source |
-| several processes or machines, and a memcached already running | [`MemcachedBackend`](memcached-backend.md), with the same fallback; put locks and rate limits on Redis if memcached runs full |
-| several processes or machines, Postgres and no Redis | [`PsycopgBackend`](postgres-backend.md) |
-| hot keys read by every request | [`NearCacheBackend`](near-cache-backend/index.md) in front of Redis |
-| a near cache | [`RedisPubSubBus`](near-cache-backend/invalidation/redis-pubsub-bus.md); a service that writes past pashe publishes what it wrote |
-| sync code and Redis 6 or later | the client-side cache of redis-py, see [`RedisBackend`](redis-backend.md) |
-| a store none of these speaks to | [your own](backend.md) |
-
 ## Which processes share it
 
 One program over three backends: the line that makes the cache differs, and nothing else. Under each call stands
@@ -138,3 +124,17 @@ They sound alike, and do different jobs:
     Locks and rate limits run scripts. Without `--lua` Garnet runs none. With `--lua` alone it runs
     two scripts of one key at once, so a lock may have two holders and a limit lets more calls
     through, and no error tells you. `--lua-transaction-mode` runs them one at a time.
+
+## Choosing a backend
+
+| You have | Use |
+| --- | --- |
+| one process, or tests | [`MemoryBackend`](memory-backend.md) |
+| several processes on one machine and no Redis, or entries that outlive a restart | [`SQLiteBackend`](sqlite-backend.md) |
+| several processes or machines | [`RedisBackend`](redis-backend.md), with `fallback=Fallback(MemoryBackend())`, so a failing Redis doesn't send every call to the source |
+| several processes or machines, and a memcached already running | [`MemcachedBackend`](memcached-backend.md), with the same fallback; put locks and rate limits on Redis if memcached runs full |
+| several processes or machines, Postgres and no Redis | [`PsycopgBackend`](postgres-backend.md) |
+| hot keys read by every request | [`NearCacheBackend`](near-cache-backend/index.md) in front of Redis |
+| a near cache | [`RedisPubSubBus`](near-cache-backend/invalidation/redis-pubsub-bus.md); a service that writes past pashe publishes what it wrote |
+| sync code and Redis 6 or later | the client-side cache of redis-py, see [`RedisBackend`](redis-backend.md) |
+| a store none of these speaks to | [your own](backend.md) |

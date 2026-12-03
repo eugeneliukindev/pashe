@@ -1,4 +1,4 @@
-# Store
+# What to store
 
 [`Store`][pashe.options.Store] tells which results are stored.
 
@@ -26,14 +26,12 @@ status changes. `when` stores only the results it returns true for:
     --8<-- "caching_functions/store_when_async.use"
     ```
 
-## Parameters
-
-### `when`
+## Pick the results to store
 
 [`when`][pashe.options.Store(when)] gets the result, and it is stored if `when` returns true, as in
 [Basic usage](#basic-usage).
 
-### `slower_than`
+## Store only slow loads
 
 A result the source returns fast is cheap to refresh, so you'd rather keep the room in the cache for
 the slow ones. [`slower_than`][pashe.options.Store(slower_than)] stores only the results whose load
@@ -55,7 +53,7 @@ took at least that long.
     --8<-- "caching_functions/store_slower_than_async.use"
     ```
 
-### `max_bytes`
+## Leave out large results
 
 One huge result, such as a report of a whole year, can take the room of thousands of small ones and
 evict them all. [`max_bytes`][pashe.options.Store(max_bytes)] stores only results whose payload,

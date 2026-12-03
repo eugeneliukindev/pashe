@@ -26,7 +26,7 @@ LoadTimeoutError: the load of 'user:7' ran past its timeout of 2.0s
 The call waited for a place under `Load(max_at_once=...)` and for its load longer than
 `Load(timeout=...)`, so its load was cancelled. Give the function `Stale(if_error=...)`, and
 a stale result answers instead. A timeout far over your source's usual time means it hangs:
-see [`timeout`](../concepts/cache/options/load.md#timeout).
+see [`timeout`](../concepts/cache/options/load.md#stop-a-load-that-hangs).
 
 ```python hl_lines="19"
 --8<-- "errors/load_timed_out.py"
@@ -51,7 +51,7 @@ The call is over its limit. Its `retry_after_seconds` is what you put in a `Retr
 LockTimeoutError: the lock 'report' stayed busy for 5.0s
 ```
 
-Someone else held the lock for the whole `timeout` of the wait. See [`timeout`](../concepts/locks.md#timeout).
+Someone else held the lock for the whole `timeout` of the wait. See [`timeout`](../concepts/locks.md#wait-for-a-lock).
 
 ```python hl_lines="9"
 --8<-- "errors/lock_timeout.py"

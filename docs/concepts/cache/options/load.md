@@ -1,4 +1,4 @@
-# Load
+# Load limits
 
 [`Load`][pashe.options.Load] limits what a load may cost the source.
 
@@ -81,19 +81,15 @@ Two calls of one key at once:
         cache-->>c2: 1
     ```
 
-## Parameters
-
-### `max_at_once`
+## Bound the loads at once
 
 [`max_at_once`][pashe.options.Load(max_at_once)]: a call over the limit waits for a free place. If there's a stale
 result for it, the call returns that result right away instead, and your hooks get an `LoadLimitError`. A batch counts
 as one load.
 
-#### Processes
-
 The limit is per process: eight workers with `max_at_once=10` send up to 80 loads at once.
 
-### `timeout`
+## Stop a load that hangs
 
 `Stale(if_slow=...)` answers a slow call, but the load still runs to its end. A source that hangs
 holds a task, and a place of `max_at_once`, for as long as it hangs. Give the call a hard limit

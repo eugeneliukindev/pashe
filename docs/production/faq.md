@@ -17,7 +17,7 @@ server. Postgres and memcached work too: see [Choosing a backend](../concepts/ba
 ## Is a `None` cached?
 
 Yes: a call that returned `None` gets `None` from the cache too. `get` returns `None` for a miss as well, so
-[`values.get`](../concepts/cache/values.md#get) takes a `default` that tells the two apart. To keep "not found" as an
+[`values.get`](../concepts/cache/values.md#read-and-write-values) takes a `default` that tells the two apart. To keep "not found" as an
 error instead, see [`NotFound`](../concepts/cache/options/not-found.md).
 
 ## Can I cache a method?
@@ -34,18 +34,18 @@ the name of the function, so two functions of two modules share nothing.
 
 ## How do I invalidate everything?
 
-[`invalidate_all`](../concepts/cache/index.md#invalidate_all) makes every result a miss at once, with no scan.
-[`delete_all`](../concepts/cache/index.md#delete_all) frees the space too, by a scan.
+[`invalidate_all`](../concepts/cache/tags.md#invalidate-everything) makes every result a miss at once, with no scan.
+[`delete_all`](../concepts/cache/tags.md#free-the-space) frees the space too, by a scan.
 
 ## Can each result have its own TTL?
 
 Yes: give `ttl` a function of the result, such as `ttl=lambda token: token.expires_in - 60`. See
-[TTL from the result](../concepts/cache/cached.md#ttl-from-the-result).
+[TTL from the result](../concepts/cache/options/index.md#take-the-ttl-from-the-result).
 
 ## How do I give every function the same options?
 
 Give them to the cache: `Cache(backend, ttl=300, stale=Stale(while_revalidate=60))`. A function that gives its own
-wins. See [`Cache`](../concepts/cache/index.md#ttl).
+wins. See [`Cache`](../concepts/cache/options/index.md#set-how-long-a-result-lives).
 
 ## Is it safe with threads?
 

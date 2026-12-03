@@ -161,7 +161,7 @@ pass `socket_timeout=None`. Before version 8, a client has none.
 
 The table of a [`PsycopgBackend`](../concepts/backends/postgres-backend.md) was never created: psycopg raises
 `UndefinedTable`, asyncpg `UndefinedTableError`. Call
-[`create_table`](../concepts/backends/postgres-backend.md#create_table) when the application starts, or write the table
+[`create_table`](../concepts/backends/postgres-backend.md#create-the-table) when the application starts, or write the table
 in a migration.
 
 ```python hl_lines="11"

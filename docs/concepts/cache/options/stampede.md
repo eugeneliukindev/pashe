@@ -1,4 +1,4 @@
-# Stampede
+# Stampedes
 
 When a popular key expires, every caller misses at the same moment, and they all ask the source. That's a stampede.
 [`Stampede`][pashe.options.Stampede] keeps your source from getting the same load many times at once.
@@ -54,9 +54,7 @@ Give the function `lock_ttl`, and every process shares one load of a key:
         --8<-- "stampedes/lock_for_async.use"
         ```
 
-## Parameters
-
-### `share_loads`
+## Share one load in a process
 
 When several calls in one process miss the same key at the same time, they share one load. The
 first call loads, and the others wait for it and get its result. This is on by default. Set
@@ -125,12 +123,10 @@ The whole example:
     --8<-- "stampedes/share_loads_async.use"
     ```
 
-#### Shared objects
-
 Everyone who waited for the same load gets the same object. Copy a result before you change
 it. If your callers change what the function returns, turn `share_loads` off for it.
 
-### `lock_ttl`
+## Share one load across processes
 
 `share_loads` still leaves one load per process. With ten processes, that's ten loads. Take a
 lock in the backend with [`lock_ttl`][pashe.options.Stampede(lock_ttl)], and you're down to one
@@ -192,8 +188,6 @@ load for all of them.
         cache-->>c2: 40
     ```
 
-#### Lock time
-
 `lock_ttl` is the longest time the lock is held. If a process dies while it holds the lock, the
 lock frees itself after that time. Set it higher than your slowest load.
 
@@ -213,7 +207,7 @@ lock frees itself after that time. Set it higher than your slowest load.
     --8<-- "mistakes/short_lock_ttl_right.use"
     ```
 
-### `refresh_early`
+## Refresh before the TTL ends
 
 Even a key you read all the time expires, and the calls right after that miss or get a stale
 result. With [`refresh_early`][pashe.options.Stampede(refresh_early)], pashe refreshes the
@@ -289,8 +283,6 @@ A key read before and after its TTL ends:
         cache-->>code: 40
     ```
 
-#### Failures
-
 The refresh holds a lock in the backend, so only one process refreshes a key at a time. If a refresh
 fails, the error goes to `on_error`. The old result is still returned until its TTL ends, and
 after that `Stale` decides.
@@ -299,7 +291,7 @@ If nobody reads the key in those last seconds, it expires as usual. Compare this
 `Stale(while_revalidate=...)`: here no call ever gets a result past its TTL. The price is a load a
 little more often.
 
-#### `XFetch`
+### Let pashe pick the moment
 
 How early should `refresh_early` start? It depends on how long the load takes, and you pick it for
 each function. Give it [`XFetch`][pashe.options.XFetch] instead of a number, and it picks the
@@ -332,7 +324,7 @@ load, so it refreshes at the TTL.
     --8<-- "stampedes/xfetch_async.use"
     ```
 
-### `jitter`
+## Spread the expiries
 
 Entries stored together, say after a deploy or a cold start, also expire together. Then your
 source gets all their loads at once. [`jitter`][pashe.options.Stampede(jitter)] gives each entry a

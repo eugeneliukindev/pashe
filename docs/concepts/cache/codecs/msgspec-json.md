@@ -1,4 +1,4 @@
-# MsgspecJSONCodec
+# msgspec JSON
 
 [`MsgspecJSONCodec`][pashe.contrib.msgspec.MsgspecJSONCodec] stores JSON, for when other services read the values
 too, or you do with `redis-cli`. It rebuilds the types [`MsgspecMsgpackCodec`](msgspec-msgpack.md) does.
@@ -25,14 +25,10 @@ too, or you do with `redis-cli`. It rebuilds the types [`MsgspecMsgpackCodec`](m
     --8<-- "codecs/msgspec_json_async.use"
     ```
 
-## Parameters
-
-### `enc_hook`
+## Store types msgspec doesn't know
 
 [`enc_hook`][pashe.contrib.msgspec.MsgspecJSONCodec(enc_hook)] is the `enc_hook` of msgspec, given to it as it is:
 see [Extending](https://msgspec.dev/extending) in its docs.
-
-### `dec_hook`
 
 [`dec_hook`][pashe.contrib.msgspec.MsgspecJSONCodec(dec_hook)] is the `dec_hook` of msgspec, as well.
 

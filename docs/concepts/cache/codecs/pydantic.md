@@ -1,4 +1,4 @@
-# PydanticCodec
+# Pydantic
 
 [`PydanticCodec`][pashe.contrib.pydantic.PydanticCodec] stores pydantic models.
 

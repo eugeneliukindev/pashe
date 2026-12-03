@@ -1,4 +1,4 @@
-# OpenTelemetryMetricsHook
+# OpenTelemetry metrics
 
 [`OpenTelemetryMetricsHook`][pashe.contrib.opentelemetry.OpenTelemetryMetricsHook] records metrics of OpenTelemetry.
 
@@ -22,9 +22,7 @@
 
 The near cache takes the hook too, for its reads.
 
-## Parameters
-
-### `meter`
+## Use a meter of your own
 
 It creates its instruments in the [`meter`][pashe.contrib.opentelemetry.OpenTelemetryMetricsHook(meter)] you give, the
 meter `pashe` of the global provider by default.

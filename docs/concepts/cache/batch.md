@@ -1,4 +1,4 @@
-# @cache.batch
+# Batches
 
 Plain `@cache(...)` stores one entry per list, so `[1, 2]` and `[2, 3]` share nothing.
 [`@cache.batch(...)`][pashe.Cache.batch] caches every item of a list on its own.
@@ -72,70 +72,36 @@ sequenceDiagram
     cache-->>p2: {1: "Ada", 2: "Bob"}
 ```
 
-## Parameters
+It takes what [`@cache`](cached.md) takes, all but `not_found`: the function leaves out what it did not find.
 
-It takes what [`@cache`](cached.md#parameters) takes, with these differences.
-
-### `key`
+## Name the entry of an item
 
 [`key`][pashe.Cache.batch(key)] is a template of one item, such as `"user:{}"`.
 
-### `tags`
+## Tag the items
 
-[`tags`][pashe.Cache.batch(tags)]: they are templates over the item too, such as `["user:{}"]`: see
-[tags](tags.md#batches).
+[`tags`][pashe.Cache.batch(tags)] are templates over the item too, such as `["user:{}"]`, as
+[Batches](tags.md#batches) of Invalidation shows.
 
-### `stale`
+## Answer with stale items
 
-[`stale`][pashe.Cache.batch(stale)]: every window, as of a function, per item. The items a call finds due refresh in
-one load in the background; `if_error` and `if_slow` answer only when every missing item has a stale result: see
+[`stale`][pashe.Cache.batch(stale)] keeps every window, as of a function, per item. The items a call finds due refresh
+in one load in the background; `if_error` and `if_slow` answer only when every missing item has a stale result: see
 [Batches](options/stale.md#batches).
 
-### `stampede`
+## Load each item once
 
-[`stampede`][pashe.Cache.batch(stampede)]: every option but `share_loads`, per item. `lock_ttl` locks each missing
+[`stampede`][pashe.Cache.batch(stampede)] takes every option but `share_loads`, per item. `lock_ttl` locks each missing
 item with no stale result, so another process loads it once: see [Batches](options/stampede.md#batches).
 
-### `not_found`
+## Read and write items yourself
 
-A batch takes none: the function leaves out what it did not find.
+[`CachedBatchFunction`][pashe.CachedBatchFunction] has the methods of a cached function, over items:
 
-### `codec`
-
-[`codec`][pashe.Cache.batch(codec)]: it takes the place of the cache's, as [of a function](cached.md#codec), for each
-item.
-
-### `compressor`
-
-[`compressor`][pashe.Cache.batch(compressor)]: it takes the place of the cache's, as [of a
-function](cached.md#compressor), for each item.
-
-### `cipher`
-
-[`cipher`][pashe.Cache.batch(cipher)]: it takes the place of the cache's, as [of a function](cached.md#cipher), for each
-item.
-
-## Methods
-
-[`CachedBatchFunction`][pashe.CachedBatchFunction] has the methods of a cached function, over items.
-
-### `get`
-
-[`get_users.get([1, 2])`][pashe.CachedBatchFunction.get] is a `dict` of the ones stored.
-
-### `set`
-
-[`get_users.set({1: user})`][pashe.CachedBatchFunction.set] stores results you know.
-
-### `refresh`
-
-[`get_users.refresh([1, 2])`][pashe.CachedBatchFunction.refresh] loads them now. An item your function leaves out is
-removed.
-
-### `delete`
-
-[`get_users.delete([1, 2])`][pashe.CachedBatchFunction.delete] removes them, and is how many there were.
-
-### `invalidate_all`
-
-It invalidates every item: see [`invalidate_all`](tags.md#invalidate_all).
+- [`get_users.get([1, 2])`][pashe.CachedBatchFunction.get] is a `dict` of the ones stored.
+- [`get_users.set({1: user})`][pashe.CachedBatchFunction.set] stores results you know.
+- [`get_users.refresh([1, 2])`][pashe.CachedBatchFunction.refresh] loads them now. An item your function leaves out is
+  removed.
+- [`get_users.delete([1, 2])`][pashe.CachedBatchFunction.delete] removes them, and is how many there were.
+- [`get_users.invalidate_all()`][pashe.CachedBatchFunction.invalidate_all] invalidates every item, as
+  [Invalidate everything](tags.md#invalidate-everything) shows.

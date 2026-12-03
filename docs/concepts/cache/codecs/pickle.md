@@ -1,4 +1,4 @@
-# PickleCodec
+# Pickle
 
 ```python
 from pashe.codecs import PickleCodec
@@ -34,14 +34,12 @@ Give it to the cache as its `codec`, with a `secret`:
     --8<-- "codecs/pickle_async.use"
     ```
 
-## Parameters
-
-### `secret`
+## Sign the values
 
 [`secret`][pashe.codecs.PickleCodec(secret)] signs every value with HMAC, so the codec never unpickles bytes someone
 tampered with: 16 bytes or more, kept out of Redis.
 
-### `old_secrets`
+## Change the secret
 
 To change the secret, put the one before it in [`old_secrets`][pashe.codecs.PickleCodec(old_secrets)]. Values are signed
 under the new one, and those of the old one are still read:

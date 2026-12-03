@@ -10,11 +10,11 @@ don't know yet.
 - [ ] redis-py doesn't retry a failed command: `retry=Retry(NoBackoff(), retries=0)`. Its default waits for more than
   4 seconds. See [Survive a Redis outage](../recipes/outage.md).
 - [ ] Each service has a `prefix` of its own, such as `"shop:"`, when services share one Redis. See
-  [`prefix`](../concepts/cache/index.md#prefix).
+  [`prefix`](../concepts/cache/index.md#share-one-redis-between-services).
 - [ ] Postgres: the table is created in a migration with
-  [`create_table`](../concepts/backends/postgres-backend.md#create_table), and
-  [`delete_expired`](../concepts/backends/postgres-backend.md#delete_expired) runs on a schedule.
-- [ ] SQLite: the file has a [`max_entries`](../concepts/backends/sqlite-backend.md#max_entries) when its entries have
+  [`create_table`](../concepts/backends/postgres-backend.md#create-the-table), and
+  [`delete_expired`](../concepts/backends/postgres-backend.md#remove-expired-rows) runs on a schedule.
+- [ ] SQLite: the file has a [`max_entries`](../concepts/backends/sqlite-backend.md#bound-the-file) when its entries have
   no TTL.
 
 ## When something fails
@@ -24,9 +24,9 @@ don't know yet.
 - [ ] The backend has a [`CircuitBreaker`](../concepts/breakers/circuit-breaker.md), so calls stop waiting for a
   server that's down.
 - [ ] Functions whose source fails now and then have
-  [`Stale(if_error=...)`](../concepts/cache/options/stale.md#if_error).
-- [ ] Expensive loads have [`Stampede(lock_ttl=...)`](../concepts/cache/options/stampede.md#lock_ttl), and an async
-  cache has [`Load(timeout=...)`](../concepts/cache/options/load.md#timeout).
+  [`Stale(if_error=...)`](../concepts/cache/options/stale.md#answer-while-the-source-is-down).
+- [ ] Expensive loads have [`Stampede(lock_ttl=...)`](../concepts/cache/options/stampede.md#share-one-load-across-processes), and an async
+  cache has [`Load(timeout=...)`](../concepts/cache/options/load.md#stop-a-load-that-hangs).
 
 ## What you see
 
@@ -38,7 +38,7 @@ don't know yet.
 
 ## Secrets and data
 
-- [ ] Personal data in keys goes through `{email:hmac}`, with a [`hmac_key`](../concepts/cache/key.md#hmac_key)
+- [ ] Personal data in keys goes through `{email:hmac}`, with a [`hmac_key`](../concepts/cache/key.md#keep-personal-data-unreadable)
   kept out of the backend.
 - [ ] A [`PickleCodec`](../concepts/cache/codecs/pickle.md) has a `secret` kept out of the backend, or the cache uses
   another codec.

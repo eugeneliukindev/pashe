@@ -1,4 +1,4 @@
-# JSONCodec
+# JSON
 
 ```python
 from pashe.codecs import JSONCodec

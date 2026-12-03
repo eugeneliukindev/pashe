@@ -1,4 +1,4 @@
-# OpenTelemetrySpanEventsHook
+# OpenTelemetry spans
 
 A trace of a request doesn't show which of its calls the cache answered.
 [`OpenTelemetrySpanEventsHook`][pashe.contrib.opentelemetry.OpenTelemetrySpanEventsHook] adds every cached call to the

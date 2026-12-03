@@ -1,4 +1,4 @@
-# CircuitBreaker
+# Circuit breaker
 
 ```python
 from pashe.breakers import CircuitBreaker
@@ -85,24 +85,20 @@ With 5 failures and 10 seconds, the defaults:
 | the next ones, for 10 s | each skips Redis at once: [`CircuitOpenError`][pashe.errors.CircuitOpenError], a `BackendError`, goes to `on_error` |
 | after 10 s | one call tries Redis: if Redis answers, the breaker closes; if it fails, the breaker opens for 10 s more |
 
-## Parameters
-
-### `max_failures`
+## Tune when it opens
 
 After [`max_failures`][pashe.breakers.CircuitBreaker(max_failures)] failures in a row it opens, 5 by default.
 A low one opens at a passing glitch, a high one makes more calls wait.
 
-### `open_for`
-
 It skips the server for [`open_for`][pashe.breakers.CircuitBreaker(open_for)], 10 seconds by default.
 Then one call tries the server.
 
-### `hooks`
+## Alert when it opens
 
 [`hooks`][pashe.breakers.CircuitBreaker(hooks)]: they hear when it opens and closes, through `on_circuit`: see
 [Hooks](../hooks/index.md).
 
-### `clock`
+## Set the time in tests
 
 [`clock`][pashe.breakers.CircuitBreaker(clock)]: it tells the time. A test gives a clock of its own: see
-[Testing](../testing.md#clock).
+[Testing](../testing.md#move-the-time-forward).

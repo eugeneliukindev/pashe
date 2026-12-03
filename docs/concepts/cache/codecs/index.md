@@ -9,7 +9,7 @@ codec's job, the first of three steps: see [How it works](../index.md#how-it-wor
 function tells the codec which type to rebuild.
 
 You give a codec to a cache as its [`codec`][pashe.Cache(codec)], and every value that cache stores goes through it, or
-to [one function](../cached.md#codec).
+to [one function](../options/index.md#store-a-function-in-its-own-format).
 
 ## Choosing a codec
 
@@ -25,8 +25,6 @@ to [one function](../cached.md#codec).
 | [your own](codec.md) | a format none of these writes | as you write it | as you write it |
 
 Each type against each codec: see the [conversion table](types.md#conversion-table).
-
-## Comparison
 
 For what each one costs in bytes and microseconds, see
 [Benchmarks](../../../deep-dive/benchmarks.md#codecs).

@@ -1,4 +1,4 @@
-# FixedWindow
+# Fixed window
 
 A client that goes over a limit is back as soon as its window ends, and can go over again.
 [`FixedWindow`][pashe.limits.FixedWindow] bans a client that goes over.
@@ -57,18 +57,12 @@ sequenceDiagram
     p1->>limiter: 304 s, log_in("ada@example.com")
 ```
 
-## Parameters
+## Set the limit
 
-### `calls`
+[`calls`][pashe.limits.FixedWindow(calls)] is how many calls pass. [`per`][pashe.limits.FixedWindow(per)] is the
+seconds of a window. `per_second`, `per_minute` and `per_hour` set it for you: `FixedWindow.per_minute(5, ban_for=300)`.
 
-[`calls`][pashe.limits.FixedWindow(calls)] is how many calls pass.
-
-### `per`
-
-[`per`][pashe.limits.FixedWindow(per)] is the seconds of a window. `per_second`, `per_minute` and `per_hour` set it for
-you: `FixedWindow.per_minute(5, ban_for=300)`.
-
-### `ban_for`
+## Set how long a ban lasts
 
 [`ban_for`][pashe.limits.FixedWindow(ban_for)] is how long a client over the limit is refused:
 as long as the window by default.

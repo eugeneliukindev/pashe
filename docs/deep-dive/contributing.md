@@ -415,36 +415,28 @@ A page of a concept is in `docs/concepts/`, of another library in `docs/integrat
 
 ### Pages
 
-The site has seven tabs: **Get started** takes a reader by the hand, **Concepts** explain one thing each,
-**Integrations** put pashe into a framework, **Recipes** solve one problem with a program to copy, **Errors** tell what
-went wrong, **API** looks up, **About** tells the rest. A parent of the menu is a page.
+The site has eight tabs: the **Tutorial** takes a reader by the hand, from installing to a cache in production, the
+**User guide** tells how to do each thing, **Production** how to run it, **Integrations** how to put pashe into a
+framework, **Recipes** solve one problem with a program to copy, **Errors** tell what went wrong, the **API reference**
+looks a name up, and **About** tells the rest. A parent of the menu is a page.
 
+- The User guide goes by what a reader does, the API reference by name. A name, such as a parameter or a method, has a
+  heading in the API reference alone, made of its docstring. A page of the User guide names it as a link, such as
+  [`stale`][pashe.Cache(stale)], which the build checks, and lists the parameters of no object: the reference does.
+- The User guide is in groups named by a noun, such as Caching functions, Freshness or Backends. A page of a group is
+  a noun too, such as Keys, Stale results or Redis, not the name of a class, and its title is its line of the menu.
+- A page leads from simple to hard: the problem it solves in a sentence, if it has one, what it is in a sentence that
+  links the API reference, a note if any, `## Basic usage`, which is one line and the example, its setup folded,
+  `## How it works`, then an h2 for each thing a reader does with it, named by that task, such as "Give a result its
+  own TTL" or "Answer while the source is down", and `## Choosing ...` at the end. A part of a task is an h3, and the
+  contents on the right list both.
+- A heading is never a name alone, nor says only "see": what another page tells is a link in the text.
 - The first line says what the thing is. A pitfall stands in a box next to what it spoils.
-- A page is an object you make or get, by its name in the code, `@cache` or `RedisBackend`, so a reader goes from the
-  code to its page and back by one word. What one object alone takes is under it in the menu: a bus is only of
-  `NearCacheBackend`. What several take stands beside them: a breaker is of three. So a codec
-  of another library is under Codecs, its hook under Hooks, and a framework under `pashe.asgi` or `pashe.wsgi`, where its
-  page shows only where to put what they give. A base class you subclass is the last page of its parent, by its name.
-  A parent that only lists begins with the table of what to choose; an object ends with it. What the reader takes
-  from pashe is the first line of the first example: docs/javascripts/fold.js keeps an import of pashe in sight
-  above the folded region it stands in. What differs from the rest, an extra to install, a
-  framework, one side alone, is a note under the first sentence; what holds for most, both sides and no extra, is
-  said nowhere.
-- An example stands on one page, Why pashe and the recipes aside, and the parameters go in the order of the code.
-- Every public name has one home: a heading by that name. Elsewhere it's a link. What several
-  objects take alike, such as `stale`, has a page of its own, and an object says only what differs, as a batch does.
-- A guide begins with the name it is about, a link to the reference: the first mention of a name is a link, the next
-  ones are not. The reference says what a parameter is, its type and its default; a guide says when to take it and
-  what comes of it, and lists none.
-- A page leads from simple to hard: the problem it solves in a sentence, if it has one, what it is in a sentence, the
-  note if any, `## Basic usage`, which is one line and the example, its setup folded, `## How it works`, where what the
-  example does is told, then `## Parameters` and `## Methods`. Under `## Parameters` each parameter is a heading of its
-  own, with no table above them that would say the same, so the contents on the right list them; its first words link it
-  to the reference. A name that has a page of its own gets a sentence and a link to it. Then comes what has no name in
-  the code, such as races, and which one to take at the end.
-- Under the name of a parameter stands a link to it in the reference: the build fails once it's renamed or gone.
+- What the reader takes from pashe is the first line of the first example: docs/javascripts/fold.js keeps an import of
+  pashe in sight above the folded region it stands in. What differs from the rest, an extra to install, a framework,
+  one side alone, is a note under the first sentence; what holds for most, both sides and no extra, is said nowhere.
+- An example stands on one page, Why pashe and the recipes aside, and the arguments go in the order of the code.
 - Recipes and the tutorial are named by what a reader wants: an action begins with a verb.
-- `##` is a topic and `###` a part of it. A parameter of a method is `####` under that method.
 - What happens step by step is a numbered list.
 - What happens in time is a Mermaid `sequenceDiagram`, with `mirrorActors: false` in its config, so the participants
   stand once, at the top. A participant is who asks, the cache and the source, four at most: the cache is `cache@{

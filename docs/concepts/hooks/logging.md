@@ -1,4 +1,4 @@
-# LoggingHook
+# Logging
 
 [`LoggingHook`][pashe.hooks.LoggingHook] logs every error a cache works around.
 When its backend fails, a cache calls the function and raises nothing. That's good for your
@@ -18,12 +18,6 @@ hook, or your own `on_error`.
     ```python hl_lines="5 7-8"
     --8<-- "observability/logging_hook_async.py"
     ```
-
-## Parameters
-
-### `logger`
-
-[`logger`][pashe.hooks.LoggingHook(logger)] is where it writes: the `pashe` logger by default.
 
 ## Records
 

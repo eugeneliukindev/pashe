@@ -1,4 +1,4 @@
-# PrometheusMetricsHook
+# Prometheus
 
 [`PrometheusMetricsHook`][pashe.contrib.prometheus.PrometheusMetricsHook], from the `prometheus`
 extra, records the same metrics as [`OpenTelemetryMetricsHook`](opentelemetry-metrics.md#metrics) through
@@ -18,9 +18,7 @@ extra, records the same metrics as [`OpenTelemetryMetricsHook`](opentelemetry-me
     --8<-- "observability/prometheus_async.py"
     ```
 
-## Parameters
-
-### `registry`
+## Use one hook per registry
 
 Make one hook per registry and give it to every cache and every near cache. A second hook on the
 same registry raises a `prometheus_client` `ValueError`, because its metrics are there already.

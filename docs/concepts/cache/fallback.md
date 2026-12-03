@@ -103,13 +103,11 @@ the source gets one load per key and process instead:
 
 [Survive a Redis outage](../../recipes/outage.md) runs this with a Redis that is down.
 
-## Parameters
-
-### `backend`
+## Choose where results go
 
 [`backend`][pashe.options.Fallback(backend)] is where the results are stored, usually a `MemoryBackend`.
 
-### `ttl`
+## Bound how old a result gets
 
 While Redis is down, `invalidate_tags` and `invalidate_all` can't reach the fallback. So a result
 stays there for at most [`Fallback.ttl`][pashe.options.Fallback(ttl)], 30 seconds by default.

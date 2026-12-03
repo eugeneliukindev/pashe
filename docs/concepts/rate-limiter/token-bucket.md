@@ -1,4 +1,4 @@
-# TokenBucket
+# Token bucket
 
 A window lets its whole limit through at once, then makes a client wait for the next window. An API often wants the
 opposite: an even pace over time, with a short burst allowed. [`TokenBucket`][pashe.limits.TokenBucket] does that.
@@ -33,18 +33,13 @@ The backend keeps one number per key: the moment the bucket is full again. A cal
 tokens with a compare-and-set, so two processes never take the same token. A refused call writes nothing, and the key
 expires once the bucket is full.
 
-## Parameters
-
-### `calls`
+## Set the pace
 
 [`calls`][pashe.limits.TokenBucket(calls)] is how many calls pass per `per` over time: the pace.
-
-### `per`
-
 [`per`][pashe.limits.TokenBucket(per)] is the seconds `calls` are counted over. `per_second`, `per_minute` and
 `per_hour` set it for you: `TokenBucket.per_minute(60, burst=10)`.
 
-### `burst`
+## Let a burst through
 
 [`burst`][pashe.limits.TokenBucket(burst)] is how many calls pass at once with a full bucket; `calls` by default. A
 `cost` can't be more than it.

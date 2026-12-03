@@ -1,22 +1,10 @@
-# Hooks
+# Observability
 
 ```python
 from pashe.hooks import ErrorEvent, Hook, CallEvent
 ```
 
 [`Hook`][pashe.hooks.Hook] hears how a cache answered each call, and about each error it worked around.
-
-## Choosing a hook
-
-| You have | Use | See |
-| --- | --- | --- |
-| logs only | `LoggingHook`: without it, nobody sees a backend that's down | [LoggingHook](logging.md) |
-| Prometheus | `PrometheusMetricsHook` | [PrometheusMetricsHook](prometheus.md) |
-| OpenTelemetry | `OpenTelemetryMetricsHook` | [OpenTelemetryMetricsHook](opentelemetry-metrics.md) |
-| traces of OpenTelemetry | `OpenTelemetrySpanEventsHook` | [OpenTelemetrySpanEventsHook](opentelemetry-span-events.md) |
-| development, or a test | `StatsHook` | [StatsHook](stats.md) |
-| Sentry | `SentryHook` | [SentryHook](sentry.md) |
-| HTTP caches in front of you, a CDN or a browser | `CacheHeadersMiddleware` | [CacheHeadersMiddleware](../../integrations/http-caching/cache-headers.md) |
 
 ## Basic usage
 
@@ -40,49 +28,32 @@ its hooks in list order, in the same task or thread as the call.
     --8<-- "observability/hooks_async.use"
     ```
 
-## Methods
-
-### `on_call`
-
-#### `CallEvent`
+## Hear of each call
 
 `on_call` gets an [`CallEvent`][pashe.hooks.CallEvent], one per call, or per key of a batch. Its `status` is a
 [`CacheStatus`][pashe.hooks.CacheStatus]: [every answer a call can get](../../concepts.md#every-answer-a-call-can-get).
 
-### `on_error`
-
-#### `ErrorEvent`
+## Hear of errors
 
 `on_error` gets a [`ErrorEvent`][pashe.hooks.ErrorEvent]. Its `operation` is an
 [`Operation`][pashe.hooks.Operation], which tells what the cache was doing, and what it did instead.
 
-### `on_rate_limit`
-
-#### `RateLimitEvent`
+## Hear of rate limits
 
 `on_rate_limit` gets a [`RateLimitEvent`][pashe.hooks.RateLimitEvent] of every call a [limit](../rate-limiter/index.md)
 counted: its `key`, and whether it was `allowed`.
 
-### `on_near_read`
+## Hear of a near cache
 
-#### `NearReadEvent`
+`on_near_read` gets a [`NearReadEvent`][pashe.hooks.NearReadEvent] of every read of a
+[near cache](../backends/near-cache-backend/index.md#count-the-reads-from-memory): how many keys its copies answered,
+`from_local`, and how many it read from the shared backend, `from_shared`.
 
-`on_near_read` gets a [`NearReadEvent`][pashe.hooks.NearReadEvent] of every read of a [near
-cache](../backends/near-cache-backend/index.md#hooks): how many keys its copies answered, `from_local`, and how many it
-read from the shared backend, `from_shared`.
-
-### `on_near_clear`
-
-A near cache dropped every copy: see [`on_near_clear`](../backends/near-cache-backend/index.md#on_near_clear).
-
-#### `NearClearEvent`
-
+[`on_near_clear`](../backends/near-cache-backend/index.md#when-every-copy-goes) hears that a near cache dropped every copy. Its
 [`NearClearEvent`][pashe.hooks.NearClearEvent] has no fields yet: one added later reaches your hook with no change to
 it.
 
-### `on_circuit`
-
-#### `CircuitEvent`
+## Hear of a breaker
 
 `on_circuit` gets a [`CircuitEvent`][pashe.hooks.CircuitEvent] when a [breaker](../breakers/circuit-breaker.md) opens or
 closes: whether it is `open`, and the `failures` in a row that opened it.
@@ -102,3 +73,15 @@ doing. Its `error_type`, such as `httpx.ConnectError` for a function that failed
 A cache doesn't catch what its hooks raise. Such an error is a bug in the hook, and it fails
 the call it was raised in. When the call fails anyway, your function's error still reaches you, with the hook's
 error in its notes.
+
+## Choosing a hook
+
+| You have | Use | See |
+| --- | --- | --- |
+| logs only | `LoggingHook`: without it, nobody sees a backend that's down | [LoggingHook](logging.md) |
+| Prometheus | `PrometheusMetricsHook` | [PrometheusMetricsHook](prometheus.md) |
+| OpenTelemetry | `OpenTelemetryMetricsHook` | [OpenTelemetryMetricsHook](opentelemetry-metrics.md) |
+| traces of OpenTelemetry | `OpenTelemetrySpanEventsHook` | [OpenTelemetrySpanEventsHook](opentelemetry-span-events.md) |
+| development, or a test | `StatsHook` | [StatsHook](stats.md) |
+| Sentry | `SentryHook` | [SentryHook](sentry.md) |
+| HTTP caches in front of you, a CDN or a browser | `CacheHeadersMiddleware` | [CacheHeadersMiddleware](../../integrations/http-caching/cache-headers.md) |

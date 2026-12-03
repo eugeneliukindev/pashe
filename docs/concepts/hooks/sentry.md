@@ -1,4 +1,4 @@
-# SentryHook
+# Sentry
 
 [`SentryHook`][pashe.contrib.sentry.SentryHook], from the `sentry` extra, leaves every error a
 cache works around as a breadcrumb in Sentry.
@@ -17,9 +17,7 @@ cache works around as a breadcrumb in Sentry.
     --8<-- "observability/sentry_async.py"
     ```
 
-## Parameters
-
-### `capture_errors`
+## Send each error as an event
 
 Turn on [`capture_errors`][pashe.contrib.sentry.SentryHook(capture_errors)], and it also sends
 every such error as its own event. Leave it off unless you need it. While a backend is down,

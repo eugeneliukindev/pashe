@@ -11,7 +11,7 @@ nav = [
     # Each section is a tab: learn it, use it, run it, plug it in, copy it, fix it, look it up. The guides run in the
     # order a user works. A page keeps its file when it moves in the menu, so its address stays.
     { "Home" = "index.md" },
-    { "Learn" = [
+    { "Tutorial" = [
         { "Why pashe" = "why.md" },
         { "Installation" = "installation.md" },
         { "First cache" = "getting-started.md" },
@@ -20,86 +20,88 @@ nav = [
         { "Choosing" = "choosing.md" },
         { "Migration" = "migration.md" },
     ] },
-    { "Guide" = [
-        { "Cache" = [
-            "concepts/cache/index.md",
-            { "@cache" = "concepts/cache/cached.md" },
-            { "@cache.batch" = "concepts/cache/batch.md" },
-            { "values" = "concepts/cache/values.md" },
-            { "key" = "concepts/cache/key.md" },
-            { "tags" = "concepts/cache/tags.md" },
-            { "Options" = [
-                "concepts/cache/options/index.md",
-                { "Stale" = "concepts/cache/options/stale.md" },
-                { "Stampede" = "concepts/cache/options/stampede.md" },
-                { "Load" = "concepts/cache/options/load.md" },
-                { "Store" = "concepts/cache/options/store.md" },
-                { "NotFound" = "concepts/cache/options/not-found.md" },
-            ] },
+    { "User guide" = [
+        { "Caching functions" = [
+            { "The cache" = "concepts/cache/index.md" },
+            { "Functions" = "concepts/cache/cached.md" },
+            { "Keys" = "concepts/cache/key.md" },
+            { "Options" = "concepts/cache/options/index.md" },
+            { "Batches" = "concepts/cache/batch.md" },
+            { "Values" = "concepts/cache/values.md" },
+            { "Memo" = "concepts/memo.md" },
+        ] },
+        { "Freshness" = [
+            { "Stale results" = "concepts/cache/options/stale.md" },
+            { "Stampedes" = "concepts/cache/options/stampede.md" },
+            { "Load limits" = "concepts/cache/options/load.md" },
+        ] },
+        { "Invalidation" = "concepts/cache/tags.md" },
+        { "Stored data" = [
+            { "What to store" = "concepts/cache/options/store.md" },
+            { "Not found" = "concepts/cache/options/not-found.md" },
             { "Codecs" = [
                 "concepts/cache/codecs/index.md",
-                { "JSONCodec" = "concepts/cache/codecs/json.md" },
-                { "MsgspecMsgpackCodec" = "concepts/cache/codecs/msgspec-msgpack.md" },
-                { "MsgspecJSONCodec" = "concepts/cache/codecs/msgspec-json.md" },
-                { "PydanticCodec" = "concepts/cache/codecs/pydantic.md" },
-                { "OrjsonCodec" = "concepts/cache/codecs/orjson.md" },
-                { "BytesCodec" = "concepts/cache/codecs/bytes.md" },
-                { "PickleCodec" = "concepts/cache/codecs/pickle.md" },
+                { "JSON" = "concepts/cache/codecs/json.md" },
+                { "msgspec MessagePack" = "concepts/cache/codecs/msgspec-msgpack.md" },
+                { "msgspec JSON" = "concepts/cache/codecs/msgspec-json.md" },
+                { "Pydantic" = "concepts/cache/codecs/pydantic.md" },
+                { "orjson" = "concepts/cache/codecs/orjson.md" },
+                { "Bytes" = "concepts/cache/codecs/bytes.md" },
+                { "Pickle" = "concepts/cache/codecs/pickle.md" },
                 { "Types" = "concepts/cache/codecs/types.md" },
-                { "Codec" = "concepts/cache/codecs/codec.md" },
+                { "Custom codec" = "concepts/cache/codecs/codec.md" },
             ] },
-            { "Compressors" = [
+            { "Compression" = [
                 "concepts/cache/compressors/index.md",
-                { "ZstdCompressor" = "concepts/cache/compressors/zstd.md" },
-                { "LZ4Compressor" = "concepts/cache/compressors/lz4.md" },
-                { "GzipCompressor" = "concepts/cache/compressors/gzip.md" },
-                { "Compressor" = "concepts/cache/compressors/compressor.md" },
+                { "Zstandard" = "concepts/cache/compressors/zstd.md" },
+                { "LZ4" = "concepts/cache/compressors/lz4.md" },
+                { "Gzip" = "concepts/cache/compressors/gzip.md" },
+                { "Custom compressor" = "concepts/cache/compressors/compressor.md" },
             ] },
-            { "Ciphers" = [
+            { "Encryption" = [
                 "concepts/cache/ciphers/index.md",
-                { "AESCipher" = "concepts/cache/ciphers/aes.md" },
-                { "Cipher" = "concepts/cache/ciphers/cipher.md" },
+                { "AES" = "concepts/cache/ciphers/aes.md" },
+                { "Custom cipher" = "concepts/cache/ciphers/cipher.md" },
             ] },
-            { "Fallback" = "concepts/cache/fallback.md" },
         ] },
         { "Backends" = [
             "concepts/backends/index.md",
-            { "MemoryBackend" = "concepts/backends/memory-backend.md" },
-            { "SQLiteBackend" = "concepts/backends/sqlite-backend.md" },
-            { "RedisBackend" = "concepts/backends/redis-backend.md" },
-            { "PsycopgBackend" = "concepts/backends/postgres-backend.md" },
-            { "MemcachedBackend" = "concepts/backends/memcached-backend.md" },
-            { "NearCacheBackend" = [
+            { "Memory" = "concepts/backends/memory-backend.md" },
+            { "SQLite" = "concepts/backends/sqlite-backend.md" },
+            { "Redis" = "concepts/backends/redis-backend.md" },
+            { "Postgres" = "concepts/backends/postgres-backend.md" },
+            { "Memcached" = "concepts/backends/memcached-backend.md" },
+            { "Near cache" = [
                 "concepts/backends/near-cache-backend/index.md",
-                { "Invalidation" = "concepts/backends/near-cache-backend/invalidation/index.md" },
-                { "RedisPubSubBus" = "concepts/backends/near-cache-backend/invalidation/redis-pubsub-bus.md" },
-                { "PsycopgBus" = "concepts/backends/near-cache-backend/invalidation/postgres-bus.md" },
-                { "AsyncNATSBus" = "concepts/backends/near-cache-backend/invalidation/nats-bus.md" },
-                { "InvalidationBus" = "concepts/backends/near-cache-backend/invalidation/invalidation-bus.md" },
+                { "Invalidation buses" = "concepts/backends/near-cache-backend/invalidation/index.md" },
+                { "Redis pub/sub" = "concepts/backends/near-cache-backend/invalidation/redis-pubsub-bus.md" },
+                { "Postgres bus" = "concepts/backends/near-cache-backend/invalidation/postgres-bus.md" },
+                { "NATS bus" = "concepts/backends/near-cache-backend/invalidation/nats-bus.md" },
+                { "Custom bus" = "concepts/backends/near-cache-backend/invalidation/invalidation-bus.md" },
             ] },
-            { "Backend" = "concepts/backends/backend.md" },
-        ] },
-        { "Breakers" = [
-            "concepts/breakers/index.md",
-            { "CircuitBreaker" = "concepts/breakers/circuit-breaker.md" },
-            { "Breaker" = "concepts/breakers/breaker.md" },
+            { "Fallback" = "concepts/cache/fallback.md" },
+            { "Circuit breakers" = [
+                "concepts/breakers/index.md",
+                { "Circuit breaker" = "concepts/breakers/circuit-breaker.md" },
+                { "Custom breaker" = "concepts/breakers/breaker.md" },
+            ] },
+            { "Custom backend" = "concepts/backends/backend.md" },
         ] },
         { "Locks" = "concepts/locks.md" },
-        { "RateLimiter" = [
+        { "Rate limits" = [
             "concepts/rate-limiter/index.md",
-            { "SlidingWindow" = "concepts/rate-limiter/sliding-window.md" },
-            { "FixedWindow" = "concepts/rate-limiter/fixed-window.md" },
-            { "TokenBucket" = "concepts/rate-limiter/token-bucket.md" },
+            { "Sliding window" = "concepts/rate-limiter/sliding-window.md" },
+            { "Fixed window" = "concepts/rate-limiter/fixed-window.md" },
+            { "Token bucket" = "concepts/rate-limiter/token-bucket.md" },
         ] },
-        { "memo and no_cache" = "concepts/memo.md" },
-        { "Hooks" = [
+        { "Observability" = [
             "concepts/hooks/index.md",
-            { "LoggingHook" = "concepts/hooks/logging.md" },
-            { "StatsHook" = "concepts/hooks/stats.md" },
-            { "PrometheusMetricsHook" = "concepts/hooks/prometheus.md" },
-            { "OpenTelemetryMetricsHook" = "concepts/hooks/opentelemetry-metrics.md" },
-            { "OpenTelemetrySpanEventsHook" = "concepts/hooks/opentelemetry-span-events.md" },
-            { "SentryHook" = "concepts/hooks/sentry.md" },
+            { "Logging" = "concepts/hooks/logging.md" },
+            { "Stats" = "concepts/hooks/stats.md" },
+            { "Prometheus" = "concepts/hooks/prometheus.md" },
+            { "OpenTelemetry metrics" = "concepts/hooks/opentelemetry-metrics.md" },
+            { "OpenTelemetry spans" = "concepts/hooks/opentelemetry-span-events.md" },
+            { "Sentry" = "concepts/hooks/sentry.md" },
         ] },
     ] },
     { "Production" = [
@@ -116,16 +118,16 @@ nav = [
     { "Integrations" = [
         "integrations/index.md",
         { "HTTP caching" = [
-            { "CacheHeadersMiddleware" = "integrations/http-caching/cache-headers.md" },
+            { "Cache headers" = "integrations/http-caching/cache-headers.md" },
             { "Cached endpoints" = "integrations/http-caching/endpoints.md" },
             { "CDN" = [
                 "integrations/http-caching/cdn/index.md",
-                { "Purger" = "integrations/http-caching/cdn/purger.md" },
+                { "Purging" = "integrations/http-caching/cdn/purger.md" },
                 { "Cloudflare" = "integrations/http-caching/cdn/cloudflare.md" },
                 { "Fastly" = "integrations/http-caching/cdn/fastly.md" },
             ] },
         ] },
-        { "RateLimitMiddleware" = "integrations/rate-limit.md" },
+        { "Rate limiting" = "integrations/rate-limit.md" },
         { "Frameworks" = [
             { "FastAPI" = "integrations/frameworks/fastapi.md" },
             { "Starlette" = "integrations/frameworks/starlette.md" },
@@ -156,7 +158,7 @@ nav = [
         { "Call errors" = "errors/calls.md" },
         { "Backend errors" = "errors/backends.md" },
     ] },
-    { "Reference" = [
+    { "API reference" = [
         { "Glossary" = "glossary.md" },
         { "Cheat sheet" = "reference/cheat-sheet.md" },
         { "pashe" = [
@@ -273,7 +275,7 @@ def_list = {}
 footnotes = {}
 md_in_html = {}
 toc.permalink = true
-toc.toc_depth = 5  # the contents on the right list a page down to the parameters of its methods
+toc.toc_depth = 3  # the contents on the right list the tasks of a page and their parts
 pymdownx.betterem = {}
 pymdownx.details = {}
 pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"

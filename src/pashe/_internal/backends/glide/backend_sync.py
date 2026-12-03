@@ -18,7 +18,6 @@ from pashe._internal.backends.redis.commands import (
     INCR_WITH_TTL,
     SET_IF_EQUALS,
     milliseconds,
-    px,
     seconds_left,
 )
 from pashe._internal.breakers import Breaker, NoOpBreaker
@@ -152,7 +151,8 @@ class GlideBackend(Backend):
         *,
         ttl: float | None = None,
     ) -> bool:
-        expiry = px(ttl) or ""
+        # a script of GLIDE takes text: no number, and "" for no ttl
+        expiry = "" if ttl is None else str(milliseconds(ttl))
         with self._guarded() as client:
             return bool(client.invoke_script(self._add, keys=[key], args=[value, expiry]))
 
@@ -222,7 +222,9 @@ class GlideBackend(Backend):
         ttl: float | None = None,
     ) -> bool:
         with self._guarded() as client:
-            answer = client.invoke_script(self._set_if_equals, keys=[key], args=[value, new_value, str(px(ttl) or "")])
+            answer = client.invoke_script(
+                self._set_if_equals, keys=[key], args=[value, new_value, "" if ttl is None else str(milliseconds(ttl))]
+            )
             return bool(answer)
 
     @override

@@ -1,4 +1,4 @@
-# Cipher
+# Custom cipher
 
 ```python
 from pashe.ciphers import Cipher
@@ -27,7 +27,7 @@ Subclass it and write its two methods:
     --8<-- "ciphers/custom_async.use"
     ```
 
-## Methods
+## Implement the methods
 
 [`encrypt`][pashe.ciphers.Cipher.encrypt] and [`decrypt`][pashe.ciphers.Cipher.decrypt] both get the `key` of the
 entry: give it to your algorithm, so a value is read under that key alone. What can't be decrypted raises

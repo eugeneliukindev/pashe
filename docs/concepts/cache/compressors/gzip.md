@@ -1,4 +1,4 @@
-# GzipCompressor
+# Gzip
 
 [`GzipCompressor`][pashe.compressors.GzipCompressor] shrinks values with the standard library.
 
@@ -20,13 +20,9 @@
     --8<-- "codecs/gzip_async.use"
     ```
 
-## Parameters
-
-### `level`
+## Shrink large results
 
 [`level`][pashe.compressors.GzipCompressor(level)] is from 1, the fastest, to 9, the smallest.
 
-### `min_bytes`
-
 [`min_bytes`][pashe.compressors.GzipCompressor(min_bytes)]: a shorter value stays as it is: see
-[`min_bytes`](index.md#min_bytes).
+[Small values](index.md#small-values).

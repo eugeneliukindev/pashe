@@ -1,4 +1,4 @@
-# RateLimiter
+# Rate limits
 
 A client that calls too often wears down your service, or guesses passwords at a login.
 [`RateLimiter`][pashe.RateLimiter] limits how many calls a client makes, however many processes serve it.
@@ -84,37 +84,7 @@ has a count of their own:
         --8<-- "locks_and_rate_limits/limited_async.use"
         ```
 
-## Parameters
-
-### `backend`
-
-[`backend`][pashe.RateLimiter(backend)]: where the counters live: see [Where it works](#where-it-works). The counters
-don't mix with a cache's entries, even over the same backend and `prefix`. The limiter opens and closes as a cache
-does, with `async with`, `with`, `open()` and `close()`, and refuses every call with `ClosedError` once closed; closing
-it leaves the backend open: it belongs to whoever made it.
-
-### `prefix`
-
-[`prefix`][pashe.RateLimiter(prefix)]: it goes before every key, as the [`prefix`](../cache/index.md#prefix) of a cache
-does.
-
-### `hooks`
-
-[`hooks`][pashe.RateLimiter(hooks)]: they hear of the decisions and the errors: see [Hooks](../hooks/index.md).
-
-### `hmac_key`
-
-[`hmac_key`][pashe.RateLimiter(hmac_key)]: it signs the private parts of keys, as the
-[`hmac_key`](../cache/index.md#hmac_key) of a cache does.
-
-### `clock`
-
-[`clock`][pashe.RateLimiter(clock)]: it tells the time. A test gives a clock of its own: see
-[Testing](../testing.md#clock).
-
-## Methods
-
-### `count`
+## Count a call
 
 [`limiter.count`][pashe.RateLimiter.count] counts one call for a key you choose, such as a client's address.
 
@@ -137,18 +107,14 @@ does.
 A call over the limit raises `RateLimitedError`. Its `retry_after_seconds` is what you put in a
 `Retry-After` header.
 
-#### Parameters
+The limit is a [`SlidingWindow`](sliding-window.md), a [`FixedWindow`](fixed-window.md), which bans a client over it,
+or a [`TokenBucket`](token-bucket.md), which keeps a pace and allows a burst. The [`key`][pashe.RateLimiter.count(key)]
+says who is limited, such as an address.
 
-##### `limit`
+`count` returns a [`RateLimitState`][pashe.limits.RateLimitState], what is left of the limit.
+It's `None` when the backend failed, and the call got through uncounted.
 
-A [`SlidingWindow`](sliding-window.md), a [`FixedWindow`](fixed-window.md), which bans a client over it, or a
-[`TokenBucket`](token-bucket.md), which keeps a pace and allows a burst.
-
-##### `key`
-
-[`key`][pashe.RateLimiter.count(key)] says who is limited, such as an address.
-
-##### `cost`
+## Cost more for a heavy call
 
 Some calls cost your source more than others, such as an exact search. Give such a call a
 [`cost`][pashe.RateLimiter.count(cost)], and it counts as that many calls.
@@ -171,7 +137,7 @@ When every call of a function is heavy, give the [`cost`][pashe.RateLimiter.limi
     --8<-- "locks_and_rate_limits/cost_async.use"
     ```
 
-##### `fail_open`
+## Let calls through while the backend is down
 
 When the backend fails, the call gets through uncounted, and the error goes to `on_error` with
 `Operation.RATE_LIMIT`. A broken rate limit shouldn't take your service down.
@@ -245,12 +211,7 @@ A call while Redis is down:
         end
     ```
 
-#### `RateLimitState`
-
-`count` returns a [`RateLimitState`][pashe.limits.RateLimitState], what is left of the limit.
-It's `None` when the backend failed, and the call got through uncounted.
-
-### `limited`
+## Limit a whole function
 
 [`@limiter.limited`][pashe.RateLimiter.limited] counts every call of a function. Its
 [`key`][pashe.RateLimiter.limited(key)] is a template over the arguments, the same as for `@cache`. Without a key, the
@@ -259,16 +220,29 @@ function has one counter for all calls.
 As in [Basic usage](#basic-usage), it raises before your function runs. It takes `limit`,
 `cost` and `fail_open` as `count` does.
 
-### `peek`
+## Read what is left
 
 [`limiter.peek(limit, key)`][pashe.RateLimiter.peek] tells what's left of a limit and counts nothing: for the
 `RateLimit` headers of a route you don't count, or a page that shows a user their limits. A key over its limit, or
 banned, has `remaining` 0.
 
-### `reset`
+## Forget a client's calls
 
 [`limiter.reset(limit, key)`][pashe.RateLimiter.reset] forgets every call counted for a key, and a ban of
 `FixedWindow` too: unban a user after support checked them, or start a test from zero.
+
+## Set up the limiter
+
+[`backend`][pashe.RateLimiter(backend)] is where the counters live: see [Where it works](#where-it-works). The counters
+don't mix with a cache's entries, even over the same backend and `prefix`. The limiter opens and closes as a cache
+does, with `async with`, `with`, `open()` and `close()`, and refuses every call with `ClosedError` once closed; closing
+it leaves the backend open: it belongs to whoever made it.
+
+[`prefix`][pashe.RateLimiter(prefix)] goes before every key, as the [`prefix`](../cache/index.md#share-one-redis-between-services) of a cache
+does. [`hmac_key`][pashe.RateLimiter(hmac_key)] signs the private parts of keys, as the
+[`hmac_key`](../cache/index.md#hide-personal-data-in-keys-and-tags) of a cache does. [`hooks`][pashe.RateLimiter(hooks)] hear of the decisions and
+the errors: see [Hooks](../hooks/index.md). [`clock`][pashe.RateLimiter(clock)] tells the time. A test gives a clock of
+its own: see [Testing](../testing.md#move-the-time-forward).
 
 ## Several limits
 

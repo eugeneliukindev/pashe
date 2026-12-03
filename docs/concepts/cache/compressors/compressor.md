@@ -1,4 +1,4 @@
-# Compressor
+# Custom compressor
 
 ```python
 from pashe.compressors import Compressor

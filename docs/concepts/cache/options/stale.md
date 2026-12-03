@@ -1,4 +1,4 @@
-# Stale
+# Stale results
 
 A result is fresh for its `ttl`. Then it's gone, and the next call waits for the source.
 [`Stale`][pashe.options.Stale] lets calls get a result past its TTL for a while longer. Every stale window is off until
@@ -111,20 +111,18 @@ new price:
         cache-->>code: 45
     ```
 
-## Parameters
-
 There's a stale window for each reason to take an old result, and you may set several. Each starts at the end of the
 TTL.
 
-### `while_revalidate`
+## Answer at once while it refreshes
 
 Within [`while_revalidate`][pashe.options.Stale(while_revalidate)], as in [How it works](#how-it-works), no caller waits
 for the source. After the stale window, the next call waits for a load, as with no stale window at all.
 
 Want to refresh before the result goes stale, so nobody gets an old one? See
-[`refresh_early`](stampede.md#refresh_early).
+[`refresh_early`](stampede.md#refresh-before-the-ttl-ends).
 
-### `if_error`
+## Answer while the source is down
 
 [`if_error`][pashe.options.Stale(if_error)] is for a source that goes down. Without a stale result, the call raises.
 With `IfError`, a call that hits one of the errors `on` names gets the old result instead, and the error goes to
@@ -219,12 +217,10 @@ Any other error reaches the caller.
     By default `on` covers every `Exception`, so a stale result would hide your own bugs
     too. Name your source's errors, like `ConnectionError` above.
 
-#### `IfError`
-
 [`IfError`][pashe.options.IfError] takes [`stale_for`][pashe.options.IfError(stale_for)], how long past its TTL a result
 answers, and [`on`][pashe.options.IfError(on)], the error it answers, or a tuple of them.
 
-### `if_slow`
+## Answer while the source is slow
 
 [`if_slow`][pashe.options.Stale(if_slow)] is for a slow source, which holds up every call that waits for it. With
 `IfSlow`, a call that has waited `after` gets the old result. The load goes on in the background for the calls after it.
@@ -300,12 +296,10 @@ The database turns slow after the first call:
         cache-->>code: 40
     ```
 
-#### `IfSlow`
-
 [`IfSlow`][pashe.options.IfSlow] takes [`stale_for`][pashe.options.IfSlow(stale_for)], how long past its TTL a result
 answers, and [`after`][pashe.options.IfSlow(after)], how long a call waits before it gets the old result.
 
-### `refresh_timeout`
+## Give a slow refresh more time
 
 A refresh in the background may run for [`refresh_timeout`][pashe.options.Stale(refresh_timeout)], 60 seconds by
 default. Past it:
@@ -349,7 +343,7 @@ The backend keeps a result for its TTL and the longest stale window: here for 11
 
 A [batch](../batch.md) takes every window, per item.
 
-### `if_error` of a batch
+### Answer a batch while the source is down
 
 When a batch function raises, the items are one call:
 
@@ -372,7 +366,7 @@ When a batch function raises, the items are one call:
     --8<-- "caching_functions/batches_if_error_async.use"
     ```
 
-### `while_revalidate` of a batch
+### Answer a batch at once while it refreshes
 
 The call answers at once with the stale items, and they refresh in the background together, in one load:
 
@@ -395,7 +389,7 @@ The call answers at once with the stale items, and they refresh in the backgroun
 An item that another call refreshes already isn't loaded twice: each item takes the lock of its refresh, as a function
 does.
 
-### `if_slow` of a batch
+### Answer a batch while the source is slow
 
 The batch waits `after` for its load only when every missing item has a stale result in the window: an item with none
 has nothing to answer with, so then the call waits for the load. An item the function leaves out has no answer, not a

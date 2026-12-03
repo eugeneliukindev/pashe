@@ -1,4 +1,4 @@
-# @cache
+# Functions
 
 A function that asks a database asks it on every call.
 [`@cache(...)`][pashe.Cache.__call__] caches what your function returns.
@@ -63,7 +63,7 @@ You call it as before. The first call finds nothing and runs the function: a `MI
 !!! failure "Don't: change a result in place"
 
     Calls that miss one key at once share one load, and so one object: see
-    [`share_loads`](options/stampede.md#share_loads).
+    [`share_loads`](options/stampede.md#share-one-load-in-a-process).
 
     ```python hl_lines="15"
     --8<-- "mistakes/shared_result_wrong.py"
@@ -79,164 +79,23 @@ You call it as before. The first call finds nothing and runs the function: a `MI
     --8<-- "mistakes/shared_result_right.use"
     ```
 
-## Parameters
-
-An option you give here is used for this function in place of the cache's one; an option you leave out is the cache's.
-A group replaces the cache's group as a whole: `@cache(stale=Stale(if_error=...))` has no `while_revalidate`, even
-when the cache's `Stale` has one.
-
-### `ttl`
-
-[`ttl`][pashe.Cache.__call__(ttl)] is how long a result is fresh: seconds, a `timedelta`, or a function of the result. A
-`Duration` in a signature is either of the first two, and every time of pashe is one.
-
-=== "Sync"
-
-    ```python hl_lines="30"
-    --8<-- "caching_functions/ttl_sync.py"
-
-    --8<-- "caching_functions/ttl_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="33"
-    --8<-- "caching_functions/ttl_async.py"
-
-    --8<-- "caching_functions/ttl_async.use"
-    ```
-
-!!! failure "Don't: leave out the ttl everywhere"
-
-    ```python hl_lines="4 6"
-    --8<-- "mistakes/no_ttl_wrong.py"
-
-    --8<-- "mistakes/no_ttl_wrong.use"
-    ```
-
-    ```text
-    InvalidOptionsError: ttl is given neither to the decorator nor to the cache: give one, such as ttl=60
-    ```
-
-!!! success "Do: give it to the function, or to the cache for every function"
-
-    ```python hl_lines="4"
-    --8<-- "mistakes/no_ttl_right.py"
-
-    --8<-- "mistakes/no_ttl_right.use"
-    ```
-
-#### TTL from the result
-
-Sometimes the result itself says how long it's valid, as a token does. Then give `ttl` a function of the
-result:
-
-=== "Sync"
-
-    ```python hl_lines="22"
-    --8<-- "caching_functions/ttl_from_result_sync.py"
-
-    --8<-- "caching_functions/ttl_from_result_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="22"
-    --8<-- "caching_functions/ttl_from_result_async.py"
-
-    --8<-- "caching_functions/ttl_from_result_async.use"
-    ```
-
-#### NotFound TTL
-
-If your function gives a result a negative TTL, pashe doesn't store it, and the error goes to
-`on_error`. To leave a result out on purpose, use
-[`Store(when=...)`](options/store.md#basic-usage).
-
-### `key`
-
-[`key`][pashe.Cache.__call__(key)]: it names the entry of a call: see [key](key.md).
-
-### `tags`
-
-[`tags`][pashe.Cache.__call__(tags)]: what invalidates the result after a write: see [tags](tags.md).
-
-### `stale`
-
-[`stale`][pashe.Cache.__call__(stale)]: it lets an old result answer: see [Stale](options/stale.md).
-
-### `stampede`
-
-[`stampede`][pashe.Cache.__call__(stampede)]: it keeps a load from running many times at once: see
-[Stampede](options/stampede.md).
-
-### `load`
-
-[`load`][pashe.Cache.__call__(load)]: it limits the loads that run: see [Load](options/load.md).
-
-### `store`
-
-[`store`][pashe.Cache.__call__(store)]: it chooses the results to store: see [Store](options/store.md).
-
-### `not_found`
-
-[`not_found`][pashe.Cache.__call__(not_found)]: it stores "there's no such data": see [NotFound](options/not-found.md).
-
-### `codec`
-
-[`codec`][pashe.Cache.__call__(codec)] is the format of this function's results, in place of the cache's. Each of
-`codec`, `compressor` and `cipher` is taken on its own, the first one given:
-
-| | the function gives it | only the cache gives it | nobody does |
-| --- | --- | --- | --- |
-| `codec` | the function's | the cache's | [`JSONCodec`](codecs/json.md) |
-| `compressor` | the function's | the cache's | [`NoOpCompressor`](compressors/index.md#noopcompressor) |
-| `cipher` | the function's | the cache's | [`NoOpCipher`](ciphers/index.md#noopcipher) |
-
-A function that gives a `cipher` alone still has the codec and the compressor of the cache. `None` is the same as not
-given; to switch off what the cache has, give `NoOpCompressor()` or `NoOpCipher()`. One cache may store JSON, pages as
-they are and encrypted emails:
-
-=== "Sync"
-
-    ```python hl_lines="35 40 46"
-    --8<-- "caching_functions/override_sync.py"
-
-    --8<-- "caching_functions/override_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="38 43 49"
-    --8<-- "caching_functions/override_async.py"
-
-    --8<-- "caching_functions/override_async.use"
-    ```
-
-The types are checked by the codec of the function. Change it, and the results stored before are misses. See
-[Codecs](codecs/index.md).
-
-### `compressor`
-
-[`compressor`][pashe.Cache.__call__(compressor)] shrinks this function's results, in place of the cache's, such as of
-one huge report. `NoOpCompressor()` leaves them as they are. See [Compressors](compressors/index.md).
-
-### `cipher`
-
-[`cipher`][pashe.Cache.__call__(cipher)] encrypts this function's results, in place of the cache's. `NoOpCipher()`
-leaves them readable. See [Ciphers](ciphers/index.md).
-
-!!! tip "A secret of every function belongs to the cache"
-
-    A function is easy to forget. Give the cipher to the [cache](index.md#cipher) when most of its results are personal,
-    and to the functions when a few are.
-
-## Methods
-
 The function becomes a [`CachedFunction`][pashe.CachedFunction]: it keeps its signature and gets methods, which take
-its arguments.
+its arguments. Every option of the cache, such as [`ttl`][pashe.Cache.__call__(ttl)] or
+[`stale`][pashe.Cache.__call__(stale)], is given here for this function alone, as [Options](options/index.md) tells.
 
-### `get`
+## Name the entry
+
+[`key`][pashe.Cache.__call__(key)] names the entry of a call: a `str.format` template over the arguments, such as
+`key="user:{user_id}"`, so `get_user(1)` is stored under `user:1`. Without it, pashe makes one of the name of the
+function and its arguments. [Keys](key.md) tells of fields, digests and the default key.
+
+## Tag the result
+
+[`tags`][pashe.Cache.__call__(tags)] name what a result is about, as templates over the arguments, such as
+`tags=["user:{user_id}"]`. Then [`cache.invalidate_tags("user:1")`](tags.md#invalidate-by-tag) makes every result
+tagged `user:1` a miss: see [Invalidation](tags.md).
+
+## Read a result without loading it
 
 [`get_name.get(1)`][pashe.CachedFunction.get] is not a call of the function: it reads the fresh
 result and loads nothing. It's
@@ -258,7 +117,7 @@ result and loads nothing. It's
     --8<-- "methods/get_async.use"
     ```
 
-### `set`
+## Store a result you know
 
 You know the new result, so nobody has to ask for it: [`get_name.set(result, ...)`][pashe.CachedFunction.set] stores it
 under the call those arguments make, fresh for the `ttl` of the function.
@@ -281,7 +140,7 @@ under the call those arguments make, fresh for the `ttl` of the function.
 
 A load in another process may store the old result over yours: see [Races](#races).
 
-### `refresh`
+## Load a result now
 
 [`get_name.refresh(1)`][pashe.CachedFunction.refresh] runs the function now, whatever is stored, and stores what it
 returns.
@@ -304,7 +163,7 @@ returns.
 
 When [`refresh`][pashe.CachedFunction.refresh] fails, its error reaches you, and the stored result stays.
 
-### `delete`
+## Remove a wrong result
 
 One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes it, and the next call loads.
 
@@ -325,10 +184,8 @@ One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes
     ```
 
 One write makes several results wrong? [Tags](tags.md#basic-usage) find them all.
-
-### `invalidate_all`
-
-It invalidates every result of the function: see [`invalidate_all`](tags.md#invalidate_all).
+[`get_name.invalidate_all()`][pashe.CachedFunction.invalidate_all] invalidates every result of the function, as
+[Invalidate everything](tags.md#invalidate-everything) shows.
 
 ## Delete or invalidate
 
@@ -437,7 +294,7 @@ You can cache a method too.
 | you want it loaded now | `get_user.refresh(1)` | replaced | the new result |
 | one result is wrong | `get_user.delete(1)` | **removed** | a load |
 | a group of results is wrong | [`cache.invalidate_tags("users")`](tags.md#basic-usage) | **stays**, and answers no more | a load |
-| a function that writes makes them wrong | [`@cache.invalidates(tags=["users"])`](tags.md#invalidates) | stays, and answers no more | a load |
-| every result of a function is wrong | [`get_user.invalidate_all()`](tags.md#invalidate_all) | stays, and answers no more | a load |
-| everything in the cache is wrong | [`cache.invalidate_all()`](tags.md#invalidate_all) | stays, and answers no more | a load |
-| you need the space back | [`cache.delete_all()`](tags.md#delete_all) | **every one removed** | a load |
+| a function that writes makes them wrong | [`@cache.invalidates(tags=["users"])`](tags.md#invalidate-after-a-write) | stays, and answers no more | a load |
+| every result of a function is wrong | [`get_user.invalidate_all()`](tags.md#invalidate-everything) | stays, and answers no more | a load |
+| everything in the cache is wrong | [`cache.invalidate_all()`](tags.md#invalidate-everything) | stays, and answers no more | a load |
+| you need the space back | [`cache.delete_all()`](tags.md#free-the-space) | **every one removed** | a load |

@@ -1,4 +1,4 @@
-# Codec
+# Custom codec
 
 ```python
 from pashe.codecs import Codec

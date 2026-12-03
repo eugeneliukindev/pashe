@@ -10,7 +10,7 @@ every process that reads from it.
 That's why `PickleCodec` signs every value with HMAC-SHA256 under its secret. If a value's
 signature doesn't match, you get a `CodecError`, and the value is never unpickled. Keep the
 secret out of Redis, and use the same one in every process. To change it, see
-[`old_secrets`](../concepts/cache/codecs/pickle.md#old_secrets).
+[`old_secrets`](../concepts/cache/codecs/pickle.md#change-the-secret).
 
 ### Decompression
 

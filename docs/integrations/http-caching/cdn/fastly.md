@@ -22,12 +22,5 @@
     --8<-- "web/cdn_purge_fastly_async.py"
     ```
 
-## Parameters
-
-### `service_id`
-
-[`service_id`][pashe.cdn.Fastly(service_id)] is the service.
-
-### `token`
-
-[`token`][pashe.cdn.Fastly(token)] is an API token that may purge by key.
+[`service_id`][pashe.cdn.Fastly(service_id)] is the service, and [`token`][pashe.cdn.Fastly(token)] an API token
+that may purge by key.

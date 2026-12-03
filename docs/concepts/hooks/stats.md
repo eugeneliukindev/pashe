@@ -1,4 +1,4 @@
-# StatsHook
+# Stats
 
 ```python
 from pashe.hooks import StatsHook
@@ -28,19 +28,14 @@ test, this hook is enough.
     --8<-- "observability/stats_async.use"
     ```
 
-## Methods
+## Read the counts
 
-### `stats`
-
-[`stats()`][pashe.hooks.StatsHook.stats] returns a copy of the counts by function.
-
-#### `CallStats`
-
-A [`CallStats`][pashe.hooks.CallStats] tells how many calls of a function each status answered, in `statuses`, all of
+[`stats()`][pashe.hooks.StatsHook.stats] returns a copy of the counts by function. A
+[`CallStats`][pashe.hooks.CallStats] tells how many calls of a function each status answered, in `statuses`, all of
 them, in `calls`, and the share answered without a load, in `hit_ratio`. A stale answer counts as a hit, since the
 function didn't run.
 
-### `clear`
+## Start the counts over
 
 [`clear`][pashe.hooks.StatsHook.clear] forgets the counts, as between two tests.
 

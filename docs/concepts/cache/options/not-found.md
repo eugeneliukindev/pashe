@@ -1,4 +1,4 @@
-# NotFound
+# Not found
 
 Without a cache, every request for a user that doesn't exist asks the source again, and gets the same answer.
 [`NotFound`][pashe.options.NotFound] stores "there's no such data" as an answer.
@@ -83,18 +83,16 @@ Someone asks for user 404, and there's no such user. Let's cache that "not found
 2. It raises `UserNotFoundError`: the call raises `NotFoundError`, and that answer is kept for 30 seconds.
 3. It raises another error: the call raises it, and nothing is stored.
 
-## Parameters
-
-### `ttl`
+## Set how long it is kept
 
 [`ttl`][pashe.options.NotFound(ttl)] is how long that answer is kept. A short one sees data that appears
 sooner, a long one spares the source more.
 
-### `on`
+## Name the error that means not found
 
 [`on`][pashe.options.NotFound(on)] is the error that means "there's no such data", or a tuple of them.
 
-## `NotFoundError`
+## What a call raises
 
 While a "not found" is kept, the cached function raises
 [`NotFoundError`][pashe.errors.NotFoundError]. When the call has loaded right now, your function's

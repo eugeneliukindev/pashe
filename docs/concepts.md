@@ -62,7 +62,7 @@ cache stores two kinds of things:
 | a function that computes the data | [`@cache(...)`](concepts/cache/cached.md) | the function runs |
 | a function that loads many items at once | [`@cache.batch(...)`](concepts/cache/batch.md) | it runs for the missing items |
 | data your code writes | [`cache.values(...)`](concepts/cache/values.md) | you get `None` |
-| a key and a load, but no function | [`cache.values(...).get_or_load`](concepts/cache/values.md#get_or_load) | the load runs |
+| a key and a load, but no function | [`cache.values(...).get_or_load`](concepts/cache/values.md#load-a-value-on-a-miss) | the load runs |
 
 ## Keys
 
@@ -83,7 +83,7 @@ Each cache has a `prefix`, such as `shop:`, so several services can share one Re
 
 ## Freshness
 
-A result is **fresh** for its [`ttl`](concepts/cache/cached.md#ttl), and answers. Then it's **stale**: it may be wrong.
+A result is **fresh** for its [`ttl`](concepts/cache/options/index.md#set-how-long-a-result-lives), and answers. Then it's **stale**: it may be wrong.
 By default a stale result is gone, and the next call loads again and waits.
 
 Often an old answer is better than waiting, or than an error. [`Stale`](concepts/cache/options/stale.md) lets a stale
@@ -142,8 +142,8 @@ The data changed. There are three ways to tell the cache, and they differ in wha
 
 | You know | Call | What happens to the entry |
 | --- | --- | --- |
-| the new result | [`get_user.set(user, 1)`](concepts/cache/cached.md#methods) | replaced |
-| which call is wrong | [`get_user.delete(1)`](concepts/cache/cached.md#methods) | removed |
+| the new result | [`get_user.set(user, 1)`](concepts/cache/cached.md#how-it-works) | replaced |
+| which call is wrong | [`get_user.delete(1)`](concepts/cache/cached.md#how-it-works) | removed |
 | what changed, not which results show it | [`cache.invalidate_tags("user:1")`](concepts/cache/tags.md#basic-usage) | stays, and answers no more |
 
 ### Tags

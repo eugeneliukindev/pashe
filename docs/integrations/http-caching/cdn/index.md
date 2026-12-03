@@ -35,8 +35,9 @@ purge reaches it at once.
 
 ## Headers for the CDN
 
-Two parameters of `CacheHeadersMiddleware` turn its headers to a CDN: [`sharing`](../cache-headers.md#sharing) gives the
-header your CDN reads, and [`tag_header`](../cache-headers.md#tag_header) names the tags it purges by.
+Two parameters of `CacheHeadersMiddleware` turn its headers to a CDN:
+[`sharing`](../cache-headers.md#share-a-response-with-proxies) gives the header your CDN reads, and
+[`tag_header`](../cache-headers.md#tag-responses-for-a-cdn) names the tags it purges by.
 
 ## Purge
 
@@ -50,13 +51,13 @@ sends them.
 | Fastly | [`Fastly`](fastly.md) |
 | another CDN | a [`PurgeAPI`][pashe.cdn.PurgeAPI] of your own |
 
-## `Send`
+## Send with your client
 
 [`Send`][pashe.cdn.Send] is yours: it sends a request with any client, and turns the client's errors into
 [`PurgeError`][pashe.errors.PurgeError]. It gets an [`HTTPRequest`][pashe.cdn.HTTPRequest] and gives an
 [`HTTPResponse`][pashe.cdn.HTTPResponse]. Give the client a timeout.
 
-## `PurgeError`
+## When a purge fails
 
 When the CDN refuses or doesn't answer, the call raises `PurgeError`, after the write is done. When the write itself
 raised, its error reaches you, with the failed purge in its notes.

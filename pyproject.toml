@@ -163,6 +163,7 @@ lint = [
 test = [
     "aiosqlite>=0.22.1,<0.23",
     "covdefaults>=2.3.0,<3",
+    "coverage-conditional-plugin>=0.9.0,<0.10",  # leaves out the modules over a package a Python has no build of
     "flask>=3.1.1,<4",  # the WSGI framework of the examples of the docs
     "httpx>=0.28.1,<0.29",
     "hypothesis>=6.170.17,<7",
@@ -205,9 +206,16 @@ exclude_also = ["@abstractmethod"]
 [tool.coverage.run]
 concurrency = ["multiprocessing", "thread"]
 parallel = true
-plugins = ["covdefaults"]
+plugins = ["covdefaults", "coverage_conditional_plugin"]
 source = ["pashe"]
 data_file = "coverage/.coverage"
+
+# Docs: https://github.com/wemake-services/coverage-conditional-plugin
+[tool.coverage.coverage_conditional_plugin.omit]
+# GLIDE has no build for Python 3.15 nor without the GIL: there its modules run nowhere; nox -s glide checks them
+"not is_installed('valkey-glide')" = ["src/pashe/contrib/glide.py", "src/pashe/_internal/backends/glide/*"]
+
+[tool.coverage.coverage_conditional_plugin.rules]  # none, but the plugin needs the table
 
 [tool.coverage.xml]
 output = "coverage/coverage.xml"

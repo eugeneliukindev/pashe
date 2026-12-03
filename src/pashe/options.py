@@ -500,21 +500,12 @@ class Fallback[B: Backend | AsyncBackend]:
 
 @final
 @enum.unique
-class Invalidation(enum.Enum):
-    """What an invalidation leaves of the results of its tags.
+class Invalidation(enum.StrEnum):
+    """What an invalidation leaves of the results of its tags."""
 
-    Examples:
-        >>> import asyncio
-        >>> from pashe import AsyncCache
-        >>> from pashe.backends import AsyncMemoryBackend
-        >>> from pashe.options import Invalidation
-        >>> cache = AsyncCache(AsyncMemoryBackend())
-        >>> asyncio.run(cache.invalidate_tags("user:1", mode=Invalidation.SOFT))
-    """
-
-    HARD = enum.auto()
+    HARD = "hard"
     """Every result is a miss: the next call loads."""
-    SOFT = enum.auto()
+    SOFT = "soft"
     """Every result is stale from now: within Stale.while_revalidate a call answers with it and refreshes it in the
     background; past that, or without the window, it is a miss."""
 

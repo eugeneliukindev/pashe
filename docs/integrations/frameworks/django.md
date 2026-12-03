@@ -7,7 +7,7 @@ from pashe.contrib.django import PasheCache
 [`PasheCache`][pashe.contrib.django.PasheCache] puts pashe under the cache of Django, which sessions,
 `cache_page` and template fragments use. pashe also invalidates the results of your cached functions when a row changes.
 
-## `PasheCache`
+## Give Django a pashe cache
 
 Give Django a pashe cache of its own, and its cache works as every pashe cache does: your hooks
 count its calls, a fallback answers while Redis is down, and a breaker skips a backend that's down.
@@ -57,7 +57,7 @@ CACHES = {
 their values as entries of `django_cache`. `TIMEOUT`, `KEY_PREFIX`, `VERSION` and `KEY_FUNCTION`
 work as Django says.
 
-### Methods
+### What each method of Django does
 
 Underneath it's [values](../../concepts/cache/values.md), and every method of Django
 maps to one of theirs:
@@ -81,7 +81,7 @@ A cached `None` comes back as `None`, not as the default: it's no miss.
     A read of Django's cache, such as of its session, is no cached call, so `CacheHeadersMiddleware` leaves it out of
     `Cache-Control`: a page that reads a session doesn't come out with `max-age` because of it.
 
-### `OPTIONS`
+### What the settings take
 
 [`OPTIONS`][pashe.contrib.django.PasheCache] take `CACHE`, a `Cache` or its dotted path, and `VALUES_NAME`, the name
 of the [values](../../concepts/cache/values.md) it keeps: what your hooks name them by and what `clear()` makes misses,
@@ -141,7 +141,7 @@ def rename_product(request: HttpRequest, product_id: int) -> HttpResponse:
     return HttpResponse(status=204)
 ```
 
-### `on_commit`
+### Invalidate after the commit
 
 `rename` can't invalidate when it returns: a read between the invalidation and the commit
 would load the old name and store it again, for its whole TTL. `transaction.on_commit` of Django

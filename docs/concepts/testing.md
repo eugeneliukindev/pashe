@@ -3,7 +3,7 @@
 This page shows how to test code that caches. Each test gets its own cache, time moves forward
 without sleeping, and the same tests run against Redis.
 
-## `MemoryBackend`
+## Give each test a cache in memory
 
 Your code under test takes its cache from outside. So each test can hand it a cache of its own,
 in memory. You don't need Redis, and no entries leak from one test into the next.
@@ -20,7 +20,7 @@ in memory. You don't need Redis, and no entries leak from one test into the next
     --8<-- "testing/loaded_once_async.py"
     ```
 
-### `OneProcessWarning`
+### Silence the warning of one process
 
 Some options only pay off over a backend that other processes see, such as
 [`lock_ttl`][pashe.options.Stampede(lock_ttl)], or a near cache in front of shared memory. Over a
@@ -33,7 +33,7 @@ In tests that swap Redis for memory on purpose, turn that one warning off, and k
 filterwarnings = ["error", "ignore::pashe.errors.OneProcessWarning"]
 ```
 
-## `clock`
+## Move the time forward
 
 A cache asks its [`clock`][pashe.Cache(clock)] for the wall time, and a memory backend asks its own clock when entries
 expire. In a test, you move both clocks forward instead of sleeping:
@@ -50,7 +50,7 @@ expire. In a test, you move both clocks forward instead of sleeping:
     --8<-- "testing/stale_clock_async.py"
     ```
 
-## `on_call`
+## Check how a call was answered
 
 A hook's [`on_call`][pashe.hooks.Hook.on_call] hears how each call was answered. So your test can check how the cache
 behaves, not only what it returns.

@@ -1,4 +1,4 @@
-# NearCacheBackend
+# Near cache
 
 ```python
 from pashe.backends import AsyncNearCacheBackend, NearCacheBackend
@@ -101,9 +101,7 @@ sequenceDiagram
 
 Hot keys stop loading one Redis node, and reads keep working for a while when Redis is slow.
 
-## Parameters
-
-### `local` and `shared`
+### Reads and writes
 
 1. A read looks in local memory first. If there's a copy, you get it right away.
 2. If there's no copy, the read goes to the shared backend, and the value is copied to local memory
@@ -115,21 +113,21 @@ Hot keys stop loading one Redis node, and reads keep working for a while when Re
    `local_ttl`: that's how stale a near cache can get. With a `bus`, they drop them right
    away.
 
-### `local_ttl`
+## Bound how stale a copy gets
 
 When another process writes a key and no `bus` tells you, your copy can still be returned for
 [`local_ttl`][pashe.backends.NearCacheBackend(local_ttl)], 5 seconds by default. A shorter
 `local_ttl` keeps copies fresher, but you read the shared backend more often.
 
-### `bus`
+## Keep copies coherent
 
-Without one, the default, a copy answers for up to `local_ttl` after another process changed its key. With a
+Without a bus, the default, a copy answers for up to `local_ttl` after another process changed its key. With a
 [`bus`][pashe.backends.NearCacheBackend(bus)] each process hears of the change at once: see
 [Invalidation](invalidation/index.md). Only key names travel, never values. A process then has copies only while it is
 subscribed, so `local_ttl` only bounds how long a lost message matters, and may be minutes. Which bus: see
 [Choosing a bus](invalidation/index.md#choosing-a-bus).
 
-### `resubscribe`
+## Resubscribe after a loss
 
 A near cache that lost its bus reads the shared backend, and subscribes again after a wait:
 [`resubscribe`][pashe.backends.NearCacheBackend(resubscribe)], a [`Backoff`][pashe.options.Backoff], twice as long after
@@ -146,17 +144,17 @@ backend = NearCacheBackend(
 )
 ```
 
-#### `first`
+### The first wait
 
 [`first`][pashe.options.Backoff(first)] is the wait after one failure, 1 second by default. A shorter one brings the
 copies back sooner.
 
-#### `longest`
+### The longest wait
 
 [`longest`][pashe.options.Backoff(longest)] is where the wait stops growing, 30 seconds by default. A longer one
 spares a server that is down from every process at once.
 
-### `hooks`
+## Count the reads from memory
 
 [`NearCacheBackend`][pashe.backends.NearCacheBackend(hooks)] tells its hooks of its reads.
 A near cache answers some reads from memory and sends the rest to the shared backend. Its hooks
@@ -177,12 +175,12 @@ tell you how many went each way.
 Pass the cache's hooks to [`hooks`][pashe.backends.NearCacheBackend(hooks)], such as the metrics
 from `pashe.contrib.opentelemetry`. A near cache with no hooks tells you nothing.
 
-#### `on_near_clear`
+### When every copy goes
 
 A near cache drops every copy each time it subscribes to its bus, and whenever bus messages
 may have been lost. Each time, it calls [`on_near_clear`][pashe.hooks.Hook.on_near_clear].
 
-#### `Operation.SUBSCRIBE`
+### When the subscription fails
 
 When the subscription to the bus fails, the near cache calls `on_error` with
 [`Operation.SUBSCRIBE`][pashe.hooks.Operation], and subscribes again after a wait. A `BackendError` is a lost
@@ -206,12 +204,12 @@ locks = Locks(backend)
 
 | You have | Use | See |
 | --- | --- | --- |
-| a key read by most requests, such as settings or a catalog | `NearCacheBackend` in front of Redis | [`local` and `shared`](#local-and-shared) |
+| a key read by most requests, such as settings or a catalog | `NearCacheBackend` in front of Redis | [`local` and `shared`](#reads-and-writes) |
 | keys written as often as read, or no tolerance for a copy up to `local_ttl` old | no near cache | |
 | a near cache, writes only through pashe | `RedisPubSubBus` | [`RedisPubSubBus`](invalidation/redis-pubsub-bus.md) |
 | a near cache over Postgres | `PsycopgBus` | [`PsycopgBus`](invalidation/postgres-bus.md) |
 | a near cache over memcached, and NATS | `AsyncNATSBus` | [`AsyncNATSBus`](invalidation/nats-bus.md) |
-| a near cache over a Redis Cluster | `RedisPubSubBus`, with `delivery=PubSubDelivery.SHARDED` on Redis 7 or later | [`delivery`](invalidation/redis-pubsub-bus.md#delivery) |
-| a near cache, and other services or people write the same keys | `RedisPubSubBus`, and they publish what they wrote | [`publish`](invalidation/redis-pubsub-bus.md#publish) |
-| one process, or copies that may live out `local_ttl` | no `bus`, the default | [`local_ttl`](#local_ttl) |
+| a near cache over a Redis Cluster | `RedisPubSubBus`, with `delivery=PubSubDelivery.SHARDED` on Redis 7 or later | [`delivery`](invalidation/redis-pubsub-bus.md#spare-the-nodes-of-a-cluster) |
+| a near cache, and other services or people write the same keys | `RedisPubSubBus`, and they publish what they wrote | [`publish`](invalidation/redis-pubsub-bus.md#publish-writes-that-skip-pashe) |
+| one process, or copies that may live out `local_ttl` | no `bus`, the default | [`local_ttl`](#bound-how-stale-a-copy-gets) |
 | sync code over one Redis node, no near cache of pashe | the client-side cache of redis-py | [RedisBackend](../redis-backend.md) |

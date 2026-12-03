@@ -1,4 +1,4 @@
-# MsgspecMsgpackCodec
+# msgspec MessagePack
 
 [`MsgspecMsgpackCodec`][pashe.contrib.msgspec.MsgspecMsgpackCodec] stores MessagePack.
 It's the smallest and the fastest, and only Python reads it easily.
@@ -27,14 +27,10 @@ Does your function return dataclasses? `JSONCodec` refuses them: JSON gives `dic
     --8<-- "codecs/msgspec_async.use"
     ```
 
-## Parameters
-
-### `enc_hook`
+## Store types msgspec doesn't know
 
 [`enc_hook`][pashe.contrib.msgspec.MsgspecMsgpackCodec(enc_hook)] is the `enc_hook` of msgspec, given to it as it is:
 see [Extending](https://msgspec.dev/extending) in its docs.
-
-### `dec_hook`
 
 [`dec_hook`][pashe.contrib.msgspec.MsgspecMsgpackCodec(dec_hook)] is the `dec_hook` of msgspec, as well.
 

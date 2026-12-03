@@ -1,4 +1,4 @@
-# AESCipher
+# AES
 
 [`AESCipher`][pashe.contrib.cryptography.AESCipher] encrypts values with AES-256-GCM-SIV.
 
@@ -27,14 +27,12 @@
 A value is 28 bytes longer. One that was changed, moved to another key or encrypted with another secret is a miss, and
 the hooks hear of a [`CipherError`](../../../errors/backends.md#ciphererror).
 
-## Parameters
-
-### `secret`
+## Make a secret
 
 [`secret`][pashe.contrib.cryptography.AESCipher(secret)] is what values are encrypted with: 16 random bytes or more, the
 same in every process. Keep it out of Redis. Make one with `python -c "import secrets; print(secrets.token_hex(32))"`.
 
-### `old_secrets`
+## Change the secret
 
 To change the secret, put the one before it in [`old_secrets`][pashe.contrib.cryptography.AESCipher(old_secrets)].
 Values are encrypted with the new one, and those of the old one are still read:

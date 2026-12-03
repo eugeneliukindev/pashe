@@ -1,4 +1,4 @@
-# tags
+# Invalidation
 
 ```python
 from pashe import AsyncCache, Cache
@@ -35,29 +35,17 @@ Give the decorator `tags`, and call [`cache.invalidate_tags`][pashe.Cache.invali
     --8<-- "invalidation/tags_async.use"
     ```
 
-## Parameters
-
-### `tags`
-
-[`tags`][pashe.Cache.__call__(tags)] of `@cache` are templates over the arguments, as `key` is.
-
-## Methods
-
-They belong to [`Cache`](index.md). A single result goes by its arguments instead: `get_user.delete(1)`, see
-[`@cache`](cached.md#methods).
-
-### `invalidate_tags`
+## Invalidate by tag
 
 [`cache.invalidate_tags("user:1")`][pashe.Cache.invalidate_tags] takes the tags filled in. It writes one key of the
-backend for each, however many entries carry them, and reaches every process over it.
+backend for each, however many entries carry them, and reaches every process over it. A single result goes by its
+arguments instead: `get_user.delete(1)`, as [Remove a wrong result](cached.md#remove-a-wrong-result) shows.
 
-#### Parameters
-
-##### `mode`
+## Leave results stale instead of missing
 
 A miss after each write sends every caller of a popular tag to the database at once. With
 [`mode=Invalidation.SOFT`][pashe.options.Invalidation.SOFT] the results of the tags are stale from now instead: a
-function with [`Stale(while_revalidate=...)`](options/stale.md#while_revalidate) answers with the old result at once
+function with [`Stale(while_revalidate=...)`](options/stale.md#answer-at-once-while-it-refreshes) answers with the old result at once
 and loads the new one in the background, as it does past its TTL. The window counts from the invalidation; past it,
 or without the window, a result is a miss, as with the default `Invalidation.HARD`.
 
@@ -81,10 +69,10 @@ A soft invalidation reads the version of each tag and replaces it only if no one
 two calls to the backend a tag. A hard invalidation of the same tag at the same moment wins: the soft one gives way to
 it.
 
-### `invalidates`
+## Invalidate after a write
 
 [`@cache.invalidates(...)`][pashe.Cache.invalidates] invalidates results after a write. It takes
-[`mode`](#mode) as `invalidate_tags` does.
+[`mode`](#leave-results-stale-instead-of-missing) as `invalidate_tags` does.
 
 A write changes the data, so the results about it must go. You can call
 `cache.invalidate_tags(...)` after each write by hand, or let the write do it.
@@ -114,13 +102,79 @@ way as [`tags=`][pashe.Cache.invalidates(tags)]. So writing user 1 invalidates o
     `cache.invalidates(tags=["user:1"])` with no function under it only makes a decorator. To
     invalidate right now, call `cache.invalidate_tags("user:1")`.
 
-#### Errors
-
 The tags are invalidated even when the call raised. Why? A write that raised may still have
 changed the data, like a commit whose answer got lost. If the backend fails to invalidate, the
 error goes to `on_error`, and the results stay until their TTL ends.
 
-#### Transactions
+## Invalidate everything
+
+[`invalidate_all`][pashe.Cache.invalidate_all] makes every result of a function, or of a cache, a miss. Each takes
+[`mode`](#leave-results-stale-instead-of-missing) as `invalidate_tags` does.
+
+Sometimes a tag is too narrow. You fixed a bug in how reports are built, and every stored report
+is wrong, whatever its day. Invalidate them all.
+Need the space back? [Free the space](#free-the-space).
+
+=== "Sync"
+
+    ```python hl_lines="29 32 39 43"
+    --8<-- "invalidation/all_sync.py"
+
+    --8<-- "invalidation/all_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="36"
+    --8<-- "invalidation/all_async.py"
+
+    --8<-- "invalidation/all_async.use"
+    ```
+
+Each entry carries two tags of pashe's own, besides yours: one of its function and one of the
+whole cache. So invalidating everything costs what one tag costs, with no scan:
+
+| Call | Makes a miss of |
+| --- | --- |
+| [`get_report.invalidate_all()`][pashe.CachedFunction.invalidate_all] | every result of `get_report`, whatever its arguments |
+| [`get_users.invalidate_all()`][pashe.CachedBatchFunction.invalidate_all] | every item of a batch function |
+| [`cache.invalidate_all()`][pashe.Cache.invalidate_all] | every result and value of the cache; locks and rate limits stay |
+
+As with tags, the entries stay in the backend until their TTL ends. pashe's own tags start with
+`__`, so `tags=` refuses a tag of yours that starts with it.
+
+Did the type of a result change? Then there's nothing to invalidate. An entry stored for another return
+type is a miss already.
+
+## Free the space
+
+[`cache.delete_all()`][pashe.Cache.delete_all] removes the entries from the backend: every one
+under the cache's `prefix`, or with `starting_with="report:"`, those whose key starts with
+`report:`. The cache's own keys, such as its locks and rate limits, stay. It returns how many
+keys it removed.
+
+=== "Sync"
+
+    ```python hl_lines="36"
+    --8<-- "methods/delete_all_sync.py"
+
+    --8<-- "methods/delete_all_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="39"
+    --8<-- "methods/delete_all_async.py"
+
+    --8<-- "methods/delete_all_async.use"
+    ```
+
+It's a scan of every key of the backend, a page at a time: on Redis, `SCAN` and `UNLINK`, on Postgres one `DELETE`. A
+big database takes a while, though no call blocks Redis for long. memcached lists no keys by how they start, so it walks
+every key of its server: see [MemcachedBackend](../backends/memcached-backend.md#delete-all-entries). A near cache deletes in
+its shared backend, and every near cache drops all its copies.
+
+## Transactions
 
 Invalidate after the commit, not before it. Otherwise a read between the invalidation and the
 commit loads the old row, since the write isn't committed yet, and stores it again. Then callers
@@ -195,7 +249,7 @@ get the old data until its TTL ends:
     --8<-- "mistakes/invalidate_before_commit_right.use"
     ```
 
-#### Where it commits
+### Where it commits
 
 `@cache.invalidates` invalidates when the function returns. That fits a function whose
 transaction ends inside it: put it above Django's `@transaction.atomic`, or on a function that
@@ -211,80 +265,6 @@ calls several writes in one transaction. Then wait for that commit:
 
 Both run the invalidation after the commit of the outermost transaction, and not at all after a
 rollback.
-
-### `invalidate_all`
-
-[`invalidate_all`][pashe.Cache.invalidate_all] makes every result of a function, or of a cache, a miss. Each takes
-[`mode`](#mode) as `invalidate_tags` does.
-
-Sometimes a tag is too narrow. You fixed a bug in how reports are built, and every stored report
-is wrong, whatever its day. Invalidate them all.
-Need the space back? See [`delete_all`](#delete_all).
-
-=== "Sync"
-
-    ```python hl_lines="29 32 39 43"
-    --8<-- "invalidation/all_sync.py"
-
-    --8<-- "invalidation/all_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="36"
-    --8<-- "invalidation/all_async.py"
-
-    --8<-- "invalidation/all_async.use"
-    ```
-
-#### What it invalidates
-
-Each entry carries two tags of pashe's own, besides yours: one of its function and one of the
-whole cache. So invalidating everything costs what one tag costs, with no scan:
-
-| Call | Makes a miss of |
-| --- | --- |
-| [`get_report.invalidate_all()`][pashe.CachedFunction.invalidate_all] | every result of `get_report`, whatever its arguments |
-| [`get_users.invalidate_all()`][pashe.CachedBatchFunction.invalidate_all] | every item of a batch function |
-| [`cache.invalidate_all()`][pashe.Cache.invalidate_all] | every result and value of the cache; locks and rate limits stay |
-
-As with tags, the entries stay in the backend until their TTL ends. pashe's own tags start with
-`__`, so `tags=` refuses a tag of yours that starts with it.
-
-##### Type changes
-
-Did the type of a result change? Then there's nothing to invalidate. An entry stored for another return
-type is a miss already.
-
-### `delete_all`
-
-[`cache.delete_all()`][pashe.Cache.delete_all] removes the entries from the backend: every one
-under the cache's `prefix`, or with `starting_with="report:"`, those whose key starts with
-`report:`. The cache's own keys, such as its locks and rate limits, stay. It returns how many
-keys it removed.
-
-=== "Sync"
-
-    ```python hl_lines="36"
-    --8<-- "methods/delete_all_sync.py"
-
-    --8<-- "methods/delete_all_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="39"
-    --8<-- "methods/delete_all_async.py"
-
-    --8<-- "methods/delete_all_async.use"
-    ```
-
-#### Cost
-
-It's a scan of every key of the backend, a page at a time: on Redis, `SCAN` and `UNLINK`, on Postgres one `DELETE`. A
-big database takes a while, though no call blocks Redis for long. memcached lists no keys by how they start, so it walks
-every key of its server: see [MemcachedBackend](../backends/memcached-backend.md#delete_all). A near cache deletes in
-its shared backend, and every near cache drops all its copies.
 
 ## Batches
 
@@ -333,4 +313,4 @@ the cache's `hmac_key`.
     --8<-- "invalidation/digest_tags_async.use"
     ```
 
-See [`format`](key.md#digests).
+See [`format`](key.md#find-the-key-of-a-call).

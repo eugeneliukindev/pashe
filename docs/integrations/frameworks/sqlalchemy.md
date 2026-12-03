@@ -9,7 +9,7 @@ Your cached functions read rows through SQLAlchemy, and you want their results i
 changes, right after the commit.
 
 When the function that writes commits too, you need nothing from this page: put
-[`@cache.invalidates`](../../concepts/cache/tags.md#invalidates) on it, and the tags go once it returns, after
+[`@cache.invalidates`](../../concepts/cache/tags.md#invalidate-after-a-write) on it, and the tags go once it returns, after
 its commit. This page is for the other case: one place writes, and another one commits. Such as a
 FastAPI dependency that opens the session for every route, and commits after the route returns.
 
@@ -33,7 +33,7 @@ isn't committed yet. A read between the invalidation and the commit would load t
 store it again, for its whole TTL. And `get_session` serves every route, so it doesn't know which
 tags to invalidate. [Transactions](../../concepts/cache/tags.md#transactions) shows both moments side by side.
 
-## `after_commit`
+## Invalidate after the commit
 
 `after_commit(session, callback, *args)` keeps the tags where the write is, and runs
 `callback(*args)` once the transaction of the session commits. After `PUT /users/1?name=Grace`,
@@ -42,19 +42,8 @@ tags to invalidate. [Transactions](../../concepts/cache/tags.md#transactions) sh
 The same goes wherever the caller commits: a repository or a service that writes in the
 transaction of its caller, several writes in one unit of work, a write inside `begin_nested()`.
 
-### Parameters
-
-#### `session`
-
-[`session`][pashe.contrib.sqlalchemy.after_commit(session)] is the one whose commit it waits for.
-
-#### `callback`
-
-[`callback`][pashe.contrib.sqlalchemy.after_commit(callback)] runs then.
-
-#### `*args`
-
-What the callback is called with.
+[`session`][pashe.contrib.sqlalchemy.after_commit(session)] is the one whose commit it waits for, and
+[`callback`][pashe.contrib.sqlalchemy.after_commit(callback)] runs then, called with `*args`.
 
 ## When the callback runs
 
@@ -75,7 +64,7 @@ results stay until their TTL ends.
 Call it after a write of the session. Before the first one, the session runs in no transaction
 yet, and `after_commit` raises `RuntimeError`: there is no commit to wait for.
 
-## `AsyncSession`
+## Async sessions
 
 The Async tab gives it an `AsyncSession` and an `AsyncCache`. `cache.invalidate_tags(...)`
 returns a coroutine there, and pashe awaits it within the commit, so once `get_session` has

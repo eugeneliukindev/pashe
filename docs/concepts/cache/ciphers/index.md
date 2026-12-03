@@ -1,4 +1,4 @@
-# Ciphers
+# Encryption
 
 ```python
 from pashe.ciphers import NoOpCipher
@@ -8,17 +8,9 @@ from pashe.contrib.cryptography import AESCipher
 A cipher makes the values unreadable in the backend: in Redis, in its backups and in its logs. Only a process with the
 secret reads them.
 
-You give a cipher to a cache as its [`cipher`][pashe.Cache(cipher)], or to [one function](../cached.md#cipher).
+You give a cipher to a cache as its [`cipher`][pashe.Cache(cipher)], or to [one function](../options/index.md#encrypt-the-results-of-one-function).
 
-## Choosing a cipher
-
-| Cipher | Your values are |
-| --- | --- |
-| [`AESCipher`](aes.md) | personal, such as emails and documents, in a Redis others can read |
-| [`NoOpCipher`](#noopcipher), the default | nobody's secret |
-| [your own](cipher.md) | encrypted by a service of yours, or by another algorithm |
-
-## `NoOpCipher`
+## No encryption
 
 [`NoOpCipher`][pashe.ciphers.NoOpCipher] encrypts nothing, and is what a cache has unless you give it one. Give it to a
 function whose results nobody has to hide, in a cache that encrypts the others.
@@ -41,3 +33,11 @@ The cipher is the last of three steps, after the codec and the compressor: see
 
 It stands beside the password, the ACL and the TLS of Redis, not in their place: see
 [Security](../../../deep-dive/security.md).
+
+## Choosing a cipher
+
+| Cipher | Your values are |
+| --- | --- |
+| [`AESCipher`](aes.md) | personal, such as emails and documents, in a Redis others can read |
+| [`NoOpCipher`](#no-encryption), the default | nobody's secret |
+| [your own](cipher.md) | encrypted by a service of yours, or by another algorithm |

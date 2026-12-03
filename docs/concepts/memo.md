@@ -1,4 +1,4 @@
-# memo and no_cache
+# Memo
 
 ```python
 import pashe
@@ -74,7 +74,7 @@ Wrap the request in `pashe.memo()`:
 The first call of a key reads the backend. The other calls of that key in the block take its
 answer from memory: `can_edit` gets the user without a round trip.
 
-## `memo`
+## Read each key once per request
 
 [`pashe.memo()`][pashe.memo] is a `with` block: what a call of it read is kept until its end.
 
@@ -98,11 +98,11 @@ A batch takes the items the block has from memory, and reads the others in one c
 A [near cache](backends/near-cache-backend/index.md) keeps copies between requests, and a bus drops them
 when keys change. `memo` keeps them for one request, so it needs no bus. You can use both.
 
-## `no_cache`
+## Make every call load
 
 [`no_cache`][pashe.no_cache] makes the calls of a block load.
 Inside `with pashe.no_cache()`, every cached call loads, and stores what it loaded for
-the calls after the block. [`bypass_when`](../integrations/http-caching/cache-headers.md#bypass_when) does this for a
+the calls after the block. [`bypass_when`](../integrations/http-caching/cache-headers.md#let-staff-skip-the-cache) does this for a
 request that asks for fresh data.
 
 === "Sync"

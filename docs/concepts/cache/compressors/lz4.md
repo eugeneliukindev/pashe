@@ -1,4 +1,4 @@
-# LZ4Compressor
+# LZ4
 
 [`LZ4Compressor`][pashe.contrib.lz4.LZ4Compressor] shrinks values several times faster than zstd, and less.
 
@@ -26,9 +26,7 @@ Take it when the time of a call counts more than the bytes, such as for hot keys
     --8<-- "codecs/lz4_async.use"
     ```
 
-## Parameters
-
-### `min_bytes`
+## Shrink large results
 
 [`min_bytes`][pashe.contrib.lz4.LZ4Compressor(min_bytes)]: a shorter value stays as it is: see
-[`min_bytes`](index.md#min_bytes).
+[Small values](index.md#small-values).

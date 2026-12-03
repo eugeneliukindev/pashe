@@ -1,4 +1,4 @@
-# OrjsonCodec
+# orjson
 
 [`OrjsonCodec`][pashe.contrib.orjson.OrjsonCodec] stores JSON, fast: if your values are plain JSON data, it encodes
 and decodes them faster.

@@ -1,4 +1,4 @@
-# Backend
+# Custom backend
 
 ```python
 from pashe.backends import AsyncBackend, Backend
@@ -42,18 +42,18 @@ Some part of a cache uses every method:
 
 - entries need the reads and writes;
 - tags need `add`, `set_many` and `expire`, and `set_if_equals` for a soft invalidation;
-- locks, and the load lock of [`Stampede.lock_ttl`](../cache/options/stampede.md#lock_ttl), need
+- locks, and the load lock of [`Stampede.lock_ttl`](../cache/options/stampede.md#share-one-load-across-processes), need
   `add`, `delete_if_equals` and `expire_if_equals`;
 - rate limits need `incr`, `expire` and `ttl`.
 
-## `delete_all`
+## Delete by the start of a key
 
 [`delete_all`][pashe.backends.Backend.delete_all] removes every key that starts with `start`, but those that start
-with `but`, such as the keys of pashe itself: [`cache.delete_all()`](../cache/tags.md#delete_all) needs it. A store
+with `but`, such as the keys of pashe itself: [`cache.delete_all()`](../cache/tags.md#free-the-space) needs it. A store
 that finds its keys by how they start does it at once; one that can't walks every key it holds, as
-[memcached](memcached-backend.md#delete_all) does, slowly but by the contract.
+[memcached](memcached-backend.md#delete-all-entries) does, slowly but by the contract.
 
-## `without_copies`
+## Keep copies of another backend
 
 Does your backend keep copies of another one, as a near cache does? Override
 [`without_copies`][pashe.backends.Backend.without_copies] to give the one under the copies. Locks, rate limits and the
