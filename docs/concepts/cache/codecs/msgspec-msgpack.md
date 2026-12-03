@@ -31,17 +31,12 @@ Does your function return dataclasses? `JSONCodec` refuses them: JSON gives `dic
 
 ### `enc_hook`
 
-[`enc_hook`][pashe.contrib.msgspec.MsgspecMsgpackCodec(enc_hook)] writes a value msgspec doesn't know as one it
-does, such as a `Decimal` as a `str`.
+[`enc_hook`][pashe.contrib.msgspec.MsgspecMsgpackCodec(enc_hook)] is the `enc_hook` of msgspec, given to it as it is:
+see [Extending](https://msgspec.dev/extending) in its docs.
 
 ### `dec_hook`
 
-[`dec_hook`][pashe.contrib.msgspec.MsgspecMsgpackCodec(dec_hook)] rebuilds it as the type the result names:
+[`dec_hook`][pashe.contrib.msgspec.MsgspecMsgpackCodec(dec_hook)] is the `dec_hook` of msgspec, as well.
 
-```python
-# a Decimal written as a str, and read back
-codec = MsgspecMsgpackCodec(enc_hook=str, dec_hook=lambda kind, value: kind(value))
-```
-
-A pair of hooks that don't mirror each other shows on the first result: it comes back different, so it isn't stored,
-and `on_error` gets a `CodecError`.
+What pashe adds is a check of the pair, on the first result: one that comes back different, as from hooks that don't
+mirror each other, isn't stored, and `on_error` gets a `CodecError`.

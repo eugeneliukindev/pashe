@@ -54,6 +54,7 @@ calls from many threads.
 
 ## Can I store objects of my own classes?
 
-Yes, with a codec that rebuilds them: msgspec or pydantic for dataclasses and models, or
-[`PickleCodec`](../concepts/cache/codecs/pickle.md) for anything pickle holds. See
-[Choosing a codec](../concepts/cache/codecs/index.md#choosing-a-codec).
+Yes, with a codec that rebuilds them: msgspec for dataclasses, classes of attrs and `msgspec.Struct`s, pydantic for its
+models, or [`PickleCodec`](../concepts/cache/codecs/pickle.md) for anything pickle holds. Each type and codec is in the
+[conversion table](../concepts/cache/codecs/types.md#conversion-table). An object of SQLAlchemy or Django is better
+returned as plain data: see [ORM objects](../concepts/cache/codecs/types.md#orm-objects).

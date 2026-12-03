@@ -16,13 +16,15 @@ to [one function](../cached.md#codec).
 | Codec | Your functions return | Rebuilds the type | Stored as |
 | --- | --- | --- | --- |
 | [`JSONCodec`](json.md), the default | what JSON holds: `dict`s, `list`s, `TypedDict`s | no | JSON |
-| [`MsgspecMsgpackCodec`](msgspec-msgpack.md) | dataclasses, `TypedDict`s, `msgspec.Struct`s | yes | MessagePack |
-| [`MsgspecJSONCodec`](msgspec-json.md) | the same, and other services read the values | yes | JSON |
-| [`PydanticCodec`](pydantic.md) | pydantic models, anything a `TypeAdapter` takes | yes | JSON |
+| [`MsgspecMsgpackCodec`](msgspec-msgpack.md) | dataclasses, classes of attrs, `TypedDict`s, `msgspec.Struct`s | yes | MessagePack |
+| [`MsgspecJSONCodec`](msgspec-json.md) | dataclasses, classes of attrs, `TypedDict`s, `msgspec.Struct`s that other services read as JSON | yes | JSON |
+| [`PydanticCodec`](pydantic.md) | pydantic models, `Path`, IP addresses, anything a `TypeAdapter` takes | yes | JSON |
 | [`OrjsonCodec`](orjson.md) | what JSON holds, and a lot of it | no | JSON |
 | [`BytesCodec`](bytes.md) | `bytes` or `str`, such as images and pages | yes | the bytes |
-| [`PickleCodec`](pickle.md) | any object, read by Python alone | yes | signed pickle |
+| [`PickleCodec`](pickle.md) | any object, read by Python alone; an object of an ORM loses its session: see [ORM objects](types.md#orm-objects) | yes | signed pickle |
 | [your own](codec.md) | a format none of these writes | as you write it | as you write it |
+
+Each type against each codec: see the [conversion table](types.md#conversion-table).
 
 ## Comparison
 

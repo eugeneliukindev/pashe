@@ -45,8 +45,9 @@ after it. So a miss returns the result your function returned, and a hit returns
 
 ## Conversion table
 
-"yes" is a hit that gives back an equal value of the same type. "refused" is an error when you decorate, or, for a type
-inside a list or a dict, a first result that isn't stored.
+"yes" is a hit that gives back an equal value of the same type. "refused" is an error when you decorate. "not stored"
+decorates, but the first result doesn't come back as it went in, so it isn't stored: every call loads, and `on_error`
+gets a `CodecError`. A type inside a list or a dict that a codec can't give back is "not stored" too.
 
 | Return type | `JSONCodec` | `OrjsonCodec` | `MsgspecMsgpackCodec` | `MsgspecJSONCodec` | `PydanticCodec` | `PickleCodec` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -59,9 +60,35 @@ inside a list or a dict, a first result that isn't stored.
 | `Decimal`, `UUID`, `Enum` | refused | refused | yes | yes | yes | yes |
 | dataclass, `NamedTuple` | refused | refused | yes | yes | yes | yes |
 | `User \| None`, of a dataclass | refused | refused | yes | yes | yes | yes |
+| `Path`, `IPv4Address` and the other addresses | refused | refused | not stored | not stored | yes | yes |
 | `msgspec.Struct` | refused | refused | yes | yes | refused | yes |
-| pydantic model | refused | refused | refused | refused | yes | yes |
-| any other class | refused | refused | refused | refused | refused | yes |
+| class of attrs | refused | refused | yes | yes | refused | yes |
+| pydantic model | refused | refused | not stored | not stored | yes | yes |
+| object of SQLAlchemy or Django | refused | refused | not stored | not stored | refused | yes, without its session: see [ORM objects](#orm-objects) |
+| any other class | refused | refused | not stored | not stored | refused | yes |
+
+## ORM objects
+
+An object of SQLAlchemy or Django belongs to the session that loaded it, and a cached result outlives the session. Only
+`PickleCodec` stores one, with what was loaded; on a hit, an attribute that loads lazily, such as a relationship, has
+no session to load from. Return plain data instead: build it from the row inside the session, as a dataclass, a
+pydantic model or a `msgspec.Struct`, and take the codec that rebuilds it.
+
+!!! failure "Don't: cache the object of a session"
+
+    ```python hl_lines="34 38 43"
+    --8<-- "mistakes/orm_object_wrong.py"
+
+    --8<-- "mistakes/orm_object_wrong.use"
+    ```
+
+!!! success "Do: return plain data built in the session"
+
+    ```python hl_lines="38 43 50"
+    --8<-- "mistakes/orm_object_right.py"
+
+    --8<-- "mistakes/orm_object_right.use"
+    ```
 
 ## Missing annotations
 

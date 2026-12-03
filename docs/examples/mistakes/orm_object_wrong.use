@@ -1,0 +1,2 @@
+assert get_user(1).name == "Ada"  # MISS: stored, without its session
+len(get_user(1).orders)  # raises DetachedInstanceError: HIT, and the orders load lazily
