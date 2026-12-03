@@ -1,0 +1,51 @@
+name: Lock
+
+# Every week, uv.lock takes the newest versions pyproject.toml allows, in a pull request; the floors stay as they are.
+on:
+  schedule:
+    - cron: '23 5 * * 1'  # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  upgrade:
+    name: Upgrade uv.lock
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # pushes the branch of the upgrade
+      pull-requests: write  # opens its pull request
+      actions: write  # runs the tests on it: a pull request a workflow opens starts none
+    env:
+      BRANCH: lock/upgrade
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: true  # zizmor: ignore[artipacked] - the job pushes its branch, and uploads nothing
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: '0.13.7'
+      - name: Upgrade
+        run: uv lock --upgrade
+      - name: Open the pull request
+        run: |
+          if git diff --quiet uv.lock; then
+            echo "uv.lock is up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit --quiet -m "build: uv.lock takes the newest versions pyproject.toml allows" uv.lock
+          git push --force origin "$BRANCH"
+          if ! gh pr view "$BRANCH" --json state --jq .state | grep -q OPEN; then
+            gh pr create --head "$BRANCH" --title "build: upgrade uv.lock" \
+              --body "The newest versions pyproject.toml allows; its floors stay as they are."
+          fi
+          gh workflow run test.yml --ref "$BRANCH"

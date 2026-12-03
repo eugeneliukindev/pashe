@@ -1,0 +1,50 @@
+name: Bug
+description: pashe does something it shouldn't, or raises where it shouldn't
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you expected, and what you got instead, with the error and its traceback.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: The shortest code that shows it
+      description: Over MemoryBackend if it shows there too.
+      render: python
+    validations:
+      required: true
+  - type: input
+    id: pashe
+    attributes:
+      label: pashe
+      placeholder: "0.1.0, from: python -c 'import importlib.metadata as m; print(m.version(\"pashe\"))'"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python
+      placeholder: 3.14.2, or 3.14t without the GIL
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Side
+      options:
+        - sync, Cache
+        - async, AsyncCache
+        - both
+    validations:
+      required: true
+  - type: input
+    id: backend
+    attributes:
+      label: Backend and server
+      placeholder: RedisBackend over Valkey 8.1, redis-py 8.1
+    validations:
+      required: true
