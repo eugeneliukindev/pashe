@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Final, final
 
 from pashe._internal.backoff import Backoff, Delays
 from pashe._internal.chance import RANDOM
+from pashe._internal.keys.layout import KeyPrefix
 from pashe._internal.side_sync import shield
 from pashe.errors import BackendError
 from pashe.hooks import ErrorEvent, Operation
@@ -22,6 +23,7 @@ _TOKEN_BYTES: Final = 16
 _FIRST_PAUSE_SECONDS: Final = 0.01
 _LONGEST_PAUSE_SECONDS: Final = 0.5
 _PAUSES_PER_TTL: Final = 10
+_NANOSECONDS_PER_MICROSECOND: Final = 1000
 
 
 @final
@@ -81,7 +83,7 @@ class Leases:
 @final
 class Lease:
     # A lock acquired in the backend: only its holder, by its token, extends and releases it.
-    __slots__ = ("_backend", "_hooks", "_key", "_slot", "_token")
+    __slots__ = ("_backend", "_fence", "_hooks", "_key", "_slot", "_token")
 
     def __init__(
         self,
@@ -98,6 +100,8 @@ class Lease:
         self._key = key
         self._hooks = hooks
 
+        self._fence: int | None = None
+
     def acquire(self, ttl: float) -> bool:
         """False if someone else holds the slot; a failing backend raises."""
         try:
@@ -112,6 +116,26 @@ class Lease:
     def extend(self, ttl: float) -> bool:
         """False if the lock expired and may be someone else's now; a failing backend raises."""
         return self._backend.expire_if_equals(self._slot, self._token, ttl)
+
+    def fence(self, ttl: float) -> int | None:
+        """A number greater than the fence of every holder of the key before, the same for the whole lease.
+
+        None if the lock expired, as extend; a failing backend raises.
+        """
+        if self._fence is not None:
+            return self._fence
+
+        counter = KeyPrefix.LOCK_FENCE + self._key
+        fence = self._backend.incr(counter, 1)
+        if fence == 1:
+            # a new counter, or one the backend evicted: it goes on from the clock, past the fences it gave before
+            fence = self._backend.incr(counter, time.time_ns() // _NANOSECONDS_PER_MICROSECOND)
+        # still held after the incr: whoever acquires the lock next takes a greater one
+        if not self.extend(ttl):
+            return None
+
+        self._fence = fence
+        return fence
 
     def release(self) -> None:
         """An error of the backend goes to on_error, not to the caller."""

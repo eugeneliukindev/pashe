@@ -130,6 +130,39 @@ class Lock(BaseLock):
         if self._lost is not None and exc is None:
             raise self._lost
 
+    def fence(self) -> int:
+        """Return the fence of this hold: a number greater than the fence of every holder of the lock before.
+
+        Give it to the storage the block writes to, and have it refuse a write with a fence lower than the last it saw:
+        then a holder that lost the lock, as after a long pause, writes nothing over the next one. The first call of a
+        hold asks the backend, the next ones return the same number. The counter lives in the backend with no ttl; one
+        the backend evicts goes on from the clock in microseconds, past the fences it gave.
+
+        Returns:
+            The fence, a positive int.
+
+        Raises:
+            RuntimeError: the lock is not held.
+            LockLostError: the lock expired, and someone else may hold it now.
+
+        Examples:
+            >>> from pashe import Locks
+            >>> from pashe.backends import MemoryBackend
+            >>> locks = Locks(MemoryBackend())
+            >>> with locks.lock("report", ttl=30) as lock:
+            ...     first = lock.fence()
+            >>> with locks.lock("report", ttl=30) as lock:
+            ...     lock.fence() > first
+            True
+        """
+        if self._lease is None:
+            msg = f"the lock {self._key!r} is not held: take its fence inside its block"
+            raise RuntimeError(msg)
+        fence = self._lease.fence(self._ttl)
+        if fence is None:
+            raise LockLostError(self._key, LockLoss.EXPIRED)
+        return fence
+
     def _extend_until_stopped(self, lease: Lease) -> None:  # noqa: WPS231 - one loop: extend, retry or lose
         held_until = time.monotonic() + self._ttl
         pause = self._extend_interval

@@ -522,6 +522,67 @@ async def test_a_fixed_window_refuses_calls_over_it_for_its_ban(new_process_limi
     assert refused.value.retry_after_seconds == 120
 
 
+async def test_each_hold_of_a_lock_takes_a_greater_fence(new_process_locks: NewLocks) -> None:
+    first_locks, second_locks = new_process_locks(), new_process_locks()
+    first = await call(first_locks.try_lock, "report", ttl=10)
+    assert first is not None
+    first_fence = await call(first.fence)
+    await run_block(first)
+    second = await call(second_locks.try_lock, "report", ttl=10)
+    assert second is not None
+
+    second_fence = await call(second.fence)
+
+    assert second_fence > first_fence > 0
+    assert await call(second.fence) == second_fence
+
+
+async def test_a_fence_goes_on_past_the_last_once_the_backend_lost_its_counter(side: Side) -> None:
+    backend = side.memory()
+    locks = side.new_locks(backend)
+    first = await call(locks.try_lock, "report", ttl=10)
+    assert first is not None
+    first_fence = await call(first.fence)
+    await run_block(first)
+    await call(backend.delete_all)
+    second = await call(locks.try_lock, "report", ttl=10)
+    assert second is not None
+
+    second_fence = await call(second.fence)
+
+    assert second_fence > first_fence
+
+
+async def test_the_fence_of_a_lock_not_held_is_refused(side: Side) -> None:
+    lock = await call(side.new_locks().try_lock, "report", ttl=10)
+    assert lock is not None
+    await run_block(lock)
+
+    with pytest.raises(RuntimeError, match="is not held"):
+        await call(lock.fence)
+
+
+def test_the_fence_of_a_lock_the_backend_no_longer_has_is_refused_as_lost() -> None:
+    class Forgets(MemoryBackend):
+        @override
+        def expire_if_equals(
+            self,
+            key: str,
+            value: bytes,
+            ttl: float,
+            /,
+        ) -> bool:
+            return False
+
+    lock = Locks(Forgets()).try_lock("report", ttl=10)
+    assert lock is not None
+
+    with pytest.raises(LockLostError) as raised:
+        lock.fence()
+
+    assert raised.value.reason is LockLoss.EXPIRED
+
+
 async def test_a_sliding_window_refuses_calls_over_it(new_process_limiter: NewLimiter, clock: Clock) -> None:
     clock.now = 1000.0
     limiter = new_process_limiter(clock=clock)

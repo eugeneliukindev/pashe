@@ -23,6 +23,7 @@ class KeyPrefix(enum.StrEnum):
     REFRESH_LOCK = "__refresh_lock:"
     LOCK = "__lock:"
     LOCK_SLOT = "__lock_slot:"
+    LOCK_FENCE = "__lock_fence:"
     SLIDING_WINDOW = "__rate_limit:sliding:"
     FIXED_WINDOW = "__rate_limit:fixed:"
 

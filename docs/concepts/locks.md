@@ -432,6 +432,41 @@ sequenceDiagram
     end
 ```
 
+### `fence`
+
+`LockLostError` comes after the fact. A process can also stop for longer than `ttl` with no error at all, such as in a
+pause of the garbage collector, and then write as if it still held the lock, over the work of the next holder. No check
+before the write helps: the pause can come between the check and the write.
+
+[`fence`][pashe.locks.Lock.fence] gives each hold of a lock a number greater than the number of every holder before.
+Write it next to the data, and have the write change nothing when the stored number is greater: the late holder writes
+with an older number, so its write is refused.
+
+=== "Sync"
+
+    ```python hl_lines="37 39 42"
+    --8<-- "locks_and_rate_limits/fence_sync.py"
+
+    --8<-- "locks_and_rate_limits/fence_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="42 44 47"
+    --8<-- "locks_and_rate_limits/fence_async.py"
+
+    --8<-- "locks_and_rate_limits/fence_async.use"
+    ```
+
+The first call within a hold asks the backend, and later calls return the same number. A fence protects only where the
+storage compares it, as the `WHERE` above does: an API that ignores the number gets the late write all the same.
+
+!!! note "A counter the backend evicted"
+
+    The numbers come from a counter in the backend with no `ttl`. If the backend evicts it, as Redis with
+    `allkeys-lru` or memcached can, the next counter starts from the clock in microseconds, which is past every number
+    the old one gave.
+
 ## Where it works
 
 In the backend. Over Redis or Postgres that's every process on every machine, over SQLite every process on one machine,
@@ -445,4 +480,5 @@ and over memory one process. See [Where each feature works](../choosing.md#where
 | a job that should skip when another process is already running it | `locks.try_lock(...)` | [`try_lock`](#try_lock) |
 | a function that one process at a time may run, where each call does its own work | `@locks.locked(...)` | [`locked`](#locked) |
 | a function that a few may run at once, such as three exports | `@locks.locked(..., max_holders=3)` | [`max_holders`](#max_holders) |
+| a write that a holder who lost the lock must not make, such as after a long pause | `lock.fence()` | [`fence`](#fence) |
 | a cached function whose load only one process should run, while the others take its result | `Stampede(lock_ttl=...)` | [`lock_ttl`](cache/options/stampede.md#lock_ttl) |
