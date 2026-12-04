@@ -38,14 +38,14 @@ cashews 7.6.0 and dogpile.cache 1.5.0. We read their docs and their source.
 
 - **One API for sync and async code.** A service with both, such as a web app and its workers,
   uses one cache and one set of options.
-- **A tag costs the same however many entries it covers.** A tag has a version, a random value,
-  and every entry remembers it. An invalidation changes the version, so there's no list of
-  keys to keep, read or delete. See [How it works](../concepts.md#tags).
+- **A tag costs the same however many entries it covers.** pashe keeps no list of keys per tag, as
+  [How it works](../concepts.md#tags) tells.
 - **Failure is part of the design.** You get stale results while the source fails or hangs. A
   fallback keeps loads from reaching the source while Redis is down. A circuit breaker stops
   waiting on a backend that's gone.
-- **The result's type is kept.** A stored result decodes as the return annotation. If the codec
-  can't rebuild a type, pashe refuses it when you decorate the function. See
-  [Types](../concepts/cache/codecs/types.md).
+- **The result's type is kept.** A stored result decodes as the return annotation, and a type the codec can't
+  rebuild is [refused when you decorate](../concepts/cache/codecs/types.md).
 
-pashe isn't released yet, so its API can still change, as the [changelog](changelog.md) says.
+!!! note
+
+    pashe isn't released yet, so its API can still change, as the [changelog](changelog.md) says.

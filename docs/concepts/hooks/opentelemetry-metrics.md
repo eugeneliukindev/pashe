@@ -10,13 +10,13 @@
 
 === "Sync"
 
-    ```python hl_lines="5 8 10-11"
+    ```python hl_lines="3-6 8-11"
     --8<-- "observability/opentelemetry_metrics_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="5 8 10-11"
+    ```python hl_lines="3-6 8-11"
     --8<-- "observability/opentelemetry_metrics_async.py"
     ```
 
@@ -44,12 +44,14 @@ dashboard works with either.
 | `pashe.near.clears`, `{clear}` | `pashe_near_clears_total` | every time such a near cache dropped every copy | |
 | `pashe.circuit.changes`, `{change}` | `pashe_circuit_changes_total` | every time a `CircuitBreaker` given the hook opened or closed | state: `open`, `closed` |
 
-### Labels
-
-A call's key is never a label, because each key would create its own series. The same goes for a
-rate limit's key, so rate limit calls count by result only.
+A call's key and a rate limit's key are never labels, so rate limit calls count by result only:
+[keep the key out of labels](index.md#labels).
 
 ## SDK
 
-The extra installs only the API, as OpenTelemetry asks libraries to do. Your app sets up the SDK
-and its exporters. Without them, the hook records nothing and costs next to nothing.
+The extra installs only the API, as OpenTelemetry asks libraries to do.
+
+!!! warning "Your app sets up the SDK"
+
+    The SDK and its exporters are yours to install and set up. Without them, the hook records nothing and costs next to
+    nothing.

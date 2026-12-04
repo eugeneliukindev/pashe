@@ -3,8 +3,8 @@
 We'll put a cache in front of a slow database, one problem at a time. After each step we ask the same
 question: how many queries do the visitors cost?
 
-Every step is a whole program. Its imports and its database are folded: the plus opens them. At its end stand
-calls: `assert` tells what each returns, and the comment what happened.
+Every step is a whole program. At its end stand calls: `assert` tells what each returns, and the comment what
+happened.
 
 ## 1. No cache
 
@@ -34,7 +34,7 @@ We add a cache, and keep each price for a minute:
 
 === "Sync"
 
-    ```python hl_lines="31"
+    ```python hl_lines="5-6 28 31"
     --8<-- "tutorial/cached_sync.py"
 
     --8<-- "tutorial/cached_sync.use"
@@ -42,7 +42,7 @@ We add a cache, and keep each price for a minute:
 
 === "Async"
 
-    ```python hl_lines="34"
+    ```python hl_lines="7-8 31 34"
     --8<-- "tutorial/cached_async.py"
 
     --8<-- "tutorial/cached_async.use"
@@ -57,7 +57,7 @@ Once a minute, someone waits for the query. We let visitors see the old price wh
 
 === "Sync"
 
-    ```python hl_lines="31"
+    ```python hl_lines="4-6 28 31"
     --8<-- "tutorial/stale_sync.py"
 
     --8<-- "tutorial/stale_sync.use"
@@ -65,7 +65,7 @@ Once a minute, someone waits for the query. We let visitors see the old price wh
 
 === "Async"
 
-    ```python hl_lines="34"
+    ```python hl_lines="6-8 31 34"
     --8<-- "tutorial/stale_async.py"
 
     --8<-- "tutorial/stale_async.use"
@@ -79,7 +79,7 @@ Now an error of the database is an error page. A price half an hour old is bette
 
 === "Sync"
 
-    ```python hl_lines="35 38"
+    ```python hl_lines="4-6 32 35 38"
     --8<-- "tutorial/failing_sync.py"
 
     --8<-- "tutorial/failing_sync.use"
@@ -87,7 +87,7 @@ Now an error of the database is an error page. A price half an hour old is bette
 
 === "Async"
 
-    ```python hl_lines="38 41"
+    ```python hl_lines="6-8 35 38 41"
     --8<-- "tutorial/failing_async.py"
 
     --8<-- "tutorial/failing_async.use"
@@ -101,7 +101,7 @@ A minute is too long for a new price. We tag the result, and invalidate the tag 
 
 === "Sync"
 
-    ```python hl_lines="35 39 48"
+    ```python hl_lines="4-6 32 35 39 48"
     --8<-- "tutorial/changing_sync.py"
 
     --8<-- "tutorial/changing_sync.use"
@@ -109,7 +109,7 @@ A minute is too long for a new price. We tag the result, and invalidate the tag 
 
 === "Async"
 
-    ```python hl_lines="38 42 51"
+    ```python hl_lines="6-8 35 38 42 51"
     --8<-- "tutorial/changing_async.py"
 
     --8<-- "tutorial/changing_async.use"
@@ -123,7 +123,7 @@ The home page shows every product. A batch loads them in one query, and each is 
 
 === "Sync"
 
-    ```python hl_lines="35 39 48 51"
+    ```python hl_lines="4-6 32 35 39 48 51"
     --8<-- "tutorial/listing_sync.py"
 
     --8<-- "tutorial/listing_sync.use"
@@ -131,7 +131,7 @@ The home page shows every product. A batch loads them in one query, and each is 
 
 === "Async"
 
-    ```python hl_lines="38 42 51 54"
+    ```python hl_lines="6-8 35 38 42 51 54"
     --8<-- "tutorial/listing_async.py"
 
     --8<-- "tutorial/listing_async.use"
@@ -152,7 +152,7 @@ docker run --rm -p 6379:6379 redis:8
 
 === "Sync"
 
-    ```python hl_lines="40 41 45 49 50 60"
+    ```python hl_lines="7-11 37-42 45 49-50 60"
     --8<-- "tutorial/production_sync.py"
 
     --8<-- "tutorial/production_sync.use"
@@ -160,7 +160,7 @@ docker run --rm -p 6379:6379 redis:8
 
 === "Async"
 
-    ```python hl_lines="42 43 47 51 52 62"
+    ```python hl_lines="8-12 39-44 47 51-52 62"
     --8<-- "tutorial/production_async.py"
 
     --8<-- "tutorial/production_async.use"

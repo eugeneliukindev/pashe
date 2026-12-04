@@ -8,7 +8,7 @@ Call `warm_up` when your application starts. A price another process has stored 
 
 === "Sync"
 
-    ```python hl_lines="32 41"
+    ```python hl_lines="4-5 27 32 41"
     --8<-- "recipes/warm_up_sync.py"
 
     --8<-- "recipes/warm_up_sync.use"
@@ -16,15 +16,15 @@ Call `warm_up` when your application starts. A price another process has stored 
 
 === "Async"
 
-    ```python hl_lines="35 43-44"
+    ```python hl_lines="6-7 30 35 43-44"
     --8<-- "recipes/warm_up_async.py"
 
     --8<-- "recipes/warm_up_async.use"
     ```
 
-## What to watch
+!!! warning "Entries stored together end together"
 
-Entries stored together end together. Give them [`jitter`](../concepts/cache/options/stampede.md#spread-the-expiries), so they don't
-all load in one moment an hour later.
+    Give them [`jitter`](../concepts/cache/options/stampede.md#spread-the-expiries), so they don't all load in one
+    moment an hour later.
 
 See [Stampede](../concepts/cache/options/stampede.md).

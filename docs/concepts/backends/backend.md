@@ -12,8 +12,15 @@ implement its abstract methods.
 `get` and `set` go through the batch methods, and `delete_many` through `delete`, unless you write
 faster ones.
 
-The cache passes arguments by position, and `ttl` by name to `set`, `set_many`, `add` and `incr`, so
-you can name the other parameters as you like.
+!!! note
+
+    The cache passes arguments by position, and `ttl` by name to `set`, `set_many`, `add` and `incr`, so you can name
+    the other parameters as you like.
+
+!!! warning "Each method must be atomic"
+
+    Several processes call a method on the same key at once. A method that another call can get into the middle of
+    loses writes, and lets a lock have two holders.
 
 ## Basic usage
 
@@ -22,7 +29,7 @@ async one awaits nothing.
 
 === "Sync"
 
-    ```python hl_lines="9 35 133"
+    ```python hl_lines="8-10 35 133 136"
     --8<-- "backends/custom_sync.py"
 
     --8<-- "backends/custom_sync.use"
@@ -30,7 +37,7 @@ async one awaits nothing.
 
 === "Async"
 
-    ```python hl_lines="10 37 124"
+    ```python hl_lines="9-11 37 124 127"
     --8<-- "backends/custom_async.py"
 
     --8<-- "backends/custom_async.use"
@@ -59,7 +66,3 @@ Does your backend keep copies of another one, as a near cache does? Override
 [`without_copies`][pashe.backends.Backend.without_copies] to give the one under the copies. Locks, rate limits and the
 load locks of a cache live there: a copy of a lock or a count would be wrong in every other process. Any other backend
 leaves it as it is, and gives itself.
-
-## Atomicity
-
-Each method has to be atomic, because several processes call it on the same key at once.

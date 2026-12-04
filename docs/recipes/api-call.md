@@ -9,7 +9,7 @@ there is no such thing is stored too, so it isn't asked for again:
 
 === "Sync"
 
-    ```python hl_lines="27 30-31"
+    ```python hl_lines="3-5 20 27 30-31"
     --8<-- "shop/partner_sync.py"
 
     --8<-- "shop/partner_sync.use"
@@ -17,7 +17,7 @@ there is no such thing is stored too, so it isn't asked for again:
 
 === "Async"
 
-    ```python hl_lines="27 30-31"
+    ```python hl_lines="3-5 20 27 30-31"
     --8<-- "shop/partner_async.py"
 
     --8<-- "shop/partner_async.use"
@@ -29,6 +29,8 @@ there is no such thing is stored too, so it isn't asked for again:
 2. After that, a call asks the partner. If it fails with a `ConnectionError`, the call gets the last rate.
 3. A currency the partner doesn't know raises `NotFoundError`, for 10 minutes without asking again.
 
-Name your client's errors in `on` of `IfError`: the default covers your own bugs too.
+!!! warning "Name your client's errors in `on` of `IfError`"
+
+    The default covers your own bugs too: a stale rate would hide them.
 
 See [Stale](../concepts/cache/options/stale.md) and [NotFound](../concepts/cache/options/not-found.md).

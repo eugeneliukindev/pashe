@@ -8,7 +8,6 @@ node or in a cluster. Every process that uses the same server shares the entries
 
     Needs the [`redis` extra](../../installation.md#backends-and-buses), or the [`glide`
     extra](../../installation.md#backends-and-buses) for Valkey GLIDE.
-    Shared by every process of every machine.
 
 ## Basic usage
 
@@ -46,8 +45,12 @@ refuses another client when it's created.
 1. `decode_responses` is off, because a backend stores bytes.
 2. `socket_timeout` is set, so a Redis that hangs fails the call instead of holding it.
 
-[`AsyncRedisBackend`][pashe.contrib.redis.AsyncRedisBackend] takes a `redis.asyncio.Redis`. The backend takes over its
-client and closes it when it's done. What you set on the client decides how long a call waits.
+[`AsyncRedisBackend`][pashe.contrib.redis.AsyncRedisBackend] takes a `redis.asyncio.Redis`. What you set on the client
+decides how long a call waits.
+
+!!! note
+
+    The backend takes over its client and closes it when it's done: don't close it yourself.
 
 ## Use Valkey GLIDE
 
@@ -61,30 +64,30 @@ a server, and closes it when it's done.
 GLIDE ends a command after `request_timeout`, 250 ms by default, and connects again on its own. On a cluster it splits
 the commands of many keys by node itself, as redis-py does for pashe.
 
-GLIDE has no build for Python 3.15 nor for a Python without the GIL yet: there the `glide` extra installs nothing.
+!!! note
+
+    GLIDE has no build for Python 3.15 nor for a Python without the GIL yet: there the `glide` extra installs nothing.
 
 ## Skip a dead server
 
-When Redis is down, a cached call loads from the source, and the error goes to `on_error`.
-[Fallback](../cache/fallback.md) shows how to spare the source meanwhile.
-
-Every call waits for the timeout meanwhile. [`breaker`][pashe.contrib.redis.RedisBackend(breaker)] skips Redis for a
-while after it failed several times in a row, so calls don't wait for its timeout:
-see [CircuitBreaker](../breakers/circuit-breaker.md).
+When Redis is down, every call waits for its timeout. [`breaker`][pashe.contrib.redis.RedisBackend(breaker)] skips
+Redis after it failed several times in a row: see [CircuitBreaker](../breakers/circuit-breaker.md).
 
 ## Timeouts
 
 redis-py 8 sets a `socket_timeout` of 5 seconds, so the other examples in these docs leave it out.
 Before redis-py 8 a client has none: pass it there.
 
-For a cache, 5 seconds is long: every call waits that long for a Redis that hangs before the
-fallback or a breaker steps in. `socket_timeout=1` gives up sooner.
+!!! tip "Use `socket_timeout=1` for a cache"
+
+    With 5 seconds, every call waits that long for a Redis that hangs, before the fallback or a breaker steps in.
 
 ## Retries
 
-redis-py 8 tries a failed command again, up to ten times with growing pauses. When Redis is down, each
-call then waits more than 4 seconds, whatever its timeouts are. Turn the retries off for a cache, with
-`retry=Retry(NoBackoff(), retries=0)`, as under [`breaker`](#skip-a-dead-server).
+!!! warning "redis-py 8 retries a failed command ten times"
+
+    It retries with growing pauses, so when Redis is down each call waits more than 4 seconds, whatever its timeouts
+    are. Turn the retries off for a cache, with `retry=Retry(NoBackoff(), retries=0)`.
 
 ## Cluster
 
@@ -102,14 +105,15 @@ Pass the same backend a cluster client. You give the client one node, and it fin
     --8<-- "backends/cluster_async.py"
     ```
 
-pashe needs no atomicity across keys, so tags, batches, locks, rate limits and a near cache with
-`RedisPubSubBus` work the same as on one node.
+Tags, batches, locks, rate limits and a near cache with `RedisPubSubBus` work the same as on one node.
 
-### Commands
+??? info "How commands reach the nodes"
 
-1. A command for one key goes to the node that owns the key's slot.
-2. A cached call reads its entry and the versions of its tags with one `MGET` per node they live on.
-3. A batch writes with one pipeline per node.
+    pashe needs no atomicity across keys:
+
+    1. A command for one key goes to the node that owns the key's slot.
+    2. A cached call reads its entry and the versions of its tags with one `MGET` per node they live on.
+    3. A batch writes with one pipeline per node.
 
 ## Client-side caching
 
@@ -117,12 +121,12 @@ In sync code, redis-py can cache reads itself. Give `RedisBackend` a client made
 `protocol=3, cache_config=CacheConfig()`, and reads come from memory, with Redis telling the
 client when to drop them.
 
-redis-py has no such cache for async clients: there, a [near cache](near-cache-backend/index.md) does the job.
+!!! note
+
+    redis-py has no such cache for async clients: there, a [near cache](near-cache-backend/index.md) does the job.
 
 ## Choosing a library
 
-| You have | Use |
-| --- | --- |
-| Redis or a server that speaks its protocol | `RedisBackend` or `AsyncRedisBackend` of `pashe.contrib.redis` |
-| Valkey GLIDE in your service already, such as on Amazon ElastiCache | `GlideBackend` or `AsyncGlideBackend` of `pashe.contrib.glide` |
-| copies in each process | `RedisBackend` behind a [near cache](near-cache-backend/index.md), with [`RedisPubSubBus`](near-cache-backend/invalidation/redis-pubsub-bus.md) |
+- Redis or a server that speaks its protocol: `RedisBackend` or `AsyncRedisBackend` of `pashe.contrib.redis`.
+- Valkey GLIDE in your service already, such as on Amazon ElastiCache: `GlideBackend` or `AsyncGlideBackend` of
+  `pashe.contrib.glide`.

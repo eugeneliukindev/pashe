@@ -12,7 +12,7 @@ Someone asks for user 404, and there's no such user. Let's cache that "not found
 
 === "Sync"
 
-    ```python hl_lines="6 30 34"
+    ```python hl_lines="4-6 23 30 34"
     --8<-- "staleness/not_found_sync.py"
 
     --8<-- "staleness/not_found_sync.use"
@@ -20,7 +20,7 @@ Someone asks for user 404, and there's no such user. Let's cache that "not found
 
 === "Async"
 
-    ```python hl_lines="8 33"
+    ```python hl_lines="6-8 26 33"
     --8<-- "staleness/not_found_async.py"
 
     --8<-- "staleness/not_found_async.use"
@@ -100,4 +100,6 @@ error is its cause.
 
 ## Stale results
 
-A stale result never hides a "not found".
+!!! note
+
+    A stale result never hides a "not found".

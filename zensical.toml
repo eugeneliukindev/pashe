@@ -12,15 +12,12 @@ nav = [
     # order a user works. A page keeps its file when it moves in the menu, so its address stays.
     { "Home" = "index.md" },
     { "Tutorial" = [
-        { "Why pashe" = "why.md" },
         { "Installation" = "installation.md" },
         { "First cache" = "getting-started.md" },
         { "Tutorial: a shop" = "tutorial.md" },
-        { "How it works" = "concepts.md" },
-        { "Choosing" = "choosing.md" },
-        { "Migration" = "migration.md" },
     ] },
     { "User guide" = [
+        { "How it works" = "concepts.md" },
         { "Caching functions" = [
             { "The cache" = "concepts/cache/index.md" },
             { "Functions" = "concepts/cache/cached.md" },
@@ -114,6 +111,7 @@ nav = [
         { "Troubleshooting" = "production/troubleshooting.md" },
         { "FAQ" = "production/faq.md" },
         { "Upgrading" = "production/upgrading.md" },
+        { "Migration" = "migration.md" },
     ] },
     { "Integrations" = [
         "integrations/index.md",
@@ -208,6 +206,7 @@ nav = [
     ] },
     { "About" = [
         { "pashe and other libraries" = "deep-dive/comparison.md" },
+        { "Architecture" = "deep-dive/architecture.md" },
         { "What a call costs" = "deep-dive/cost.md" },
         { "Benchmarks" = "deep-dive/benchmarks.md" },
         { "What is in Redis" = "deep-dive/storage.md" },
@@ -355,17 +354,9 @@ full_output = "llms-full.txt"
 markdown_description = "pashe caches the results of Python functions in Redis, Valkey and other servers of its protocol, Memcached, SQLite or memory, for services that run as many processes: stale results, stampede protection, tags, near caches, locks and rate limits, for sync and async code."
 
 [project.plugins.llmstxt.sections]
-"Tutorial" = [
-    "index.md",
-    "why.md",
-    "installation.md",
-    "getting-started.md",
-    "tutorial.md",
-    "concepts.md",
-    "choosing.md",
-    "migration.md"
-]
-"User guide" = ["concepts/*.md", "concepts/*/*.md", "concepts/*/*/*.md"]
+"Tutorial" = ["index.md", "installation.md", "getting-started.md", "tutorial.md"]
+"User guide" = ["concepts.md", "concepts/*.md", "concepts/*/*.md", "concepts/*/*/*.md"]
+"Production" = ["production/*.md", "migration.md"]
 "Integrations" = ["integrations/*.md", "integrations/*/*.md", "integrations/*/*/*.md", "integrations/*/*/*/*.md"]
 "Errors" = ["errors/*.md"]
 "Recipes" = ["recipes/*.md"]

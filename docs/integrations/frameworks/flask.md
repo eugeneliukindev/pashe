@@ -29,4 +29,6 @@ def product(product_id: int) -> dict:
     return get_product(product_id)
 ```
 
-The cache isn't tied to the application, so there's no extension to set up.
+!!! note "No extension to set up"
+
+    The cache isn't tied to the application.

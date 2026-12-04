@@ -1,7 +1,11 @@
 # Troubleshooting
 
-Find your symptom, and work down its list: the most common cause comes first. Before anything else, give the cache a
-[`LoggingHook`](../concepts/hooks/logging.md). Most problems below show up there as a warning you didn't see.
+Find your symptom, and work down its list: the most common cause comes first.
+
+!!! tip "Start with a log"
+
+    Give the cache a [`LoggingHook`](../concepts/hooks/logging.md) first. Most problems below show up there as a warning
+    you didn't see.
 
 ## Every call is a `MISS`
 
@@ -56,8 +60,7 @@ You invalidated a tag or set a value, and another process still answers with the
 ## A result comes back as a `dict`
 
 The function has no return annotation, or one the codec reads back as a `dict`, such as a dataclass under `JSONCodec`.
-pashe refuses such a type when you decorate, unless there's no annotation at all. Annotate it, and pick a codec that
-rebuilds it: see [Choosing a codec](../concepts/cache/codecs/index.md#choosing-a-codec).
+Annotate it, and [choose a codec](../concepts/cache/codecs/index.md#choosing-a-codec) that rebuilds it.
 
 ## `OneProcessWarning` in tests
 
@@ -66,4 +69,4 @@ Your tests swap Redis for memory on purpose. Silence that one warning: see
 
 ## Still stuck?
 
-See [Getting help](../deep-dive/help.md).
+[Getting help](../deep-dive/help.md) tells where to ask, and what to put in a report.

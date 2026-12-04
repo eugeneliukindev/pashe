@@ -7,13 +7,13 @@ from the standard library, so you need no server and no extra.
 
 === "Sync"
 
-    ```python hl_lines="5 7"
+    ```python hl_lines="4-5 7"
     --8<-- "backends/sqlite_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="5 7"
+    ```python hl_lines="4-5 7"
     --8<-- "backends/sqlite_async.py"
     ```
 
@@ -22,10 +22,13 @@ workers on one machine, a CLI from one run to the next, or a desktop app.
 
 ## Choose the file
 
-Expired entries are never returned, and every write deletes some of them. Keep the file of
-[`path`][pashe.backends.SQLiteBackend(path)] on a local disk:
-SQLite locks don't work over a network file system. Other machines don't see the file, so for
-several machines, use Redis.
+[`path`][pashe.backends.SQLiteBackend(path)] is the file. Expired entries are never returned, and every write deletes
+some of them. Other machines don't see the file: for several machines, [choose another
+backend](index.md#choosing-a-backend).
+
+!!! warning "Keep the file on a local disk"
+
+    SQLite locks don't work over a network file system, so two processes that write at once may corrupt the file.
 
 ## Wait for other processes
 

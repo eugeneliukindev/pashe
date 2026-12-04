@@ -12,27 +12,29 @@ Make one cache for the whole application, in a module of its own, as the module 
 functions that read your data, and call them from the endpoints. Open and close the cache in the lifespan of the
 application:
 
-```python hl_lines="13 18 25-26 30"
+```python hl_lines="6-9 12-14 18 25-26 30"
 --8<-- "web/fastapi_app.py"
 ```
 
-- **A module-level cache** is made once, as Python imports the module: every endpoint and every function shares it,
-  and a test or a script imports the same one. It connects to nothing yet.
-- **`@cache(...)` on a function, not on an endpoint.** An endpoint takes a request and dependencies, and returns a
-  response: its arguments make a poor key. The function that reads the database takes the ids that make the key, and
-  another endpoint, a task or a test calls it too. To keep whole responses, see
-  [Cached endpoints](../http-caching/endpoints.md).
-- **`async with cache, limiter:` in the lifespan** runs `open()` as each worker starts and `close()` as it stops, after
-  its last request: see [Opening and closing](../../concepts/cache/index.md#open-it-where-the-application-starts). Without it the first call
-  connects, but the cache never closes: a client and its connections stay open until the process exits.
-- **Tests** run the lifespan when they use `TestClient` as a context manager: `with TestClient(app) as client:`.
+The module-level cache connects to nothing as it's made. `async with cache, limiter:` in the lifespan
+[opens and closes](../../getting-started.md#open-and-close-it) it in each worker.
+
+!!! warning "Put `@cache(...)` on the function that reads, not on the endpoint"
+
+    An endpoint's request and dependencies make a poor key. The function that reads the database takes the ids that
+    make the key, and a task or a test calls it too. To keep whole responses, use
+    [Cached endpoints](../http-caching/endpoints.md).
+
+!!! tip "Tests run the lifespan"
+
+    Use `TestClient` as a context manager: `with TestClient(app) as client:`.
 
 ## Application
 
 [`RateLimitMiddleware`](../rate-limit.md) limits every request.
 [`CacheHeadersMiddleware`](../http-caching/cache-headers.md#basic-usage) goes on the same way, as its page shows.
 
-```python hl_lines="9 23"
+```python hl_lines="8-11 13-14 23"
 --8<-- "web/rate_limit_fastapi.py"
 ```
 
@@ -40,7 +42,7 @@ application:
 
 `rate_limit` limits a route alone:
 
-```python hl_lines="8 17 30"
+```python hl_lines="6-10 12-14 17 30"
 --8<-- "web/rate_limit_route_fastapi.py"
 ```
 
@@ -50,15 +52,16 @@ application:
 [`RateLimitMiddleware`][pashe.asgi.RateLimitMiddleware], and its [`key`][pashe.contrib.fastapi.rate_limit(key)] is a
 dependency: it takes the `Request` and whatever other dependencies give, such as the current user.
 
-```python hl_lines="12 29 31 36 41"
+```python hl_lines="9-14 16-18 21 29 31 36 41"
 --8<-- "web/fastapi_async.py"
 ```
 
-!!! warning "`key` is required"
+!!! warning "Behind a proxy, `key` must read the client's address"
 
-    Behind a proxy, the connection's address is the proxy's address. Run uvicorn with `--forwarded-allow-ips`, set to
-    your proxy, so [`key`][pashe.contrib.fastapi.rate_limit(key)] reads the client's. Never take the first address of
-    `X-Forwarded-For`: the client writes it.
+    [`key`][pashe.contrib.fastapi.rate_limit(key)] is required. Behind a proxy, the connection's address is the
+    proxy's address. Run uvicorn with `--forwarded-allow-ips`, set to your proxy, so it reads the client's.
+
+    Never take the first address of `X-Forwarded-For`: the client writes it.
 
 ### Counting
 
@@ -67,33 +70,33 @@ dependency: it takes the `Request` and whatever other dependencies give, such as
 [`RateLimitedError`][pashe.errors.RateLimitedError]: answer it with [`rate_limited`](#answer-over-the-limit), or with a handler
 of your own in the error format your API already uses, as the example above does.
 
-### Responses
+!!! check "You should see"
 
-A request within the limit shows how much is left:
+    A request within the limit shows how much is left:
 
-```console hl_lines="5 6 7"
-$ curl -i 'http://localhost:8000/search?query=kettle'
-HTTP/1.1 200 OK
-content-length: 10
-content-type: application/json
-ratelimit-limit: 100
-ratelimit-remaining: 99
-ratelimit-reset: 18
+    ```console hl_lines="5 6 7"
+    $ curl -i 'http://localhost:8000/search?query=kettle'
+    HTTP/1.1 200 OK
+    content-length: 10
+    content-type: application/json
+    ratelimit-limit: 100
+    ratelimit-remaining: 99
+    ratelimit-reset: 18
 
-[{"id":1}]
-```
+    [{"id":1}]
+    ```
 
-The 101st request within the minute is refused by the `RateLimitedError` handler above:
+    The 101st request within the minute is refused by the `RateLimitedError` handler above:
 
-```console hl_lines="2 3"
-$ curl -i 'http://localhost:8000/search?query=kettle'
-HTTP/1.1 429 Too Many Requests
-retry-after: 19
-content-length: 46
-content-type: application/json
+    ```console hl_lines="2 3"
+    $ curl -i 'http://localhost:8000/search?query=kettle'
+    HTTP/1.1 429 Too Many Requests
+    retry-after: 19
+    content-length: 46
+    content-type: application/json
 
-{"detail":"rate limited, retry after 18.351s"}
-```
+    {"detail":"rate limited, retry after 18.351s"}
+    ```
 
 ## Answer over the limit
 

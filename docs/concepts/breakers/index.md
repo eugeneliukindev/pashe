@@ -17,14 +17,14 @@ skips the server for a while, so the calls stop waiting.
 [`PsycopgBackend`](../backends/postgres-backend.md#skip-a-dead-server),
 [`MemcachedBackend`](../backends/memcached-backend.md#skip-a-dead-server) and the buses, such as
 [`RedisPubSubBus`](../backends/near-cache-backend/invalidation/redis-pubsub-bus.md#skip-a-dead-server), take it as
-`breaker`. Give one breaker to everything over the same server, so all skip it together, such as a backend and the bus
-of its near cache. A hook hears through `on_circuit` when the breaker opens and closes, so you can alert when Redis is
-down.
+`breaker`.
+
+!!! tip "Give one breaker to everything over the same server"
+
+    Then all of them skip it together, such as a backend and the bus of its near cache.
 
 ## Choosing a breaker
 
-| Breaker | Take it when |
-| --- | --- |
-| [`CircuitBreaker`](circuit-breaker.md) | a server that's down makes every call wait for its timeout |
-| `NoOpBreaker`, the default | that wait is fine: it skips nothing |
-| [your own](breaker.md) | calls should stop on another sign than failures in a row |
+- [`CircuitBreaker`](circuit-breaker.md): a server that's down makes every call wait for its timeout.
+- `NoOpBreaker`, the default: that wait is fine, and it skips nothing.
+- [Your own](breaker.md): calls should stop on another sign than failures in a row.

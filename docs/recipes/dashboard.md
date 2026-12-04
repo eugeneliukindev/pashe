@@ -8,7 +8,7 @@ One process builds it, the others wait and take its result. Once there is an old
 
 === "Sync"
 
-    ```python hl_lines="34 37-39"
+    ```python hl_lines="7-9 31 34 37-39"
     --8<-- "shop/report_sync.py"
 
     --8<-- "shop/report_sync.use"
@@ -16,7 +16,7 @@ One process builds it, the others wait and take its result. Once there is an old
 
 === "Async"
 
-    ```python hl_lines="38 41-43"
+    ```python hl_lines="8-10 33-35 38 41-43"
     --8<-- "shop/report_async.py"
 
     --8<-- "shop/report_async.use"

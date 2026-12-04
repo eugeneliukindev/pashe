@@ -28,26 +28,18 @@ Give a template over the arguments:
 
 ## How it works
 
-Each call fills the template:
-
-| Call | Key |
-| --- | --- |
-| `get_user(1)` | `user:1` |
-| `get_user(2)` | `user:2` |
-| `get_user(user_id=1)` | `user:1`, the same entry |
-
-A cache with a `prefix` puts it before the key. Without `key=`, pashe makes one of the function's name and its
+Each call fills the template: `get_user(1)` and `get_user(user_id=1)` are both under `user:1`, and `get_user(2)` under
+`user:2`. A cache with a `prefix` puts it before the key. Without `key=`, pashe makes one of the function's name and its
 arguments: see [Default key](#default-key).
 
 ## Template
 
-When a key has to survive a rename, or another service reads it, use a template. `key=` is a
-`str.format` template over the arguments by name. A field can reach into an argument and take a
-format spec.
+`key=` is a `str.format` template over the arguments by name. A field can reach into an argument and take a format
+spec. Use one when a key has to survive a rename, or another service reads it.
 
 === "Sync"
 
-    ```python title="app/users.py" hl_lines="29 32 38 47 53"
+    ```python title="app/users.py" hl_lines="4-5 29 32 38 47 53"
     --8<-- "caching_functions/template_key_sync.py"
 
     --8<-- "caching_functions/template_key_sync.use"
@@ -55,7 +47,7 @@ format spec.
 
 === "Async"
 
-    ```python title="app/users.py" hl_lines="35 41 50 56"
+    ```python title="app/users.py" hl_lines="6-7 32 35 41 50 56"
     --8<-- "caching_functions/template_key_async.py"
 
     --8<-- "caching_functions/template_key_async.use"
@@ -79,9 +71,12 @@ store its own entry. Name a plain part of the value, such as `{user.id}`, or
 
 ### Separators
 
-A template puts a value in the key as it is. With `key="doc:{owner}:{name}"`, the calls
-`("a:b", "c")` and `("a", "b:c")` share one entry. If a part comes from users and may hold the
-separator, hash it, such as `{name:blake2b}`, so each call gets its own key.
+A template puts a value in the key as it is.
+
+!!! warning "A value that holds the separator meets another key"
+
+    With `key="doc:{owner}:{name}"`, the calls `("a:b", "c")` and `("a", "b:c")` share one entry. If a part comes from
+    users and may hold the separator, hash it, such as `{name:blake2b}`, so each call gets its own key.
 
 ### Checks
 
@@ -94,7 +89,7 @@ pashe checks a template when you decorate the function. Each of these raises
 
 !!! failure "Don't: name a field that is no parameter"
 
-    ```python hl_lines="6"
+    ```python hl_lines="1-2 4 6"
     --8<-- "mistakes/key_unknown_field_wrong.py"
 
     --8<-- "mistakes/key_unknown_field_wrong.use"
@@ -106,7 +101,7 @@ pashe checks a template when you decorate the function. Each of these raises
 
 !!! success "Do: name the parameter"
 
-    ```python hl_lines="7"
+    ```python hl_lines="1-2 4 7"
     --8<-- "mistakes/key_unknown_field_right.py"
 
     --8<-- "mistakes/key_unknown_field_right.use"
@@ -122,7 +117,7 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
 
 === "Sync"
 
-    ```python title="app/users.py" hl_lines="29 32 38 45"
+    ```python title="app/users.py" hl_lines="4-5 29 32 38 45"
     --8<-- "caching_functions/default_key_sync.py"
 
     --8<-- "caching_functions/default_key_sync.use"
@@ -130,7 +125,7 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
 
 === "Async"
 
-    ```python title="app/users.py" hl_lines="35 41 48"
+    ```python title="app/users.py" hl_lines="6-7 32 35 41 48"
     --8<-- "caching_functions/default_key_async.py"
 
     --8<-- "caching_functions/default_key_async.use"
@@ -138,7 +133,7 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
 
 !!! failure "Don't: cache a lambda with no key"
 
-    ```python hl_lines="6"
+    ```python hl_lines="1-2 4 6"
     --8<-- "mistakes/lambda_without_key_wrong.py"
 
     --8<-- "mistakes/lambda_without_key_wrong.use"
@@ -150,7 +145,7 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
 
 !!! success "Do: give it a key of its own"
 
-    ```python hl_lines="5"
+    ```python hl_lines="1-2 4-5"
     --8<-- "mistakes/lambda_without_key_right.py"
 
     --8<-- "mistakes/lambda_without_key_right.use"
@@ -162,7 +157,7 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
   a key, and a default value goes in the key as if you'd passed it.
 - A string is quoted by its `repr`, so `get_page(1, "2")` and `get_page(1, 2)` don't share a key.
 - A method's `self` and `cls` are left out, so all instances share an entry for the same
-  arguments.
+  arguments, as [Caching methods](cached.md#caching-methods) shows.
 - An argument must be `str`, `int`, `float`, `bool`, `None`, `date`, `time`, `datetime`, `UUID`,
   `Decimal` or an enum of those. Anything else raises `TypeError` when you call the function:
   `argument 'filters' is a dict: pass key= with a template to name it, or to hash it, such as
@@ -170,9 +165,10 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
 
 ### Renames
 
-The default key holds the function's name and module. After a deploy that renames or moves
-it, its old entries become misses and expire with their TTL. A [template](#template) survives a
-rename, and is shorter in the backend too.
+!!! tip "A template survives a rename"
+
+    The default key holds the function's name and module. After a deploy that renames or moves it, its old entries
+    become misses and expire with their TTL. A [template](#template) keeps them, and is shorter in the backend too.
 
 ## Digests
 
@@ -187,7 +183,7 @@ they must not be readable in the backend. Put a digest of them in the key instea
 
 === "Sync"
 
-    ```python title="app/users.py" hl_lines="23 32"
+    ```python title="app/users.py" hl_lines="5-6 23 32"
     --8<-- "caching_functions/digest_keys_sync.py"
 
     --8<-- "caching_functions/digest_keys_sync.use"
@@ -195,7 +191,7 @@ they must not be readable in the backend. Put a digest of them in the key instea
 
 === "Async"
 
-    ```python title="app/users.py" hl_lines="35"
+    ```python title="app/users.py" hl_lines="7-8 26 35"
     --8<-- "caching_functions/digest_keys_async.py"
 
     --8<-- "caching_functions/digest_keys_async.use"
@@ -212,20 +208,20 @@ they must not be readable in the backend. Put a digest of them in the key instea
 
 ### Canonical JSON
 
-A digest hashes the value as canonical JSON, so equal values give one key in every process. The
-second call passes the set in another order and still gets the same key, because a set is sorted
-before hashing.
+A digest hashes the value as canonical JSON, so equal values give one key in every process: in the example above, a set
+in another order gets the same key.
 
-Canonical JSON holds:
+??? info "What canonical JSON holds"
 
-- `str`, `int`, `float`, `bool`, `None`, lists and tuples, as JSON does;
-- a dict with its keys sorted, and a set or a frozenset with its items sorted;
-- a dataclass, as the dict of its fields;
-- an enum as its value, `date`, `time` and `datetime` as ISO 8601, `UUID` and `Decimal` as text.
+    - `str`, `int`, `float`, `bool`, `None`, lists and tuples, as JSON does;
+    - a dict with its keys sorted, and a set or a frozenset with its items sorted;
+    - a dataclass, as the dict of its fields;
+    - an enum as its value, `date`, `time` and `datetime` as ISO 8601, `UUID` and `Decimal` as text.
 
-Any other value raises `TypeError`, and so does a dataclass whose fields point back to it:
-`cannot hash a User into a key`. The template's other parts stay readable, and `delete` and
-`set` find the entry the way calls do.
+    Any other value raises `TypeError`, and so does a dataclass whose fields point back to it:
+    `cannot hash a User into a key`.
+
+The template's other parts stay readable, and `delete` and `set` find the entry the way calls do.
 
 !!! warning "An ORM object doesn't go in a key"
 
@@ -240,7 +236,7 @@ Use it to find an entry yourself, such as with `redis-cli`.
 
 === "Sync"
 
-    ```python hl_lines="25 31"
+    ```python hl_lines="4-5 22 25 31"
     --8<-- "caching_functions/digests_sync.py"
 
     --8<-- "caching_functions/digests_sync.use"
@@ -248,7 +244,7 @@ Use it to find an entry yourself, such as with `redis-cli`.
 
 === "Async"
 
-    ```python hl_lines="28 34"
+    ```python hl_lines="6-7 25 28 34"
     --8<-- "caching_functions/digests_async.py"
 
     --8<-- "caching_functions/digests_async.use"

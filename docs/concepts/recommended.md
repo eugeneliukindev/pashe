@@ -14,13 +14,13 @@ pages.
 
     === "Sync"
 
-        ```python hl_lines="12-14"
+        ```python hl_lines="3-7 9-15"
         --8<-- "recommended_setup/msgpack_sync.py"
         ```
 
     === "Async"
 
-        ```python hl_lines="12-14"
+        ```python hl_lines="3-7 9-15"
         --8<-- "recommended_setup/msgpack_async.py"
         ```
 
@@ -32,13 +32,13 @@ pages.
 
     === "Sync"
 
-        ```python hl_lines="11-12"
+        ```python hl_lines="3-6 8-13"
         --8<-- "recommended_setup/json_sync.py"
         ```
 
     === "Async"
 
-        ```python hl_lines="11-12"
+        ```python hl_lines="3-6 8-13"
         --8<-- "recommended_setup/json_async.py"
         ```
 
@@ -50,13 +50,13 @@ pages.
 
     === "Sync"
 
-        ```python hl_lines="11-12"
+        ```python hl_lines="3-6 8-13"
         --8<-- "recommended_setup/pydantic_sync.py"
         ```
 
     === "Async"
 
-        ```python hl_lines="11-12"
+        ```python hl_lines="3-6 8-13"
         --8<-- "recommended_setup/pydantic_async.py"
         ```
 
@@ -73,5 +73,5 @@ pages.
 
 ## Every other choice
 
-Which backend, near cache and bus should you take? That and every other choice is on
-[Choosing](../choosing.md).
+Which backend, near cache and bus should you take? Each page of the User guide ends with its choice, such as
+[Choosing a backend](backends/index.md#choosing-a-backend).

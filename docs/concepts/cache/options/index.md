@@ -15,7 +15,7 @@ The decorator takes them in this order:
 
 === "Sync"
 
-    ```python hl_lines="38-42"
+    ```python hl_lines="4-6 28 38-42"
     --8<-- "options/groups_sync.py"
 
     --8<-- "options/groups_sync.use"
@@ -23,7 +23,7 @@ The decorator takes them in this order:
 
 === "Async"
 
-    ```python hl_lines="41-45"
+    ```python hl_lines="6-8 31 41-45"
     --8<-- "options/groups_async.py"
 
     --8<-- "options/groups_async.use"
@@ -39,7 +39,7 @@ Each group is optional: one you leave out takes its defaults. Every duration is 
 
 === "Sync"
 
-    ```python hl_lines="30"
+    ```python hl_lines="4-5 27 30"
     --8<-- "caching_functions/ttl_sync.py"
 
     --8<-- "caching_functions/ttl_sync.use"
@@ -47,7 +47,7 @@ Each group is optional: one you leave out takes its defaults. Every duration is 
 
 === "Async"
 
-    ```python hl_lines="33"
+    ```python hl_lines="6-7 30 33"
     --8<-- "caching_functions/ttl_async.py"
 
     --8<-- "caching_functions/ttl_async.use"
@@ -55,7 +55,7 @@ Each group is optional: one you leave out takes its defaults. Every duration is 
 
 !!! failure "Don't: leave out the ttl everywhere"
 
-    ```python hl_lines="4 6"
+    ```python hl_lines="1-2 4 6"
     --8<-- "mistakes/no_ttl_wrong.py"
 
     --8<-- "mistakes/no_ttl_wrong.use"
@@ -67,7 +67,7 @@ Each group is optional: one you leave out takes its defaults. Every duration is 
 
 !!! success "Do: give it to the function, or to the cache for every function"
 
-    ```python hl_lines="4"
+    ```python hl_lines="1-2 4"
     --8<-- "mistakes/no_ttl_right.py"
 
     --8<-- "mistakes/no_ttl_right.use"
@@ -96,7 +96,7 @@ result:
 
 === "Sync"
 
-    ```python hl_lines="22"
+    ```python hl_lines="3-4 19 22"
     --8<-- "caching_functions/ttl_from_result_sync.py"
 
     --8<-- "caching_functions/ttl_from_result_sync.use"
@@ -104,15 +104,16 @@ result:
 
 === "Async"
 
-    ```python hl_lines="22"
+    ```python hl_lines="3-4 19 22"
     --8<-- "caching_functions/ttl_from_result_async.py"
 
     --8<-- "caching_functions/ttl_from_result_async.use"
     ```
 
-If your function gives a result a negative TTL, pashe doesn't store it, and the error goes to
-`on_error`. To leave a result out on purpose, use
-[`Store(when=...)`](store.md#basic-usage).
+!!! note "A negative TTL is an error"
+
+    pashe doesn't store the result, and the error goes to `on_error`. To leave a result out on purpose, use
+    [`Store(when=...)`](store.md#basic-usage).
 
 ## Pick a group for a problem
 
@@ -133,7 +134,7 @@ they are and encrypted emails:
 
 === "Sync"
 
-    ```python hl_lines="35 40 46"
+    ```python hl_lines="5-8 32 35 40 46"
     --8<-- "caching_functions/override_sync.py"
 
     --8<-- "caching_functions/override_sync.use"
@@ -141,24 +142,27 @@ they are and encrypted emails:
 
 === "Async"
 
-    ```python hl_lines="38 43 49"
+    ```python hl_lines="7-10 35 38 43 49"
     --8<-- "caching_functions/override_async.py"
 
     --8<-- "caching_functions/override_async.use"
     ```
 
-The types are checked by the codec of the function. Change it, and the results stored before are misses. See
-[Codecs](../codecs/index.md).
+The types are checked by the codec of the function, as [Codecs](../codecs/index.md) tells.
+
+!!! warning "A new codec starts empty"
+
+    Change the codec of a function, and the results stored before are misses.
 
 ### Shrink the results of one function
 
 [`compressor`][pashe.Cache.__call__(compressor)] shrinks this function's results, in place of the cache's, such as of
-one huge report. `NoOpCompressor()` leaves them as they are. See [Compressors](../compressors/index.md).
+one huge report. `NoOpCompressor()` leaves them as they are, as [Compressors](../compressors/index.md) tells.
 
 ### Encrypt the results of one function
 
 [`cipher`][pashe.Cache.__call__(cipher)] encrypts this function's results, in place of the cache's. `NoOpCipher()`
-leaves them readable. See [Ciphers](../ciphers/index.md).
+leaves them readable, as [Ciphers](../ciphers/index.md) tells.
 
 !!! tip "A secret of every function belongs to the cache"
 
@@ -192,25 +196,25 @@ them all.
 
 ### How a group checks its options
 
-A group checks its options when you create it, and raises `InvalidOptionsError` for
-options that can't work together. So a mistake fails at import, not at the first call.
+A group raises `InvalidOptionsError` when you create it with options that can't work together. So a mistake fails at
+import, not at the first call.
 
 ## Choosing an option
 
 ### Allow old results
 
-| You have | Use | See |
-| --- | --- | --- |
-| a result that may be a little old, and calls that must be fast | `Stale(while_revalidate=...)`: calls get the old result at once while one call refreshes | [`while_revalidate`](stale.md#answer-at-once-while-it-refreshes) |
-| a source that fails now and then | `Stale(if_error=IfError(...))`: calls get the old result instead of its errors | [`if_error`](stale.md#answer-while-the-source-is-down) |
-| a source that's sometimes slow, and a deadline | `Stale(if_slow=IfSlow(...))`: calls get the old result while the slow load goes on | [`if_slow`](stale.md#answer-while-the-source-is-slow) |
-| a hot key that nobody should ever see stale | `Stampede(refresh_early=...)`: it refreshes in the last seconds of its TTL | [`refresh_early`](stampede.md#refresh-before-the-ttl-ends) |
-| a TTL that depends on the result, such as a token | `ttl=` a function of the result | [Function of the result](#take-the-ttl-from-the-result) |
-| results not worth storing, such as an order not done yet | `Store(when=...)` or `Store(slower_than=...)` | [Storing only some results](store.md) |
-| a hot key whose best moment to refresh you don't know | `Stampede(refresh_early=XFetch())`: it picks the moment from how long the load took | [`XFetch`](stampede.md#let-pashe-pick-the-moment) |
+- A result may be a little old, and calls must be fast:
+  [`Stale(while_revalidate=...)`](stale.md#answer-at-once-while-it-refreshes).
+- A source fails now and then: [`Stale(if_error=IfError(...))`](stale.md#answer-while-the-source-is-down).
+- A source is sometimes slow, and you have a deadline:
+  [`Stale(if_slow=IfSlow(...))`](stale.md#answer-while-the-source-is-slow).
+- Nobody should ever see a hot key stale: [`Stampede(refresh_early=...)`](stampede.md#refresh-before-the-ttl-ends).
+- You don't know the best moment to refresh a hot key:
+  [`Stampede(refresh_early=XFetch())`](stampede.md#let-pashe-pick-the-moment).
+- The TTL depends on the result, such as a token: [`ttl=` a function of the result](#take-the-ttl-from-the-result).
+- Some results aren't worth storing, such as an order not done yet: [`Store(when=...)`](store.md).
 
-To invalidate results when the data changes, see
-[Writing and invalidating a result](../cached.md#choosing-a-method).
+To invalidate results when the data changes, see [Choosing a method](../cached.md#choosing-a-method).
 
 ### Choosing a refresh
 
@@ -223,15 +227,16 @@ To invalidate results when the data changes, see
 
 ### Protect the source
 
-| You have | Use | See |
-| --- | --- | --- |
-| calls of the same key at once, in one process | nothing: `Stampede(share_loads=True)` is the default | [`share_loads`](stampede.md#share-one-load-in-a-process) |
-| an expensive load, and many processes that miss the key at once | `Stampede(lock_ttl=...)`: one process loads, the others wait and take its result | [`lock_ttl`](stampede.md#share-one-load-across-processes) |
-| a source that takes only so many loads at once | `Load(max_at_once=...)` | [`max_at_once`](load.md#basic-usage) |
-| a source that may hang, and a call that must end | `Load(timeout=...)`, on `AsyncCache` | [`timeout`](load.md#stop-a-load-that-hangs) |
-| a request that reads the same keys in several places | `with pashe.memo():` around it | [memo and no_cache](../../memo.md) |
-| many entries stored at once, such as after a deploy | `Stampede(jitter=0.1)`, so they don't expire together | [`jitter`](stampede.md#spread-the-expiries) |
-| the same "not found" asked for again and again, such as for unknown ids | `NotFound(..., on=UserNotFoundError)` | [`NotFound`](not-found.md) |
+- Calls of the same key at once, in one process: nothing, [`share_loads`](stampede.md#share-one-load-in-a-process) is
+  on by default.
+- An expensive load, and many processes that miss the key at once:
+  [`Stampede(lock_ttl=...)`](stampede.md#share-one-load-across-processes).
+- A source that takes only so many loads at once: [`Load(max_at_once=...)`](load.md#basic-usage).
+- A source that may hang, and a call that must end: [`Load(timeout=...)`](load.md#stop-a-load-that-hangs), on
+  `AsyncCache`.
+- A request that reads the same keys in several places: [`with pashe.memo():`](../../memo.md) around it.
+- Many entries stored at once, such as after a deploy: [`Stampede(jitter=0.1)`](stampede.md#spread-the-expiries).
+- The same "not found" asked for again and again, such as for unknown ids: [`NotFound`](not-found.md).
 
 ### Run less at once
 

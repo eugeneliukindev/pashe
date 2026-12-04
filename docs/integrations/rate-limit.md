@@ -5,21 +5,23 @@ application: the one of `pashe.asgi` to an async one, the one of `pashe.wsgi` to
 
 ## Basic usage
 
-```python hl_lines="13 21-23 32"
+```python hl_lines="12-15 17-18 21-23 30-33"
 --8<-- "web/rate_limit_starlette.py"
 ```
 
-The 101st request within the minute:
+!!! check "You should see"
 
-```console hl_lines="2 3"
-$ curl -i http://localhost:8000/search -H 'X-Forwarded-For: 203.0.113.7'
-HTTP/1.1 429 Too Many Requests
-retry-after: 19
-content-type: text/plain; charset=utf-8
-content-length: 17
+    The 101st request within the minute gets `429`:
 
-Too Many Requests
-```
+    ```console hl_lines="2 3"
+    $ curl -i http://localhost:8000/search -H 'X-Forwarded-For: 203.0.113.7'
+    HTTP/1.1 429 Too Many Requests
+    retry-after: 19
+    content-type: text/plain; charset=utf-8
+    content-length: 17
+
+    Too Many Requests
+    ```
 
 ## Set how many requests pass
 
@@ -34,7 +36,7 @@ connection's address is the proxy's address, so take the client from what your p
 
 !!! failure "Don't: take the first address of X-Forwarded-For"
 
-    ```python hl_lines="10"
+    ```python hl_lines="1-3 5-6 10"
     --8<-- "mistakes/forwarded_for_wrong.py"
 
     --8<-- "mistakes/forwarded_for_wrong.use"
@@ -42,7 +44,7 @@ connection's address is the proxy's address, so take the client from what your p
 
 !!! success "Do: take the address your proxy gives"
 
-    ```python hl_lines="10"
+    ```python hl_lines="1-3 5-6 10"
     --8<-- "mistakes/forwarded_for_right.py"
 
     --8<-- "mistakes/forwarded_for_right.use"

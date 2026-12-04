@@ -8,13 +8,11 @@ from pashe.hooks import StatsHook
 
 ## Basic usage
 
-You want to know whether the cache works: how many calls hit it? In production, metrics answer that: see
-[OpenTelemetryMetricsHook](opentelemetry-metrics.md) and [PrometheusMetricsHook](prometheus.md). In development or in a
-test, this hook is enough.
+You want to know whether the cache works: how many calls hit it? In development or in a test, this hook is enough.
 
 === "Sync"
 
-    ```python hl_lines="6 28-29 32 40"
+    ```python hl_lines="4-6 28-29 32 40"
     --8<-- "observability/stats_sync.py"
 
     --8<-- "observability/stats_sync.use"
@@ -22,7 +20,7 @@ test, this hook is enough.
 
 === "Async"
 
-    ```python hl_lines="8 31 35"
+    ```python hl_lines="6-8 31-32 35"
     --8<-- "observability/stats_async.py"
 
     --8<-- "observability/stats_async.use"
@@ -41,5 +39,7 @@ function didn't run.
 
 ## Scope
 
-The counts live in this process. That's what you want in a test, and why production needs
-metrics instead.
+!!! warning "The counts live in this process"
+
+    That's what you want in a test. In production, use [OpenTelemetry metrics](opentelemetry-metrics.md) or
+    [Prometheus](prometheus.md) instead.

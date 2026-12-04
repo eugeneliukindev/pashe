@@ -8,7 +8,8 @@ Give it to `Cache(...)` for every function of the cache, or to `@cache(...)` for
 
 !!! note ""
 
-    `share_loads` works in one process; `lock_ttl`, `refresh_early` and `jitter` in every process over the backend.
+    `share_loads` works in one process; `lock_ttl`, `refresh_early` and `jitter` in every process over the backend:
+    see [Where each feature works](../../../concepts.md#where-each-feature-works).
 
 ## Basic usage
 
@@ -40,7 +41,7 @@ Give the function `lock_ttl`, and every process shares one load of a key:
 
     === "Sync"
 
-        ```python hl_lines="9 34"
+        ```python hl_lines="7-9 31 34"
         --8<-- "stampedes/lock_for_sync.py"
 
         --8<-- "stampedes/lock_for_sync.use"
@@ -48,7 +49,7 @@ Give the function `lock_ttl`, and every process shares one load of a key:
 
     === "Async"
 
-        ```python hl_lines="10 38"
+        ```python hl_lines="8-10 33-35 38"
         --8<-- "stampedes/lock_for_async.py"
 
         --8<-- "stampedes/lock_for_async.use"
@@ -109,7 +110,7 @@ The whole example:
 
 === "Sync"
 
-    ```python hl_lines="7 32 39"
+    ```python hl_lines="5-7 29 32 39"
     --8<-- "stampedes/share_loads_sync.py"
 
     --8<-- "stampedes/share_loads_sync.use"
@@ -117,14 +118,16 @@ The whole example:
 
 === "Async"
 
-    ```python hl_lines="9 35 42"
+    ```python hl_lines="7-9 32 35 42"
     --8<-- "stampedes/share_loads_async.py"
 
     --8<-- "stampedes/share_loads_async.use"
     ```
 
-Everyone who waited for the same load gets the same object. Copy a result before you change
-it. If your callers change what the function returns, turn `share_loads` off for it.
+!!! warning "Callers of one load share one object"
+
+    Copy a result before you change it, as [Functions](../cached.md#how-it-works) shows. If your callers change what the
+    function returns, turn `share_loads` off for it.
 
 ## Share one load across processes
 
@@ -193,7 +196,7 @@ lock frees itself after that time. Set it higher than your slowest load.
 
 !!! failure "Don't: set lock_ttl shorter than the load"
 
-    ```python hl_lines="21"
+    ```python hl_lines="3-5 7 21"
     --8<-- "mistakes/short_lock_ttl_wrong.py"
 
     --8<-- "mistakes/short_lock_ttl_wrong.use"
@@ -201,7 +204,7 @@ lock frees itself after that time. Set it higher than your slowest load.
 
 !!! success "Do: set it longer than the slowest load"
 
-    ```python hl_lines="21"
+    ```python hl_lines="3-5 7 21"
     --8<-- "mistakes/short_lock_ttl_right.py"
 
     --8<-- "mistakes/short_lock_ttl_right.use"
@@ -216,7 +219,7 @@ one caller refreshes it in the background.
 
 === "Sync"
 
-    ```python hl_lines="6 31"
+    ```python hl_lines="4-6 28 31"
     --8<-- "stampedes/refresh_early_sync.py"
 
     --8<-- "stampedes/refresh_early_sync.use"
@@ -224,7 +227,7 @@ one caller refreshes it in the background.
 
 === "Async"
 
-    ```python hl_lines="8 34"
+    ```python hl_lines="6-8 31 34"
     --8<-- "stampedes/refresh_early_async.py"
 
     --8<-- "stampedes/refresh_early_async.use"
@@ -287,30 +290,36 @@ The refresh holds a lock in the backend, so only one process refreshes a key at 
 fails, the error goes to `on_error`. The old result is still returned until its TTL ends, and
 after that `Stale` decides.
 
-If nobody reads the key in those last seconds, it expires as usual. Compare this with
-`Stale(while_revalidate=...)`: here no call ever gets a result past its TTL. The price is a load a
-little more often.
+If nobody reads the key in those last seconds, it expires as usual.
+
+!!! tip "Or let an old result answer"
+
+    With `refresh_early` no call ever gets a result past its TTL, and the price is a load a little more often.
+    [`Stale(while_revalidate=...)`](stale.md#answer-at-once-while-it-refreshes) loads less, and answers with a stale
+    result.
 
 ### Let pashe pick the moment
 
 How early should `refresh_early` start? It depends on how long the load takes, and you pick it for
 each function. Give it [`XFetch`][pashe.options.XFetch] instead of a number, and it picks the
-moment for you, as the paper says (Vattani et al., VLDB 2015). Each entry stores how long its load
-took. A call refreshes it in the background with a chance that grows as the TTL comes close, sooner
-for a slow load.
+moment for you. A call refreshes in the background with a chance that grows as the TTL comes close, sooner
+for a slow load. A [`beta`][pashe.options.XFetch(beta)] of `1` is the paper's choice, and more refreshes earlier.
 
-```text
-refresh when  now - load_seconds * beta * ln(random())  >=  the end of the TTL
-```
+??? info "How XFetch picks the moment"
 
-A [`beta`][pashe.options.XFetch(beta)] of `1` is the paper's choice, and more refreshes earlier. One of the
-calls in the last
-moments refreshes, and the processes don't all pick the same moment. A result set by hand took no
-load, so it refreshes at the TTL.
+    It follows the paper of Vattani et al., VLDB 2015. Each entry stores how long its load took, and a call refreshes
+    when:
+
+    ```text
+    refresh when  now - load_seconds * beta * ln(random())  >=  the end of the TTL
+    ```
+
+    One of the calls in the last moments refreshes, and the processes don't all pick the same moment. A result set by
+    hand took no load, so it refreshes at the TTL.
 
 === "Sync"
 
-    ```python hl_lines="6 31"
+    ```python hl_lines="4-6 28 31"
     --8<-- "stampedes/xfetch_sync.py"
 
     --8<-- "stampedes/xfetch_sync.use"
@@ -318,7 +327,7 @@ load, so it refreshes at the TTL.
 
 === "Async"
 
-    ```python hl_lines="8 34"
+    ```python hl_lines="6-8 31 34"
     --8<-- "stampedes/xfetch_async.py"
 
     --8<-- "stampedes/xfetch_async.use"
@@ -335,7 +344,7 @@ now refresh over 12 seconds instead of all in the same moment.
 
 === "Sync"
 
-    ```python hl_lines="6 31"
+    ```python hl_lines="4-6 28 31"
     --8<-- "stampedes/jitter_sync.py"
 
     --8<-- "stampedes/jitter_sync.use"
@@ -343,7 +352,7 @@ now refresh over 12 seconds instead of all in the same moment.
 
 === "Async"
 
-    ```python hl_lines="8 34"
+    ```python hl_lines="6-8 31 34"
     --8<-- "stampedes/jitter_async.py"
 
     --8<-- "stampedes/jitter_async.use"
@@ -357,9 +366,3 @@ A [batch](../batch.md) takes every option per item, but `share_loads`:
 - `lock_ttl` locks each missing item with no stale result before the load. A batch that waited for another process's
   lock reads what it stored, and loads only what is still missing. The locks are taken in the order of their keys, so
   two batches never wait for each other.
-
-## Where it works
-
-Some options work in the memory of one process. Others hold a lock in the backend, so they cover
-every process that uses it: see [Where each feature works](../../../choosing.md#where-each-feature-works). How
-many loads run at once, and for how long, is [Load](load.md).

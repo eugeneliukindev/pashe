@@ -9,21 +9,7 @@
 
 !!! tip "The options of the cache are the defaults of its functions"
 
-    `ttl`, `stale`, `stampede`, `load`, `store`, `not_found`, `codec`, `compressor` and `cipher` given to `Cache(...)`
-    are those of every function that gives none. `@cache(...)`, `@cache.batch(...)` and `cache.values(...)` replace
-    each one they give, and a group as a whole:
-
-    ```python
-    cache = Cache(backend, ttl=300, stale=Stale(while_revalidate=60))  # every function, by default
-
-    @cache(key="user:{user_id}")  # 300 s, and the stale window of the cache
-    def get_user(user_id: int) -> User: ...
-
-    @cache(ttl=60, stale=Stale(if_error=600))  # its own ttl, and its own Stale, whole
-    def get_rate(currency: str) -> float: ...
-    ```
-
-    [Options](options/index.md#where-each-option-goes) shows where each option goes.
+    A function that gives an option of its own replaces the cache's, as [Options](options/index.md) shows.
 
 ## Basic usage
 
@@ -75,9 +61,6 @@ Each step is an option of the cache: [`codec`](options/index.md#store-a-function
 [`compressor`](options/index.md#shrink-the-results-of-one-function) and
 [`cipher`](options/index.md#encrypt-the-results-of-one-function), or of one function.
 
-Its decorators have pages of their own: [`@cache`](cached.md), [`@cache.batch`](batch.md) and [`values`](values.md).
-How tags and their versions work, and why to invalidate after a commit, is in [Invalidation](tags.md).
-
 ## Make a cache
 
 [`backend`][pashe.Cache(backend)] is where the entries live: see [Backends](../backends/index.md). Every other option
@@ -85,7 +68,7 @@ has a default, so you only pass the ones you need. Here they all are:
 
 === "Sync"
 
-    ```python hl_lines="4 12"
+    ```python hl_lines="4-10 12-22"
     --8<-- "setup/cache_options_sync.py"
     ```
 
@@ -101,7 +84,7 @@ has a default, so you only pass the ones you need. Here they all are:
 
 === "Async"
 
-    ```python hl_lines="4 12"
+    ```python hl_lines="4-10 12-22"
     --8<-- "setup/cache_options_async.py"
     ```
 
@@ -115,16 +98,16 @@ has a default, so you only pass the ones you need. Here they all are:
     8. The secret of {email:hmac} in keys and tags.
     9. Seconds of the Unix time: a fake one in tests.
 
-It also takes the options of every function of the cache, such as [`ttl`][pashe.Cache(ttl)] and
-[`stale`][pashe.Cache(stale)], as [Options](options/index.md) tells.
+It also takes the options of its functions, such as [`ttl`][pashe.Cache(ttl)] and [`stale`][pashe.Cache(stale)].
 
 ## Cache an async function
 
-`Cache` caches `def` functions, `AsyncCache` `async def` ones, with the same methods.
+`Cache` caches `def` functions, and `AsyncCache` `async def` ones: see
+[Sync and async](../../concepts.md#sync-and-async).
 
 !!! failure "Don't: decorate an async def with a Cache"
 
-    ```python hl_lines="4 6-7"
+    ```python hl_lines="1-2 4 6-7"
     --8<-- "mistakes/async_under_cache_wrong.py"
 
     --8<-- "mistakes/async_under_cache_wrong.use"
@@ -136,7 +119,7 @@ It also takes the options of every function of the cache, such as [`ttl`][pashe.
 
 !!! success "Do: use an AsyncCache"
 
-    ```python hl_lines="1 4 7"
+    ```python hl_lines="1-2 4 7"
     --8<-- "mistakes/async_under_cache_right.py"
 
     --8<-- "mistakes/async_under_cache_right.use"
@@ -149,8 +132,11 @@ without their keys meeting.
 
 ## Log what the cache does
 
-Without a hook, nobody sees a backend that's down: the calls are answered all the same. Give
-[`hooks`][pashe.Cache(hooks)] at least a `LoggingHook`, as [Hooks](../hooks/index.md) shows.
+Give [`hooks`][pashe.Cache(hooks)] at least a `LoggingHook`, as [Hooks](../hooks/index.md) shows.
+
+!!! warning "A cache with no hook hides an outage"
+
+    Calls are answered all the same while the backend is down, so nobody sees it.
 
 ## Hide personal data in keys and tags
 
@@ -165,26 +151,29 @@ Redis as it is. You need it only if a template uses `hmac`, as [Digests](key.md#
 
 ### Open it where the application starts
 
-[`open`][pashe.Cache.open] connects the backend and the fallback before the first call, which would otherwise, and
-starts what they run in the background, such as the subscription of a
-[near cache](../backends/near-cache-backend/index.md). A `with` block calls it. Call it where the application starts, in
-each worker: see [First cache](../../getting-started.md#open-and-close-it) and
-[Workers and fork](../../production/workers.md).
+[`open`][pashe.Cache.open] connects the backend and the fallback, and starts what they run in the background, such as
+the subscription of a [near cache](../backends/near-cache-backend/index.md). Call it where the application starts, in
+each worker, as [First cache](../../getting-started.md#open-and-close-it) and
+[Workers and fork](../../production/workers.md) show.
 
 ### Close it when the application stops
 
-Close the cache when your application stops: it waits for its refreshes in the background, then closes its backend and
-its fallback. In a script, use a `with` block. In an application, close it in its lifespan, as
-[First cache](../../getting-started.md#open-and-close-it) shows. A closed cache refuses every call with
-[`ClosedError`][pashe.errors.ClosedError], and opens no more: make a new one.
+Closing waits for the refreshes in the background, then closes the backend and the fallback.
+
+!!! warning "A closed cache stays closed"
+
+    It refuses every call with [`ClosedError`][pashe.errors.ClosedError], and opens no more: make a new one.
 
 ## Check that the backend answers
 
-[`ping`][pashe.Cache.ping] returns when the backend answers, and raises `BackendError` when it doesn't. Call it in the
-readiness check of your service: while Redis is down your functions still work, so decide whether that is ready.
+[`ping`][pashe.Cache.ping] returns when the backend answers, and raises `BackendError` when it doesn't.
+
+!!! tip "Decide what ready means"
+
+    Call `ping` in the readiness check of your service. While Redis is down your functions still work, so a failed ping
+    need not mean "not ready".
 
 ## When the backend fails
 
-A cached function runs instead, so a call never fails because of the cache. With a
-[`fallback`][pashe.Cache(fallback)], which keeps results while the backend fails, your source gets one load per key and
-process meanwhile, instead of one per call: see [Fallback](fallback.md).
+A cached function runs instead, so a call never fails because of the cache. A [`fallback`][pashe.Cache(fallback)] spares
+your source meanwhile, as [Fallback](fallback.md) shows.

@@ -8,7 +8,7 @@ Tag a result with what it depends on. After the write, set the one you know and 
 
 === "Sync"
 
-    ```python hl_lines="32 38 46-47"
+    ```python hl_lines="6-7 29 32 38 46-47"
     --8<-- "shop/data_changes_sync.py"
 
     --8<-- "shop/data_changes_sync.use"
@@ -16,7 +16,7 @@ Tag a result with what it depends on. After the write, set the one you know and 
 
 === "Async"
 
-    ```python hl_lines="36 42 50-51"
+    ```python hl_lines="7-8 31-33 36 42 50-51"
     --8<-- "shop/data_changes_async.py"
 
     --8<-- "shop/data_changes_async.use"
@@ -26,6 +26,9 @@ Tag a result with what it depends on. After the write, set the one you know and 
 
 1. `set` stores the new price, so the next call needs no query.
 2. `invalidate_tags` makes every list of the category a miss, in one call to the backend.
-3. Both come after the write is committed: a read before it would store the old price again.
+
+!!! warning "Invalidate after the commit"
+
+    A read between the invalidation and the commit would store the old price again.
 
 See [`@cache`](../concepts/cache/cached.md#how-it-works) and [tags](../concepts/cache/tags.md#basic-usage).

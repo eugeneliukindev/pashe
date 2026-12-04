@@ -7,7 +7,7 @@ Every key starts with the cache's `prefix`; the examples use `prefix="shop:"`.
 
 === "Sync"
 
-    ```python hl_lines="30 33"
+    ```python hl_lines="6-8 30 33"
     --8<-- "storage/cached_result_sync.py"
 
     --8<-- "storage/cached_result_sync.use"
@@ -15,7 +15,7 @@ Every key starts with the cache's `prefix`; the examples use `prefix="shop:"`.
 
 === "Async"
 
-    ```python hl_lines="37"
+    ```python hl_lines="7-9 32-34 37"
     --8<-- "storage/cached_result_async.py"
 
     --8<-- "storage/cached_result_async.use"
@@ -50,17 +50,18 @@ shrank it and the [cipher](../concepts/cache/ciphers/index.md) encrypted it. It 
 
 ### TTL
 
-The key lives 360 seconds in Redis: 300 for `ttl` plus 60 for the longest stale window. During
-the last 60 seconds the key is still there, but `stale_at` has passed. The cache returns the
-stale result at once and refreshes it in the background.
+The key lives 360 seconds in Redis: 300 for `ttl` plus 60 for the longest
+[stale window](../concepts/cache/options/stale.md). During the last 60 seconds `stale_at` has passed, but the key is
+still there to answer as stale.
 
 ## Keys
 
-The cache stores keys of its own under `prefix + "__"`, so your keys must not start with `"__"`:
+The cache stores keys of its own under `prefix + "__"`, and [refuses yours](../errors/usage.md#tag-__all-starts-with-__)
+that start with `"__"`:
 
 | Key | Value | What it's for |
 | --- | --- | --- |
-| `shop:__tag:users` | 16 random hex digits | the version of the tag `users`; `invalidate_tags("users")` sets another one, and every entry stored with the old one turns into a miss, without scanning keys |
+| `shop:__tag:users` | 16 random hex digits | the version of the tag `users`, which [`invalidate_tags("users")`](../concepts.md#tags) changes |
 | `shop:__tag:__function:user:{user_id}` | 16 random hex digits | the version every entry of `get_user` carries, named by its `key` template, or by `shop.get_user` when it has none; `get_user.invalidate_all()` changes it |
 | `shop:__tag:__all` | 16 random hex digits | the version every entry of the cache carries; `cache.invalidate_all()` changes it |
 | `shop:__load_lock:user:1` | its owner's token | the `Stampede.lock_ttl` lock while one caller loads `user:1` |

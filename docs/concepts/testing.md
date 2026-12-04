@@ -10,13 +10,13 @@ in memory. You don't need Redis, and no entries leak from one test into the next
 
 === "Sync"
 
-    ```python hl_lines="2 17"
+    ```python hl_lines="1-2 17"
     --8<-- "testing/loaded_once_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="2 17"
+    ```python hl_lines="1-2 17"
     --8<-- "testing/loaded_once_async.py"
     ```
 
@@ -40,35 +40,39 @@ expire. In a test, you move both clocks forward instead of sleeping:
 
 === "Sync"
 
-    ```python hl_lines="11 19 28 38"
+    ```python hl_lines="3-6 8 11 19 28 38"
     --8<-- "testing/stale_clock_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="11 19 28 38 40"
+    ```python hl_lines="3-6 8 11 19 28 38 40"
     --8<-- "testing/stale_clock_async.py"
     ```
+
+!!! warning "Give the cache and the backend the same clock"
+
+    Move one alone, and they disagree on what has expired.
 
 ## Check how a call was answered
 
 A hook's [`on_call`][pashe.hooks.Hook.on_call] hears how each call was answered. So your test can check how the cache
-behaves, not only what it returns.
+behaves, not only what it returns, as the example above does.
 
-## Redis
+## Test against a real Redis
 
-Some behaviour depends on Redis itself, such as a near cache over two processes, or a bus. That
-deserves a test against a real Redis. [testcontainers](https://testcontainers.com) starts one for
+Some behaviour depends on Redis itself, such as a near cache over two processes, or a bus.
+[testcontainers](https://testcontainers.com) starts one for
 the test session:
 
 === "Sync"
 
-    ```python hl_lines="19"
+    ```python hl_lines="7-8 19"
     --8<-- "testing/redis_container_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="19"
+    ```python hl_lines="7-8 19"
     --8<-- "testing/redis_container_async.py"
     ```

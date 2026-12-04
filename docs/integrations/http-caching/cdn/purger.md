@@ -11,7 +11,7 @@ CDN, such as [`Cloudflare`](cloudflare.md) or [`Fastly`](fastly.md), and sends i
 
 === "Sync"
 
-    ```python hl_lines="1 7 32 40 51"
+    ```python hl_lines="1 5-8 10 32 40 51"
     from pashe.cdn import Purger
 
     --8<-- "web/cdn_purge_sync.py"
@@ -19,7 +19,7 @@ CDN, such as [`Cloudflare`](cloudflare.md) or [`Fastly`](fastly.md), and sends i
 
 === "Async"
 
-    ```python hl_lines="5 32 40 51"
+    ```python hl_lines="3-6 8 32 40 51"
     --8<-- "web/cdn_purge_async.py"
     ```
 
@@ -30,14 +30,19 @@ CDN, such as [`Cloudflare`](cloudflare.md) or [`Fastly`](fastly.md), and sends i
 
 ## Purge after a write
 
-[`@purger.purges`][pashe.cdn.Purger.purges] purges the tags after every call of a function that writes. Put it above
-`@cache.invalidates`: the cache has to invalidate the tags first, or the CDN fetches the old response from it and
-keeps that.
+[`@purger.purges`][pashe.cdn.Purger.purges] purges the tags after every call of a function that writes.
+
+!!! warning "Put it above `@cache.invalidates`"
+
+    The cache has to invalidate the tags first, or the CDN fetches the old response from it and keeps that.
 
 ## Purge by hand
 
-[`purger.purge_tags(...)`][pashe.cdn.Purger.purge_tags] purges them by hand. Not every invalidation needs it: only tags
-of the responses the CDN keeps.
+[`purger.purge_tags(...)`][pashe.cdn.Purger.purge_tags] purges them by hand.
+
+!!! tip "Purge only what the CDN keeps"
+
+    Not every invalidation needs a purge: only tags of the responses the CDN keeps.
 
 ## Purge tags with an HMAC
 

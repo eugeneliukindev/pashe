@@ -9,20 +9,26 @@ Give it the address of the server:
 
 === "Sync"
 
-    ```python hl_lines="2 4"
+    ```python hl_lines="1-2 4"
     --8<-- "backends/memcached_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="2 4"
+    ```python hl_lines="1-2 4"
     --8<-- "backends/memcached_async.py"
     ```
 
 ## How it works
 
-Every process that uses the same memcached shares the entries, tags, locks and rate limits. The
-backend opens its connections at the first call and closes them when you close the cache.
+Every process that uses the same memcached shares the entries, tags, locks and rate limits. The backend opens its
+connections at the first call and closes them when you close the cache.
+
+!!! warning "A full memcached drops locks and rate limit counts"
+
+    When memcached is full, it evicts the least recently used entries, and locks and counts with them. A lock that
+    disappears lets a second holder in, and a count that disappears lets more calls through. Give memcached enough
+    memory for them, or put locks and rate limits on Redis.
 
 ## Connect to the server
 
@@ -38,7 +44,7 @@ it, and a cached function answers with the value and tells `on_error`.
 
 ## Skip a dead server
 
-[`breaker`][pashe.backends.MemcachedBackend(breaker)]: it skips a server that's down: see
+[`breaker`][pashe.backends.MemcachedBackend(breaker)] skips a server that's down: see
 [CircuitBreaker](../breakers/circuit-breaker.md).
 
 ## Delete all entries
@@ -52,27 +58,22 @@ key of the server with `lru_crawler metadump hash`, the way `memcached-tool keys
 - the server runs one such walk at a time: a call waits up to 5 seconds for another one to end;
 - a server run with `-o no_lru_crawler`, or one that refuses the command, raises `BackendError`.
 
-Need the entries gone at once and no space back? [`invalidate_all`](../cache/cached.md#remove-a-wrong-result) costs one write.
+!!! tip "Need the entries gone at once, and no space back?"
 
-## Eviction
+    [`invalidate_all`](../cache/cached.md#remove-a-wrong-result) costs one write.
 
-When memcached is full, it evicts the least recently used entries. That's fine for a cached
-result: the next call loads it again. But it evicts locks and rate limit counts too. A lock that
-disappears lets a second holder in, and a count that disappears lets more calls through. Give
-memcached enough memory for them, or put locks and rate limits on Redis.
+## Round TTLs up to seconds
 
-## Protocol
+memcached stores TTLs in whole seconds, so pashe rounds a TTL up: `ttl=0.5` lives for 1 second.
 
-pashe needs a few things memcached's classic commands can't do: delete a key only if it still holds
-a value, read how long a key has left, and count below zero. memcached's meta commands give
-the first two, and pashe counts on its own under a CAS token. That's why older memcached versions
-don't work: before 1.6.13, a delete under a CAS token always fails.
+??? info "Why 1.6.13, and how keys are stored"
 
-### TTLs and keys
+    pashe needs a few things memcached's classic commands can't do: delete a key only if it still holds a value, read
+    how long a key has left, and count below zero. memcached's meta commands give the first two, and pashe counts on its
+    own under a CAS token. Before 1.6.13, a delete under a CAS token always fails.
 
-memcached stores TTLs in whole seconds, so pashe rounds a TTL up: `ttl=0.5` lives for 1 second. A
-key goes as base64, and one longer than 186 bytes, which base64 makes past the 250 memcached takes,
-goes in as its first 153 bytes and a digest of the whole, so any key works and its start stays readable.
+    A key goes as base64. One longer than 186 bytes, which base64 makes past the 250 memcached takes, goes in as its
+    first 153 bytes and a digest of the whole, so any key works and its start stays readable.
 
 ## Near cache
 

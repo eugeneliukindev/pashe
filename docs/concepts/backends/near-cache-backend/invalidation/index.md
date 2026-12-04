@@ -34,7 +34,7 @@ Redis as it is. The next call takes the new price from there:
 
     === "Sync"
 
-        ```python hl_lines="8 38 43 51"
+        ```python hl_lines="6-8 35-40 43 51"
         --8<-- "backends/pubsub_bus_sync.py"
 
         --8<-- "backends/pubsub_bus_sync.use"
@@ -42,7 +42,7 @@ Redis as it is. The next call takes the new price from there:
 
     === "Async"
 
-        ```python hl_lines="9 40 45 53"
+        ```python hl_lines="7-9 37-42 45 53"
         --8<-- "backends/pubsub_bus_async.py"
 
         --8<-- "backends/pubsub_bus_async.use"
@@ -81,7 +81,7 @@ Redis as it is. The next call takes the new price from there:
 
     === "Sync"
 
-        ```python hl_lines="37 42 50"
+        ```python hl_lines="6-8 34-39 42 50"
         --8<-- "backends/near_cache_local_ttl_sync.py"
 
         --8<-- "backends/near_cache_local_ttl_sync.use"
@@ -89,7 +89,7 @@ Redis as it is. The next call takes the new price from there:
 
     === "Async"
 
-        ```python hl_lines="39 44 52"
+        ```python hl_lines="7-9 36-41 44 52"
         --8<-- "backends/near_cache_local_ttl_async.py"
 
         --8<-- "backends/near_cache_local_ttl_async.use"
@@ -139,15 +139,16 @@ lost, so no copy of before may answer. Without a subscription every read goes to
 
 ## Failed publishes
 
-A publish that fails because Redis is down isn't raised, because the write itself succeeded. The
-other processes then drop their copies within `local_ttl` at the latest.
+!!! note "A failed publish isn't raised"
+
+    The write itself succeeded. The near cache tells its hooks, and the other processes drop their copies within
+    `local_ttl` at the latest.
 
 ## Choosing a bus
 
-| Bus | Take it when |
-| --- | --- |
-| [`RedisPubSubBus`](redis-pubsub-bus.md) | several processes store copies of what Redis has |
-| none, the default | there's one process, or copies may live out their `local_ttl` |
-| [`PsycopgBus`](postgres-bus.md) | you have Postgres and no Redis, and writes are few |
-| [`AsyncNATSBus`](nats-bus.md) | you have NATS, and async code |
-| [your own](invalidation-bus.md) | your messages go over another transport, such as Kafka |
+- One process, or copies that may live out their `local_ttl`: no bus, the default.
+- Several processes that store copies of what Redis has: [`RedisPubSubBus`](redis-pubsub-bus.md). On a Redis Cluster,
+  [spare its nodes](redis-pubsub-bus.md#spare-the-nodes-of-a-cluster).
+- Postgres and no Redis, and few writes: [`PsycopgBus`](postgres-bus.md).
+- NATS, and async code, such as a near cache over memcached: [`AsyncNATSBus`](nats-bus.md).
+- Messages over another transport, such as Kafka: [your own](invalidation-bus.md).

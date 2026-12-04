@@ -7,8 +7,7 @@ service that has Postgres and no Redis. Every process that uses the same table s
 
     Needs the [`psycopg` extra](../../installation.md#backends-and-buses), or the [`asyncpg`
     extra](../../installation.md#backends-and-buses) for async code.
-
-psycopg also needs libpq: install `psycopg[binary]`, or the libpq of your system.
+    psycopg also needs libpq: install `psycopg[binary]`, or the libpq of your system.
 
 ## Basic usage
 
@@ -16,29 +15,33 @@ Make a pool, give it to the backend, and create the table once, with [`create_ta
 
 === "Sync"
 
-    ```python hl_lines="4 12 18"
+    ```python hl_lines="3-4 12-13 18"
     --8<-- "backends/postgres_sync.py"
     ```
 
 === "Async, psycopg"
 
-    ```python hl_lines="4 12 18"
+    ```python hl_lines="3-4 12-13 18"
     --8<-- "backends/postgres_async.py"
     ```
 
 === "Async, asyncpg"
 
-    ```python hl_lines="9-10"
+    ```python hl_lines="3-4 9-10"
     --8<-- "backends/asyncpg_async.py"
     ```
 
 ## Give it a pool
 
-[`pool`][pashe.contrib.psycopg.PsycopgBackend(pool)] is yours: open it before the first call, and close it after the
-cache. The backend never does.
+[`pool`][pashe.contrib.psycopg.PsycopgBackend(pool)] is yours: open it before the first call.
+
 [`AsyncPsycopgBackend`][pashe.contrib.psycopg.AsyncPsycopgBackend] of psycopg takes an `AsyncConnectionPool`, and
 [`AsyncpgBackend`][pashe.contrib.asyncpg.AsyncpgBackend] a pool of asyncpg. They share a table: tags, locks and rate
 limits too.
+
+!!! warning "Close the pool yourself, after the cache"
+
+    The backend never closes it.
 
 ## Name the table
 
@@ -78,25 +81,27 @@ the table grows past what you want.
 
 ## Timeouts
 
-With psycopg set two. `timeout` of the pool is 30 seconds by default, and each call would wait that long for a Postgres
-that's down. `statement_timeout` of its connections is none by default, so a query may hang a call. With asyncpg the
-backend has a `timeout` for both.
+!!! warning "With psycopg, set two timeouts"
+
+    `timeout` of the pool is 30 seconds by default, and each call would wait that long for a Postgres that's down.
+    `statement_timeout` of its connections is none by default, so a query may hang a call.
 
 asyncpg doesn't limit the wait for a connection of a busy pool, so `AsyncpgBackend`
 does: [`timeout`][pashe.contrib.asyncpg.AsyncpgBackend(timeout)], 1 second by default, is the most a call waits
 for a connection and its answer. Then it raises `BackendError`.
 
-## Autocommit
+## Spare round trips
 
-Each query of the backend is one statement, atomic on its own. `autocommit=True` spares psycopg the `BEGIN` and the
-`COMMIT` around it, two more round trips. asyncpg starts no transaction.
+Each query of the backend is one statement, atomic on its own. `autocommit=True` on the connections of psycopg spares
+the `BEGIN` and the `COMMIT` around it, two more round trips. asyncpg starts no transaction.
 
-## PgBouncer
+## Run behind PgBouncer
 
-In transaction mode, before PgBouncer 1.21, turn prepared statements off: `prepare_threshold=None` with psycopg,
-`statement_cache_size=0` with asyncpg.
+!!! warning "Before PgBouncer 1.21, turn prepared statements off in transaction mode"
 
-## Limits
+    Use `prepare_threshold=None` with psycopg, and `statement_cache_size=0` with asyncpg.
+
+## Know its limits
 
 - A key longer than an index of Postgres takes, about 2700 bytes, raises `EntryTooLargeError`.
 - `delete_all` reads the whole table: there is no index by the start of a key.
@@ -105,9 +110,6 @@ In transaction mode, before PgBouncer 1.21, turn prepared statements off: `prepa
 
 ## Choosing a library
 
-| You have | Use |
-| --- | --- |
-| sync code | `PsycopgBackend` of `pashe.contrib.psycopg` |
-| async code on psycopg, such as SQLAlchemy with `postgresql+psycopg` | `AsyncPsycopgBackend` of `pashe.contrib.psycopg` |
-| async code on asyncpg | `AsyncpgBackend` of `pashe.contrib.asyncpg` |
-| copies in each process | one of these behind a [near cache](near-cache-backend/index.md), with [`PsycopgBus`](near-cache-backend/invalidation/postgres-bus.md) |
+- Sync code: `PsycopgBackend` of `pashe.contrib.psycopg`.
+- Async code on psycopg, such as SQLAlchemy with `postgresql+psycopg`: `AsyncPsycopgBackend` of `pashe.contrib.psycopg`.
+- Async code on asyncpg: `AsyncpgBackend` of `pashe.contrib.asyncpg`.

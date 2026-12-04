@@ -38,7 +38,7 @@ it:
 
     === "Sync"
 
-        ```python hl_lines="6 35"
+        ```python hl_lines="4-6 32 35"
         --8<-- "staleness/while_revalidate_sync.py"
 
         --8<-- "staleness/while_revalidate_sync.use"
@@ -46,7 +46,7 @@ it:
 
     === "Async"
 
-        ```python hl_lines="8 38"
+        ```python hl_lines="6-8 35 38"
         --8<-- "staleness/while_revalidate_async.py"
 
         --8<-- "staleness/while_revalidate_async.use"
@@ -119,8 +119,9 @@ TTL.
 Within [`while_revalidate`][pashe.options.Stale(while_revalidate)], as in [How it works](#how-it-works), no caller waits
 for the source. After the stale window, the next call waits for a load, as with no stale window at all.
 
-Want to refresh before the result goes stale, so nobody gets an old one? See
-[`refresh_early`](stampede.md#refresh-before-the-ttl-ends).
+!!! tip "Nobody should get an old result?"
+
+    [`refresh_early`](stampede.md#refresh-before-the-ttl-ends) refreshes before the result goes stale.
 
 ## Answer while the source is down
 
@@ -131,7 +132,7 @@ for that long, as `stale-if-error=600` of HTTP.
 
 === "Sync"
 
-    ```python hl_lines="5 23"
+    ```python hl_lines="3-5 20 23"
     --8<-- "staleness/if_error_sync.py"
 
     --8<-- "staleness/if_error_sync.use"
@@ -139,7 +140,7 @@ for that long, as `stale-if-error=600` of HTTP.
 
 === "Async"
 
-    ```python hl_lines="5 23"
+    ```python hl_lines="3-5 20 23"
     --8<-- "staleness/if_error_async.py"
 
     --8<-- "staleness/if_error_async.use"
@@ -227,7 +228,7 @@ answers, and [`on`][pashe.options.IfError(on)], the error it answers, or a tuple
 
 === "Sync"
 
-    ```python hl_lines="7 32"
+    ```python hl_lines="5-7 29 32"
     --8<-- "staleness/if_slow_sync.py"
 
     --8<-- "staleness/if_slow_sync.use"
@@ -235,7 +236,7 @@ answers, and [`on`][pashe.options.IfError(on)], the error it answers, or a tuple
 
 === "Async"
 
-    ```python hl_lines="9 35"
+    ```python hl_lines="7-9 32 35"
     --8<-- "staleness/if_slow_async.py"
 
     --8<-- "staleness/if_slow_async.use"
@@ -305,14 +306,17 @@ A refresh in the background may run for [`refresh_timeout`][pashe.options.Stale(
 default. Past it:
 
 1. On the async side the refresh is cancelled and goes to `on_error`, and the result stays stale.
-   A thread can't be interrupted, so the sync side lets it run out.
 2. Another process may refresh the key, should the one that did have died.
+
+!!! note
+
+    A thread can't be interrupted, so on the sync side a refresh past its time runs out.
 
 Give a slow function a longer one.
 
 === "Sync"
 
-    ```python hl_lines="6 31"
+    ```python hl_lines="4-6 28 31"
     --8<-- "options/refresh_for_sync.py"
 
     --8<-- "options/refresh_for_sync.use"
@@ -320,7 +324,7 @@ Give a slow function a longer one.
 
 === "Async"
 
-    ```python hl_lines="8 34"
+    ```python hl_lines="6-8 31 34"
     --8<-- "options/refresh_for_async.py"
 
     --8<-- "options/refresh_for_async.use"
@@ -352,7 +356,7 @@ When a batch function raises, the items are one call:
 
 === "Sync"
 
-    ```python hl_lines="5 23"
+    ```python hl_lines="3-5 20 23"
     --8<-- "caching_functions/batches_if_error_sync.py"
 
     --8<-- "caching_functions/batches_if_error_sync.use"
@@ -360,7 +364,7 @@ When a batch function raises, the items are one call:
 
 === "Async"
 
-    ```python hl_lines="5 23"
+    ```python hl_lines="3-5 20 23"
     --8<-- "caching_functions/batches_if_error_async.py"
 
     --8<-- "caching_functions/batches_if_error_async.use"
@@ -372,7 +376,7 @@ The call answers at once with the stale items, and they refresh in the backgroun
 
 === "Sync"
 
-    ```python hl_lines="5 23"
+    ```python hl_lines="3-5 20 23"
     --8<-- "caching_functions/batches_while_revalidate_sync.py"
 
     --8<-- "caching_functions/batches_while_revalidate_sync.use"
@@ -380,7 +384,7 @@ The call answers at once with the stale items, and they refresh in the backgroun
 
 === "Async"
 
-    ```python hl_lines="5 23"
+    ```python hl_lines="3-5 20 23"
     --8<-- "caching_functions/batches_while_revalidate_async.py"
 
     --8<-- "caching_functions/batches_while_revalidate_async.use"
@@ -399,3 +403,8 @@ stale one.
 
 Decorate the function with a breaker from another library, under the cache. While the breaker
 is open, the call gets the stale result for its error, without waiting for the source.
+
+!!! note
+
+    This breaker guards the source. A [`CircuitBreaker`](../../breakers/circuit-breaker.md) of pashe guards the
+    backend.

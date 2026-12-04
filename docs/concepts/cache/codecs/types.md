@@ -5,11 +5,13 @@ parameters and the same result. A stored result comes back as its type when the 
 it. The default codec, [`JSONCodec`][pashe.codecs.JSONCodec], gives back what JSON holds, so a
 `TypedDict` works as it is.
 
-## Return annotation
+## Basic usage
+
+Annotate what your function returns, and a hit gives it back as that type:
 
 === "Sync"
 
-    ```python hl_lines="36-37"
+    ```python hl_lines="5-6 28 36-37"
     --8<-- "caching_functions/types_sync.py"
 
     --8<-- "caching_functions/types_sync.use"
@@ -17,17 +19,22 @@ it. The default codec, [`JSONCodec`][pashe.codecs.JSONCodec], gives back what JS
 
 === "Async"
 
-    ```python hl_lines="39-40"
+    ```python hl_lines="7-8 31 39-40"
     --8<-- "caching_functions/types_async.py"
 
     --8<-- "caching_functions/types_async.use"
     ```
 
-## Decoding
+## How it works
 
 Your function's return annotation tells pashe what type to decode a stored result as. For a batch,
 it's the type of the values in the `dict` it returns. The codec does the decoding, so the codec
 decides which types come back whole. [Codecs](index.md#choosing-a-codec) lists them.
+
+!!! warning "No annotation, no type back"
+
+    If your function has no return annotation, or part of its type is `Any`, a hit gets whatever the codec reads on its
+    own: for example, a list instead of a tuple under `JSONCodec`.
 
 ## Types a codec refuses
 
@@ -37,11 +44,15 @@ What if the codec would give your type back as something else? pashe tells you i
   [`InvalidOptionsError`][pashe.errors.InvalidOptionsError], and the error names the codecs that can rebuild it.
 - **On the first result it stores**, for what lies inside, such as the tuples of `list[tuple[int, int]]` or the `int`
   keys of `dict[int, str]`. pashe reads the result back, and when it comes back different, it isn't stored: your call
-  gets it as without a cache, and `on_error` gets a [`CodecError`][pashe.errors.CodecError]. Give the cache a
-  [`LoggingHook`](../../hooks/logging.md) to see it.
+  gets it as without a cache, and `on_error` gets a [`CodecError`][pashe.errors.CodecError].
 
 The first result that comes back as it went in, and isn't empty, settles it: pashe reads back no result of the function
 after it. So a miss returns the result your function returned, and a hit returns the same thing.
+
+!!! warning "A result that isn't stored makes no noise"
+
+    Every call loads, and only `on_error` hears of it. Give the cache a [`LoggingHook`](../../hooks/logging.md) to see
+    it.
 
 ## Conversion table
 
@@ -76,7 +87,7 @@ pydantic model or a `msgspec.Struct`, and take the codec that rebuilds it.
 
 !!! failure "Don't: cache the object of a session"
 
-    ```python hl_lines="34 38 43"
+    ```python hl_lines="5-7 34 38 43"
     --8<-- "mistakes/orm_object_wrong.py"
 
     --8<-- "mistakes/orm_object_wrong.use"
@@ -84,36 +95,27 @@ pydantic model or a `msgspec.Struct`, and take the codec that rebuilds it.
 
 !!! success "Do: return plain data built in the session"
 
-    ```python hl_lines="38 43 50"
+    ```python hl_lines="7-9 38 43 50"
     --8<-- "mistakes/orm_object_right.py"
 
     --8<-- "mistakes/orm_object_right.use"
     ```
 
-## Missing annotations
-
-If your function has no return annotation, or part of
-its type is `Any`, a hit gets whatever the codec reads on its own: for example, a list instead of a
-tuple under `JSONCodec`.
-
 ## Imports under TYPE_CHECKING
 
-The cache reads the return annotation when it decorates the function, so the type must exist at run time by then:
+The cache reads the return annotation when it decorates the function, so the type must exist at run time by then.
+With `User` defined or imported above the function, `-> User` and `-> "User"` work, under
+`from __future__ import annotations` too. The decorator raises `InvalidOptionsError` when `User` is imported only under
+`if TYPE_CHECKING:`, or defined below the function.
 
-| Annotation | Works |
-| --- | --- |
-| `-> User`, with `User` defined or imported above the function | yes |
-| `-> "User"`, with `User` defined or imported above the function | yes |
-| `-> User` under `from __future__ import annotations`, with `User` defined or imported above the function | yes |
-| `-> User`, with `User` imported only under `if TYPE_CHECKING:` | no: `InvalidOptionsError` when you decorate |
-| `-> User`, with `User` defined below the function | no: `InvalidOptionsError` when you decorate |
+!!! warning "Ruff moves the import for you"
 
-Ruff's [flake8-type-checking rules](https://docs.astral.sh/ruff/rules/#flake8-type-checking-tc) move an import used only
-in annotations under `TYPE_CHECKING` for you: keep the import of a cached function's result type at run time.
+    Its [flake8-type-checking rules](https://docs.astral.sh/ruff/rules/#flake8-type-checking-tc) put an import used only
+    in annotations under `TYPE_CHECKING`. Keep the import of a cached function's result type at run time.
 
 !!! failure "Don't: import the result type only for the type checker"
 
-    ```python hl_lines="10 14"
+    ```python hl_lines="5-7 10 12 14"
     --8<-- "mistakes/type_checking_import_wrong.py"
 
     --8<-- "mistakes/type_checking_import_wrong.use"
@@ -127,7 +129,7 @@ in annotations under `TYPE_CHECKING` for you: keep the import of a cached functi
 
 !!! success "Do: import it at run time"
 
-    ```python hl_lines="3"
+    ```python hl_lines="3 5-7 9"
     --8<-- "mistakes/type_checking_import_right.py"
 
     --8<-- "mistakes/type_checking_import_right.use"
@@ -137,6 +139,8 @@ in annotations under `TYPE_CHECKING` for you: keep the import of a cached functi
 
 An entry remembers the shape of its type: its classes, their fields and the fields' types. Say a
 deploy adds a field or renames a class. The old entries then become misses, so a process never
-decodes an entry into the wrong shape. During a rolling deploy, old and new processes each treat
-the other's entries as misses and load. See
-[How it works](../../../concepts.md#types).
+decodes an entry into the wrong shape, and you have nothing to invalidate.
+
+!!! note "During a rolling deploy"
+
+    Old and new processes each treat the other's entries as misses and load.

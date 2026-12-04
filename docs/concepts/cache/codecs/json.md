@@ -13,7 +13,7 @@ can hold.
 
 === "Sync"
 
-    ```python hl_lines="30"
+    ```python hl_lines="4-5 27 30"
     --8<-- "codecs/json_sync.py"
 
     --8<-- "codecs/json_sync.use"
@@ -21,7 +21,7 @@ can hold.
 
 === "Async"
 
-    ```python hl_lines="33"
+    ```python hl_lines="6-7 30 33"
     --8<-- "codecs/json_async.py"
 
     --8<-- "codecs/json_async.use"
@@ -29,16 +29,14 @@ can hold.
 
 ## Refused types
 
-`JSONCodec` and `OrjsonCodec` read every value back as `dict`, `list`, `str`, numbers, `bool`
-or `None`, and every `dict` key as `str`. Say your function returns another type anywhere
-inside: a dataclass, a pydantic model, a `tuple`, a `set`, a `list[User]`, a `User | None` or
-a `dict[int, str]`. Then the decorator raises `InvalidOptionsError` when your app starts,
-because the results wouldn't be the type the function promises. Give that cache
-`MsgspecJSONCodec` or `PydanticCodec`: they rebuild the type.
+`JSONCodec` reads every value back as `dict`, `list`, `str`, numbers, `bool` or `None`, and every `dict` key as `str`.
+A return type with another type anywhere inside, such as a dataclass, a `tuple`, a `list[User]` or a `dict[int, str]`,
+is [refused when you decorate](types.md#types-a-codec-refuses). Give that cache `MsgspecJSONCodec` or `PydanticCodec`:
+they rebuild the type.
 
 !!! failure "Don't: return a dataclass under the default JSONCodec"
 
-    ```python hl_lines="13 16"
+    ```python hl_lines="3-4 13 16"
     --8<-- "mistakes/json_dataclass_wrong.py"
 
     --8<-- "mistakes/json_dataclass_wrong.use"
@@ -52,7 +50,7 @@ because the results wouldn't be the type the function promises. Give that cache
 
 !!! success "Do: give the cache a codec that rebuilds it"
 
-    ```python hl_lines="5 14"
+    ```python hl_lines="3-5 14"
     --8<-- "mistakes/json_dataclass_right.py"
 
     --8<-- "mistakes/json_dataclass_right.use"

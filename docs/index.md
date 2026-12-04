@@ -42,18 +42,9 @@ pip install "pashe[redis]"
     - Sync and async with one API, typed to the max, tested against real servers.
     - No dependencies of its own: the client of your server, a faster codec and the rest come as extras you pick.
 
-pashe caches the results of your functions in Redis, Postgres, Memcached, SQLite or memory. Redis here also means the
-[servers that speak its protocol](concepts/backends/index.md#supported-servers): Valkey,
-Dragonfly, KeyDB, Garnet and Redis Cluster. Every process of your service sees the same entries,
-tags, locks and rate limits.
-
-A cold key or a failing source won't take your service down. Callers share one load, a stale
-result is returned while the source is slow or failing, and a fallback keeps working while Redis
-is down.
-
 === "Sync"
 
-    ```python hl_lines="7"
+    ```python hl_lines="1-2 4 7"
     --8<-- "index/quick_start_sync.py"
 
     --8<-- "index/quick_start_sync.use"
@@ -61,7 +52,7 @@ is down.
 
 === "Async"
 
-    ```python hl_lines="7"
+    ```python hl_lines="1-2 4 7"
     --8<-- "index/quick_start_async.py"
 
     --8<-- "index/quick_start_async.use"
@@ -157,6 +148,13 @@ takes you there in two minutes.
     [Hooks](concepts/hooks/index.md) for every call and error, with Prometheus, OpenTelemetry,
     Sentry and logging out of the box.
 
+-   :material-alert-circle-check:{ .lg .middle } **Mistakes fail at import**
+
+    ---
+
+    A key that names no parameter, options that can't work together, a type that won't come back:
+    each is an [error](errors/usage.md) with a sentence that tells what to do.
+
 -   :material-package-variant-closed:{ .lg .middle } **No dependencies**
 
     ---
@@ -169,6 +167,11 @@ takes you there in two minutes.
 There's more: [codecs](concepts/cache/codecs/index.md) and [compressors](concepts/cache/compressors/index.md),
 [encryption](concepts/cache/ciphers/aes.md) of stored results, and a [memo](concepts/memo.md) for one request.
 [How it works](concepts.md) shows how the parts fit.
+
+!!! question "When not to use it"
+
+    One process and nothing else? `cachetools` keeps objects as they are and needs no backend. See
+    [pashe and other libraries](deep-dive/comparison.md) and [What pashe doesn't do](deep-dive/non-goals.md).
 
 Writing code with an AI assistant? Give it [`llms.txt`](llms.txt) or [`llms-full.txt`](llms-full.txt), or press
 **Copy as Markdown** next to the title of any page.

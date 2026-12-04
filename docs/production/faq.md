@@ -6,7 +6,7 @@ Short answers, each with the page that has the long one.
 
 `lru_cache` keeps results in the memory of one process, forever or until it's full. pashe shares them between processes
 through a backend, gives them a TTL and tags, and keeps your service up when the source or the backend fails. See
-[Why pashe](../why.md).
+[pashe and other libraries](../deep-dive/comparison.md).
 
 ## Do I need Redis?
 
@@ -22,9 +22,12 @@ error instead, see [`NotFound`](../concepts/cache/options/not-found.md).
 
 ## Can I cache a method?
 
-Yes. `self` and `cls` are left out of the default key, so every instance shares the results. When the result depends on
-the instance, name it in the key, such as `key="user:{self.id}"`. See
-[Caching methods](../concepts/cache/cached.md#caching-methods).
+Yes: see [Caching methods](../concepts/cache/cached.md#caching-methods).
+
+!!! warning "Every instance shares the results"
+
+    `self` and `cls` are left out of the default key. When the result depends on the instance, name it in the key, such
+    as `key="user:{self.id}"`.
 
 ## Do `Cache` and `AsyncCache` share entries?
 

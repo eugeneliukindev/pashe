@@ -12,7 +12,7 @@ status changes. `when` stores only the results it returns true for:
 
 === "Sync"
 
-    ```python hl_lines="6 31"
+    ```python hl_lines="4-6 28 31"
     --8<-- "caching_functions/store_when_sync.py"
 
     --8<-- "caching_functions/store_when_sync.use"
@@ -20,7 +20,7 @@ status changes. `when` stores only the results it returns true for:
 
 === "Async"
 
-    ```python hl_lines="8 34"
+    ```python hl_lines="6-8 31 34"
     --8<-- "caching_functions/store_when_async.py"
 
     --8<-- "caching_functions/store_when_async.use"
@@ -39,7 +39,7 @@ took at least that long.
 
 === "Sync"
 
-    ```python hl_lines="7 32"
+    ```python hl_lines="5-7 29 32"
     --8<-- "caching_functions/store_slower_than_sync.py"
 
     --8<-- "caching_functions/store_slower_than_sync.use"
@@ -47,7 +47,7 @@ took at least that long.
 
 === "Async"
 
-    ```python hl_lines="9 35"
+    ```python hl_lines="7-9 32 35"
     --8<-- "caching_functions/store_slower_than_async.py"
 
     --8<-- "caching_functions/store_slower_than_async.use"
@@ -62,7 +62,7 @@ is returned and not stored, so the next call loads it again.
 
 === "Sync"
 
-    ```python hl_lines="6 26"
+    ```python hl_lines="4-6 23 26"
     --8<-- "options/max_bytes_sync.py"
 
     --8<-- "options/max_bytes_sync.use"
@@ -70,7 +70,7 @@ is returned and not stored, so the next call loads it again.
 
 === "Async"
 
-    ```python hl_lines="8 29"
+    ```python hl_lines="6-8 26 29"
     --8<-- "options/max_bytes_async.py"
 
     --8<-- "options/max_bytes_async.use"
@@ -78,7 +78,9 @@ is returned and not stored, so the next call loads it again.
 
 ## Results left out
 
-The call still returns a result that's left out, and reports `MISS`.
+!!! note
+
+    The call still returns a result that's left out, and reports `MISS`.
 
 ## Writes by hand
 

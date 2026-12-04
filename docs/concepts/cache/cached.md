@@ -41,7 +41,7 @@ Decorate the function: `ttl` is how long a result stays fresh, and `key` names t
 
     === "Sync"
 
-        ```python hl_lines="27 30-32"
+        ```python hl_lines="4-5 27 30-32"
         --8<-- "caching_functions/decorator_sync.py"
 
         --8<-- "caching_functions/decorator_sync.use"
@@ -49,7 +49,7 @@ Decorate the function: `ttl` is how long a result stays fresh, and `key` names t
 
     === "Async"
 
-        ```python hl_lines="30 33-35"
+        ```python hl_lines="6-7 30 33-35"
         --8<-- "caching_functions/decorator_async.py"
 
         --8<-- "caching_functions/decorator_async.use"
@@ -65,7 +65,7 @@ You call it as before. The first call finds nothing and runs the function: a `MI
     Calls that miss one key at once share one load, and so one object: see
     [`share_loads`](options/stampede.md#share-one-load-in-a-process).
 
-    ```python hl_lines="15"
+    ```python hl_lines="3-4 6 15"
     --8<-- "mistakes/shared_result_wrong.py"
 
     --8<-- "mistakes/shared_result_wrong.use"
@@ -73,7 +73,7 @@ You call it as before. The first call finds nothing and runs the function: a `MI
 
 !!! success "Do: change a copy"
 
-    ```python hl_lines="15"
+    ```python hl_lines="3-4 6 15"
     --8<-- "mistakes/shared_result_right.py"
 
     --8<-- "mistakes/shared_result_right.use"
@@ -97,13 +97,11 @@ tagged `user:1` a miss: see [Invalidation](tags.md).
 
 ## Read a result without loading it
 
-[`get_name.get(1)`][pashe.CachedFunction.get] is not a call of the function: it reads the fresh
-result and loads nothing. It's
-`None` when there's none, and `get_name(1)` loads then.
+[`get_name.get(1)`][pashe.CachedFunction.get] reads the fresh result and loads nothing. It's `None` when there's none.
 
 === "Sync"
 
-    ```python hl_lines="35 37"
+    ```python hl_lines="4-5 27 35 37"
     --8<-- "methods/get_sync.py"
 
     --8<-- "methods/get_sync.use"
@@ -111,7 +109,7 @@ result and loads nothing. It's
 
 === "Async"
 
-    ```python hl_lines="38 40"
+    ```python hl_lines="6-7 30 38 40"
     --8<-- "methods/get_async.py"
 
     --8<-- "methods/get_async.use"
@@ -124,7 +122,7 @@ under the call those arguments make, fresh for the `ttl` of the function.
 
 === "Sync"
 
-    ```python hl_lines="45"
+    ```python hl_lines="4-5 31 45"
     --8<-- "methods/set_sync.py"
 
     --8<-- "methods/set_sync.use"
@@ -132,13 +130,15 @@ under the call those arguments make, fresh for the `ttl` of the function.
 
 === "Async"
 
-    ```python hl_lines="48"
+    ```python hl_lines="6-7 34 48"
     --8<-- "methods/set_async.py"
 
     --8<-- "methods/set_async.use"
     ```
 
-A load in another process may store the old result over yours: see [Races](#races).
+!!! warning "A load in another process may undo your set"
+
+    A load that started before your `set` may store the old result over yours: see [Races](#races).
 
 ## Load a result now
 
@@ -147,7 +147,7 @@ returns.
 
 === "Sync"
 
-    ```python hl_lines="45"
+    ```python hl_lines="4-5 31 45"
     --8<-- "methods/refresh_sync.py"
 
     --8<-- "methods/refresh_sync.use"
@@ -155,13 +155,15 @@ returns.
 
 === "Async"
 
-    ```python hl_lines="48"
+    ```python hl_lines="6-7 34 48"
     --8<-- "methods/refresh_async.py"
 
     --8<-- "methods/refresh_async.use"
     ```
 
-When [`refresh`][pashe.CachedFunction.refresh] fails, its error reaches you, and the stored result stays.
+!!! note
+
+    When `refresh` fails, its error reaches you, and the stored result stays.
 
 ## Remove a wrong result
 
@@ -169,7 +171,7 @@ One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes
 
 === "Sync"
 
-    ```python hl_lines="45-46"
+    ```python hl_lines="4-5 31 45-46"
     --8<-- "methods/delete_sync.py"
 
     --8<-- "methods/delete_sync.use"
@@ -177,23 +179,19 @@ One result is wrong: [`get_name.delete(1)`][pashe.CachedFunction.delete] removes
 
 === "Async"
 
-    ```python hl_lines="48-49"
+    ```python hl_lines="6-7 34 48-49"
     --8<-- "methods/delete_async.py"
 
     --8<-- "methods/delete_async.use"
     ```
 
-One write makes several results wrong? [Tags](tags.md#basic-usage) find them all.
 [`get_name.invalidate_all()`][pashe.CachedFunction.invalidate_all] invalidates every result of the function, as
 [Invalidate everything](tags.md#invalidate-everything) shows.
 
 ## Delete or invalidate
 
-**`delete` removes an entry. `invalidate` declares entries old.**
-
-`delete` needs to know the key, and takes one call for one entry. `invalidate` needs a tag alone:
-it changes one version, however many entries carry the tag. An entry stored with the old one
-answers no more, and stays in the backend until its TTL ends.
+`delete` removes one entry, and needs its arguments. An invalidation needs a tag alone, however many entries carry it:
+they stay in the backend and answer no more, as [Tags](../../concepts.md#tags) shows.
 
 ## Races
 
@@ -262,7 +260,7 @@ You can cache a method too.
 
     The default key leaves out `self` and `cls` too, so every instance shares one entry for the same arguments.
 
-    ```python hl_lines="12"
+    ```python hl_lines="1-2 5 12"
     --8<-- "mistakes/method_key_wrong.py"
 
     --8<-- "mistakes/method_key_wrong.use"
@@ -270,7 +268,7 @@ You can cache a method too.
 
 !!! success "Do: put what the result depends on in the key"
 
-    ```python hl_lines="12"
+    ```python hl_lines="1-2 5 12"
     --8<-- "mistakes/method_key_right.py"
 
     --8<-- "mistakes/method_key_right.use"
@@ -282,11 +280,6 @@ You can cache a method too.
 
     One write often makes several results wrong: the user, the list of users, the page of a team. A
     tag finds them all, and `delete` has to name each one.
-
-| Who is asked | `get` | `refresh` | `set` | `delete` |
-| --- | --- | --- | --- | --- |
-| the cache | reads | stores | stores | removes |
-| SQL | | `SELECT` | | |
 
 | What happened | Call | The entry in the backend | The next call gets |
 | --- | --- | --- | --- |

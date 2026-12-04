@@ -8,13 +8,12 @@ from pashe.hooks import ErrorEvent, Hook, CallEvent
 
 ## Basic usage
 
-To write a hook, subclass it and override the methods you
-need. The others do nothing, so your hook keeps working when pashe adds new events. A cache calls
-its hooks in list order, in the same task or thread as the call.
+To write a hook, subclass it and override the methods you need. A cache calls its hooks in list order, in the same
+task or thread as the call.
 
 === "Sync"
 
-    ```python hl_lines="40 43"
+    ```python hl_lines="4-6 40 43"
     --8<-- "observability/hooks_sync.py"
 
     --8<-- "observability/hooks_sync.use"
@@ -22,11 +21,15 @@ its hooks in list order, in the same task or thread as the call.
 
 === "Async"
 
-    ```python hl_lines="43 46"
+    ```python hl_lines="6-8 43 46"
     --8<-- "observability/hooks_async.py"
 
     --8<-- "observability/hooks_async.use"
     ```
+
+!!! tip
+
+    Override only the methods you need. The others do nothing, so your hook keeps working when pashe adds new events.
 
 ## Hear of each call
 
@@ -60,28 +63,33 @@ closes: whether it is `open`, and the `failures` in a row that opened it.
 
 ## Labels
 
-Which fields make good metric labels? The ones with only a few values: a
-[`RateLimitEvent`][pashe.hooks.RateLimitEvent]'s `label`, a
-[`NearReadEvent`][pashe.hooks.NearReadEvent]'s `sources` and a [`CircuitEvent`][pashe.hooks.CircuitEvent]'s `state`.
-An [`CallEvent`][pashe.hooks.CallEvent]'s `name`, such as `app.users.get_user`, is the same for
-every call to it, so it's a label too. The key isn't: keep it out of labels. A
-[`ErrorEvent`][pashe.hooks.ErrorEvent]'s operation, such as `get` or `publish`, says what the cache was
-doing. Its `error_type`, such as `httpx.ConnectError` for a function that failed, is a label too.
+Which fields make good metric labels? The ones with only a few values:
+
+- a [`CallEvent`][pashe.hooks.CallEvent]'s `name`, such as `app.users.get_user`, the same for every call to it;
+- an [`ErrorEvent`][pashe.hooks.ErrorEvent]'s `operation`, such as `get` or `publish`, and its `error_type`, such as
+  `httpx.ConnectError` for a function that failed;
+- a [`RateLimitEvent`][pashe.hooks.RateLimitEvent]'s `label`;
+- a [`NearReadEvent`][pashe.hooks.NearReadEvent]'s `sources`;
+- a [`CircuitEvent`][pashe.hooks.CircuitEvent]'s `state`.
+
+!!! warning "Keep the key out of labels"
+
+    Each key would make a series of its own.
 
 ## When a hook raises
 
-A cache doesn't catch what its hooks raise. Such an error is a bug in the hook, and it fails
-the call it was raised in. When the call fails anyway, your function's error still reaches you, with the hook's
-error in its notes.
+!!! warning "A cache doesn't catch what its hooks raise"
+
+    Such an error is a bug in the hook, and it fails the call it was raised in. When the call fails anyway, your
+    function's error still reaches you, with the hook's error in its notes.
 
 ## Choosing a hook
 
-| You have | Use | See |
-| --- | --- | --- |
-| logs only | `LoggingHook`: without it, nobody sees a backend that's down | [LoggingHook](logging.md) |
-| Prometheus | `PrometheusMetricsHook` | [PrometheusMetricsHook](prometheus.md) |
-| OpenTelemetry | `OpenTelemetryMetricsHook` | [OpenTelemetryMetricsHook](opentelemetry-metrics.md) |
-| traces of OpenTelemetry | `OpenTelemetrySpanEventsHook` | [OpenTelemetrySpanEventsHook](opentelemetry-span-events.md) |
-| development, or a test | `StatsHook` | [StatsHook](stats.md) |
-| Sentry | `SentryHook` | [SentryHook](sentry.md) |
-| HTTP caches in front of you, a CDN or a browser | `CacheHeadersMiddleware` | [CacheHeadersMiddleware](../../integrations/http-caching/cache-headers.md) |
+- Logs only: [`LoggingHook`](logging.md). Without a hook, nobody sees a backend that's down.
+- Prometheus: [`PrometheusMetricsHook`](prometheus.md).
+- OpenTelemetry: [`OpenTelemetryMetricsHook`](opentelemetry-metrics.md).
+- Traces of OpenTelemetry: [`OpenTelemetrySpanEventsHook`](opentelemetry-span-events.md).
+- Development, or a test: [`StatsHook`](stats.md).
+- Sentry: [`SentryHook`](sentry.md).
+- HTTP caches in front of you, a CDN or a browser:
+  [`CacheHeadersMiddleware`](../../integrations/http-caching/cache-headers.md).

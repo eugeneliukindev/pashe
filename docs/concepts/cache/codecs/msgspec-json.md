@@ -11,7 +11,7 @@ too, or you do with `redis-cli`. It rebuilds the types [`MsgspecMsgpackCodec`](m
 
 === "Sync"
 
-    ```python hl_lines="7 29"
+    ```python hl_lines="5-7 29"
     --8<-- "codecs/msgspec_json_sync.py"
 
     --8<-- "codecs/msgspec_json_sync.use"
@@ -19,7 +19,7 @@ too, or you do with `redis-cli`. It rebuilds the types [`MsgspecMsgpackCodec`](m
 
 === "Async"
 
-    ```python hl_lines="9 32"
+    ```python hl_lines="7-9 32"
     --8<-- "codecs/msgspec_json_async.py"
 
     --8<-- "codecs/msgspec_json_async.use"
@@ -27,10 +27,6 @@ too, or you do with `redis-cli`. It rebuilds the types [`MsgspecMsgpackCodec`](m
 
 ## Store types msgspec doesn't know
 
-[`enc_hook`][pashe.contrib.msgspec.MsgspecJSONCodec(enc_hook)] is the `enc_hook` of msgspec, given to it as it is:
-see [Extending](https://msgspec.dev/extending) in its docs.
-
-[`dec_hook`][pashe.contrib.msgspec.MsgspecJSONCodec(dec_hook)] is the `dec_hook` of msgspec, as well.
-
-What pashe adds is a check of the pair, on the first result: one that comes back different, as from hooks that don't
-mirror each other, isn't stored, and `on_error` gets a `CodecError`.
+[`enc_hook`][pashe.contrib.msgspec.MsgspecJSONCodec(enc_hook)] and
+[`dec_hook`][pashe.contrib.msgspec.MsgspecJSONCodec(dec_hook)] work as those of
+[`MsgspecMsgpackCodec`](msgspec-msgpack.md#store-types-msgspec-doesnt-know).

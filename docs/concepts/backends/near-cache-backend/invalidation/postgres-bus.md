@@ -1,7 +1,7 @@
 # Postgres bus
 
-[`PsycopgBus`][pashe.contrib.psycopg.PsycopgBus] works over `LISTEN` and `NOTIFY` of Postgres. The near cache that
-writes publishes the keys it changed, and every other one drops its copies of them.
+[`PsycopgBus`][pashe.contrib.psycopg.PsycopgBus] is an [invalidation bus](index.md) over `LISTEN` and `NOTIFY` of
+Postgres.
 
 !!! note ""
 
@@ -15,19 +15,19 @@ Pass it to the near cache as its [`bus`][pashe.backends.NearCacheBackend(bus)]:
 
 === "Sync"
 
-    ```python hl_lines="5 16"
+    ```python hl_lines="3-5 13-18"
     --8<-- "backends/postgres_bus_sync.py"
     ```
 
 === "Async, psycopg"
 
-    ```python hl_lines="5 16"
+    ```python hl_lines="3-5 13-18"
     --8<-- "backends/postgres_bus_async.py"
     ```
 
 === "Async, asyncpg"
 
-    ```python hl_lines="13"
+    ```python hl_lines="3-5 13"
     --8<-- "backends/asyncpg_bus_async.py"
     ```
 
@@ -69,5 +69,7 @@ yourself, as with [`RedisPubSubBus`](redis-pubsub-bus.md#publish-writes-that-ski
 
 ## Many writes
 
-Postgres takes one lock for the whole server as a transaction with a `NOTIFY` commits. Under many writes,
-transactions wait for each other there: take [`RedisPubSubBus`](redis-pubsub-bus.md) or [`AsyncNATSBus`](nats-bus.md).
+!!! warning "A `NOTIFY` makes commits wait for each other"
+
+    Postgres takes one lock for the whole server as a transaction with a `NOTIFY` commits. Under many writes, use
+    [`RedisPubSubBus`](redis-pubsub-bus.md) or [`AsyncNATSBus`](nats-bus.md).

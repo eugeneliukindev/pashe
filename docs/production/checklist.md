@@ -38,6 +38,11 @@ don't know yet.
 
 ## Secrets and data
 
+!!! danger "A miss here leaks data or runs code"
+
+    Without these, whoever reads the backend reads your users' data, and whoever writes to it may run code in your
+    process through pickle.
+
 - [ ] Personal data in keys goes through `{email:hmac}`, with a [`hmac_key`](../concepts/cache/key.md#keep-personal-data-unreadable)
   kept out of the backend.
 - [ ] A [`PickleCodec`](../concepts/cache/codecs/pickle.md) has a `secret` kept out of the backend, or the cache uses
@@ -46,12 +51,20 @@ don't know yet.
 
 ## The web
 
+!!! warning "A shared response reaches the wrong user"
+
+    A response a proxy or a CDN caches as public goes to every client, with the data of the first.
+
 - [ ] [`CacheHeadersMiddleware`](../integrations/http-caching/cache-headers.md) keeps `Sharing.PRIVATE` unless every
   response is the same for everyone.
 - [ ] A rate limit reads the client's address the proxy set, never the first `X-Forwarded-For`. See
   [`RateLimitMiddleware`](../integrations/rate-limit.md).
 
 ## The lifecycle
+
+!!! warning "A call before the fork mixes up answers"
+
+    The workers then share its sockets, and a cached call may return the result of another call, with no error.
 
 - [ ] The cache opens and closes in the lifespan of your application. See
   [First cache](../getting-started.md#open-and-close-it).

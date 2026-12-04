@@ -15,4 +15,6 @@ Open an [issue](https://github.com/eugeneliukindev/pashe/issues), with:
 
 ## A security issue
 
-Don't open an issue: see [Security](security.md).
+!!! warning "Don't open a public issue"
+
+    Report it privately, as [Reporting a vulnerability](security.md#reporting-a-vulnerability) tells.

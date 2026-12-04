@@ -15,13 +15,13 @@ Give the hook to the cache:
 
 === "Sync"
 
-    ```python hl_lines="4 8"
+    ```python hl_lines="3-5 7-8"
     --8<-- "observability/opentelemetry_span_events_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="4 8"
+    ```python hl_lines="3-5 7-8"
     --8<-- "observability/opentelemetry_span_events_async.py"
     ```
 

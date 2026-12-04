@@ -92,7 +92,7 @@ _POSTGRES_READY: Final = "pg_isready -h 127.0.0.1 -p {port} -U postgres"
 _POSTGRES_OPTIONS: Final = {"POSTGRES_HOST_AUTH_METHOD": "trust", "PGDATA": "/data/postgres"}  # in memory
 POSTGRES: Final = {
     "postgres-14": Server(
-        "postgres:14-alpine",
+        "postgres:14",  # Debian: on a new kernel the Alpine build writes its pg_hba.conf as garbage and stops
         _POSTGRES_PORT,
         command="-c fsync=off -c max_connections=300",
         ready=_POSTGRES_READY,

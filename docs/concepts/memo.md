@@ -13,7 +13,7 @@ Wrap the request in `pashe.memo()`:
 
 === "Sync"
 
-    ```python hl_lines="33 43"
+    ```python hl_lines="6-8 30 33 43"
     --8<-- "caching_functions/memo_sync.py"
 
     --8<-- "caching_functions/memo_sync.use"
@@ -21,7 +21,7 @@ Wrap the request in `pashe.memo()`:
 
 === "Async"
 
-    ```python hl_lines="37 47"
+    ```python hl_lines="7-9 32-34 37 47"
     --8<-- "caching_functions/memo_async.py"
 
     --8<-- "caching_functions/memo_async.use"
@@ -80,8 +80,11 @@ answer from memory: `can_edit` gets the user without a round trip.
 
 ### Scope
 
-It holds for every cache, in the thread or the task of the block and the tasks it starts. A
-middleware is a good place for it: one block per request.
+It holds for every cache, in the thread or the task of the block and the tasks it starts.
+
+!!! tip "Open it in a middleware"
+
+    Then each request gets one block.
 
 ### Writes
 
@@ -95,8 +98,8 @@ A batch takes the items the block has from memory, and reads the others in one c
 
 ### Near cache
 
-A [near cache](backends/near-cache-backend/index.md) keeps copies between requests, and a bus drops them
-when keys change. `memo` keeps them for one request, so it needs no bus. You can use both.
+`memo` keeps answers for one request, so it needs no bus. A [near cache](backends/near-cache-backend/index.md) keeps
+copies between requests. You can use both.
 
 ## Make every call load
 
@@ -107,7 +110,7 @@ request that asks for fresh data.
 
 === "Sync"
 
-    ```python hl_lines="46"
+    ```python hl_lines="4-6 32 46"
     --8<-- "methods/no_cache_sync.py"
 
     --8<-- "methods/no_cache_sync.use"
@@ -115,7 +118,7 @@ request that asks for fresh data.
 
 === "Async"
 
-    ```python hl_lines="49"
+    ```python hl_lines="6-8 35 49"
     --8<-- "methods/no_cache_async.py"
 
     --8<-- "methods/no_cache_async.use"

@@ -14,7 +14,7 @@ to keep, and a [`Purger`](purger.md) purges it.
 
 Make the CDN keep the response, and purge it by the same tags the cache invalidates:
 
-```python hl_lines="36 39"
+```python hl_lines="7-11 34 36 39"
 --8<-- "web/cdn_fastapi.py"
 ```
 
@@ -45,24 +45,28 @@ The cache and the CDN are two places that keep old data. `invalidate_tags` reach
 tags from the CDN after it. A [`Purger`](purger.md) does: the API of your CDN makes the requests, and your HTTP client
 sends them.
 
-| You have | Give the purger |
-| --- | --- |
-| Cloudflare | [`Cloudflare`](cloudflare.md) |
-| Fastly | [`Fastly`](fastly.md) |
-| another CDN | a [`PurgeAPI`][pashe.cdn.PurgeAPI] of your own |
+- Cloudflare: give it [`Cloudflare`](cloudflare.md).
+- Fastly: give it [`Fastly`](fastly.md).
+- Another CDN: give it a [`PurgeAPI`][pashe.cdn.PurgeAPI] of your own.
 
 ## Send with your client
 
 [`Send`][pashe.cdn.Send] is yours: it sends a request with any client, and turns the client's errors into
 [`PurgeError`][pashe.errors.PurgeError]. It gets an [`HTTPRequest`][pashe.cdn.HTTPRequest] and gives an
-[`HTTPResponse`][pashe.cdn.HTTPResponse]. Give the client a timeout.
+[`HTTPResponse`][pashe.cdn.HTTPResponse].
+
+!!! warning "Give the client a timeout"
+
+    Without one, a CDN that doesn't answer holds your write.
 
 ## When a purge fails
 
 When the CDN refuses or doesn't answer, the call raises `PurgeError`, after the write is done. When the write itself
 raised, its error reaches you, with the failed purge in its notes.
-The CDN keeps the old response until its TTL ends, so retry the purge: doing it twice does no
-harm.
+
+!!! tip "Retry the purge"
+
+    The CDN keeps the old response until its TTL ends. Doing a purge twice does no harm.
 
 ## Transactions
 

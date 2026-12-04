@@ -13,7 +13,7 @@ Give it to the cache as its `codec`:
 
 === "Sync"
 
-    ```python hl_lines="6 28 32"
+    ```python hl_lines="4-6 28 32"
     --8<-- "codecs/bytes_sync.py"
 
     --8<-- "codecs/bytes_sync.use"
@@ -21,7 +21,7 @@ Give it to the cache as its `codec`:
 
 === "Async"
 
-    ```python hl_lines="8 31 35"
+    ```python hl_lines="6-8 31 35"
     --8<-- "codecs/bytes_async.py"
 
     --8<-- "codecs/bytes_async.use"
@@ -30,4 +30,8 @@ Give it to the cache as its `codec`:
 ## How it works
 
 The return annotation is exactly `bytes` or `str`, and says which one comes back. Any other is refused when you decorate
-the function. Only a few functions return text? Give it to [those alone](../options/index.md#store-a-function-in-its-own-format).
+the function.
+
+!!! tip "Only a few functions return text?"
+
+    Give `BytesCodec` to [those alone](../options/index.md#store-a-function-in-its-own-format).

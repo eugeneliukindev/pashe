@@ -8,7 +8,7 @@ Every process starts the nightly job, and only one should run it.
 
 === "Sync"
 
-    ```python hl_lines="27"
+    ```python hl_lines="5-6 23 27"
     --8<-- "recipes/cron_job_sync.py"
 
     --8<-- "recipes/cron_job_sync.use"
@@ -16,7 +16,7 @@ Every process starts the nightly job, and only one should run it.
 
 === "Async"
 
-    ```python hl_lines="30"
+    ```python hl_lines="7-8 26 30"
     --8<-- "recipes/cron_job_async.py"
 
     --8<-- "recipes/cron_job_async.use"
@@ -28,6 +28,8 @@ Every process starts the nightly job, and only one should run it.
 2. The others get `None`, and skip.
 3. If the process dies, the lock frees itself after 10 minutes.
 
-A process that starts after the job has ended runs it again: the lock keeps apart, it doesn't remember.
+!!! note "The lock doesn't remember"
+
+    A process that starts after the job has ended runs it again: the lock only keeps runs apart.
 
 See [Locks](../concepts/locks.md).

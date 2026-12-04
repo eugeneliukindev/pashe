@@ -7,7 +7,7 @@ answers. Everything else is worked around, and told to the hooks.
 
 === "Sync"
 
-    ```python hl_lines="31 45"
+    ```python hl_lines="4-8 31 45"
     --8<-- "errors/handling_sync.py"
 
 
@@ -16,7 +16,7 @@ answers. Everything else is worked around, and told to the hooks.
 
 === "Async"
 
-    ```python hl_lines="34 48"
+    ```python hl_lines="6-10 34 48"
     --8<-- "errors/handling_async.py"
 
 
@@ -43,17 +43,22 @@ is.
 | the version of a tag is broken | raises [`EntryError`](backends.md#entryerror) | nothing |
 | Redis refuses the login or a command | raises the error of redis-py | nothing |
 
+!!! warning "Give every cache a hook"
+
+    Without one, nobody sees an error that was worked around. [Logging](../concepts/hooks/logging.md) is the least,
+    and [Hooks](../concepts/hooks/index.md#hear-of-errors) tells what an error names.
+
 ## What you do by hand
 
-You have to know whether it was done, so these raise [`BackendError`](backends.md#backenderror) while the backend fails:
+You have to know whether it was done, so these raise [`BackendError`](backends.md#backenderror) while the backend fails.
+With a [fallback](../concepts/cache/fallback.md):
 
-| Call | With a fallback |
-| --- | --- |
-| `get_user.get`, `values.get`, `values.get_many` | the fallback answers, and `on_error` hears it |
-| `get_user.set`, `values.set`, `values.set_many` | the fallback stores it, and `on_error` hears it; if it stores nothing, raise all the same |
-| `delete`, `invalidate_tags`, `invalidate_all`, `values.add` | raise all the same |
-| `locks.lock`, `try_lock` | raise: no fallback can promise a lock |
-| `limiter.count` | lets the call through, unless `fail_open=False` |
+- `get_user.get`, `values.get` and `values.get_many` get the fallback's answer, and `on_error` hears it.
+- `get_user.set`, `values.set` and `values.set_many` store in the fallback, and `on_error` hears it. If the fallback
+  stores nothing, they raise all the same.
+- `delete`, `invalidate_tags`, `invalidate_all` and `values.add` raise all the same.
+- `locks.lock` and `try_lock` raise: no fallback can promise a lock.
+- `limiter.count` lets the call through, unless `fail_open=False`.
 
 `get_user.refresh` is a call of your function, so it answers as one does.
 
@@ -61,8 +66,3 @@ You have to know whether it was done, so these raise [`BackendError`](backends.m
 
 A mistake in a decorator or an option raises [`InvalidOptionsError`](usage.md) or `TypeError` when the module is
 imported, so it fails in your tests and not at the first call.
-
-## Give every cache a hook
-
-Without one, nobody sees an error that was worked around. [Logging](../concepts/hooks/logging.md) is the least, and
-[Hooks](../concepts/hooks/index.md#hear-of-errors) tells what an error names.

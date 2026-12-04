@@ -452,6 +452,10 @@ looks a name up, and **About** tells the rest. A parent of the menu is a page.
   own TTL" or "Answer while the source is down", and `## Choosing ...` at the end. A part of a task is an h3, and the
   contents on the right list both.
 - A heading is never a name alone, nor says only "see": what another page tells is a link in the text.
+- Each thing is explained on one page, its own. Another page that needs it says it in a sentence and links it, and
+  retells neither its example, nor its table, nor its diagram.
+- A table is for a grid: rows a reader compares across three columns or more, such as the statuses of a call. Pairs,
+  such as a question and its link or a name and its page, are a list; a single thought is a sentence.
 - The first line says what the thing is. A pitfall stands in a box next to what it spoils.
 - What the reader takes from pashe is the first line of the first example: docs/javascripts/fold.js keeps an import of
   pashe in sight above the folded region it stands in. What differs from the rest, an extra to install, a framework,
@@ -495,9 +499,10 @@ The docs talk to the reader, as FastAPI's do: "you", short sentences, and what t
 
 A docs example is a file in `docs/examples/<topic>/`, one of a pair for the Sync and Async tabs.
 A page shows the whole file with `--8<-- "topic/name_sync.py"`, so the reader sees where every name
-comes from, and highlights the lines it talks about with `hl_lines`:
+comes from, and highlights with `hl_lines` every step to the object of pashe, its imports and where it is made, and
+the lines it talks about:
 
-```python hl_lines="15"
+```python hl_lines="3-5 7 15"
 from dataclasses import dataclass
 
 from pashe import Cache

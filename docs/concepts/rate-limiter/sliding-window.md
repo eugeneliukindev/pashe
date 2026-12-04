@@ -9,7 +9,7 @@ Give the limiter a `SlidingWindow`:
 
 === "Sync"
 
-    ```python hl_lines="8 27-28 32"
+    ```python hl_lines="6-8 25 27-28 32"
     --8<-- "locks_and_rate_limits/sliding_window_sync.py"
 
     --8<-- "locks_and_rate_limits/sliding_window_sync.use"
@@ -17,7 +17,7 @@ Give the limiter a `SlidingWindow`:
 
 === "Async"
 
-    ```python hl_lines="9 31-32 36"
+    ```python hl_lines="7-9 27-29 31-32 36"
     --8<-- "locks_and_rate_limits/sliding_window_async.py"
 
     --8<-- "locks_and_rate_limits/sliding_window_async.use"

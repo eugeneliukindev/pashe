@@ -4,13 +4,14 @@
 
 !!! note ""
 
-    Needs the [`zstd` extra](../../../installation.md#codecs-compression-and-encryption) before Python 3.14.
+    Needs the [`zstd` extra](../../../installation.md#codecs-compression-and-encryption) before Python 3.14, which has
+    `compression.zstd` in the standard library.
 
 ## Basic usage
 
 === "Sync"
 
-    ```python hl_lines="6 23"
+    ```python hl_lines="4-6 23"
     --8<-- "codecs/zstd_sync.py"
 
     --8<-- "codecs/zstd_sync.use"
@@ -18,13 +19,11 @@
 
 === "Async"
 
-    ```python hl_lines="6 8 26"
+    ```python hl_lines="6-8 26"
     --8<-- "codecs/zstd_async.py"
 
     --8<-- "codecs/zstd_async.use"
     ```
-
-It uses `compression.zstd` from Python 3.14, and on older Pythons the backport, which `"pashe[zstd]"` installs.
 
 ## Shrink large results
 

@@ -9,7 +9,7 @@ Give the limiter a `TokenBucket`:
 
 === "Sync"
 
-    ```python hl_lines="8 27-28 32"
+    ```python hl_lines="6-8 25 27-28 32"
     --8<-- "locks_and_rate_limits/token_bucket_sync.py"
 
     --8<-- "locks_and_rate_limits/token_bucket_sync.use"
@@ -17,7 +17,7 @@ Give the limiter a `TokenBucket`:
 
 === "Async"
 
-    ```python hl_lines="9 31-32 36"
+    ```python hl_lines="7-9 27-29 31-32 36"
     --8<-- "locks_and_rate_limits/token_bucket_async.py"
 
     --8<-- "locks_and_rate_limits/token_bucket_async.use"
@@ -29,9 +29,11 @@ A full bucket holds `burst` tokens. A call takes as many as its `cost`, and the 
 `per / calls` seconds, up to `burst`. A call that finds too few tokens is refused, and
 [`RateLimitedError`][pashe.errors.RateLimitedError] tells how long until it has them.
 
-The backend keeps one number per key: the moment the bucket is full again. A call reads it and moves it later by its
-tokens with a compare-and-set, so two processes never take the same token. A refused call writes nothing, and the key
-expires once the bucket is full.
+??? info "What the backend stores"
+
+    The backend keeps one number per key: the moment the bucket is full again. A call reads it and moves it later by
+    its tokens with a compare-and-set, so two processes never take the same token. A refused call writes nothing, and
+    the key expires once the bucket is full.
 
 ## Set the pace
 

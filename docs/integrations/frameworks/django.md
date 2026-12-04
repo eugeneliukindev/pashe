@@ -60,21 +60,21 @@ work as Django says.
 ### What each method of Django does
 
 Underneath it's [values](../../concepts/cache/values.md), and every method of Django
-maps to one of theirs:
+maps to one of [`Values`][pashe.Values]:
 
-| Django | [`Values`][pashe.Values] |
-| --- | --- |
-| `get(key)`, `get_many(keys)` | `get`, `get_many` |
-| `set(key, value, timeout=30)`, `set_many` | `set`, `set_many` with `ttl=30` |
-| `add(key, value)` | `add`: of two processes, one adds |
-| `touch(key, timeout)` | `touch` |
-| `delete(key)` | `delete` |
-| `clear()` | `invalidate_all`: every value of Django a miss at once, with no scan, memcached too |
-| `timeout=0` | the value expires at once, so `set` deletes it |
-| `timeout=None` | "never expires": kept for a year, as an entry of pashe has a TTL |
-| `close()` | nothing: Django calls it after every request, and the cache stays open |
+- `get(key)`, `get_many(keys)` -> `get`, `get_many`.
+- `set(key, value, timeout=30)`, `set_many` -> `set`, `set_many` with `ttl=30`.
+- `add(key, value)` -> `add`: of two processes, one adds.
+- `touch(key, timeout)` -> `touch`.
+- `delete(key)` -> `delete`.
+- `clear()` -> `invalidate_all`: every value of Django is a miss at once, with no scan, memcached too.
+- `timeout=0` -> the value expires at once, so `set` deletes it.
+- `timeout=None` -> "never expires": kept for a year, as an entry of pashe has a TTL.
+- `close()` -> nothing: Django calls it after every request, and the cache stays open.
 
-A cached `None` comes back as `None`, not as the default: it's no miss.
+!!! note "A cached `None` is no miss"
+
+    It comes back as `None`, not as the default.
 
 !!! note "Reads of Django's cache don't set the headers"
 
@@ -143,9 +143,9 @@ def rename_product(request: HttpRequest, product_id: int) -> HttpResponse:
 
 ### Invalidate after the commit
 
-`rename` can't invalidate when it returns: a read between the invalidation and the commit
-would load the old name and store it again, for its whole TTL. `transaction.on_commit` of Django
-runs the invalidation once the view commits, and `get_product_name(1)` refreshes then. Django runs it:
+`rename` can't invalidate when it returns, for the reason [Transactions](../../concepts/cache/tags.md#transactions)
+tells. `transaction.on_commit` of Django runs the invalidation once the view commits, and `get_product_name(1)`
+refreshes then. Django runs it:
 
 - inside `transaction.atomic()`, after the outermost block commits, so no call loads the old row
   between the invalidation and the commit;
@@ -160,5 +160,6 @@ done, and the results stay until their TTL ends.
 
 ### Async views
 
-An async view runs the write in a thread, as Django runs transactions in sync code:
-`await sync_to_async(rename)(1, "Kettle")`.
+!!! tip "An async view runs the write in a thread"
+
+    Django runs transactions in sync code: `await sync_to_async(rename)(1, "Kettle")`.

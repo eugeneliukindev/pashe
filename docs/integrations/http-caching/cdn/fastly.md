@@ -10,13 +10,13 @@
 
 === "Sync"
 
-    ```python hl_lines="7 32 40 51"
+    ```python hl_lines="5-8 10 32 40 51"
     --8<-- "web/cdn_purge_fastly_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="1 9 36 44"
+    ```python hl_lines="1 7-10 12 36 44"
     from pashe.cdn import Fastly
 
     --8<-- "web/cdn_purge_fastly_async.py"

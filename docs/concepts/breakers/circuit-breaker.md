@@ -18,7 +18,7 @@ Give it to the backend as its `breaker`, with short timeouts of the client:
 
 === "Sync"
 
-    ```python hl_lines="10 39 41 45"
+    ```python hl_lines="8-12 39 41-42 45"
     --8<-- "breakers/circuit_breaker_sync.py"
 
     --8<-- "breakers/circuit_breaker_sync.use"
@@ -26,7 +26,7 @@ Give it to the backend as its `breaker`, with short timeouts of the client:
 
 === "Async"
 
-    ```python hl_lines="11 41 43 47"
+    ```python hl_lines="9-13 41 43-44 47"
     --8<-- "breakers/circuit_breaker_async.py"
 
     --8<-- "breakers/circuit_breaker_async.use"
@@ -79,11 +79,15 @@ stateDiagram-v2
 
 With 5 failures and 10 seconds, the defaults:
 
-| Calls | What happens |
-| --- | --- |
-| the first 5 while Redis is down | each waits for the client's timeout, then gets its result from the fallback or the source |
-| the next ones, for 10 s | each skips Redis at once: [`CircuitOpenError`][pashe.errors.CircuitOpenError], a `BackendError`, goes to `on_error` |
-| after 10 s | one call tries Redis: if Redis answers, the breaker closes; if it fails, the breaker opens for 10 s more |
+1. The first 5 calls while Redis is down each wait for the client's timeout. Then the fallback or the source answers.
+2. For the next 10 s, each call skips Redis at once. A [`CircuitOpenError`][pashe.errors.CircuitOpenError], a
+   `BackendError`, goes to `on_error`.
+3. After 10 s, one call tries Redis. If Redis answers, the breaker closes. If it fails, the breaker opens for 10 s more.
+
+!!! warning "Keep the client's timeouts short"
+
+    The breaker opens only after `max_failures` calls have each waited for the timeout. A long timeout makes them wait
+    long.
 
 ## Tune when it opens
 
@@ -95,10 +99,10 @@ Then one call tries the server.
 
 ## Alert when it opens
 
-[`hooks`][pashe.breakers.CircuitBreaker(hooks)]: they hear when it opens and closes, through `on_circuit`: see
-[Hooks](../hooks/index.md).
+Its [`hooks`][pashe.breakers.CircuitBreaker(hooks)] hear when it opens and closes, through
+[`on_circuit`](../hooks/index.md#hear-of-a-breaker).
 
 ## Set the time in tests
 
-[`clock`][pashe.breakers.CircuitBreaker(clock)]: it tells the time. A test gives a clock of its own: see
-[Testing](../testing.md#move-the-time-forward).
+A test gives it a [`clock`][pashe.breakers.CircuitBreaker(clock)] of its own, and
+[moves the time forward](../testing.md#move-the-time-forward).

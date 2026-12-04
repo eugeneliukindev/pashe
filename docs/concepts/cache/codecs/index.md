@@ -21,13 +21,11 @@ to [one function](../options/index.md#store-a-function-in-its-own-format).
 | [`PydanticCodec`](pydantic.md) | pydantic models, `Path`, IP addresses, anything a `TypeAdapter` takes | yes | JSON |
 | [`OrjsonCodec`](orjson.md) | what JSON holds, and a lot of it | no | JSON |
 | [`BytesCodec`](bytes.md) | `bytes` or `str`, such as images and pages | yes | the bytes |
-| [`PickleCodec`](pickle.md) | any object, read by Python alone; an object of an ORM loses its session: see [ORM objects](types.md#orm-objects) | yes | signed pickle |
+| [`PickleCodec`](pickle.md) | any object, read by Python alone | yes | signed pickle |
 | [your own](codec.md) | a format none of these writes | as you write it | as you write it |
 
-Each type against each codec: see the [conversion table](types.md#conversion-table).
-
-For what each one costs in bytes and microseconds, see
-[Benchmarks](../../../deep-dive/benchmarks.md#codecs).
+The [conversion table](types.md#conversion-table) checks each type against each codec, and
+[Benchmarks](../../../deep-dive/benchmarks.md#codecs) tell what each one costs in bytes and microseconds.
 
 !!! tip "The default is the one with no dependency, not the fastest"
 

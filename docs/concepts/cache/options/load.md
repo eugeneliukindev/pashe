@@ -12,7 +12,7 @@ keys, such as a database with a pool of ten connections. Say how many may run at
 
 === "Sync"
 
-    ```python hl_lines="7 32"
+    ```python hl_lines="5-7 29 32"
     --8<-- "stampedes/max_at_once_sync.py"
 
     --8<-- "stampedes/max_at_once_sync.use"
@@ -20,13 +20,15 @@ keys, such as a database with a pool of ten connections. Say how many may run at
 
 === "Async"
 
-    ```python hl_lines="9 35"
+    ```python hl_lines="7-9 32 35"
     --8<-- "stampedes/max_at_once_async.py"
 
     --8<-- "stampedes/max_at_once_async.use"
     ```
 
-Two calls of one key at once:
+## How it works
+
+Two calls of different keys at once:
 
 === "with max_at_once=1"
 
@@ -87,7 +89,9 @@ Two calls of one key at once:
 result for it, the call returns that result right away instead, and your hooks get an `LoadLimitError`. A batch counts
 as one load.
 
-The limit is per process: eight workers with `max_at_once=10` send up to 80 loads at once.
+!!! warning "The limit is per process"
+
+    Eight workers with `max_at_once=10` send up to 80 loads at once.
 
 ## Stop a load that hangs
 
@@ -95,7 +99,7 @@ The limit is per process: eight workers with `max_at_once=10` send up to 80 load
 holds a task, and a place of `max_at_once`, for as long as it hangs. Give the call a hard limit
 with [`timeout`][pashe.options.Load(timeout)].
 
-```python hl_lines="6 16"
+```python hl_lines="4-6 8 16"
 --8<-- "stampedes/timeout_async.py"
 ```
 

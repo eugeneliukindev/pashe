@@ -12,7 +12,7 @@ Subclass it for another policy. This one skips Redis while your own flag says so
 
 === "Sync"
 
-    ```python hl_lines="7 32 51"
+    ```python hl_lines="6-9 32 51"
     --8<-- "breakers/custom_sync.py"
 
     --8<-- "breakers/custom_sync.use"
@@ -20,7 +20,7 @@ Subclass it for another policy. This one skips Redis while your own flag says so
 
 === "Async"
 
-    ```python hl_lines="9 35 54"
+    ```python hl_lines="8-11 35 54"
     --8<-- "breakers/custom_async.py"
 
     --8<-- "breakers/custom_async.use"

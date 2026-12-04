@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+import gc
 import inspect
 import sqlite3
 import sys
 import tempfile
-from typing import TYPE_CHECKING
+import types
+from typing import TYPE_CHECKING, Any
 
 import prometheus_client
 import pytest
+import redis
+import redis.asyncio
+import sqlalchemy
 
 from pashe import AsyncCache, Cache
 from pashe.backends import AsyncSQLiteBackend, SQLiteBackend
@@ -39,31 +44,15 @@ async def fresh_examples(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Asy
         registry.unregister(collector)
 
     examples = [module for name, module in sys.modules.items() if name.startswith("examples.")]
-    # by id: a page imports the cache of the stubs, so one cache is a name of several modules
-    caches = {
-        id(value): value
-        for module in examples
-        for value in vars(module).values()
-        if isinstance(value, Cache | AsyncCache)
-    }
-    for cache in caches.values():  # a cache closes its backend, such as the file of SQLite
-        if isinstance(cache, AsyncCache):
-            await cache.close()
-        else:
-            cache.close()
-    # a backend that locks or a rate limiter take is the page's to close: they don't own it
-    _close_databases(examples)
-    backends = {
-        id(value): value
-        for module in examples
-        for value in vars(module).values()
-        if isinstance(value, SQLiteBackend | AsyncSQLiteBackend)
-    }
-    for backend in backends.values():  # a second close of the one a cache closed already does nothing
-        if isinstance(backend, AsyncSQLiteBackend):
-            await backend.close()
-        else:
-            backend.close()
+    # the caches first: a cache closes its backend, such as the file of SQLite
+    for cache in _held(examples, Cache | AsyncCache):
+        await _close(cache)
+    # then what locks, a rate limiter or a page open and do not own; a second close does nothing
+    opened = (
+        SQLiteBackend | AsyncSQLiteBackend | redis.Redis | redis.asyncio.Redis | sqlite3.Connection | sqlalchemy.Engine
+    )
+    for resource in _held(examples, opened):
+        await _close(resource)
     for module in examples:  # what a page opens apart from a cache, such as the stand-ins of the shop
         close = getattr(module, "close", None)
         if callable(close):
@@ -72,8 +61,31 @@ async def fresh_examples(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Asy
                 await closing
 
 
-def _close_databases(examples: list[ModuleType]) -> None:
-    for module in examples:
-        for value in vars(module).values():
-            if isinstance(value, sqlite3.Connection):
-                value.close()
+def _held(examples: list[ModuleType], kind: type[Any] | types.UnionType) -> list[Any]:
+    """What of kind the objects of the examples hold, such as the backend inside Locks(SQLiteBackend(...))."""
+    found: dict[int, Any] = {}
+    seen: set[int] = set()
+    # not through a module, a class or a function: they lead to every object of the process
+    pending: list[Any] = [value for module in examples for value in vars(module).values() if not _opaque(value)]
+    while pending:
+        value = pending.pop()
+        if id(value) in seen:
+            continue
+        seen.add(id(value))
+        if isinstance(value, kind):
+            found[id(value)] = value
+        pending.extend(referent for referent in gc.get_referents(value) if not _opaque(referent))
+    return list(found.values())
+
+
+def _opaque(value: object) -> bool:
+    return isinstance(value, types.ModuleType | type | types.FunctionType | types.BuiltinFunctionType)
+
+
+async def _close(resource: Any) -> None:
+    if isinstance(resource, sqlalchemy.Engine):
+        resource.dispose()
+        return
+    closing = resource.aclose() if isinstance(resource, redis.asyncio.Redis) else resource.close()
+    if inspect.isawaitable(closing):
+        await closing

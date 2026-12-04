@@ -1,7 +1,7 @@
 # NATS bus
 
-[`AsyncNATSBus`][pashe.contrib.nats.AsyncNATSBus] works over core NATS, for async code: nats-py has no sync client.
-The near cache that writes publishes the keys it changed, and every other one drops its copies of them.
+[`AsyncNATSBus`][pashe.contrib.nats.AsyncNATSBus] is an [invalidation bus](index.md) over core NATS, for async code:
+nats-py has no sync client.
 
 !!! note ""
 
@@ -14,7 +14,7 @@ Pass it to the near cache as its [`bus`][pashe.backends.AsyncNearCacheBackend(bu
 
 === "Async"
 
-    ```python hl_lines="6 15"
+    ```python hl_lines="4-7 15"
     --8<-- "backends/nats_bus_async.py"
     ```
 

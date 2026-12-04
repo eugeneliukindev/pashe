@@ -3,18 +3,18 @@
 This page shows what a codec, a compressor and a cache call cost, as measured by the repository's `benchmarks/`. Run
 them with `just bench`: it starts Redis in Docker, runs every benchmark with pyperf, and prints these tables.
 
-Your numbers will differ, but the ratios hold.
+!!! note
+
+    Your numbers will differ, but the ratios hold.
 
 ## The machine
 
-| Part | This run |
-| --- | --- |
-| CPU | Intel Core i9-9900KF, 3.6 GHz, 8 cores, 16 threads |
-| OS | Linux 7.3 (CachyOS) |
-| Python | 3.15.1 |
-| Redis | Redis 8.10, in Docker on the same machine |
-| Libraries | msgspec 0.22, orjson 3.13, pydantic 2.14, cramjam 2.14, redis-py 8.1 |
-| How | the median of pyperf, over 6 processes each |
+- CPU: Intel Core i9-9900KF, 3.6 GHz, 8 cores, 16 threads.
+- OS: Linux 7.3 (CachyOS).
+- Python: 3.15.1.
+- Redis: Redis 8.10, in Docker on the same machine.
+- Libraries: msgspec 0.22, orjson 3.13, pydantic 2.14, cramjam 2.14, redis-py 8.1.
+- How: the median of pyperf, over 6 processes each.
 
 Times are in microseconds (us, a millionth of a second), and sizes are in bytes. In each column
 the <span class="pashe-best">best</span> is green, the <span class="pashe-second">second</span> is
@@ -70,9 +70,12 @@ that rebuilds your types returns `list[Product]`; a plain JSON codec returns a l
 
 ## Compressors
 
-Each compressor shrinks the products, encoded as MessagePack, and restores them. One product
-actually grows: the format's header outweighs what it saves. That's why a compressor leaves a
-value under its `min_bytes` as it is.
+Each compressor shrinks the products, encoded as MessagePack, and restores them.
+
+!!! tip "A small value grows"
+
+    One product grows when compressed: the format's header outweighs what it saves. That's why a compressor leaves a
+    value under its `min_bytes` as it is.
 
 ### Bytes
 
@@ -115,9 +118,11 @@ hit is answered from the cache; a miss runs the function and stores what it retu
 | `SQLiteBackend` | <span class="pashe-second">32</span> | <span class="pashe-second">72</span> |
 | `RedisBackend` | <span class="pashe-worst">110</span> | <span class="pashe-worst">216</span> |
 
-Over Redis, most of a call's time goes to its round trips: one for a hit and two for a miss.
-See [What a call costs](cost.md). A near cache answers a hit from memory; see
-[NearCacheBackend](../concepts/backends/near-cache-backend/index.md).
+Over Redis, most of a call's time goes to its [round trips](cost.md): one for a hit and two for a miss.
+
+!!! tip
+
+    A [near cache](../concepts/backends/near-cache-backend/index.md) answers a hit over Redis from memory.
 
 ### Tags, a hook and a batch
 

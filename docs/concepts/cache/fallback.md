@@ -10,7 +10,7 @@ Give it to the cache as its `fallback`:
 
 === "Sync"
 
-    ```python hl_lines="11 36 39"
+    ```python hl_lines="8-11 36 39"
     --8<-- "staleness/fallback_sync.py"
 
     --8<-- "staleness/fallback_sync.use"
@@ -18,7 +18,7 @@ Give it to the cache as its `fallback`:
 
 === "Async"
 
-    ```python hl_lines="12 38 41"
+    ```python hl_lines="9-12 38 41"
     --8<-- "staleness/fallback_async.py"
 
     --8<-- "staleness/fallback_async.use"
@@ -101,6 +101,8 @@ the source gets one load per key and process instead:
 2. While Redis is down, a call looks in the fallback: the memory of its process.
 3. On a miss there, it runs the function, and the fallback keeps the result for 30 seconds.
 
+It serves [values](values.md#failures) too.
+
 [Survive a Redis outage](../../recipes/outage.md) runs this with a Redis that is down.
 
 ## Choose where results go
@@ -109,9 +111,13 @@ the source gets one load per key and process instead:
 
 ## Bound how old a result gets
 
-While Redis is down, `invalidate_tags` and `invalidate_all` can't reach the fallback. So a result
-stays there for at most [`Fallback.ttl`][pashe.options.Fallback(ttl)], 30 seconds by default.
-A longer TTL spares the source more; a shorter one means calls get old results for less time.
+A result stays in the fallback for at most [`Fallback.ttl`][pashe.options.Fallback(ttl)], 30 seconds by default. A
+longer TTL spares the source more; a shorter one means calls get old results for less time.
+
+!!! warning "An invalidation doesn't reach the fallback"
+
+    While Redis is down, `invalidate_tags` and `invalidate_all` can't reach it, so its results stay until its `ttl`
+    ends.
 
 ## What an outage is
 
@@ -121,14 +127,9 @@ file another process holds too long. Those raise `BackendError`, and the cache w
 missing permission (`NOPERM`) or a command Redis rejects is not an outage: no wait fixes it, so it reaches your call
 as the error of the library: redis-py, psycopg, asyncpg or sqlite3.
 
-## Values
-
-It serves [values](values.md#failures) too.
-
 ## Choosing one
 
-| You have | Use | See |
-| --- | --- | --- |
-| a Redis outage shouldn't send every call to the source | `fallback=Fallback(MemoryBackend())` | [Basic usage](#basic-usage) |
-| a Redis that's down makes every call wait for its timeout | `CircuitBreaker` given to `RedisBackend` | [CircuitBreaker](../breakers/circuit-breaker.md) |
-| no Redis outage worth planning for, as with memory or SQLite | neither | |
+- A Redis outage shouldn't send every call to the source: `fallback=Fallback(MemoryBackend())`.
+- A Redis that's down makes every call wait for its timeout: a [`CircuitBreaker`](../breakers/circuit-breaker.md) given
+  to `RedisBackend`.
+- No Redis outage is worth planning for, as with memory or SQLite: neither.

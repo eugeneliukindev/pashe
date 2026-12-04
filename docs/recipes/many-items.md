@@ -8,7 +8,7 @@ A batch reads every item in one call to the backend, and queries only the missin
 
 === "Sync"
 
-    ```python hl_lines="27"
+    ```python hl_lines="6-7 24 27"
     --8<-- "shop/feed_sync.py"
 
     --8<-- "shop/feed_sync.use"
@@ -16,7 +16,7 @@ A batch reads every item in one call to the backend, and queries only the missin
 
 === "Async"
 
-    ```python hl_lines="31"
+    ```python hl_lines="7-8 26-28 31"
     --8<-- "shop/feed_async.py"
 
     --8<-- "shop/feed_async.use"

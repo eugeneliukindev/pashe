@@ -38,9 +38,7 @@ sequenceDiagram
     cache-->>code: Ada
 ```
 
-Time goes down. `--->` asks and `<---` answers, with the values of the code beside it. A line that stops at `@cache`
-asked no database. `...>` runs in the background: nobody waits for it. `====` is the moment after which the answer
-changes.
+Time goes down. The second call, a second later, stops at the cache: it asked no database.
 
 - The **source** is what your function asks: a database, an API, a slow computation.
 - A **cached function** is yours, under [`@cache(...)`](concepts/cache/cached.md). You call it as before.
@@ -76,8 +74,9 @@ over the arguments:
 | `key="orders:{email:hmac}"` | `list_orders("ada@example.com")` | `orders:44de8e87...`, a hash |
 | none | `get_user(1)` | `app.users.get_user:user_id=1` |
 
-**A key names everything the result depends on.** With `key="orders"` on `list_orders(email)`, the second
-customer gets the first one's orders.
+!!! warning "A key names everything the result depends on"
+
+    With `key="orders"` on `list_orders(email)`, the second customer gets the first one's orders.
 
 Each cache has a `prefix`, such as `shop:`, so several services can share one Redis.
 
@@ -153,7 +152,7 @@ keys, so you name what they're about. That's a tag:
 
 === "Sync"
 
-    ```python hl_lines="34 40 47"
+    ```python hl_lines="4-5 31 34 40 47"
     --8<-- "concepts/tags_sync.py"
 
     --8<-- "concepts/tags_sync.use"
@@ -161,7 +160,7 @@ keys, so you name what they're about. That's a tag:
 
 === "Async"
 
-    ```python hl_lines="37 43 50"
+    ```python hl_lines="6-7 34 37 43 50"
     --8<-- "concepts/tags_async.py"
 
     --8<-- "concepts/tags_async.use"
@@ -203,12 +202,18 @@ Without a stale window, its error reaches the caller. With `Stale(if_error=...)`
 ### The backend fails
 
 A call of a cached function never fails because of the cache. It runs the function, and the error goes to the
-[hooks](concepts/hooks/index.md). So give every cache a hook, or nobody notices.
+[hooks](concepts/hooks/index.md).
+
+!!! warning "Give every cache a hook"
+
+    Without one, a backend that is down goes unnoticed: calls still answer, from the source.
 
 But then every call reaches the source. A [`Fallback`](concepts/cache/fallback.md) keeps results in memory meanwhile,
 and a [`CircuitBreaker`](concepts/breakers/circuit-breaker.md) stops waiting for a backend that's down.
 
-What you do by hand is different: `set`, `delete` and `invalidate_tags` raise `BackendError`, as you have to know.
+!!! note
+
+    What you do by hand is different: `set`, `delete` and `invalidate_tags` raise `BackendError`, as you have to know.
 
 ## Who shares what
 
@@ -232,13 +237,29 @@ flowchart TB
     p3 --- redis
 ```
 
-- **What lives in the backend** is shared by every process over it: entries, tags, the locks of loads, `Locks`,
-  `RateLimiter`.
-- **What lives in the cache** is of one process: shared loads, `max_at_once`, the fallback.
+What lives in the backend is shared by every process over it, and what lives in the cache is of one process. So over
+`MemoryBackend` an invalidation in one process isn't seen in another, and over `RedisBackend` it is.
+[Which processes share it](concepts/backends/index.md#which-processes-share-it) shows one program over three backends.
 
-So over `MemoryBackend` an invalidation in one process isn't seen in another, and over `RedisBackend` it is.
-[Which processes share it](concepts/backends/index.md#which-processes-share-it) shows one program over three backends,
-and [Choosing](choosing.md#where-each-feature-works) lists every feature.
+### Where each feature works
+
+Each cell tells you which processes share a feature:
+
+| Feature | Lives in | Over Redis, Valkey or Postgres | Over SQLite | Over memory |
+| --- | --- | --- | --- | --- |
+| cached results | the backend | all machines | one machine | one process |
+| tags and `invalidate_tags` | the backend | all machines | one machine | one process |
+| `invalidate_all` and `delete_all` | the backend | all machines | one machine | one process |
+| `Locks`: `lock`, `try_lock` and `@locked` | the backend | all machines | one machine | one process |
+| `RateLimiter`: `count` and `@limited` | the backend | all machines | one machine | one process |
+| `Stampede.lock_ttl` | the backend | all machines | one machine | one process, `share_loads` is cheaper |
+| `Stampede.refresh_early` | the backend | all machines | one machine | one process |
+| `Stampede.jitter` and `NotFound` | the backend | all machines | one machine | one process |
+| `Stampede.share_loads` | the cache | one process | one process | one process |
+| `Load.max_at_once` and `Load.timeout` | the cache | one process | one process | one process |
+| `pashe.memo()` | the block | one request | one request | one request |
+| the copies of a near cache | the near cache, in each process | one process | one process | one process |
+| a `Fallback` | its own backend | one process | one process | one process |
 
 A [near cache](concepts/backends/near-cache-backend/index.md) stores copies of hot entries in each process, in front of
 Redis. With a [bus](concepts/backends/near-cache-backend/invalidation/index.md) it tells the others when a key changed.
@@ -256,31 +277,6 @@ read into the wrong shape, and you have nothing to invalidate.
 `Cache` is for `def`, `AsyncCache` for `async def`. Everything has the same name on both sides, and on the async one
 you `await` it. A decorator refuses a function of the other side, so you can't mix them by mistake.
 
-## How to read the examples
+## The whole picture
 
-An example ends with calls. `assert` tells what a call returns, and after it stand its
-[status](#every-answer-a-call-can-get) and what happened:
-
-=== "Sync"
-
-    ```python hl_lines="2"
-    --8<-- "getting_started/fresh_sync.use"
-    ```
-
-=== "Async"
-
-    ```python hl_lines="2"
-    --8<-- "getting_started/fresh_async.use"
-    ```
-
-Its imports and its database are folded: the plus opens them, and the copy button takes the whole file. Async code
-runs in `python -m asyncio`, which awaits at the prompt, or in a notebook.
-
-Each word has one meaning in these docs: the [Glossary](glossary.md) lists them.
-
-## Recap
-
-- A cached function answers from an entry while it's fresh, then from a stale window if you set one, then loads.
-- Tags invalidate the results of a write; one call to the backend invalidates them all, in every process.
-- Callers of a key share one load, and a fallback and a breaker keep you up while the backend fails.
-- What lives in the backend is shared by every process over it; what lives in the cache is of one process.
+Every part on one diagram, from your call to the bytes in Redis, is in [Architecture](deep-dive/architecture.md).

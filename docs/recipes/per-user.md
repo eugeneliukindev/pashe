@@ -8,7 +8,7 @@ The key holds a hash of the email under your secret. The tag does too, so the wr
 
 === "Sync"
 
-    ```python hl_lines="33 40"
+    ```python hl_lines="6-7 28-30 33 40"
     --8<-- "recipes/per_user_sync.py"
 
     --8<-- "recipes/per_user_sync.use"
@@ -16,17 +16,19 @@ The key holds a hash of the email under your secret. The tag does too, so the wr
 
 === "Async"
 
-    ```python hl_lines="36 43"
+    ```python hl_lines="7-8 30-33 36 43"
     --8<-- "recipes/per_user_async.py"
 
     --8<-- "recipes/per_user_async.use"
     ```
 
-## What to watch
+!!! warning "A key names everything the result depends on"
 
-- Put everything the result depends on into the key. With `key="orders"`, the second customer would get the
-  first one's
-  orders.
-- Keep the secret out of Redis, and the same in every process.
+    With `key="orders"`, the second customer would get the first one's orders.
+
+!!! warning "Keep the secret out of Redis"
+
+    Keep it where your other secrets live, not beside the data. Give every process the same one: with another, its
+    keys differ and it shares no result.
 
 See [key](../concepts/cache/key.md) and [Security](../deep-dive/security.md).

@@ -9,11 +9,11 @@ It's the smallest and the fastest, and only Python reads it easily.
 
 ## Basic usage
 
-Does your function return dataclasses? `JSONCodec` refuses them: JSON gives `dict`s back. This one rebuilds them.
+Your function returns dataclasses? This codec gives them back.
 
 === "Sync"
 
-    ```python hl_lines="7 29 38"
+    ```python hl_lines="5-7 29 38"
     --8<-- "codecs/msgspec_sync.py"
 
     --8<-- "codecs/msgspec_sync.use"
@@ -21,7 +21,7 @@ Does your function return dataclasses? `JSONCodec` refuses them: JSON gives `dic
 
 === "Async"
 
-    ```python hl_lines="9 32 41"
+    ```python hl_lines="7-9 32 41"
     --8<-- "codecs/msgspec_async.py"
 
     --8<-- "codecs/msgspec_async.use"
@@ -29,10 +29,11 @@ Does your function return dataclasses? `JSONCodec` refuses them: JSON gives `dic
 
 ## Store types msgspec doesn't know
 
-[`enc_hook`][pashe.contrib.msgspec.MsgspecMsgpackCodec(enc_hook)] is the `enc_hook` of msgspec, given to it as it is:
+[`enc_hook`][pashe.contrib.msgspec.MsgspecMsgpackCodec(enc_hook)] and
+[`dec_hook`][pashe.contrib.msgspec.MsgspecMsgpackCodec(dec_hook)] are the hooks of msgspec, given to it as they are:
 see [Extending](https://msgspec.dev/extending) in its docs.
 
-[`dec_hook`][pashe.contrib.msgspec.MsgspecMsgpackCodec(dec_hook)] is the `dec_hook` of msgspec, as well.
+!!! warning "The two hooks must mirror each other"
 
-What pashe adds is a check of the pair, on the first result: one that comes back different, as from hooks that don't
-mirror each other, isn't stored, and `on_error` gets a `CodecError`.
+    pashe reads the first result back. One that comes back different isn't stored, and `on_error` gets a `CodecError`:
+    see [Types a codec refuses](types.md#types-a-codec-refuses).

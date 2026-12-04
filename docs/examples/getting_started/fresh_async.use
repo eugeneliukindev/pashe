@@ -1,4 +1,0 @@
-assert await get_user(1) == {"id": 1, "name": "Ada"}    # MISS: asks the database, keeps it for 300 s
-await rename(1, "Grace")                                # changes the database, drops everything tagged user:1
-assert await get_user(1) == {"id": 1, "name": "Grace"}  # MISS: invalidated, asks the database, keeps it for 300 s
-assert await get_user(1) == {"id": 1, "name": "Grace"}  # HIT: from the cache

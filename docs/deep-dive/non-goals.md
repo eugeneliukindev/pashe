@@ -24,8 +24,10 @@ more than that belongs to a tool made for it.
 
 ## Best effort
 
-Locks and rate limits are best effort too. A lock expires if its holder dies. A rate limit lets
-calls through when the backend fails,
-unless you pass `fail_open=False`. They protect you from doing the same work twice and from
-floods of calls. They don't protect you from a race that would corrupt data: use a database
-transaction for that.
+Locks and rate limits are best effort too. A lock expires if its holder dies. A rate limit lets calls through when
+the backend fails, unless you pass `fail_open=False`.
+
+!!! warning "A lock doesn't guard your data"
+
+    Locks and rate limits protect you from doing the same work twice and from floods of calls. They don't protect you
+    from a race that would corrupt data: use a database transaction for that.

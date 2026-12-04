@@ -8,11 +8,11 @@
 
 ## Basic usage
 
-Take it when the time of a call counts more than the bytes, such as for hot keys:
+Use it when the time of a call counts more than the bytes, such as for hot keys:
 
 === "Sync"
 
-    ```python hl_lines="6 28"
+    ```python hl_lines="4-6 28"
     --8<-- "codecs/lz4_sync.py"
 
     --8<-- "codecs/lz4_sync.use"
@@ -20,7 +20,7 @@ Take it when the time of a call counts more than the bytes, such as for hot keys
 
 === "Async"
 
-    ```python hl_lines="8 31"
+    ```python hl_lines="6-8 31"
     --8<-- "codecs/lz4_async.py"
 
     --8<-- "codecs/lz4_async.use"

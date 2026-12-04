@@ -34,7 +34,7 @@ Make the values once, with a name, their type and how long one is fresh, then se
 
     === "Sync"
 
-        ```python hl_lines="8 12 16 19"
+        ```python hl_lines="2-3 7-8 12 16 19"
         --8<-- "caching_functions/values_sync.py"
 
         --8<-- "caching_functions/values_sync.use"
@@ -42,7 +42,7 @@ Make the values once, with a name, their type and how long one is fresh, then se
 
     === "Async"
 
-        ```python hl_lines="8 19"
+        ```python hl_lines="2-3 7-8 19"
         --8<-- "caching_functions/values_async.py"
 
         --8<-- "caching_functions/values_async.use"
@@ -60,27 +60,31 @@ Besides its own, it takes the options of a cached function, such as `stale` and 
 
 A key is a string. In the backend it's the cache's `prefix`, the [`name`][pashe.Cache.values(name)] and your key,
 such as `shop:login_codes:ada@example.com`. So values of two names never share a key, and a name can't have a colon or
-start with `__`. A cached function can: `key="login_codes:{email}"` is the same key as that value, so don't start its
-template with the name of your values. [`cache.format`][pashe.Cache.format] makes a key with a digest, such as
+start with `__`.
+
+!!! warning "A cached function can share a key with your values"
+
+    `key="login_codes:{email}"` is the same key as that value, so don't start its template with the name of your
+    values.
+
+[`cache.format`][pashe.Cache.format] makes a key with a digest, such as
 `cache.format("user:{email:hmac}", email=email)`.
 
 ## Set how long a value lives
 
-What knows how long a value is fresh decides where you give the time.
+What knows how long a value is fresh decides where you give the time. Take the first that fits:
 
-| What knows the time | Give it |
-| --- | --- |
-| it's the same for each value | [`values(..., ttl=600)`][pashe.Cache.values(ttl)] |
-| the value itself, such as a token | `values(..., ttl=lambda token: token.expires_in - 60)` |
-| only the code that writes, such as "remember me" | `set(key, value, ttl=...)` |
+- The same time for each value: [`values(..., ttl=600)`][pashe.Cache.values(ttl)].
+- The value itself knows, such as a token: `values(..., ttl=lambda token: token.expires_in - 60)`.
+- Only the code that writes knows, such as "remember me": `set(key, value, ttl=...)`.
 
-Take the first that fits: a time given with each call is a time spread over your code. `set`,
+A time given with each call is a time spread over your code. `set`,
 `set_many`, `add` and `touch` take it, and refuse what `values(...)` refuses, such as `0` with no
 stale window of `Stale`.
 
 === "Sync"
 
-    ```python hl_lines="5 9"
+    ```python hl_lines="1-2 4-5 9"
     --8<-- "values/ttl_sync.py"
 
     --8<-- "values/ttl_sync.use"
@@ -88,7 +92,7 @@ stale window of `Stale`.
 
 === "Async"
 
-    ```python hl_lines="5 9"
+    ```python hl_lines="1-2 4-5 9"
     --8<-- "values/ttl_async.py"
 
     --8<-- "values/ttl_async.use"
@@ -104,7 +108,7 @@ result with the tag `user:1` too.
 
 === "Sync"
 
-    ```python hl_lines="5"
+    ```python hl_lines="1-2 4-5"
     --8<-- "values/tags_sync.py"
 
     --8<-- "values/tags_sync.use"
@@ -112,7 +116,7 @@ result with the tag `user:1` too.
 
 === "Async"
 
-    ```python hl_lines="5"
+    ```python hl_lines="1-2 4-5"
     --8<-- "values/tags_async.py"
 
     --8<-- "values/tags_async.use"
@@ -134,7 +138,7 @@ load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get
 
 === "Sync"
 
-    ```python hl_lines="30 37 41"
+    ```python hl_lines="4-5 27 30 37 41"
     --8<-- "caching_functions/values_load_sync.py"
 
     --8<-- "caching_functions/values_load_sync.use"
@@ -142,16 +146,17 @@ load is a few lines inside a handler. Then call [`get_or_load`][pashe.Values.get
 
 === "Async"
 
-    ```python hl_lines="40"
+    ```python hl_lines="6-7 30 40"
     --8<-- "caching_functions/values_load_async.py"
 
     --8<-- "caching_functions/values_load_async.use"
     ```
 
-It does what a call of a cached function does: it answers from the cache, or calls the load and
-stores what it returns. It takes the same options: `stale`, `stampede`, `load`, `store` and
-`not_found`, next to `ttl`. Why make the object once, and not per call? The calls of one `Values`
-share their loads, as the calls of one cached function do. Two `Values` share nothing.
+It answers as a call of a [cached function](cached.md) does, with the options the values were made with.
+
+!!! warning "Make the values once, not per call"
+
+    The calls of one `Values` share their loads, as the calls of one cached function do. Two `Values` share nothing.
 
 !!! tip "Got a function? Cache it instead"
 
@@ -166,7 +171,7 @@ processes that add one key, one stores. To run a job in one process at a time, t
 
 === "Sync"
 
-    ```python hl_lines="7-8"
+    ```python hl_lines="1-2 4 7-8"
     --8<-- "values/add_sync.py"
 
     --8<-- "values/add_sync.use"
@@ -174,7 +179,7 @@ processes that add one key, one stores. To run a job in one process at a time, t
 
 === "Async"
 
-    ```python hl_lines="7-8"
+    ```python hl_lines="1-2 4 7-8"
     --8<-- "values/add_async.py"
 
     --8<-- "values/add_async.use"
@@ -188,7 +193,7 @@ is `False` when there is none.
 
 === "Sync"
 
-    ```python hl_lines="8-9"
+    ```python hl_lines="1-2 4 8-9"
     --8<-- "values/touch_sync.py"
 
     --8<-- "values/touch_sync.use"
@@ -196,7 +201,7 @@ is `False` when there is none.
 
 === "Async"
 
-    ```python hl_lines="8-9"
+    ```python hl_lines="1-2 4 8-9"
     --8<-- "values/touch_async.py"
 
     --8<-- "values/touch_async.use"
@@ -209,7 +214,7 @@ tells how many there were.
 
 === "Sync"
 
-    ```python hl_lines="8"
+    ```python hl_lines="1-2 4 8"
     --8<-- "values/delete_many_sync.py"
 
     --8<-- "values/delete_many_sync.use"
@@ -217,7 +222,7 @@ tells how many there were.
 
 === "Async"
 
-    ```python hl_lines="8"
+    ```python hl_lines="1-2 4 8"
     --8<-- "values/delete_many_async.py"
 
     --8<-- "values/delete_many_async.use"
@@ -232,5 +237,6 @@ While the backend fails, a cache with a [fallback](fallback.md) answers `get` an
 [`BackendError`][pashe.errors.BackendError]. `add` raises either way: a fallback in one process can't promise one
 write across processes.
 
-Think of a one-time code: "there's no code" and "we couldn't read the code" have to look different
-to your code, so give such a cache no fallback.
+!!! warning "Give a cache of one-time codes no fallback"
+
+    "There's no code" and "we couldn't read the code" have to look different to your code.

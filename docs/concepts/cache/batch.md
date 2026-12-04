@@ -31,7 +31,7 @@ Put it on a function that takes many items and returns a result for each; `key` 
 
     === "Sync"
 
-        ```python hl_lines="25"
+        ```python hl_lines="4-5 22 25"
         --8<-- "caching_functions/batches_sync.py"
 
         --8<-- "caching_functions/batches_sync.use"
@@ -39,7 +39,7 @@ Put it on a function that takes many items and returns a result for each; `key` 
 
     === "Async"
 
-        ```python hl_lines="28"
+        ```python hl_lines="6-7 25 28"
         --8<-- "caching_functions/batches_async.py"
 
         --8<-- "caching_functions/batches_async.use"
@@ -72,7 +72,11 @@ sequenceDiagram
     cache-->>p2: {1: "Ada", 2: "Bob"}
 ```
 
-It takes what [`@cache`](cached.md) takes, all but `not_found`: the function leaves out what it did not find.
+It takes what [`@cache`](cached.md) takes, all but `not_found`.
+
+!!! tip "Leave out what you didn't find"
+
+    An item missing from the returned `dict` is not stored, and the call has no answer for it.
 
 ## Name the entry of an item
 
@@ -81,7 +85,7 @@ It takes what [`@cache`](cached.md) takes, all but `not_found`: the function lea
 ## Tag the items
 
 [`tags`][pashe.Cache.batch(tags)] are templates over the item too, such as `["user:{}"]`, as
-[Batches](tags.md#batches) of Invalidation shows.
+[Invalidation](tags.md#batches) shows.
 
 ## Answer with stale items
 
