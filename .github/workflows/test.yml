@@ -103,7 +103,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: macos-15, session: 'no_servers(newest)'}
+          - {os: macos-26, session: 'no_servers(newest)'}
           - {os: windows-2025, session: 'no_servers(newest)'}
           - {os: windows-2025, session: 'no_servers(lowest)'}
           - {os: ubuntu-24.04-arm, session: tests-3.15}
