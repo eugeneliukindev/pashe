@@ -22,6 +22,16 @@ def test_expired_entry_is_a_miss(clock: Clock) -> None:
     assert backend.get("k") is None
 
 
+def test_what_is_left_of_a_ttl_is_never_more_than_it(clock: Clock) -> None:
+    clock.now = 8191.610680565681  # where (now + 60) - now in floats comes out past 60
+    backend = MemoryBackend(clock=clock)
+    backend.set("k", b"1", ttl=60)
+
+    left = backend.ttl("k")
+
+    assert left == 60
+
+
 def test_clear_removes_every_entry() -> None:
     backend = MemoryBackend()
     backend.set_many({"a": b"1", "b": b"2"})

@@ -271,7 +271,8 @@ class MemoryBackend(Backend):  # noqa: WPS214 - a method for each of the contrac
                 return None
             if entry.expires_at is None:
                 return math.inf
-            return entry.expires_at - self._clock()
+            # in microseconds: (now + ttl) - now in floats may come out past ttl
+            return round(entry.expires_at - self._clock(), 6)
 
     @override
     def set_if_equals(

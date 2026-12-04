@@ -259,7 +259,8 @@ class SQLiteBackend(Backend):
             row = self._connection.execute(_GET_WITH_EXPIRY, (key, now)).fetchone()
         if row is None:
             return None
-        return math.inf if row[1] is None else row[1] - now
+        # in microseconds: (now + ttl) - now in floats may come out past ttl
+        return math.inf if row[1] is None else round(row[1] - now, 6)
 
     @override
     def set_if_equals(
