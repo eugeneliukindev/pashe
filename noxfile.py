@@ -100,6 +100,10 @@ def dependencies(
     """Run the tests with the lowest versions the floors allow, or the newest the upper bounds allow, past the lock."""
     # the extras and the tests, resolved afresh from pyproject.toml; the lock is not read
     session.install(f"--resolution={resolution}", "-e", ".[all]", "--group", "test")
+    if resolution == "highest":
+        # shortcut: FastAPI 0.165 calls get_logger of OpenTelemetry as before 1.46, which takes fewer arguments; drop
+        # it once a FastAPI after 0.165.1 calls it the new way
+        session.install("opentelemetry-api<1.46", "opentelemetry-sdk<1.46")
     session.run("uv", "pip", "list", external=True)
     _pytest(session, taken)
 
