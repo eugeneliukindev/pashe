@@ -129,6 +129,7 @@ jobs:
         run: test -n "$PGBIN" && echo "$PGBIN" >> "$GITHUB_PATH"
       # nox itself, not just nox: on Windows the bash just found lost the argument, and every session ran
       - run: uv run --no-sync nox --session "$SESSION"
+        shell: bash  # on Windows too, whose default PowerShell reads no $SESSION
         env:
           SESSION: ${{ matrix.session }}
 
