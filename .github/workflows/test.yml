@@ -93,9 +93,10 @@ jobs:
           SESSION: ${{ matrix.session }}  # through the environment: it is the output of another job
 
   platforms:
-    # macOS and Windows runners have no Docker: the tests that take no server, on the newest Python with and without the
-    # GIL and on the oldest with the floors of the dependencies, as the session no_servers of nox runs them. Linux on ARM
-    # has Docker: the session tests, over the default servers
+    # macOS and Windows runners have no Docker: the tests that take no server, as the session no_servers of nox runs
+    # them. Windows on the oldest Python with the floors of the dependencies, where its coarse clock shows, and on the
+    # newest; macOS on the newest. Linux on ARM has Docker: the session tests, over the default servers. Without the GIL
+    # pashe runs on Linux alone: its code meets no other system there
     name: ${{ matrix.session }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -103,30 +104,18 @@ jobs:
       matrix:
         include:
           - {os: macos-15, session: 'no_servers(newest)'}
-          - {os: macos-15, session: 'no_servers(free-threaded)'}
-          - {os: macos-15, session: 'no_servers(lowest)'}
           - {os: windows-2025, session: 'no_servers(newest)'}
-          - {os: windows-2025, session: 'no_servers(free-threaded)'}
           - {os: windows-2025, session: 'no_servers(lowest)'}
           - {os: ubuntu-24.04-arm, session: tests-3.15}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # nox alone, on a Python with the GIL: a session makes its own environment on the Python it names, which uv
-      # downloads, as some packages of the tests, such as pywin32, have no build without the GIL
+      # nox alone: a session makes its own environment on the Python it names
       - uses: ./.github/actions/setup
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-          sync: --only-group test --no-install-package psycopg-binary
-      # without the GIL psycopg has no psycopg-binary and takes the libpq of the system: pg_config tells where it is
-      - name: libpq on macOS
-        if: runner.os == 'macOS'
-        run: brew install libpq && echo "$(brew --prefix libpq)/bin" >> "$GITHUB_PATH"
-      - name: libpq on Windows, of the PostgreSQL of the runner
-        if: runner.os == 'Windows'
-        shell: bash
-        run: test -n "$PGBIN" && echo "$PGBIN" >> "$GITHUB_PATH"
+          sync: --only-group test
       # nox itself, not just nox: on Windows the bash just found lost the argument, and every session ran
       - run: uv run --no-sync nox --session "$SESSION"
         shell: bash  # on Windows too, whose default PowerShell reads no $SESSION
