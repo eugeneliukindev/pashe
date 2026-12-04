@@ -6,7 +6,7 @@ test process starts its own of each when its first test asks for one.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 import pytest
 
@@ -17,6 +17,29 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from tests.harness.containers import Cluster, Endpoint, Server
+
+
+# the fixtures below that start a server: a test that takes one, however deep in its fixtures, needs Docker
+_SERVER_FIXTURES: Final = frozenset(
+    {
+        "redis_server",
+        "cluster_server",
+        "redis_url",
+        "redis_cluster",
+        "memcached_address",
+        "postgres_url",
+        "postgres_table",
+        "nats_url",
+        "toxiproxy",
+    }
+)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    for item in items:
+        if _SERVER_FIXTURES.intersection(getattr(item, "fixturenames", ())):
+            item.add_marker(pytest.mark.server)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

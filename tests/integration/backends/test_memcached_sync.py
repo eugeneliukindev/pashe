@@ -102,6 +102,7 @@ def test_delete_all_over_a_memcached_that_lists_no_keys_raises_backend_error(no_
     backend.close()
 
 
+@pytest.mark.memcached
 def test_a_ttl_past_30_days_holds_as_long(backend: MemcachedBackend, key_prefix: str) -> None:
     # memcached reads it as a Unix time
     backend.set(f"{key_prefix}k", b"1", ttl=40 * _DAY)

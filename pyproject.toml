@@ -763,6 +763,9 @@ addopts = [
 doctest_optionflags = ["ELLIPSIS"]
 filterwarnings = [
     "error",  # a warning is a bug the tests found; tests/conftest.py lets OneProcessWarning by
+    # Hypothesis takes a change of the global random while it draws for the strategy's, and a thread of another test
+    # of the process, such as a reconnection of redis-py, may change it then: a race its own code tells of
+    "ignore:Do not use the `random` module inside strategies:hypothesis.errors.HypothesisDeprecationWarning",
     # GLIDE puts proxies of its old modules in sys.modules, which warn when Hypothesis reads the constants of every module
     "ignore:Importing from 'glide\\.:DeprecationWarning",
 ]
