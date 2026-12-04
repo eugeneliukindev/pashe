@@ -1,0 +1,2 @@
+assert await get_name(1) == "Ada"  # MISS: asks the database, keeps it for 60 s
+assert await get_name(1) == "Ada"  # HIT: from the cache

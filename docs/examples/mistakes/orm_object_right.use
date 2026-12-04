@@ -1,0 +1,2 @@
+assert get_user(1) == UserView(name="Ada", order_ids=[1])  # MISS: the orders loaded inside the session
+assert get_user(1) == UserView(name="Ada", order_ids=[1])  # HIT: plain data, rebuilt as a UserView

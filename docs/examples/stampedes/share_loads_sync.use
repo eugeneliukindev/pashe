@@ -1,0 +1,8 @@
+# at once
+get_price("Kettle")
+get_price("Kettle")
+get_price("Kettle")        # 1 query for the 3 of them
+
+# at once
+get_price_alone("Kettle")
+get_price_alone("Kettle")  # 2 queries for the 2 of them

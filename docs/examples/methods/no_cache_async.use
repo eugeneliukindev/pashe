@@ -1,0 +1,5 @@
+assert await get_name(1) == "Ada"      # MISS: asks the database, keeps it for 60 s
+await rename(1, "Grace")               # changes the database
+assert await get_name(1) == "Ada"      # HIT: from the cache
+assert await read_fresh(1) == "Grace"  # MISS: asks the database all the same, keeps it for 60 s
+assert await get_name(1) == "Grace"    # HIT: what the block stored

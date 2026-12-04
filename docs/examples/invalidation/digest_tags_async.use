@@ -1,0 +1,3 @@
+assert await list_orders("ada@example.com") == [1]  # MISS: asks the database, keeps it for 300 s
+await cancel_orders("ada@example.com")              # changes the database, drops everything tagged with that hash
+assert await list_orders("ada@example.com") == []   # MISS: invalidated, asks the database, keeps it for 300 s

@@ -1,0 +1,3 @@
+@cache(ttl=60, key="user:{user_id}")  # raises InvalidOptionsError
+def get_user(user_id: int) -> User:  # a dataclass
+    return User(user_id, "Ada")

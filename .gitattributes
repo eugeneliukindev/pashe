@@ -1,0 +1,13 @@
+* text=auto eol=lf
+
+# made by tools, so a pull request folds them: unasyncd writes the sync twins, uv the lock
+src/pashe/_internal/**/*_sync.py linguist-generated=true
+uv.lock linguist-generated=true
+# but these twins are written by hand, as justfile's handwritten names them
+src/pashe/_internal/side_sync.py -linguist-generated
+src/pashe/_internal/cache/loads_sync.py -linguist-generated
+src/pashe/_internal/cache/background_tasks_sync.py -linguist-generated
+src/pashe/_internal/locks/lock_sync.py -linguist-generated
+src/pashe/_internal/backends/near/subscription_sync.py -linguist-generated
+src/pashe/_internal/backends/redis/pubsub_sync.py -linguist-generated
+src/pashe/_internal/backends/memcached/connections_sync.py -linguist-generated

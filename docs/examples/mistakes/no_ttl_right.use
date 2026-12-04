@@ -1,0 +1,1 @@
+assert get_user(1) == "Ada"  # MISS: kept for 60 s

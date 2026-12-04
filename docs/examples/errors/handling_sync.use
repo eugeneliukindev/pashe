@@ -1,0 +1,2 @@
+assert show_name(1) == "Ada"       # MISS: asks the database
+assert show_name(404) == "nobody"  # NOT_FOUND: kept for 30 s

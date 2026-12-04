@@ -1,0 +1,3 @@
+await sessions.set("s1", "Ada")        # kept for 600 s
+assert await sessions.touch("s1")      # kept for 600 s from now
+assert not await sessions.touch("s2")  # there is none

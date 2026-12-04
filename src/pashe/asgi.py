@@ -1,0 +1,385 @@
+"""ASGI: HTTP caching of GET responses made of cached calls, and rate limits of requests, for any ASGI application.
+
+FastAPI, Starlette, Litestar, Quart and Django under ASGI all take them::
+
+    app.add_middleware(CacheHeadersMiddleware)  # FastAPI, Starlette
+    Litestar(route_handlers=[...], middleware=[DefineMiddleware(CacheHeadersMiddleware)])
+    application = CacheHeadersMiddleware(application)  # any ASGI application
+
+The middleware records the cached calls of each request, of every cache, with pashe.recorded_calls.
+"""
+
+from __future__ import annotations
+
+import contextlib
+from collections.abc import Callable
+from http import HTTPMethod
+from typing import TYPE_CHECKING, Any, Final, final
+
+from pashe import AsyncRateLimiter
+from pashe._internal.cache.answer import recorded_calls
+from pashe._internal.cache.context import no_cache
+from pashe._internal.checks import validate_type
+from pashe._internal.limits.limiter_base import parse_cost
+from pashe._internal.web.headers import (  # noqa: WPS235 - the headers of caching are one module, read whole
+    CacheHeaderOptions,
+    Header,
+    Sharing,
+    TagHeader,
+    add_cache_headers,
+    asks_no_cache,
+    gets_cache_headers,
+    parse_header_options,
+    parse_if_none_match,
+    rate_limit_headers,
+    too_many_requests,
+)
+from pashe.errors import RateLimitedError
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Iterable, MutableMapping, Sequence
+
+    from pashe._internal.web.headers import Headers
+    from pashe.hooks import CallEvent
+    from pashe.limits import Limit
+
+__all__ = ["CacheHeadersMiddleware", "RateLimitMiddleware"]
+
+_START: Final = "http.response.start"
+_BODY: Final = "http.response.body"
+_LATIN1: Final = "latin-1"  # the charset of HTTP header bytes in ASGI
+
+type ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
+
+
+# The types of the ASGI specification, by the names starlette.types gives them.
+type Scope = MutableMapping[str, Any]
+
+
+type Message = MutableMapping[str, Any]
+
+
+type Receive = Callable[[], Awaitable[Message]]
+
+
+type Send = Callable[[Message], Awaitable[None]]
+
+
+@final
+class CacheHeadersMiddleware:
+    """Tells clients how long a GET response stays valid, and answers 304 when it did not change.
+
+    Every successful GET response gets an ETag of its body, and one that If-None-Match names is
+    answered 304 without the body: the endpoint still runs, the body does not travel. A response
+    the endpoint made with cached calls also gets Cache-Control, fresh as long as its
+    shortest-lived result, unless the endpoint set one, and Cache-Status (RFC 9211). A streamed
+    response passes as it is.
+
+    Examples:
+        >>> import asyncio
+        >>> import httpx
+        >>> from fastapi import FastAPI
+        >>> from pashe import AsyncCache
+        >>> from pashe.asgi import CacheHeadersMiddleware
+        >>> from pashe.backends import AsyncMemoryBackend
+        >>> cache = AsyncCache(AsyncMemoryBackend(), clock=lambda: 0.0)  # stopped: exact seconds
+        >>> @cache(ttl=60, key="rate:{currency}")
+        ... async def get_rate(currency: str) -> float:
+        ...     return 0.92
+        >>> app = FastAPI()
+        >>> @app.get("/rates/{currency}")
+        ... async def rate(currency: str) -> float:
+        ...     return await get_rate(currency)
+        >>> app.add_middleware(CacheHeadersMiddleware)
+        >>> async def visit_twice() -> tuple[httpx.Response, httpx.Response]:
+        ...     async with httpx.AsyncClient(
+        ...         transport=httpx.ASGITransport(app=app), base_url="http://shop.example"
+        ...     ) as client:
+        ...         first = await client.get("/rates/EUR")
+        ...         again = await client.get("/rates/EUR", headers={"If-None-Match": first.headers["etag"]})
+        ...         return first, again
+        >>> first, again = asyncio.run(visit_twice())
+        >>> first.headers["cache-control"], first.headers["cache-status"]
+        ('private, max-age=60', 'pashe; fwd=miss; ttl=60')
+
+        A client that sends the ETag back gets 304 without the body:
+
+        >>> again.status_code, again.content
+        (<HTTPStatus.NOT_MODIFIED: 304>, b'')
+    """
+
+    __slots__ = ("_app", "_bypass_when", "_header_options")
+
+    def __init__(
+        self,
+        app: ASGIApp,  # by name too: frameworks make a middleware as cls(app=app, ...)
+        *,
+        sharing: Sharing = Sharing.PRIVATE,
+        tag_header: TagHeader | None = None,
+        vary: list[str] | tuple[str, ...] = (),
+        bypass_when: Callable[[Scope], bool] | None = None,
+    ) -> None:
+        """Wrap app.
+
+        Args:
+            app: the ASGI application.
+            sharing: who may keep a response: PRIVATE, the client only, as cached data may belong
+                to one user; PUBLIC, shared caches too; CDN or SURROGATE, a CDN by its own header,
+                and the client asks again each time.
+            tag_header: the header that names the tags of the cached calls, so a CDN purges
+                the responses of a tag; None names none. A response whose tags it cannot name,
+                such as a tag with a space, is kept by no shared cache.
+            vary: the request headers a response of the application differs by, such as
+                ``["Accept-Language"]``, named in its Vary, so a shared cache keeps one copy of each.
+            bypass_when: given the scope of a request with ``Cache-Control: no-cache``, whether
+                it may load past the stored results, which then store what it loaded, as in
+                pashe.no_cache; none may by default. Any client can send the header, and every
+                such request loads from the source: let only those you trust, such as staff.
+
+        Raises:
+            TypeError: vary is not a list or a tuple of str.
+        """
+        self._app = app
+        self._header_options = parse_header_options(sharing, tag_header, vary)
+        self._bypass_when = bypass_when
+
+    async def __call__(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+    ) -> None:
+        """Run the request, and add the headers of caching to a GET response.
+
+        Args:
+            scope: the ASGI scope of the connection.
+            receive: receives the messages of the request.
+            send: sends the messages of the response.
+        """
+        if scope["type"] != "http" or scope["method"] != HTTPMethod.GET:
+            await self._app(scope, receive, send)
+            return
+
+        headers = _header_dict(scope["headers"])
+        no_cache_asked = asks_no_cache(
+            self._bypass_when,
+            scope,
+            cache_control=headers.get(Header.CACHE_CONTROL),
+            pragma=headers.get(Header.PRAGMA),
+        )
+
+        with recorded_calls() as events, no_cache() if no_cache_asked else contextlib.nullcontext():
+            held = _HeldResponse(
+                send,
+                client_etags=parse_if_none_match(headers.get(Header.IF_NONE_MATCH)),
+                events=events,
+                header_options=self._header_options,
+                no_cache_asked=no_cache_asked,
+                authorized=Header.AUTHORIZATION in headers,
+            )
+            await self._app(scope, receive, held.send)
+
+
+@final
+class RateLimitMiddleware:
+    """Counts every HTTP request under the key key gives it, and answers 429 to one over limit.
+
+    A request let through gets the RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset
+    headers; one over the limit gets 429 Too Many Requests with Retry-After, and the application
+    never sees it. Give it to the whole application, or to one route of a framework that takes
+    middleware per route, as Starlette and Litestar do. A route of FastAPI, or a limit by a user
+    other dependencies found, takes rate_limit of pashe.contrib.fastapi instead.
+
+    Examples:
+        >>> import asyncio
+        >>> import httpx
+        >>> from starlette.applications import Starlette
+        >>> from starlette.middleware import Middleware
+        >>> from starlette.responses import PlainTextResponse
+        >>> from starlette.routing import Route
+        >>> from pashe import AsyncRateLimiter
+        >>> from pashe.asgi import RateLimitMiddleware
+        >>> from pashe.backends import AsyncMemoryBackend
+        >>> from pashe.limits import FixedWindow
+        >>> limiter = AsyncRateLimiter(AsyncMemoryBackend())
+        >>> def client_ip(scope) -> str:
+        ...     # behind a proxy, set by uvicorn --forwarded-allow-ips; never the first X-Forwarded-For, which the client writes
+        ...     return f"ip:{scope['client'][0]}"
+        >>> async def home(request) -> PlainTextResponse:
+        ...     return PlainTextResponse("ok")
+        >>> app = Starlette(
+        ...     routes=[Route("/", home)],
+        ...     middleware=[
+        ...         Middleware(RateLimitMiddleware, limiter=limiter, limit=FixedWindow(calls=1, per=60), key=client_ip)
+        ...     ],
+        ... )
+        >>> async def visit_twice() -> tuple[httpx.Response, httpx.Response]:
+        ...     async with httpx.AsyncClient(
+        ...         transport=httpx.ASGITransport(app=app), base_url="http://shop.example"
+        ...     ) as client:
+        ...         return await client.get("/"), await client.get("/")
+        >>> allowed, refused = asyncio.run(visit_twice())
+        >>> allowed.headers["ratelimit-remaining"]
+        '0'
+        >>> refused.status_code, refused.text
+        (429, 'Too Many Requests')
+    """
+
+    __slots__ = ("_app", "_cost", "_fail_open", "_key", "_limit", "_limiter")
+
+    def __init__(
+        self,
+        app: ASGIApp,  # by name too: frameworks make a middleware as cls(app=app, ...)
+        *,
+        limiter: AsyncRateLimiter,
+        limit: Limit,
+        key: Callable[[Scope], str],
+        cost: int = 1,
+        fail_open: bool = True,
+    ) -> None:
+        """Wrap app.
+
+        Args:
+            app: the ASGI application, or the route.
+            limiter: counts the requests in its backend.
+            limit: the limit, such as ``SlidingWindow.per_minute(100)``.
+            key: what a request counts under, from its scope, such as the address of its client;
+                required, as behind a proxy the address of the connection is the address of the proxy.
+            cost: how many calls a request counts as.
+            fail_open: let a request through when the backend fails; off, it raises BackendError.
+
+        Raises:
+            TypeError: an argument is not of the type its annotation names.
+            InvalidOptionsError: cost is not from 1 to the calls of the limit.
+        """
+        validate_type("limiter", limiter, AsyncRateLimiter)
+
+        self._app = app
+        self._limiter = limiter
+        self._limit = limit
+        self._key = key
+        self._cost = parse_cost(limit, cost)
+        self._fail_open = fail_open
+
+    async def __call__(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+    ) -> None:
+        """Count the request, and run it or refuse it.
+
+        Args:
+            scope: the ASGI scope of the connection.
+            receive: receives the messages of the request.
+            send: sends the messages of the response.
+        """
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+
+        try:
+            state = await self._limiter.count(self._limit, self._key(scope), cost=self._cost, fail_open=self._fail_open)
+        except RateLimitedError as error:
+            await _refuse(send, error.retry_after_seconds)
+            return
+
+        # the backend failed and the request goes through uncounted
+        if state is None:
+            await self._app(scope, receive, send)
+            return
+
+        told = _WithRateLimitHeaders(send, _encoded(rate_limit_headers(state).items()))
+        await self._app(scope, receive, told.send)
+
+
+@final
+class _HeldResponse:
+    __slots__ = ("_authorized", "_client_etags", "_events", "_header_options", "_no_cache_asked", "_send", "_start")
+
+    def __init__(
+        self,
+        send: Send,
+        *,
+        client_etags: frozenset[str],
+        events: Sequence[CallEvent],
+        header_options: CacheHeaderOptions,
+        no_cache_asked: bool,
+        authorized: bool,
+    ) -> None:
+        self._send = send
+        self._client_etags = client_etags
+        self._events = events
+        self._header_options = header_options
+        self._no_cache_asked = no_cache_asked
+        self._authorized = authorized
+
+        self._start: Message | None = None
+
+    async def send(self, message: Message) -> None:
+        kind = message["type"]
+
+        if kind == _START and gets_cache_headers(message["status"]):
+            self._start = message
+        elif kind == _BODY and self._start is not None and not message.get("more_body", False):
+            await self._finish(self._start, message.get("body", b""))
+        else:
+            if self._start is not None:
+                await self._send(self._start)
+                self._start = None
+            await self._send(message)
+
+    async def _finish(self, start: Message, whole: bytes) -> None:
+        self._start = None
+        response = add_cache_headers(
+            start["status"],
+            _decoded(start.get("headers", [])),
+            whole,
+            client_etags=self._client_etags,
+            events=self._events,
+            header_options=self._header_options,
+            no_cache_asked=self._no_cache_asked,
+            authorized=self._authorized,
+        )
+
+        start["status"] = response.status
+        start["headers"] = _encoded(response.headers)
+        await self._send(start)
+        await self._send({"type": _BODY, "body": response.body})
+
+
+@final
+class _WithRateLimitHeaders:
+    __slots__ = ("_headers", "_send")
+
+    def __init__(self, send: Send, headers: list[tuple[bytes, bytes]]) -> None:
+        self._send = send
+        self._headers = headers
+
+    async def send(self, message: Message) -> None:
+        if message["type"] == _START:
+            message["headers"] = [*message.get("headers", []), *self._headers]
+        await self._send(message)
+
+
+def _header_dict(raw: Iterable[tuple[bytes, bytes]]) -> dict[str, str]:
+    # one value a name, repeated lines joined with commas, as a WSGI server joins them
+    joined: dict[str, str] = {}
+    for name, value in _decoded(raw):
+        joined[name] = f"{joined[name]},{value}" if name in joined else value
+    return joined
+
+
+async def _refuse(send: Send, retry_after_seconds: float) -> None:
+    """Answer 429 Too Many Requests, with Retry-After."""
+    refused = too_many_requests(retry_after_seconds)
+    await send({"type": _START, "status": refused.status, "headers": _encoded(refused.headers)})
+    await send({"type": _BODY, "body": refused.body})
+
+
+def _encoded(headers: Iterable[tuple[str, str]]) -> list[tuple[bytes, bytes]]:
+    return [(name.encode(_LATIN1), value.encode(_LATIN1)) for name, value in headers]
+
+
+def _decoded(raw: Iterable[tuple[bytes, bytes]]) -> Headers:
+    return [(name.decode(_LATIN1), value.decode(_LATIN1)) for name, value in raw]

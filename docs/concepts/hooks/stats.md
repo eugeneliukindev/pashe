@@ -1,0 +1,45 @@
+# Stats
+
+```python
+from pashe.hooks import StatsHook
+```
+
+[`StatsHook`][pashe.hooks.StatsHook] counts how calls were answered, in the process.
+
+## Basic usage
+
+You want to know whether the cache works: how many calls hit it? In development or in a test, this hook is enough.
+
+=== "Sync"
+
+    ```python hl_lines="4-6 28-29 32 40"
+    --8<-- "observability/stats_sync.py"
+
+    --8<-- "observability/stats_sync.use"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="6-8 31-32 35"
+    --8<-- "observability/stats_async.py"
+
+    --8<-- "observability/stats_async.use"
+    ```
+
+## Read the counts
+
+[`stats()`][pashe.hooks.StatsHook.stats] returns a copy of the counts by function. A
+[`CallStats`][pashe.hooks.CallStats] tells how many calls of a function each status answered, in `statuses`, all of
+them, in `calls`, and the share answered without a load, in `hit_ratio`. A stale answer counts as a hit, since the
+function didn't run.
+
+## Start the counts over
+
+[`clear`][pashe.hooks.StatsHook.clear] forgets the counts, as between two tests.
+
+## Scope
+
+!!! warning "The counts live in this process"
+
+    That's what you want in a test. In production, use [OpenTelemetry metrics](opentelemetry-metrics.md) or
+    [Prometheus](prometheus.md) instead.

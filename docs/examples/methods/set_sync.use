@@ -1,0 +1,4 @@
+assert get_name(1) == "Ada"    # MISS: asks the database, keeps it for 60 s
+rename(1, "Grace")             # changes the database
+get_name.set("Grace", 1)       # stored as the result of get_name(1), for 60 s
+assert get_name(1) == "Grace"  # HIT: from the cache

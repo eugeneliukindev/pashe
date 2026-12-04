@@ -1,0 +1,7 @@
+assert await get_price("Kettle") == 40  # MISS: asks the database, keeps it for 60 s
+assert await get_price("Kettle") == 40  # HIT: from the cache
+
+# 61 seconds later, three at once
+await get_price("Kettle")
+await get_price("Kettle")
+await get_price("Kettle")               # 1 query for the 3 of them

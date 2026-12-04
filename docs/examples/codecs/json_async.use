@@ -1,0 +1,2 @@
+assert await get_product(1) == {"name": "Kettle", "price": 40}  # MISS: asks the database, keeps it for 60 s, 28 bytes
+assert await get_product(1) == {"name": "Kettle", "price": 40}  # HIT: from the cache

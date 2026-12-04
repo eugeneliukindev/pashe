@@ -1,0 +1,7 @@
+# process 1
+assert await search("203.0.113.7", "pot") == ["Teapot"]  # 99 of 100 left
+assert await build_report("ada") == 65                   # 1 of 2 left
+
+# process 2
+assert await build_report("ada") == 65                   # 0 of 2 left
+await build_report("ada")                                # raises RateLimitedError: over the limit, free in 89 s

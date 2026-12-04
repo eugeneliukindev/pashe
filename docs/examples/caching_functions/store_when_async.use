@@ -1,0 +1,4 @@
+assert await get_order(1) == {"status": "done"}     # MISS: asks the database, keeps it for 3600 s
+assert await get_order(2) == {"status": "pending"}  # MISS: asks the database, stores nothing
+assert await get_order(1) == {"status": "done"}     # HIT: from the cache
+assert await get_order(2) == {"status": "pending"}  # MISS: asks the database, stores nothing

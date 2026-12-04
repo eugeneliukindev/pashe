@@ -1,0 +1,26 @@
+# Fastly
+
+[`Fastly`][pashe.cdn.Fastly] is the API of a service of Fastly, for a [`Purger`](purger.md).
+
+!!! note ""
+
+    Needs a [CDN](index.md) that keeps the responses, with `TagHeader.SURROGATE_KEY`.
+
+## Basic usage
+
+=== "Sync"
+
+    ```python hl_lines="5-8 10 32 40 51"
+    --8<-- "web/cdn_purge_fastly_sync.py"
+    ```
+
+=== "Async"
+
+    ```python hl_lines="1 7-10 12 36 44"
+    from pashe.cdn import Fastly
+
+    --8<-- "web/cdn_purge_fastly_async.py"
+    ```
+
+[`service_id`][pashe.cdn.Fastly(service_id)] is the service, and [`token`][pashe.cdn.Fastly(token)] an API token
+that may purge by key.

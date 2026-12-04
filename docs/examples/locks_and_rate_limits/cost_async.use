@@ -1,0 +1,3 @@
+assert await search("ada", "pot", everywhere=False) == 1  # 7 of 8 left
+assert await search("ada", "pot", everywhere=True) == 1   # 2 of 8 left
+await search("ada", "pot", everywhere=True)               # raises RateLimitedError: over the limit, free in 39 s

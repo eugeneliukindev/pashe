@@ -1,0 +1,2 @@
+assert build_report()  # saved under its fence
+assert fetch_one("SELECT total FROM reports WHERE id = 1") == {"total": 65}

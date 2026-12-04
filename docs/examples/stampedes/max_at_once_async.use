@@ -1,0 +1,3 @@
+# at once
+assert await get_report("done") == 1     # MISS: asks the database, keeps it for 60 s
+assert await get_report("pending") == 1  # MISS: waits for the other one, then asks the database

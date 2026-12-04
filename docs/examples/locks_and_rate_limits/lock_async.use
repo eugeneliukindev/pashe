@@ -1,0 +1,3 @@
+# two processes at once
+assert await build_report() == "sold for 65"  # takes the lock
+assert await build_report() == "sold for 65"  # waits, then does it too

@@ -1,0 +1,14 @@
+# process 1
+assert await get_price("Kettle") == 40  # MISS: asks the database, keeps it for 300 s
+assert await get_price("Kettle") == 40  # HIT: from the cache
+assert await get_price("Kettle") == 40  # HIT: from the cache
+assert await get_price("Kettle") == 40  # HIT: from the copy in this process
+
+# process 2
+await set_price("Kettle", 45)           # changes the database and Redis, tells every process
+
+# process 1
+assert await get_price("Kettle") == 45  # HIT: from Redis
+
+# 4 seconds later
+assert await get_price("Kettle") == 45  # HIT: from the cache

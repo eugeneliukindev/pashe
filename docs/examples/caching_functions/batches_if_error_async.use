@@ -1,0 +1,5 @@
+assert await get_rates(["EUR", "GBP"]) == {"EUR": 0.92, "GBP": 0.79}  # MISS 2: asks the partner
+take_partner_down()                                             # from here on, the partner fails
+
+# 120 seconds later
+assert await get_rates(["EUR", "GBP"]) == {"EUR": 0.92, "GBP": 0.79}  # STALE_IF_ERROR 2: the partner failed, the old ones

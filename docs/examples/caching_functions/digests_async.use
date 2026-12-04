@@ -1,0 +1,2 @@
+assert await list_orders("ada@example.com") == [1]  # MISS: asks the database, keeps it for 300 s
+assert key_of("ada@example.com") == "orders:44de8e87b5ab6663dc60524f884766a5"

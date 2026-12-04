@@ -1,0 +1,3 @@
+mine, theirs = await asyncio.gather(get_cart(1), get_cart(1))  # one shared load: one list for both
+mine.append("lamp")
+assert theirs == ["kettle", "lamp"]  # theirs changed too

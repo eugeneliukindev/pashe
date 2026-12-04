@@ -1,0 +1,4 @@
+cached(first)(1), cached(second)(1)  # each stores Ada
+names[1] = "Grace"
+first.invalidate_tags("user:1")  # process 1 alone hears of it
+assert cached(second)(1) == "Ada"  # process 2 keeps the old name for the whole ttl

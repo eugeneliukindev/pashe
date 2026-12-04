@@ -1,0 +1,2 @@
+for attempt in range(10):  # another address each time: never limited
+    limiter.count(logins, client({"x-forwarded-for": f"10.0.0.{attempt}, 203.0.113.7"}, "203.0.113.7"))

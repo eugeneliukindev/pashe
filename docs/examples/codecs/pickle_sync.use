@@ -1,0 +1,2 @@
+assert get_product(1) == Product(name="Kettle", price=40)  # MISS: asks the database, keeps it for 60 s, 120 bytes
+assert get_product(1) == Product(name="Kettle", price=40)  # HIT: from the cache

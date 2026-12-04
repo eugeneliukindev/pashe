@@ -1,0 +1,5 @@
+assert get_price("Kettle") == 40  # MISS: asks the database, keeps it for 60 s
+
+# 55 seconds later
+assert get_price("Kettle") == 40  # HIT: from the cache, a new one is loaded behind
+assert get_price("Kettle") == 40  # HIT: from the cache

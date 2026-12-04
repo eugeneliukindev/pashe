@@ -1,0 +1,3 @@
+# two processes at once
+assert build_report() == "sold for 65"                # takes the lock
+assert build_report() == "another process builds it"  # the lock is taken: doesn't wait

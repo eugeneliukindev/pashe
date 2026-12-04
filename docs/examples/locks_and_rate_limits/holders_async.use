@@ -1,0 +1,4 @@
+# three processes at once
+assert await export("done") == 1  # takes the first place
+assert await export("done") == 1  # takes the second place
+assert await export("done") == 1  # waits for a place, then exports

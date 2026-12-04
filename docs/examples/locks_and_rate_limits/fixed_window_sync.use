@@ -1,0 +1,7 @@
+# process 1
+assert log_in("ada@example.com")  # 2 of 3 left
+assert log_in("ada@example.com")  # 1 of 3 left
+
+# process 2
+assert log_in("ada@example.com")  # 0 of 3 left
+log_in("ada@example.com")         # raises RateLimitedError: banned for 300 s

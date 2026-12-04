@@ -1,0 +1,8 @@
+# at once
+await get_price("Kettle")
+await get_price("Kettle")
+await get_price("Kettle")        # 1 query for the 3 of them
+
+# at once
+await get_price_alone("Kettle")
+await get_price_alone("Kettle")  # 2 queries for the 2 of them

@@ -1,0 +1,152 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+  workflow_call:  # the release runs every check before it publishes
+  schedule:
+    - cron: '17 4 * * 1'  # Mondays: the newest releases of the dependencies, with no commit here
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: '3.15'  # of the jobs that run once: the newest Python pashe supports
+
+jobs:
+  checks:
+    # what runs once: the linters, the type checkers, the lock and its vulnerabilities, the examples of the docstrings
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Lint, recipe: lint}
+          - {name: Types, recipe: types}
+          - {name: Dependencies, recipe: deps}
+          - {name: Examples of the docstrings, recipe: doctest}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: just "$RECIPE"
+        env:
+          RECIPE: ${{ matrix.recipe }}
+
+  sessions:
+    # the runs of noxfile.py, each a job below; a pull request leaves out the other servers and the Pythons without
+    # the GIL, which main and the weekly run take
+    name: Sessions of nox
+    runs-on: ubuntu-24.04
+    outputs:
+      sessions: ${{ steps.list.outputs.sessions }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          sync: --only-group test
+      - name: List the sessions
+        id: list
+        run: |
+          # no_servers is of macOS and Windows: the job platforms runs it
+          filter='map(select(.session | test("^no_servers") | not) | {session, python})'
+          if [ "$EVENT" = pull_request ]; then
+            filter='map(select(.session | test("^(servers|free_threaded|no_servers)") | not) | {session, python})'
+          fi
+          echo "sessions=$(uv run --no-sync nox --list --json | jq -c "$filter")" >> "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
+
+  nox:
+    # the newest versions of the dependencies only inform: a new release of one may break another, which no change
+    # here can fix, and the run shows it without blocking a merge
+    name: ${{ matrix.session }}${{ matrix.session == 'dependencies(highest)' && ', informs' || '' }}
+    needs: sessions
+    continue-on-error: ${{ matrix.session == 'dependencies(highest)' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.sessions.outputs.sessions) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          python-version: ${{ matrix.python }}
+          # nox alone: the session installs the project itself; psycopg-binary has no build without the GIL
+          sync: --only-group test --no-install-package psycopg-binary
+      - run: just nox "$SESSION"
+        env:
+          SESSION: ${{ matrix.session }}  # through the environment: it is the output of another job
+
+  platforms:
+    # macOS and Windows runners have no Docker: the tests that take no server, as the session no_servers of nox runs
+    # them. Windows on the oldest Python with the floors of the dependencies, where its coarse clock shows, and on the
+    # newest; macOS on the newest. Linux on ARM has Docker: the session tests, over the default servers. Without the GIL
+    # pashe runs on Linux alone: its code meets no other system there
+    name: ${{ matrix.session }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-26, session: 'no_servers(newest)'}
+          - {os: windows-2025, session: 'no_servers(newest)'}
+          - {os: windows-2025, session: 'no_servers(lowest)'}
+          - {os: ubuntu-24.04-arm, session: tests-3.15}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # nox alone: a session makes its own environment on the Python it names
+      - uses: ./.github/actions/setup
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          sync: --only-group test
+      # nox itself, not just nox: on Windows the bash just found lost the argument, and every session ran
+      - run: uv run --no-sync nox --session "$SESSION"
+        shell: bash  # on Windows too, whose default PowerShell reads no $SESSION
+        env:
+          SESSION: ${{ matrix.session }}
+
+  flaky:
+    # the tests of races and timing, many times each: what passes by luck shows up here, not in a pull request
+    name: Races, again and again
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: just test-flaky 20
+
+  check:
+    # the one check a branch protection asks for: every job above passed, but flaky, which runs weekly alone
+    name: All checks passed
+    if: always()
+    needs: [checks, sessions, nox, platforms, flaky]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: re-actors/alls-green@v1.3.0
+        with:
+          allowed-skips: flaky
+          jobs: ${{ toJSON(needs) }}

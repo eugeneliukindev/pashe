@@ -1,0 +1,2 @@
+assert render_page(1) == "<h1>Kettle</h1><p>40</p>"  # MISS: asks the database, keeps it for 60 s
+assert render_page(1) == "<h1>Kettle</h1><p>40</p>"  # HIT: from the cache

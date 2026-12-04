@@ -1,0 +1,7 @@
+# process 1
+assert search("ada", "pot") == ["Teapot"]     # 2 of 3 left
+assert search("ada", "lamp") == ["Lamp"]      # 1 of 3 left
+
+# process 2
+assert search("ada", "kettle") == ["Kettle"]  # 0 of 3 left
+search("ada", "pot")                          # raises RateLimitedError: over the limit, a token comes back in 10 s

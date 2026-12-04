@@ -1,0 +1,6 @@
+# process 1
+assert await get_names([1]) == {1: "Ada"}               # MISS: asks the database, keeps it for 300 s
+
+# process 2
+assert await get_names([1, 2]) == {1: "Ada", 2: "Bob"}  # HIT 1, MISS 1: asks the database for 2 alone
+assert await get_names([1, 2]) == {1: "Ada", 2: "Bob"}  # HIT 2: nobody is asked

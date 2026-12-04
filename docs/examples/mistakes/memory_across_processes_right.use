@@ -1,0 +1,4 @@
+cached(first)(1), cached(second)(1)
+names[1] = "Grace"
+first.invalidate_tags("user:1")  # every process over the file hears of it
+assert cached(second)(1) == "Grace"

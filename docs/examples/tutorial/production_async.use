@@ -1,0 +1,9 @@
+# two processes at once
+assert await get_price("Kettle") == 40  # MISS: takes the lock, asks the database, keeps it for 60 s
+assert await get_price("Kettle") == 40  # HIT: waits, reads what the other one stored
+
+# process 2
+await set_price("Kettle", 45)           # changes the database, drops everything tagged price:Kettle
+
+# process 1
+assert await get_price("Kettle") == 45  # MISS: takes the lock, asks the database, keeps it for 60 s

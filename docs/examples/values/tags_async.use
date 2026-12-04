@@ -1,0 +1,5 @@
+await sessions.set("s1", "Ada")            # kept for 600 s
+await sessions.set("s2", "Bob")            # kept for 600 s
+await cache.invalidate_tags("session:s1")  # drops everything tagged session:s1
+assert await sessions.get("s1") is None    # MISS: invalidated
+assert await sessions.get("s2") == "Bob"   # HIT: from the cache

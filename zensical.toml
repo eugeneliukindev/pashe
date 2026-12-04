@@ -1,0 +1,363 @@
+[project]
+site_name = "pashe"
+site_description = "Caching for Python services that run as many processes"
+site_url = "https://eugeneliukindev.github.io/pashe/"
+repo_url = "https://github.com/eugeneliukindev/pashe"
+repo_name = "eugeneliukindev/pashe"
+edit_uri = "edit/main/docs/"
+extra_css = ["stylesheets/pashe.css"]
+extra_javascript = ["javascripts/fold.js"]
+nav = [
+    # Each section is a tab: learn it, use it, run it, plug it in, copy it, fix it, look it up. The guides run in the
+    # order a user works. A page keeps its file when it moves in the menu, so its address stays.
+    { "Home" = "index.md" },
+    { "Tutorial" = [
+        { "Installation" = "installation.md" },
+        { "First cache" = "getting-started.md" },
+        { "Tutorial: a shop" = "tutorial.md" },
+    ] },
+    { "User guide" = [
+        { "How it works" = "concepts.md" },
+        { "Caching functions" = [
+            { "The cache" = "concepts/cache/index.md" },
+            { "Functions" = "concepts/cache/cached.md" },
+            { "Keys" = "concepts/cache/key.md" },
+            { "Options" = "concepts/cache/options/index.md" },
+            { "Batches" = "concepts/cache/batch.md" },
+            { "Values" = "concepts/cache/values.md" },
+            { "Memo" = "concepts/memo.md" },
+        ] },
+        { "Freshness" = [
+            { "Stale results" = "concepts/cache/options/stale.md" },
+            { "Stampedes" = "concepts/cache/options/stampede.md" },
+            { "Load limits" = "concepts/cache/options/load.md" },
+        ] },
+        { "Invalidation" = "concepts/cache/tags.md" },
+        { "Stored data" = [
+            { "What to store" = "concepts/cache/options/store.md" },
+            { "Not found" = "concepts/cache/options/not-found.md" },
+            { "Codecs" = [
+                "concepts/cache/codecs/index.md",
+                { "JSON" = "concepts/cache/codecs/json.md" },
+                { "msgspec MessagePack" = "concepts/cache/codecs/msgspec-msgpack.md" },
+                { "msgspec JSON" = "concepts/cache/codecs/msgspec-json.md" },
+                { "Pydantic" = "concepts/cache/codecs/pydantic.md" },
+                { "orjson" = "concepts/cache/codecs/orjson.md" },
+                { "Bytes" = "concepts/cache/codecs/bytes.md" },
+                { "Pickle" = "concepts/cache/codecs/pickle.md" },
+                { "Types" = "concepts/cache/codecs/types.md" },
+                { "Custom codec" = "concepts/cache/codecs/codec.md" },
+            ] },
+            { "Compression" = [
+                "concepts/cache/compressors/index.md",
+                { "Zstandard" = "concepts/cache/compressors/zstd.md" },
+                { "LZ4" = "concepts/cache/compressors/lz4.md" },
+                { "Gzip" = "concepts/cache/compressors/gzip.md" },
+                { "Custom compressor" = "concepts/cache/compressors/compressor.md" },
+            ] },
+            { "Encryption" = [
+                "concepts/cache/ciphers/index.md",
+                { "AES" = "concepts/cache/ciphers/aes.md" },
+                { "Custom cipher" = "concepts/cache/ciphers/cipher.md" },
+            ] },
+        ] },
+        { "Backends" = [
+            "concepts/backends/index.md",
+            { "Memory" = "concepts/backends/memory-backend.md" },
+            { "SQLite" = "concepts/backends/sqlite-backend.md" },
+            { "Redis" = "concepts/backends/redis-backend.md" },
+            { "Postgres" = "concepts/backends/postgres-backend.md" },
+            { "Memcached" = "concepts/backends/memcached-backend.md" },
+            { "Near cache" = [
+                "concepts/backends/near-cache-backend/index.md",
+                { "Invalidation buses" = "concepts/backends/near-cache-backend/invalidation/index.md" },
+                { "Redis pub/sub" = "concepts/backends/near-cache-backend/invalidation/redis-pubsub-bus.md" },
+                { "Postgres bus" = "concepts/backends/near-cache-backend/invalidation/postgres-bus.md" },
+                { "NATS bus" = "concepts/backends/near-cache-backend/invalidation/nats-bus.md" },
+                { "Custom bus" = "concepts/backends/near-cache-backend/invalidation/invalidation-bus.md" },
+            ] },
+            { "Fallback" = "concepts/cache/fallback.md" },
+            { "Circuit breakers" = [
+                "concepts/breakers/index.md",
+                { "Circuit breaker" = "concepts/breakers/circuit-breaker.md" },
+                { "Custom breaker" = "concepts/breakers/breaker.md" },
+            ] },
+            { "Custom backend" = "concepts/backends/backend.md" },
+        ] },
+        { "Locks" = "concepts/locks.md" },
+        { "Rate limits" = [
+            "concepts/rate-limiter/index.md",
+            { "Sliding window" = "concepts/rate-limiter/sliding-window.md" },
+            { "Fixed window" = "concepts/rate-limiter/fixed-window.md" },
+            { "Token bucket" = "concepts/rate-limiter/token-bucket.md" },
+        ] },
+        { "Observability" = [
+            "concepts/hooks/index.md",
+            { "Logging" = "concepts/hooks/logging.md" },
+            { "Stats" = "concepts/hooks/stats.md" },
+            { "Prometheus" = "concepts/hooks/prometheus.md" },
+            { "OpenTelemetry metrics" = "concepts/hooks/opentelemetry-metrics.md" },
+            { "OpenTelemetry spans" = "concepts/hooks/opentelemetry-span-events.md" },
+            { "Sentry" = "concepts/hooks/sentry.md" },
+        ] },
+    ] },
+    { "Production" = [
+        { "Recommended setup" = "concepts/recommended.md" },
+        { "Production checklist" = "production/checklist.md" },
+        { "Workers and fork" = "production/workers.md" },
+        { "Testing" = "concepts/testing.md" },
+        { "Performance" = "concepts/performance.md" },
+        { "Security" = "deep-dive/security.md" },
+        { "Troubleshooting" = "production/troubleshooting.md" },
+        { "FAQ" = "production/faq.md" },
+        { "Upgrading" = "production/upgrading.md" },
+        { "Migration" = "migration.md" },
+    ] },
+    { "Integrations" = [
+        "integrations/index.md",
+        { "HTTP caching" = [
+            { "Cache headers" = "integrations/http-caching/cache-headers.md" },
+            { "Cached endpoints" = "integrations/http-caching/endpoints.md" },
+            { "CDN" = [
+                "integrations/http-caching/cdn/index.md",
+                { "Purging" = "integrations/http-caching/cdn/purger.md" },
+                { "Cloudflare" = "integrations/http-caching/cdn/cloudflare.md" },
+                { "Fastly" = "integrations/http-caching/cdn/fastly.md" },
+            ] },
+        ] },
+        { "Rate limiting" = "integrations/rate-limit.md" },
+        { "Frameworks" = [
+            { "FastAPI" = "integrations/frameworks/fastapi.md" },
+            { "Starlette" = "integrations/frameworks/starlette.md" },
+            { "Litestar" = "integrations/frameworks/litestar.md" },
+            { "Flask" = "integrations/frameworks/flask.md" },
+            { "Django" = "integrations/frameworks/django.md" },
+            { "SQLAlchemy" = "integrations/frameworks/sqlalchemy.md" },
+        ] },
+    ] },
+    { "Recipes" = [
+        "recipes/index.md",
+        { "Cache an API call" = "recipes/api-call.md" },
+        { "Build a report once" = "recipes/dashboard.md" },
+        { "Show a change at once" = "recipes/show-changes.md" },
+        { "Load many items" = "recipes/many-items.md" },
+        { "Keep an access token" = "recipes/access-token.md" },
+        { "Cache per-user data" = "recipes/per-user.md" },
+        { "Warm up after a deploy" = "recipes/warm-up.md" },
+        { "Survive a Redis outage" = "recipes/outage.md" },
+        { "Run a job once" = "recipes/cron-job.md" },
+        { "Limit logins" = "recipes/login-limit.md" },
+        { "Serve cached pages" = "recipes/web-service.md" },
+        { "Keep hot keys in memory" = "recipes/near-cache.md" },
+    ] },
+    { "Errors" = [
+        { "Error handling" = "errors/handling.md" },
+        { "Usage errors" = "errors/usage.md" },
+        { "Call errors" = "errors/calls.md" },
+        { "Backend errors" = "errors/backends.md" },
+    ] },
+    { "API reference" = [
+        { "Find by name" = "concepts/find-by-name.md" },
+        { "Glossary" = "glossary.md" },
+        { "Cheat sheet" = "reference/cheat-sheet.md" },
+        { "pashe" = [
+            { "Cache" = "reference/pashe/cache.md" },
+            { "CachedFunction" = "reference/pashe/cached-function.md" },
+            { "CachedBatchFunction" = "reference/pashe/cached-batch-function.md" },
+            { "Values" = "reference/pashe/values.md" },
+            { "Locks" = "reference/pashe/locks.md" },
+            { "RateLimiter" = "reference/pashe/rate-limiter.md" },
+            { "memo, no_cache and recorded_calls" = "reference/pashe/context.md" },
+        ] },
+        { "pashe.options" = "reference/options.md" },
+        { "pashe.backends" = "reference/backends.md" },
+        { "pashe.breakers" = "reference/breakers.md" },
+        { "pashe.buses" = "reference/buses.md" },
+        { "pashe.cdn" = "reference/cdn.md" },
+        { "pashe.codecs" = "reference/codecs.md" },
+        { "pashe.compressors" = "reference/compressors.md" },
+        { "pashe.ciphers" = "reference/ciphers.md" },
+        { "pashe.hooks" = "reference/hooks.md" },
+        { "pashe.locks" = "reference/locks.md" },
+        { "pashe.limits" = "reference/limits.md" },
+        { "pashe.asgi" = "reference/asgi.md" },
+        { "pashe.wsgi" = "reference/wsgi.md" },
+        { "pashe.web" = "reference/web.md" },
+        { "pashe.errors" = "reference/errors.md" },
+        { "pashe.contrib" = [
+            { "redis" = "reference/contrib/redis.md" },
+            { "glide" = "reference/contrib/glide.md" },
+            { "psycopg" = "reference/contrib/psycopg.md" },
+            { "asyncpg" = "reference/contrib/asyncpg.md" },
+            { "nats" = "reference/contrib/nats.md" },
+            { "msgspec" = "reference/contrib/msgspec.md" },
+            { "pydantic" = "reference/contrib/pydantic.md" },
+            { "orjson" = "reference/contrib/orjson.md" },
+            { "zstd" = "reference/contrib/zstd.md" },
+            { "lz4" = "reference/contrib/lz4.md" },
+            { "cryptography" = "reference/contrib/cryptography.md" },
+            { "django" = "reference/contrib/django.md" },
+            { "fastapi" = "reference/contrib/fastapi.md" },
+            { "opentelemetry" = "reference/contrib/opentelemetry.md" },
+            { "prometheus" = "reference/contrib/prometheus.md" },
+            { "sentry" = "reference/contrib/sentry.md" },
+            { "sqlalchemy" = "reference/contrib/sqlalchemy.md" },
+        ] },
+    ] },
+    { "About" = [
+        { "pashe and other libraries" = "deep-dive/comparison.md" },
+        { "Architecture" = "deep-dive/architecture.md" },
+        { "What a call costs" = "deep-dive/cost.md" },
+        { "Benchmarks" = "deep-dive/benchmarks.md" },
+        { "What is in Redis" = "deep-dive/storage.md" },
+        { "What pashe doesn't do" = "deep-dive/non-goals.md" },
+        { "Getting help" = "deep-dive/help.md" },
+        { "Contributing" = "deep-dive/contributing.md" },
+    ] },
+]
+
+[project.theme]
+variant = "modern"
+language = "en"
+logo = "images/logo.svg"
+favicon = "images/favicon.svg"
+font.text = "Inter"
+font.code = "JetBrains Mono"
+features = [
+    "content.action.copy",
+    "content.action.edit",
+    "content.code.annotate",
+    "content.code.copy",
+    "content.tabs.link",
+    "content.tooltips",
+    "navigation.footer",
+    "navigation.indexes",
+    "navigation.instant",
+    "navigation.instant.prefetch",
+    "navigation.path",
+    "navigation.tabs",
+    "navigation.tabs.sticky",
+    "navigation.top",
+    "navigation.tracking",
+    "search.highlight",
+    "toc.follow",
+]
+
+# Python blue and a warm yellow of a cache hit; the hex values live in stylesheets/pashe.css.
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+toc.permalink = true
+toc.toc_depth = 3  # the contents on the right list the tasks of a page and their parts
+pymdownx.betterem = {}
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.magiclink = {}
+# Every page gets the abbreviations, shown as tooltips.
+pymdownx.snippets.auto_append = ["docs/.snippets/abbreviations.md"]
+# The examples are files of docs/examples, checked as code: a page shows a section of one.
+pymdownx.snippets.base_path = [".", "docs/examples"]
+pymdownx.snippets.check_paths = true  # a missing file or section fails the build
+pymdownx.snippets.dedent_subsections = true  # a section inside main() reads from the first column
+# a ```mermaid block is a diagram, drawn in the browser
+pymdownx.superfences.custom_fences = [
+    { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true
+pymdownx.tabbed.combine_header_slug = true
+
+[project.plugins.search]
+
+[project.plugins.minify]
+minify_html = true
+
+[project.plugins.mkdocstrings]
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["src"]
+# the types of Python and redis-py in a signature link to their own docs
+inventories = ["https://docs.python.org/3/objects.inv", "https://redis.readthedocs.io/en/stable/objects.inv"]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+extensions = ["griffe_inherited_docstrings"]  # an override without a docstring shows the docstring of the contract
+docstring_style = "google"
+# private names stay out; of the dunders only what a user calls: cache(...), a cached call, a with block
+filters = ["!^_[^_]", "!^__(?!(call|enter|exit|aenter|aexit)__$)"]
+heading_level = 2
+members_order = "source"
+merge_init_into_class = true
+separate_signature = true
+show_if_no_docstring = false
+show_root_heading = true
+show_signature_annotations = true
+show_source = false
+show_symbol_type_heading = true
+show_symbol_type_toc = true
+signature_crossrefs = true
+summary = true  # a class opens with a table of its methods
+parameter_headings = true  # a guide links a parameter, [`ttl`][pashe.Cache.values(ttl)], instead of retelling it
+backlinks = "tree"  # each object lists the guides that link it
+scoped_crossrefs = true
+
+# Old URL -> new page, such as "guides/failures/stale.md" = "guides/stale.md", once a published page moves
+[project.plugins.redirects]
+redirect_maps = { "concepts/backends/circuit-breaker/index.md" = "concepts/breakers/circuit-breaker.md", "concepts/backends/circuit-breaker/breaker.md" = "concepts/breakers/breaker.md", "integrations/asgi/cache-headers/index.md" = "integrations/http-caching/cache-headers.md", "integrations/asgi/endpoints.md" = "integrations/http-caching/endpoints.md", "integrations/asgi/cache-headers/cdn/index.md" = "integrations/http-caching/cdn/index.md", "integrations/asgi/cache-headers/cdn/purger.md" = "integrations/http-caching/cdn/purger.md", "integrations/asgi/cache-headers/cdn/cloudflare.md" = "integrations/http-caching/cdn/cloudflare.md", "integrations/asgi/cache-headers/cdn/fastly.md" = "integrations/http-caching/cdn/fastly.md", "integrations/asgi/rate-limit.md" = "integrations/rate-limit.md", "integrations/asgi/fastapi.md" = "integrations/frameworks/fastapi.md", "integrations/asgi/starlette.md" = "integrations/frameworks/starlette.md", "integrations/asgi/litestar.md" = "integrations/frameworks/litestar.md", "integrations/wsgi/flask.md" = "integrations/frameworks/flask.md", "integrations/wsgi/django.md" = "integrations/frameworks/django.md", "integrations/sqlalchemy.md" = "integrations/frameworks/sqlalchemy.md", "integrations/asgi/index.md" = "integrations/http-caching/cache-headers.md", "integrations/wsgi/index.md" = "integrations/http-caching/cache-headers.md" }
+
+# The description of a page for search engines and link previews, from its first paragraph
+[project.plugins.meta-descriptions]
+
+# The fonts served from the site itself, with no request to Google Fonts
+[project.plugins.privacy]
+assets_include = [
+    "fonts.googleapis.com/*",
+    "fonts.gstatic.com/*"
+]  # not the players, the ads SDK and pyodide the theme bundle names
+
+[project.plugins.social]
+# Cards for link previews in the brand blue, around the darker disc of the logo
+cards_layout_options.background_color = "#2b5b84"
+cards_layout_options.color = "#ffffff"
+
+[project.plugins.llmstxt]
+full_output = "llms-full.txt"
+markdown_description = "pashe caches the results of Python functions in Redis, Valkey and other servers of its protocol, Memcached, SQLite or memory, for services that run as many processes: stale results, stampede protection, tags, near caches, locks and rate limits, for sync and async code."
+
+[project.plugins.llmstxt.sections]
+"Tutorial" = ["index.md", "installation.md", "getting-started.md", "tutorial.md"]
+"User guide" = ["concepts.md", "concepts/*.md", "concepts/*/*.md", "concepts/*/*/*.md"]
+"Production" = ["production/*.md", "migration.md"]
+"Integrations" = ["integrations/*.md", "integrations/*/*.md", "integrations/*/*/*.md", "integrations/*/*/*/*.md"]
+"Errors" = ["errors/*.md"]
+"Recipes" = ["recipes/*.md"]
+"API reference" = ["reference/*.md", "reference/*/*.md"]

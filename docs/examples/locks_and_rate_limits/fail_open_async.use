@@ -1,0 +1,2 @@
+assert await search("pot") == 1  # Redis is down: lets it through
+await log_in("ada@example.com")  # raises BackendError: Redis is down: refuses

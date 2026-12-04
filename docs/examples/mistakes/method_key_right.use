@@ -1,0 +1,2 @@
+assert Shop("Paris").price("kettle") == 40  # MISS: stored under "price:Paris:kettle"
+assert Shop("Tokyo").price("kettle") == 55  # MISS: stored under "price:Tokyo:kettle"

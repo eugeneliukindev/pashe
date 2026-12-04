@@ -1,0 +1,40 @@
+# region imports and a database
+import sqlite3
+
+import aiosqlite
+
+from pashe import AsyncCache
+from pashe.backends import AsyncMemoryBackend
+
+db = sqlite3.connect("shop.db", autocommit=True)
+db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, team INTEGER);
+    INSERT OR REPLACE INTO users VALUES (1, 'Ada', 'ada@example.com', 7), (2, 'Bob', 'bob@example.com', 7);
+""")
+
+
+async def fetch(sql, *args):
+    async with aiosqlite.connect("shop.db", autocommit=True) as db:
+        db.row_factory = sqlite3.Row
+        rows = await db.execute_fetchall(sql, args)
+    return [dict(row) for row in rows]
+
+
+async def fetch_one(sql, *args):
+    rows = await fetch(sql, *args)
+    return rows[0] if rows else None
+
+
+# endregion
+
+cache = AsyncCache(AsyncMemoryBackend())  # this process alone
+
+
+users = cache.values("users", dict, ttl=60, tags=["user:{key}"])  # once: its calls share their loads
+
+
+async def show_user(user_id: int) -> dict:
+    async def load():
+        return await fetch_one("SELECT id, name FROM users WHERE id = ?", user_id)
+
+    return await users.get_or_load(str(user_id), load)

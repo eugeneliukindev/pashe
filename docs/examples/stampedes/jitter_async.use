@@ -1,0 +1,3 @@
+assert await get_price("Kettle") == 40  # MISS: asks the database, keeps it for 57 s
+assert await get_price("Teapot") == 25  # MISS: asks the database, keeps it for 64 s
+assert await get_price("Lamp") == 60    # MISS: asks the database, keeps it for 65 s

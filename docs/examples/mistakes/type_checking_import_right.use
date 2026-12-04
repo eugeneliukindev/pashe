@@ -1,0 +1,2 @@
+assert get_birthday(1) == date(1815, 12, 10)  # MISS: asks the source
+assert get_birthday(1) == date(1815, 12, 10)  # HIT: a date again, rebuilt from the backend

@@ -1,0 +1,4 @@
+assert get_name(1) == "Ada"  # MISS: asks the database, keeps it for 60 s
+
+# 70 seconds later
+assert get_name(1) == "Ada"  # STALE_WHILE_REVALIDATE: a refresh runs behind, 300 s at most

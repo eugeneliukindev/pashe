@@ -1,0 +1,7 @@
+assert get_price("Kettle") == 40  # asks the database
+assert get_price("Kettle") == 40  # asks the database
+
+# at once
+get_price("Kettle")
+get_price("Kettle")
+get_price("Kettle")               # 3 queries for the 3 of them

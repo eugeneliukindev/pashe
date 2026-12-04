@@ -1,0 +1,5 @@
+assert get_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it here for 30 s
+assert get_user(1) == {"id": 1, "name": "Ada"}  # FALLBACK: Redis is down, from the memory of this process
+
+# 31 seconds later
+assert get_user(1) == {"id": 1, "name": "Ada"}  # MISS: asks the database, keeps it here for 30 s

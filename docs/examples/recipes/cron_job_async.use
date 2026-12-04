@@ -1,0 +1,3 @@
+# two processes at once
+assert await nightly_export() == "exported 1"  # takes the lock
+assert await nightly_export() == "skipped"     # the lock is taken: doesn't wait

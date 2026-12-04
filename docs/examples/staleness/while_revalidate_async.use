@@ -1,0 +1,6 @@
+assert await get_price("Kettle") == 40  # MISS: asks the database, keeps it for 60 s
+await set_price("Kettle", 45)           # changes the database
+
+# 70 seconds later
+assert await get_price("Kettle") == 40  # STALE_WHILE_REVALIDATE: the old one at once, a new one is loaded behind
+assert await get_price("Kettle") == 45  # HIT: from the cache

@@ -1,0 +1,1194 @@
+[project]
+name = "pashe"
+version = "0.1.0"
+description = "Caching for Python services, sync and async: stale results, no stampedes, tags, near caches, locks and rate limits over Redis, Postgres, memcached, SQLite or memory"
+readme = "README.md"
+requires-python = ">=3.12,<3.16"  # each new Python is added once the tests pass on it
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Eugene Liukin", email = "eugeneliukin.dev@gmail.com" }]
+maintainers = [{ name = "Eugene Liukin", email = "eugeneliukin.dev@gmail.com" }]
+keywords = [
+    "asgi",
+    "async",
+    "cache",
+    "caching",
+    "circuit-breaker",
+    "distributed-lock",
+    "django",
+    "fastapi",
+    "flask",
+    "litestar",
+    "memcached",
+    "nats",
+    "near-cache",
+    "postgres",
+    "rate-limit",
+    "redis",
+    "sqlalchemy",
+    "sqlite",
+    "stale-while-revalidate",
+    "stampede",
+    "starlette",
+    "valkey",
+    "wsgi",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
+    "Framework :: Django",
+    "Framework :: Django :: 5.2",
+    "Framework :: Django :: 6.0",
+    "Framework :: FastAPI",
+    "Framework :: Flask",
+    "Framework :: Litestar",
+    "Framework :: Litestar :: 2",
+    "Framework :: OpenTelemetry",
+    "Framework :: Pydantic",
+    "Framework :: Pydantic :: 2",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Free Threading :: 2 - Beta",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Database",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: System :: Distributed Computing",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Changelog = "https://eugeneliukindev.github.io/pashe/deep-dive/changelog/"
+Documentation = "https://eugeneliukindev.github.io/pashe/"
+Homepage = "https://eugeneliukindev.github.io/pashe/"
+Issues = "https://github.com/eugeneliukindev/pashe/issues"
+Repository = "https://github.com/eugeneliukindev/pashe"
+
+[project.optional-dependencies]
+all = [
+    "pashe[asyncpg,cryptography,django,fastapi,glide,lz4,msgspec,nats,opentelemetry,orjson,prometheus,psycopg,pydantic,redis,sentry,sqlalchemy,zstd]"
+]
+asyncpg = [
+    "asyncpg>=0.30.0,<1; python_version < '3.14'",
+    "asyncpg>=0.31.0,<1; python_version == '3.14'",
+    "asyncpg>=0.32.0,<1; python_version >= '3.15'",
+]
+cryptography = ["cryptography>=46.0.0,<51"]  # before it AES-GCM-SIV refuses to encrypt no bytes
+django = ["django>=5.2.0,<7"]  # 5.2 LTS, April 2025: the oldest of the last two years
+fastapi = ["fastapi>=0.124.0,<1"]
+# no wheels for Windows, Python 3.15 nor one without the GIL yet: building one needs Rust; 2.2: the sync client scans
+glide = [
+    "valkey-glide>=2.2.0,<3; python_version < '3.15' and sys_platform != 'win32'",
+    "valkey-glide-sync>=2.2.0,<3; python_version < '3.15' and sys_platform != 'win32'",
+]
+lz4 = [  # cramjam: the lz4 package has no wheels for Python 3.15 nor for one without the GIL
+    "cramjam>=2.9.1,<3; python_version < '3.14'",
+    "cramjam>=2.11.0,<3; python_version == '3.14'",
+    "cramjam>=2.12.0,<3; python_version >= '3.15'",
+]
+msgspec = [  # a floor for each Python: the first release with wheels for it
+    "msgspec>=0.19.0,<1; python_version < '3.14'",
+    "msgspec>=0.20.0,<1; python_version == '3.14'",
+    "msgspec>=0.22.0,<1; python_version >= '3.15'",
+]
+nats = ["nats-py>=2.10.0,<3"]  # March 2025: the oldest of the last two years
+opentelemetry = ["opentelemetry-api>=1.30.0,<2"]  # the API only: the application sets up the SDK
+orjson = [
+    "orjson>=3.11.0,<4; python_version < '3.14'",
+    "orjson>=3.12.0,<4; python_version >= '3.14'",
+]
+prometheus = ["prometheus-client>=0.22.0,<1"]
+# January 2025: the oldest of the last two years; psycopg-binary is for the application to choose
+psycopg = ["psycopg[pool]>=3.2.4,<4"]
+pydantic = [
+    "pydantic>=2.11.0,<3; python_version < '3.14'",
+    "pydantic>=2.12.0,<3; python_version == '3.14'",
+    "pydantic>=2.14.0,<3; python_version >= '3.15'",
+]
+redis = ["redis>=5.3.0,<9"]
+sentry = ["sentry-sdk>=2.20.0,<4"]
+# January 2025: the oldest of the last two years; asyncio brings greenlet
+sqlalchemy = ["sqlalchemy[asyncio]>=2.0.37,<3"]
+zstd = ["backports.zstd>=1.0.0,<2; python_version < '3.14'"]
+
+[dependency-groups]
+dev = [
+    "django-stubs>=5.2.0,<7",
+    "pashe[all]",
+    "prek>=0.5.11,<0.6",
+    "unasyncd[ruff]>=0.10.1,<0.11",
+    { include-group = "bench" },
+    { include-group = "fmt" },
+    { include-group = "lint" },
+    { include-group = "test" },
+    { include-group = "typing" },
+]
+bench = ["pyperf>=2.9.0,<3"]
+docs = [
+    "griffe-inherited-docstrings>=1.1.4,<2",
+    "lychee-bin>=0.24.2,<0.25",
+    "mkdocstrings-python>=2.0.11,<3",
+    "zensical>=0.1.3,<0.2",
+]
+fmt = [
+    "ruff>=0.17.6,<0.18",
+    "tombi>=1.11.3,<2",
+]
+lint = [
+    "actionlint-py>=1.7.12.25,<2",
+    "deptry>=0.25.1,<0.26",
+    "flake8>=7.5.0,<8",
+    "flake8-pyproject>=1.2.4,<2",
+    "griffe>=2.4.1,<3",
+    "import-linter>=2.5.2,<2.6",  # 2.6 pins grimp 3.13, which has no wheels for 3.15; 2.7 needs rich 14, unasyncd pins 13.6
+    "pydoclint>=0.12.0,<0.13",
+    "rumdl>=0.3.6,<0.4",
+    "slotscheck>=0.21.0,<0.22",
+    "typos>=1.52.2,<2",
+    "wemake-python-styleguide>=1.9.0,<2",
+    "zizmor>=1.33.1,<2",
+]
+test = [
+    "aiosqlite>=0.22.1,<0.23",
+    "covdefaults>=2.3.0,<3",
+    "coverage-conditional-plugin>=0.9.0,<0.10",  # leaves out the modules over a package a Python has no build of
+    "flask>=3.1.1,<4",  # the WSGI framework of the examples of the docs
+    "httpx>=0.28.1,<0.29",
+    "hypothesis>=6.170.17,<7",
+    "litestar>=2.25.0,<3",
+    "nox==2026.10.20",
+    "opentelemetry-sdk>=1.30.0,<2",  # reads what the opentelemetry extra records; of the floor of the API, which it pins
+    "psycopg-binary>=3.2.4,<4",  # libpq for the tests; it has no build for a Python without the GIL
+    "pyleak>=0.2.0,<0.3",
+    "pytest>=9.1.1,<9.2",  # 9.2 silently breaks --dist=loadgroup of xdist 3.8.0: pytest-dev/pytest-xdist#1386
+    "pytest-asyncio>=1.5.0,<2",
+    "pytest-cov>=7.1.0,<8",
+    "pytest-deadfixtures>=4.0.0,<5",
+    "pytest-flakefinder>=1.1.0,<2",
+    "pytest-github-actions-annotate-failures>=0.4.2,<0.5",  # a failure on its line of the pull request
+    "pytest-pretty>=1.3.0,<2",  # a table of the failures at the end of a run
+    "pytest-randomly>=5.1.0,<6",
+    "pytest-testmon>=2.1.0,<3",
+    "pytest-timeout>=2.4.0,<3",
+    "pytest-xdist>=3.8.0,<4",
+    "strict-no-cover>=0.1.1,<0.2",
+    "testcontainers>=4.15.0,<5",  # its extra redis wants redis-py 7: pashe[all] brings the one of the floor
+]
+typing = [
+    "mypy>=2.4.1,<3",
+    "pyrefly>=1.5.0,<2.0.0",
+    "pyright>=1.1.414,<2",
+]
+
+[build-system]
+requires = ["uv-build>=0.13.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.coverage.run]
+source = ["pashe"]
+# the tracer of C: it keeps the context of each test, which sys.monitoring, the default from Python 3.14, does not
+core = "ctrace"
+data_file = "coverage/.coverage"
+parallel = true
+concurrency = ["multiprocessing", "thread"]
+plugins = ["covdefaults", "coverage_conditional_plugin"]
+
+# Docs: https://github.com/wemake-services/coverage-conditional-plugin
+[tool.coverage.coverage_conditional_plugin.omit]
+# GLIDE has no build for Python 3.15 nor without the GIL: there its modules run nowhere; nox -s glide checks them
+"not is_installed('valkey-glide')" = ["src/pashe/contrib/glide.py", "src/pashe/_internal/backends/glide/*"]
+
+[tool.coverage.coverage_conditional_plugin.rules]  # none, but the plugin needs the table
+
+[tool.coverage.report]
+fail_under = 93  # covdefaults asks for 100; the run is at 94.05 and the bar may only go up
+exclude_also = ["@abstractmethod"]
+
+[tool.coverage.html]
+directory = "coverage/html"
+title = "pashe coverage"
+show_contexts = true  # the tests that ran a line, from --cov-context=test of just test
+
+[tool.coverage.xml]
+output = "coverage/coverage.xml"
+
+[tool.deptry.package_module_name_map]
+"backports.zstd" = "backports"
+"psycopg" = ["psycopg", "psycopg_pool"]  # psycopg-pool is its extra pool
+"valkey-glide" = "glide"
+"valkey-glide-sync" = "glide_sync"
+
+[tool.deptry.per_rule_ignores]
+DEP002 = ["pashe"]
+DEP003 = ["pydantic_core"]  # pydantic pins it to its own version: the pydantic extra brings it
+
+# flake8 runs wemake-python-styleguide and the plugins ruff has no rules for; ruff does the rest.
+[tool.flake8]
+select = ["WPS", "E99"]
+ignore = [
+    "WPS111",
+    "WPS410",
+    "WPS501",
+    "WPS615",  # get_many and set_many are operations of a cache, not accessors of a field
+]
+exclude = [
+    ".git",
+    ".venv",
+    "__pycache__",
+    "*_sync.py",  # generated; `just lint` names the modules written by hand
+]
+doctests = true
+
+# Words of the domain: what an entry stores, how a call was answered, the items of a batch.
+allowed-domain-names = ["value", "values", "data", "result", "item", "items"]
+max-arguments = 8  # the public API takes its options as keyword arguments, as decorators do
+max-awaits = 5
+max-imports = 16
+max-line-complexity = 21
+# A function is as long as one step it takes: split only to fit a count, it makes the reader jump.
+max-local-variables = 9
+max-methods = 26
+max-module-members = 11  # a module of small functions, such as the math of rate limits
+max-try-body-length = 2
+
+per-file-ignores = [
+    "*/__init__.py: WPS412",
+    "src/pashe/__init__.py: WPS412",
+    "src/pashe/_internal/backends/memcached/connections_async.py: WPS220",
+    "src/pashe/_internal/backends/memcached/connections_sync.py: WPS231",
+    # each turn of a CAS loop reads the token the next write takes: one await after another
+    "src/pashe/_internal/backends/memcached/backend_async.py: WPS404, WPS476",
+    "src/pashe/_internal/backends/memcached/protocol.py: WPS202",  # a function for each command of memcached it sends
+    # a subscription is a restart around a stream around an item
+    "src/pashe/_internal/backends/near/subscription_async.py: WPS220, WPS231",
+    "src/pashe/_internal/backends/near/subscription_sync.py: WPS220, WPS231",
+    # NoOpBreaker() as the default of breaker has no state, safe to share
+    "src/pashe/_internal/backends/redis/backend_async.py: WPS404",
+    "src/pashe/_internal/backends/redis/bus_async.py: WPS404",
+    "src/pashe/_internal/backends/sqlite.py: WPS201",
+    "src/pashe/_internal/cache/batch_calls_async.py: WPS201",  # the order of a batch, over every part it goes through
+    # the facade wires every part of a cache and of each cached function together, and the defaults of the groups of
+    # options, such as Stale(), are frozen, safe to share
+    "src/pashe/_internal/cache/cache_async.py: WPS201, WPS203, WPS404",
+    "src/pashe/_internal/cache/function_calls_async.py: WPS201",  # the order of a call, over every part it goes through
+    "src/pashe/_internal/cache/loads_async.py: WPS220, WPS231",  # the deadline around the wait for a place around the load
+    "src/pashe/_internal/checks.py: WPS202",
+    "src/pashe/_internal/keys/template.py: WPS232",  # the language of templates, each case read in place
+    "src/pashe/_internal/limits/limiter_async.py: WPS201",
+    "src/pashe/_internal/locks/locks_async.py: WPS201",
+    "src/pashe/_internal/web/headers.py: WPS202",
+    "src/pashe/asgi.py: WPS201, WPS226",
+    "src/pashe/errors.py: WPS202",
+    "src/pashe/hooks.py: WPS202",  # an event for each method of a hook, beside the hooks themselves
+    "src/pashe/options.py: WPS204",
+    "src/pashe/wsgi.py: WPS201",  # both middlewares of WSGI, each over the module of the headers it shares
+]
+
+# The dependencies between the parts of pashe run one way; `just lint` checks them.
+[tool.importlinter]
+root_package = "pashe"
+include_external_packages = true
+exclude_type_checking_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Integrations over the facades over the engine over the public types"
+type = "layers"
+layers = [
+    "pashe.contrib",
+    "pashe.asgi | pashe.backends | pashe.breakers | pashe.buses | pashe.cdn | pashe.locks | pashe.web | pashe.wsgi",
+    "pashe._internal.backends.sqlite",
+    # the engine, apart from its checks, which the public types below take too
+    "pashe._internal.side_async : pashe._internal.side_sync : pashe._internal.breakers : pashe._internal.cache : pashe._internal.backends.backend_async : pashe._internal.backends.backend_sync : pashe._internal.backends.keyspace_async : pashe._internal.backends.keyspace_sync : pashe._internal.backends.memory_async : pashe._internal.backends.memory_sync : pashe._internal.backends.counters : pashe._internal.backends.near : pashe._internal.backends.redis : pashe._internal.backends.memcached : pashe._internal.backends.postgres : pashe._internal.keys.templates : pashe._internal.keys.template : pashe._internal.keys.entry_key : pashe._internal.hooks : pashe._internal.limits : pashe._internal.locks : pashe._internal.buses.messages : pashe._internal.buses.bus_async : pashe._internal.buses.bus_sync : pashe._internal.web : pashe._internal.cdn : pashe._internal.types.results",
+    "pashe._internal.keys.layout",
+    "pashe.ciphers | pashe.codecs | pashe.compressors | pashe.hooks | pashe.options | pashe.limits",
+    "pashe._internal.backoff",
+    "pashe._internal.checks | pashe._internal.types.json",
+    "pashe.errors",
+]
+
+# A module of the async side and its twin of the same name with _sync, side by side: the lists below
+# name every pair, as a wildcard of import-linter takes only a whole name.
+[[tool.importlinter.contracts]]
+name = "The async side knows nothing of the sync one"
+type = "forbidden"
+source_modules = [
+    "pashe._internal.backends.backend_async",
+    "pashe._internal.backends.keyspace_async",
+    "pashe._internal.backends.memcached.backend_async",
+    "pashe._internal.backends.memcached.connections_async",
+    "pashe._internal.backends.memory_async",
+    "pashe._internal.backends.near.backend_async",
+    "pashe._internal.backends.near.copies_async",
+    "pashe._internal.backends.near.peers_async",
+    "pashe._internal.backends.near.subscription_async",
+    "pashe._internal.backends.postgres.backend_async",
+    "pashe._internal.backends.postgres.bus_async",
+    "pashe._internal.backends.postgres.psycopg_async",
+    "pashe._internal.backends.redis.backend_async",
+    "pashe._internal.backends.redis.bus_async",
+    "pashe._internal.backends.redis.pubsub_async",
+    "pashe._internal.buses.bus_async",
+    "pashe._internal.cache.background_refresh_async",
+    "pashe._internal.cache.background_tasks_async",
+    "pashe._internal.cache.batch_calls_async",
+    "pashe._internal.cache.cache_async",
+    "pashe._internal.cache.cached_async",
+    "pashe._internal.cache.cached_batch_async",
+    "pashe._internal.cache.call_results_async",
+    "pashe._internal.cache.fallback_storage_async",
+    "pashe._internal.cache.function_calls_async",
+    "pashe._internal.cache.loads_async",
+    "pashe._internal.cache.local_writes_async",
+    "pashe._internal.cache.manual_results_async",
+    "pashe._internal.cache.storage_async",
+    "pashe._internal.cache.tag_versions_async",
+    "pashe._internal.cache.values_async",
+    "pashe._internal.cdn.purger_async",
+    "pashe._internal.limits.limiter_async",
+    "pashe._internal.locks.leases_async",
+    "pashe._internal.locks.lock_async",
+    "pashe._internal.locks.locks_async",
+    "pashe._internal.side_async",
+]
+forbidden_modules = [
+    "pashe._internal.backends.backend_sync",
+    "pashe._internal.backends.keyspace_sync",
+    "pashe._internal.backends.memcached.backend_sync",
+    "pashe._internal.backends.memcached.connections_sync",
+    "pashe._internal.backends.memory_sync",
+    "pashe._internal.backends.near.backend_sync",
+    "pashe._internal.backends.near.copies_sync",
+    "pashe._internal.backends.near.peers_sync",
+    "pashe._internal.backends.near.subscription_sync",
+    "pashe._internal.backends.postgres.backend_sync",
+    "pashe._internal.backends.postgres.bus_sync",
+    "pashe._internal.backends.postgres.psycopg_sync",
+    "pashe._internal.backends.redis.backend_sync",
+    "pashe._internal.backends.redis.bus_sync",
+    "pashe._internal.backends.redis.pubsub_sync",
+    "pashe._internal.buses.bus_sync",
+    "pashe._internal.cache.background_refresh_sync",
+    "pashe._internal.cache.background_tasks_sync",
+    "pashe._internal.cache.batch_calls_sync",
+    "pashe._internal.cache.cache_sync",
+    "pashe._internal.cache.cached_batch_sync",
+    "pashe._internal.cache.cached_sync",
+    "pashe._internal.cache.call_results_sync",
+    "pashe._internal.cache.fallback_storage_sync",
+    "pashe._internal.cache.function_calls_sync",
+    "pashe._internal.cache.loads_sync",
+    "pashe._internal.cache.local_writes_sync",
+    "pashe._internal.cache.manual_results_sync",
+    "pashe._internal.cache.storage_sync",
+    "pashe._internal.cache.tag_versions_sync",
+    "pashe._internal.cache.values_sync",
+    "pashe._internal.cdn.purger_sync",
+    "pashe._internal.limits.limiter_sync",
+    "pashe._internal.locks.leases_sync",
+    "pashe._internal.locks.lock_sync",
+    "pashe._internal.locks.locks_sync",
+    "pashe._internal.side_sync",
+]
+
+[[tool.importlinter.contracts]]
+name = "The sync side knows nothing of the async one"
+type = "forbidden"
+source_modules = [
+    "pashe._internal.backends.backend_sync",
+    "pashe._internal.backends.keyspace_sync",
+    "pashe._internal.backends.memcached.backend_sync",
+    "pashe._internal.backends.memcached.connections_sync",
+    "pashe._internal.backends.memory_sync",
+    "pashe._internal.backends.near.backend_sync",
+    "pashe._internal.backends.near.copies_sync",
+    "pashe._internal.backends.near.peers_sync",
+    "pashe._internal.backends.near.subscription_sync",
+    "pashe._internal.backends.postgres.backend_sync",
+    "pashe._internal.backends.postgres.bus_sync",
+    "pashe._internal.backends.postgres.psycopg_sync",
+    "pashe._internal.backends.redis.backend_sync",
+    "pashe._internal.backends.redis.bus_sync",
+    "pashe._internal.backends.redis.pubsub_sync",
+    "pashe._internal.buses.bus_sync",
+    "pashe._internal.cache.background_refresh_sync",
+    "pashe._internal.cache.background_tasks_sync",
+    "pashe._internal.cache.batch_calls_sync",
+    "pashe._internal.cache.cache_sync",
+    "pashe._internal.cache.cached_batch_sync",
+    "pashe._internal.cache.cached_sync",
+    "pashe._internal.cache.call_results_sync",
+    "pashe._internal.cache.fallback_storage_sync",
+    "pashe._internal.cache.function_calls_sync",
+    "pashe._internal.cache.loads_sync",
+    "pashe._internal.cache.local_writes_sync",
+    "pashe._internal.cache.manual_results_sync",
+    "pashe._internal.cache.storage_sync",
+    "pashe._internal.cache.tag_versions_sync",
+    "pashe._internal.cache.values_sync",
+    "pashe._internal.cdn.purger_sync",
+    "pashe._internal.limits.limiter_sync",
+    "pashe._internal.locks.leases_sync",
+    "pashe._internal.locks.lock_sync",
+    "pashe._internal.locks.locks_sync",
+    "pashe._internal.side_sync",
+]
+forbidden_modules = [
+    "pashe._internal.backends.backend_async",
+    "pashe._internal.backends.keyspace_async",
+    "pashe._internal.backends.memcached.backend_async",
+    "pashe._internal.backends.memcached.connections_async",
+    "pashe._internal.backends.memory_async",
+    "pashe._internal.backends.near.backend_async",
+    "pashe._internal.backends.near.copies_async",
+    "pashe._internal.backends.near.peers_async",
+    "pashe._internal.backends.near.subscription_async",
+    "pashe._internal.backends.postgres.backend_async",
+    "pashe._internal.backends.postgres.bus_async",
+    "pashe._internal.backends.postgres.psycopg_async",
+    "pashe._internal.backends.redis.backend_async",
+    "pashe._internal.backends.redis.bus_async",
+    "pashe._internal.backends.redis.pubsub_async",
+    "pashe._internal.buses.bus_async",
+    "pashe._internal.cache.background_refresh_async",
+    "pashe._internal.cache.background_tasks_async",
+    "pashe._internal.cache.batch_calls_async",
+    "pashe._internal.cache.cache_async",
+    "pashe._internal.cache.cached_async",
+    "pashe._internal.cache.cached_batch_async",
+    "pashe._internal.cache.call_results_async",
+    "pashe._internal.cache.fallback_storage_async",
+    "pashe._internal.cache.function_calls_async",
+    "pashe._internal.cache.loads_async",
+    "pashe._internal.cache.local_writes_async",
+    "pashe._internal.cache.manual_results_async",
+    "pashe._internal.cache.storage_async",
+    "pashe._internal.cache.tag_versions_async",
+    "pashe._internal.cache.values_async",
+    "pashe._internal.cdn.purger_async",
+    "pashe._internal.limits.limiter_async",
+    "pashe._internal.locks.leases_async",
+    "pashe._internal.locks.lock_async",
+    "pashe._internal.locks.locks_async",
+    "pashe._internal.side_async",
+]
+
+[[tool.importlinter.contracts]]
+name = "On each side the cache over the locks and the limiter over the backends over what the side is"
+type = "layers"
+layers = [
+    "pashe._internal.cache",
+    "pashe._internal.locks | pashe._internal.limits",
+    "pashe._internal.backends",
+    "pashe._internal.side_async | pashe._internal.side_sync",
+]
+
+[[tool.importlinter.contracts]]
+name = "Inside the cache of each side a call goes one way: the wrappers, the order, the results, the storage"
+type = "layers"
+containers = ["pashe._internal.cache"]
+layers = [
+    "cache_async | cache_sync",
+    "cached_async | cached_sync | cached_batch_async | cached_batch_sync | values_async | values_sync",
+    "function_calls_async | function_calls_sync | batch_calls_async | batch_calls_sync | manual_results_async | manual_results_sync",
+    "background_refresh_async | background_refresh_sync",
+    "call_results_async | call_results_sync",
+    "local_writes_async | local_writes_sync",
+    "storage_async | storage_sync",
+    "tag_versions_async | tag_versions_sync | fallback_storage_async | fallback_storage_sync",
+    "loads_async | loads_sync | background_tasks_async | background_tasks_sync",
+]
+
+[[tool.importlinter.contracts]]
+name = "What the caches of both sides share knows neither"
+type = "forbidden"
+source_modules = [
+    "pashe._internal.cache.answer",
+    "pashe._internal.cache.context",
+    "pashe._internal.cache.entry",
+    "pashe._internal.cache.entry_codec",
+    "pashe._internal.cache.loads_base",
+    "pashe._internal.cache.payload_codec",
+    "pashe._internal.cache.policy",
+]
+forbidden_modules = [
+    "pashe._internal.backends.backend_async",
+    "pashe._internal.backends.backend_sync",
+    "pashe._internal.backends.keyspace_async",
+    "pashe._internal.backends.keyspace_sync",
+    "pashe._internal.backends.memcached.backend_async",
+    "pashe._internal.backends.memcached.backend_sync",
+    "pashe._internal.backends.memcached.connections_async",
+    "pashe._internal.backends.memcached.connections_sync",
+    "pashe._internal.backends.memory_async",
+    "pashe._internal.backends.memory_sync",
+    "pashe._internal.backends.near.backend_async",
+    "pashe._internal.backends.near.backend_sync",
+    "pashe._internal.backends.near.copies_async",
+    "pashe._internal.backends.near.copies_sync",
+    "pashe._internal.backends.near.peers_async",
+    "pashe._internal.backends.near.peers_sync",
+    "pashe._internal.backends.near.subscription_async",
+    "pashe._internal.backends.near.subscription_sync",
+    "pashe._internal.backends.postgres.backend_async",
+    "pashe._internal.backends.postgres.backend_sync",
+    "pashe._internal.backends.postgres.bus_async",
+    "pashe._internal.backends.postgres.bus_sync",
+    "pashe._internal.backends.postgres.psycopg_async",
+    "pashe._internal.backends.postgres.psycopg_sync",
+    "pashe._internal.backends.redis.backend_async",
+    "pashe._internal.backends.redis.backend_sync",
+    "pashe._internal.backends.redis.bus_async",
+    "pashe._internal.backends.redis.bus_sync",
+    "pashe._internal.backends.redis.pubsub_async",
+    "pashe._internal.backends.redis.pubsub_sync",
+    "pashe._internal.buses.bus_async",
+    "pashe._internal.buses.bus_sync",
+    "pashe._internal.cache.background_refresh_async",
+    "pashe._internal.cache.background_refresh_sync",
+    "pashe._internal.cache.background_tasks_async",
+    "pashe._internal.cache.background_tasks_sync",
+    "pashe._internal.cache.batch_calls_async",
+    "pashe._internal.cache.batch_calls_sync",
+    "pashe._internal.cache.cache_async",
+    "pashe._internal.cache.cache_sync",
+    "pashe._internal.cache.cached_async",
+    "pashe._internal.cache.cached_batch_async",
+    "pashe._internal.cache.cached_batch_sync",
+    "pashe._internal.cache.cached_sync",
+    "pashe._internal.cache.call_results_async",
+    "pashe._internal.cache.call_results_sync",
+    "pashe._internal.cache.fallback_storage_async",
+    "pashe._internal.cache.fallback_storage_sync",
+    "pashe._internal.cache.function_calls_async",
+    "pashe._internal.cache.function_calls_sync",
+    "pashe._internal.cache.loads_async",
+    "pashe._internal.cache.loads_sync",
+    "pashe._internal.cache.local_writes_async",
+    "pashe._internal.cache.local_writes_sync",
+    "pashe._internal.cache.manual_results_async",
+    "pashe._internal.cache.manual_results_sync",
+    "pashe._internal.cache.storage_async",
+    "pashe._internal.cache.storage_sync",
+    "pashe._internal.cache.tag_versions_async",
+    "pashe._internal.cache.tag_versions_sync",
+    "pashe._internal.cache.values_async",
+    "pashe._internal.cache.values_sync",
+    "pashe._internal.cdn.purger_async",
+    "pashe._internal.cdn.purger_sync",
+    "pashe._internal.limits.limiter_async",
+    "pashe._internal.limits.limiter_sync",
+    "pashe._internal.locks.leases_async",
+    "pashe._internal.locks.leases_sync",
+    "pashe._internal.locks.lock_async",
+    "pashe._internal.locks.lock_sync",
+    "pashe._internal.locks.locks_async",
+    "pashe._internal.locks.locks_sync",
+    "pashe._internal.side_async",
+    "pashe._internal.side_sync",
+]
+
+[[tool.importlinter.contracts]]
+name = "Each extra stands alone"
+type = "independence"
+modules = [
+    "pashe.contrib.asyncpg",
+    "pashe.contrib.cryptography",
+    "pashe.contrib.django",
+    "pashe.contrib.fastapi",
+    "pashe.contrib.glide",
+    "pashe.contrib.lz4",
+    "pashe.contrib.msgspec",
+    "pashe.contrib.nats",
+    "pashe.contrib.opentelemetry",
+    "pashe.contrib.orjson",
+    "pashe.contrib.prometheus",
+    "pashe.contrib.psycopg",
+    "pashe.contrib.pydantic",
+    "pashe.contrib.redis",
+    "pashe.contrib.sentry",
+    "pashe.contrib.sqlalchemy",
+    "pashe.contrib.zstd",
+]
+
+[[tool.importlinter.contracts]]
+name = "Each CDN stands alone"
+type = "independence"
+modules = ["pashe._internal.cdn.cloudflare", "pashe._internal.cdn.fastly"]
+
+[[tool.importlinter.contracts]]
+name = "The core needs no extra"
+type = "forbidden"
+source_modules = [
+    "pashe.asgi",
+    "pashe.backends",
+    "pashe.breakers",
+    "pashe.buses",
+    "pashe.cdn",
+    "pashe.ciphers",
+    "pashe.codecs",
+    "pashe.compressors",
+    "pashe.errors",
+    "pashe.hooks",
+    "pashe.limits",
+    "pashe.locks",
+    "pashe.options",
+    "pashe.web",
+    "pashe.wsgi",
+]
+forbidden_modules = [
+    "asyncpg",
+    "backports",
+    "cramjam",
+    "cryptography",
+    "django",
+    "fastapi",
+    "glide",
+    "glide_sync",
+    "litestar",
+    "msgspec",
+    "nats",
+    "opentelemetry",
+    "orjson",
+    "prometheus_client",
+    "psycopg",
+    "psycopg_pool",
+    "pydantic",
+    "pydantic_core",
+    "redis",
+    "sentry_sdk",
+    "sqlalchemy",
+    "starlette",
+]
+
+[tool.mypy]
+python_version = "3.12"
+# over GLIDE, which the Python of the checks lacks: nox -s glide checks them where it installs
+exclude = ['^src/pashe/contrib/glide\.py$', "^src/pashe/_internal/backends/glide/"]
+
+strict = true
+extra_checks = true
+strict_equality_for_none = true
+warn_unreachable = true
+disallow_any_unimported = true
+pretty = true
+enable_error_code = [
+    "deprecated",
+    "exhaustive-match",
+    "explicit-override",
+    "ignore-without-code",
+    "mutable-override",
+    "possibly-undefined",
+    "redundant-expr",
+    "redundant-self",
+    "truthy-bool",
+    "truthy-iterable",
+    "unimported-reveal",
+    "unused-awaitable",
+]
+
+[[tool.mypy.overrides]]
+module = ["backports.*"]  # backports.zstd installs only before Python 3.14
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["glide", "glide.*", "glide_sync", "glide_sync.*"]  # Valkey GLIDE installs only before Python 3.15
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# over GLIDE, which the Python of the checks lacks: nox -s glide checks them where it installs
+module = ["pashe.contrib.glide", "pashe._internal.backends.glide.*"]
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+module = ["pyperf"]  # it ships no types
+ignore_missing_imports = true
+
+# Docstrings in Google style must agree with the signatures they document.
+[tool.pydoclint]
+style = "google"
+exclude = '_internal/(?!side_sync|cache/loads_sync|cache/background_tasks_sync|locks/lock_sync|backends/near/subscription_sync|backends/redis/pubsub_sync|backends/memcached/connections_sync)[\w/]*_sync\.py'  # generated, checked in the async twin; the seven of the justfile are written by hand
+arg-type-hints-in-docstring = false
+check-return-types = false
+check-yield-types = false
+skip-checking-raises = true  # Raises lists what a caller sees, raised deeper as often as here
+allow-init-docstring = true  # the Args of a constructor are in __init__
+
+# One more checker of types, strict, over what pyright reads: it catches what the others miss. GLIDE has no build for
+# Python 3.15, so its modules are left out, as of mypy; nox -s glide checks them.
+[tool.pyrefly]
+# Docs: https://pyrefly.org; the settings of django-modern-rest
+project-includes = ["src", "tests", "benchmarks", "noxfile.py"]
+project-excludes = ["src/pashe/contrib/glide.py", "src/pashe/_internal/backends/glide/**"]
+search-path = ["src", "."]  # the tests import tests.harness, as pytest finds it
+min-severity = "warn"
+preset = "strict"
+
+[tool.pyrefly.errors]
+implicit-any-attribute = false
+implicit-any-empty-container = false
+implicit-any-lambda = false
+unused-ignore = true
+
+# The Python of the environment, while mypy checks the lowest one, 3.12: both ends of the range are seen.
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+include = ["src", "tests", "benchmarks", "noxfile.py"]
+# over GLIDE, which the Python of the checks lacks: nox -s glide checks their types with mypy where it installs
+ignore = ["src/pashe/contrib/glide.py", "src/pashe/_internal/backends/glide"]
+# The tests in standard mode: mypy checks them strictly, and strict here flags every value of the
+# untyped redis-py and every lambda.
+typeCheckingMode = "standard"
+strict = ["src"]
+
+[tool.pytest]
+# importlib keeps the tests off the path, so they cannot import each other; their helpers are on it
+addopts = [
+    "--import-mode=importlib",
+    "-p",
+    "tests.harness.servers",
+    "--dist=loadgroup",
+    "-ra",
+    "--durations=5",
+]
+doctest_optionflags = ["ELLIPSIS"]
+filterwarnings = [
+    "error",  # a warning is a bug the tests found; tests/conftest.py lets OneProcessWarning by
+    # Hypothesis takes a change of the global random while it draws for the strategy's, and a thread of another test
+    # of the process, such as a reconnection of redis-py, may change it then: a race its own code tells of
+    "ignore:Do not use the `random` module inside strategies:hypothesis.errors.HypothesisDeprecationWarning",
+    # GLIDE puts proxies of its old modules in sys.modules, which warn when Hypothesis reads the constants of every module
+    "ignore:Importing from 'glide\\.:DeprecationWarning",
+]
+markers = [
+    "cluster: takes the Redis Cluster of the run, started in Docker",
+    "contract: the contract every backend and bus keeps, over each",
+    "docs: the examples, the doctests and the words of the docs",
+    "integration: real servers, files and libraries",
+    "memcached: takes the memcached of the run, started in Docker",
+    "nats: takes the NATS of the run, started in Docker",
+    # what a test checks besides its asserts
+    "no_leaks: pyleak fails the test on a task it leaves running or a loop it blocks",
+    "postgres: takes the Postgres of the run, started in Docker",
+    # the servers a test takes
+    "redis: takes the Redis of the run, started in Docker",
+    "server: takes any of the servers above, as macOS and Windows runners have no Docker",
+    "stress: many threads at once, as a Python without the GIL runs them",  # the level, by the folder: tests/conftest.py marks each test
+    "unit: over memory alone, with no I/O, in seconds",
+]
+pythonpath = [".", "docs"]
+strict = true
+testpaths = ["tests"]
+
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+timeout = "20"  # a hung test fails instead of holding the run
+timeout_func_only = true  # the fixtures that start Redis in Docker take longer on a busy machine
+
+[tool.ruff]
+required-version = ">=0.17.6"
+target-version = "py312"
+line-length = 120
+src = ["src"]
+
+[tool.ruff.format]
+line-ending = "lf"
+docstring-code-format = true
+# A page holds its examples as --8<-- references, which are not Python; the files of docs/examples
+# are formatted as code.
+exclude = ["docs/**/*.md"]
+
+[tool.ruff.lint]
+# an example is for a reader first, short and plain, and for no linter; it is formatted and it runs
+exclude = ["docs/examples/**"]
+select = ["ALL"]
+ignore = [
+    "COM812",
+    "CPY001",
+    "D1",
+    "E501",
+]
+external = ["WPS"]
+# every module has future annotations: moving an annotation-only import is safe
+extend-safe-fixes = ["TC001", "TC002", "TC003"]
+future-annotations = true
+typing-extensions = false
+
+[tool.ruff.lint.flake8-bugbear]
+# The groups of options are frozen: one made as a default is safe to share.
+extend-immutable-calls = [
+    "pashe._internal.backoff.Backoff",
+    "pashe.options.Backoff",
+    "pashe.options.Load",
+    "pashe.options.NotFound",
+    "pashe.options.Stale",
+    "pashe.options.Stampede",
+    "pashe.options.Store",
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+examples.msg = "an example is a whole program: a reader copies it and runs it"
+
+[tool.ruff.lint.per-file-ignores]
+# the sync side is made of the async one, which has no yield from: a loop that yields stays
+"src/pashe/_internal/buses/bus_sync.py" = ["UP028"]
+# The helpers of tests drive both sides of one call, so they take and return Any.
+"tests/**" = ["ANN401", "PLR0917", "PLR2004", "S101", "S105", "S106"]
+# The benchmarks: scripts of pyperf that print their tables.
+"benchmarks/**" = ["PLR0917", "S106", "T201"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+# The public API takes its options as keyword arguments, as decorators do.
+[tool.ruff.lint.pylint]
+max-args = 8
+max-positional-args = 3
+
+[tool.rumdl]
+flavor = "mkdocs"
+line-length = 120  # as ruff: prose wraps before it
+# the anchors of the reference are made by mkdocstrings at build time, which rumdl does not see;
+# the strict build checks the links
+disable = ["MD051"]
+
+[tool.rumdl.MD013]
+tables = false
+code-blocks = false
+
+[tool.rumdl.MD033]
+# the head of the README, the cards of the home page, the marks of the benchmarks
+allowed-elements = ["b", "br", "div", "p", "span"]
+
+[tool.rumdl.per-file-ignores]
+"README.md" = ["MD033", "MD041"]  # a centered head of HTML, as GitHub renders it
+"docs/concepts/find-by-name.md" = [
+    "MD013",
+    "MD052"
+]  # a line per name, and autorefs of parameters the strict build checks
+"docs/index.md" = ["MD025", "MD057"]
+"docs/reference/**" = ["MD066"]  # a filter such as "!^_[^_]" of mkdocstrings reads as a footnote
+
+[tool.slotscheck]
+strict-imports = true
+exclude-modules = '^pashe\.(contrib\.glide|_internal\.backends\.glide\..*)$'  # over GLIDE, which Python 3.15 lacks
+require-subclass = true
+
+[tool.tombi]
+toml-version = "v1.0.0"
+
+[tool.tombi.format.rules]
+indent-width = 4
+line-width = 120
+
+[tool.typos.files]
+extend-exclude = ["*.lock"]
+
+[tool.unasyncd]
+# The sync side is generated from the async one: name_sync.py from name_async.py beside it, such as
+# cache/cache_async.py and cache/cache_sync.py. Every import is absolute: a name of the async side is renamed
+# below, bare and by its full name.
+cache = false  # regeneration takes a moment; a cache of it went stale when a generated file was edited
+add_editors_note = true
+transform_docstrings = true
+ruff_fix = true
+ruff_format = true
+
+[tool.unasyncd.add_replacements]
+# of the standard library and the drivers
+AbstractAsyncContextManager = "AbstractContextManager"
+"asyncio.Task" = "concurrent.futures.Future"
+"asyncio.timeout" = "contextlib.nullcontext"  # a thread cannot be interrupted: the block runs out
+"asyncio.wait" = "concurrent.futures.wait"
+AsyncConnectionPool = "ConnectionPool"
+"psycopg_pool.AsyncConnectionPool" = "psycopg_pool.ConnectionPool"
+AsyncRawCursor = "RawCursor"
+"psycopg.AsyncRawCursor" = "psycopg.RawCursor"
+
+# the source, by its modules: each name bare and by its full name, so the import of the sync one replaces that of the
+# async one, and ruff drops the import of the async one, which is then unused
+AsyncBackend = "Backend"
+"pashe._internal.backends.backend_async.AsyncBackend" = "pashe._internal.backends.backend_sync.Backend"
+
+AsyncGlideBackend = "GlideBackend"
+"pashe._internal.backends.glide.backend_async.AsyncGlideBackend" = "pashe._internal.backends.glide.backend_sync.GlideBackend"
+
+_AsyncClosedBackend = "_ClosedBackend"
+AsyncKeyspaceBackend = "KeyspaceBackend"
+"pashe._internal.backends.keyspace_async.AsyncKeyspaceBackend" = "pashe._internal.backends.keyspace_sync.KeyspaceBackend"
+
+AsyncMemcachedBackend = "MemcachedBackend"
+"pashe._internal.backends.memcached.backend_async.AsyncMemcachedBackend" = "pashe._internal.backends.memcached.backend_sync.MemcachedBackend"
+AsyncMemcachedConnections = "MemcachedConnections"
+"pashe._internal.backends.memcached.connections_async.AsyncMemcachedConnections" = "pashe._internal.backends.memcached.connections_sync.MemcachedConnections"
+
+AsyncMemoryBackend = "MemoryBackend"
+"pashe._internal.backends.memory_async.AsyncMemoryBackend" = "pashe._internal.backends.memory_sync.MemoryBackend"
+
+AsyncNearCacheBackend = "NearCacheBackend"
+"pashe._internal.backends.near.backend_async.AsyncNearCacheBackend" = "pashe._internal.backends.near.backend_sync.NearCacheBackend"
+AsyncCopies = "Copies"
+"pashe._internal.backends.near.copies_async.AsyncCopies" = "pashe._internal.backends.near.copies_sync.Copies"
+AsyncNoOpPeers = "NoOpPeers"
+"pashe._internal.backends.near.peers_async.AsyncNoOpPeers" = "pashe._internal.backends.near.peers_sync.NoOpPeers"
+AsyncPeers = "Peers"
+"pashe._internal.backends.near.peers_async.AsyncPeers" = "pashe._internal.backends.near.peers_sync.Peers"
+AsyncSubscription = "Subscription"
+"pashe._internal.backends.near.subscription_async.AsyncSubscription" = "pashe._internal.backends.near.subscription_sync.Subscription"
+
+AsyncBasePostgresBackend = "BasePostgresBackend"
+"pashe._internal.backends.postgres.backend_async.AsyncBasePostgresBackend" = "pashe._internal.backends.postgres.backend_sync.BasePostgresBackend"
+AsyncPsycopgBus = "PsycopgBus"
+"pashe._internal.backends.postgres.bus_async.AsyncPsycopgBus" = "pashe._internal.backends.postgres.bus_sync.PsycopgBus"
+AsyncPsycopgBackend = "PsycopgBackend"
+"pashe._internal.backends.postgres.psycopg_async.AsyncPsycopgBackend" = "pashe._internal.backends.postgres.psycopg_sync.PsycopgBackend"
+
+AsyncRedisBackend = "RedisBackend"
+"pashe._internal.backends.redis.backend_async.AsyncRedisBackend" = "pashe._internal.backends.redis.backend_sync.RedisBackend"
+AsyncRedisPubSubBus = "RedisPubSubBus"
+adisconnect_cluster_pools = "disconnect_cluster_pools"
+"pashe._internal.backends.redis.clients.adisconnect_cluster_pools" = "pashe._internal.backends.redis.clients.disconnect_cluster_pools"
+AsyncClient = "Client"
+"pashe._internal.backends.redis.clients.AsyncClient" = "pashe._internal.backends.redis.clients.Client"
+asubscribe_classic = "subscribe_classic"
+"pashe._internal.backends.redis.pubsub_async.asubscribe_classic" = "pashe._internal.backends.redis.pubsub_sync.subscribe_classic"
+asubscribe_sharded = "subscribe_sharded"
+"pashe._internal.backends.redis.pubsub_async.asubscribe_sharded" = "pashe._internal.backends.redis.pubsub_sync.subscribe_sharded"
+
+AsyncSQLiteBackend = "SQLiteBackend"
+
+AsyncInvalidationBus = "InvalidationBus"
+"pashe._internal.buses.bus_async.AsyncInvalidationBus" = "pashe._internal.buses.bus_sync.InvalidationBus"
+
+AsyncBackgroundRefresh = "BackgroundRefresh"
+"pashe._internal.cache.background_refresh_async.AsyncBackgroundRefresh" = "pashe._internal.cache.background_refresh_sync.BackgroundRefresh"
+AsyncLoadAndSet = "LoadAndSet"
+"pashe._internal.cache.background_refresh_async.AsyncLoadAndSet" = "pashe._internal.cache.background_refresh_sync.LoadAndSet"
+AsyncBackgroundTasks = "BackgroundTasks"
+"pashe._internal.cache.background_tasks_async.AsyncBackgroundTasks" = "pashe._internal.cache.background_tasks_sync.BackgroundTasks"
+AsyncBatchCalls = "BatchCalls"
+"pashe._internal.cache.batch_calls_async.AsyncBatchCalls" = "pashe._internal.cache.batch_calls_sync.BatchCalls"
+AsyncBatchFunction = "BatchFunction"
+"pashe._internal.cache.batch_calls_async.AsyncBatchFunction" = "pashe._internal.cache.batch_calls_sync.BatchFunction"
+AsyncCache = "Cache"
+"pashe._internal.cache.cache_async.AsyncCache" = "pashe._internal.cache.cache_sync.Cache"
+AsyncCachedFunction = "CachedFunction"
+"pashe._internal.cache.cached_async.AsyncCachedFunction" = "pashe._internal.cache.cached_sync.CachedFunction"
+AsyncCachedFunctionDecorator = "CachedFunctionDecorator"
+"pashe._internal.cache.cached_async.AsyncCachedFunctionDecorator" = "pashe._internal.cache.cached_sync.CachedFunctionDecorator"
+AsyncCachedBatchFunction = "CachedBatchFunction"
+"pashe._internal.cache.cached_batch_async.AsyncCachedBatchFunction" = "pashe._internal.cache.cached_batch_sync.CachedBatchFunction"
+AsyncCachedBatchFunctionDecorator = "CachedBatchFunctionDecorator"
+"pashe._internal.cache.cached_batch_async.AsyncCachedBatchFunctionDecorator" = "pashe._internal.cache.cached_batch_sync.CachedBatchFunctionDecorator"
+AsyncCallResults = "CallResults"
+"pashe._internal.cache.call_results_async.AsyncCallResults" = "pashe._internal.cache.call_results_sync.CallResults"
+AsyncFallbackStorage = "FallbackStorage"
+"pashe._internal.cache.fallback_storage_async.AsyncFallbackStorage" = "pashe._internal.cache.fallback_storage_sync.FallbackStorage"
+AsyncNoOpFallbackStorage = "NoOpFallbackStorage"
+"pashe._internal.cache.fallback_storage_async.AsyncNoOpFallbackStorage" = "pashe._internal.cache.fallback_storage_sync.NoOpFallbackStorage"
+AsyncFunctionCalls = "FunctionCalls"
+"pashe._internal.cache.function_calls_async.AsyncFunctionCalls" = "pashe._internal.cache.function_calls_sync.FunctionCalls"
+AsyncLoad = "Load"
+"pashe._internal.cache.function_calls_async.AsyncLoad" = "pashe._internal.cache.function_calls_sync.Load"
+AsyncLoadLimit = "LoadLimit"
+"pashe._internal.cache.loads_async.AsyncLoadLimit" = "pashe._internal.cache.loads_sync.LoadLimit"
+AsyncSharedLoads = "SharedLoads"
+"pashe._internal.cache.loads_async.AsyncSharedLoads" = "pashe._internal.cache.loads_sync.SharedLoads"
+AsyncLocalWrites = "LocalWrites"
+"pashe._internal.cache.local_writes_async.AsyncLocalWrites" = "pashe._internal.cache.local_writes_sync.LocalWrites"
+AsyncManualResults = "ManualResults"
+"pashe._internal.cache.manual_results_async.AsyncManualResults" = "pashe._internal.cache.manual_results_sync.ManualResults"
+AsyncStorage = "Storage"
+"pashe._internal.cache.storage_async.AsyncStorage" = "pashe._internal.cache.storage_sync.Storage"
+AsyncTagVersions = "TagVersions"
+"pashe._internal.cache.tag_versions_async.AsyncTagVersions" = "pashe._internal.cache.tag_versions_sync.TagVersions"
+AsyncValues = "Values"
+"pashe._internal.cache.values_async.AsyncValues" = "pashe._internal.cache.values_sync.Values"
+
+AsyncSend = "Send"
+"pashe._internal.cdn.http.AsyncSend" = "pashe._internal.cdn.http.Send"
+AsyncPurger = "Purger"
+"pashe._internal.cdn.purger_async.AsyncPurger" = "pashe._internal.cdn.purger_sync.Purger"
+
+_AsyncCounter = "_Counter"
+_AsyncFixedCounter = "_FixedCounter"
+AsyncRateLimiter = "RateLimiter"
+"pashe._internal.limits.limiter_async.AsyncRateLimiter" = "pashe._internal.limits.limiter_sync.RateLimiter"
+_AsyncSlidingCounter = "_SlidingCounter"
+
+AsyncLease = "Lease"
+"pashe._internal.locks.leases_async.AsyncLease" = "pashe._internal.locks.leases_sync.Lease"
+AsyncLeases = "Leases"
+"pashe._internal.locks.leases_async.AsyncLeases" = "pashe._internal.locks.leases_sync.Leases"
+AsyncLock = "Lock"
+"pashe._internal.locks.lock_async.AsyncLock" = "pashe._internal.locks.lock_sync.Lock"
+AsyncLocks = "Locks"
+"pashe._internal.locks.locks_async.AsyncLocks" = "pashe._internal.locks.locks_sync.Locks"
+
+ashield = "shield"
+"pashe._internal.side_async.ashield" = "pashe._internal.side_sync.shield"
+AsyncDecorator = "Decorator"
+"pashe._internal.side_async.AsyncDecorator" = "pashe._internal.side_sync.Decorator"
+avalidate_load_timeout = "validate_load_timeout"
+"pashe._internal.side_async.avalidate_load_timeout" = "pashe._internal.side_sync.validate_load_timeout"
+validate_async = "validate_sync"
+"pashe._internal.side_async.validate_async" = "pashe._internal.side_sync.validate_sync"
+
+# the tests: the public names by their full names, as the tests import them
+"pashe.AsyncCache" = "pashe.Cache"
+"pashe.AsyncCachedBatchFunction" = "pashe.CachedBatchFunction"
+"pashe.AsyncCachedFunction" = "pashe.CachedFunction"
+"pashe.AsyncLocks" = "pashe.Locks"
+"pashe.AsyncRateLimiter" = "pashe.RateLimiter"
+"pashe.AsyncValues" = "pashe.Values"
+"pashe.backends.AsyncBackend" = "pashe.backends.Backend"
+"pashe.backends.AsyncMemcachedBackend" = "pashe.backends.MemcachedBackend"
+"pashe.backends.AsyncMemoryBackend" = "pashe.backends.MemoryBackend"
+"pashe.backends.AsyncNearCacheBackend" = "pashe.backends.NearCacheBackend"
+"pashe.backends.AsyncSQLiteBackend" = "pashe.backends.SQLiteBackend"
+"pashe.cdn.AsyncPurger" = "pashe.cdn.Purger"
+"pashe.locks.AsyncLock" = "pashe.locks.Lock"
+"pashe.contrib.glide.AsyncGlideBackend" = "pashe.contrib.glide.GlideBackend"
+"pashe.contrib.psycopg.AsyncPsycopgBackend" = "pashe.contrib.psycopg.PsycopgBackend"
+"pashe.contrib.psycopg.AsyncPsycopgBus" = "pashe.contrib.psycopg.PsycopgBus"
+"pashe.contrib.redis.AsyncRedisBackend" = "pashe.contrib.redis.RedisBackend"
+
+# the tests: the helpers and the fixtures of the harness, so a test of name_async.py becomes its name_sync.py
+asettled = "settled"
+"tests.harness.helpers.asettled" = "tests.harness.helpers.settled"
+async_backend = "backend"
+AsyncFailingMemoryBackend = "FailingMemoryBackend"
+"tests.harness.helpers.AsyncFailingMemoryBackend" = "tests.harness.helpers.FailingMemoryBackend"
+new_async_backend = "new_backend"
+new_async_cache = "new_cache"
+new_async_limiter = "new_limiter"
+new_async_locks = "new_locks"
+NewAsyncBackend = "NewBackend"
+"tests.harness.helpers.NewAsyncBackend" = "tests.harness.helpers.NewBackend"
+NewAsyncCache = "NewCache"
+"tests.harness.helpers.NewAsyncCache" = "tests.harness.helpers.NewCache"
+NewAsyncLimiter = "NewLimiter"
+"tests.harness.helpers.NewAsyncLimiter" = "tests.harness.helpers.NewLimiter"
+NewAsyncLocks = "NewLocks"
+"tests.harness.helpers.NewAsyncLocks" = "tests.harness.helpers.NewLocks"
+
+# Every module of the async side but those written by hand for each side, as `handwritten` of the justfile lists them:
+# they do what asyncio and threads do their own ways. A new module of the async side goes here, its twin beside it.
+[tool.unasyncd.files]
+"src/pashe/_internal/backends/backend_async.py" = "src/pashe/_internal/backends/backend_sync.py"
+"src/pashe/_internal/backends/glide/backend_async.py" = "src/pashe/_internal/backends/glide/backend_sync.py"
+"src/pashe/_internal/backends/keyspace_async.py" = "src/pashe/_internal/backends/keyspace_sync.py"
+"src/pashe/_internal/backends/memcached/backend_async.py" = "src/pashe/_internal/backends/memcached/backend_sync.py"
+"src/pashe/_internal/backends/memory_async.py" = "src/pashe/_internal/backends/memory_sync.py"
+"src/pashe/_internal/backends/near/backend_async.py" = "src/pashe/_internal/backends/near/backend_sync.py"
+"src/pashe/_internal/backends/near/copies_async.py" = "src/pashe/_internal/backends/near/copies_sync.py"
+"src/pashe/_internal/backends/near/peers_async.py" = "src/pashe/_internal/backends/near/peers_sync.py"
+"src/pashe/_internal/backends/postgres/backend_async.py" = "src/pashe/_internal/backends/postgres/backend_sync.py"
+"src/pashe/_internal/backends/postgres/bus_async.py" = "src/pashe/_internal/backends/postgres/bus_sync.py"
+"src/pashe/_internal/backends/postgres/psycopg_async.py" = "src/pashe/_internal/backends/postgres/psycopg_sync.py"
+"src/pashe/_internal/backends/redis/backend_async.py" = "src/pashe/_internal/backends/redis/backend_sync.py"
+"src/pashe/_internal/backends/redis/bus_async.py" = "src/pashe/_internal/backends/redis/bus_sync.py"
+"src/pashe/_internal/buses/bus_async.py" = "src/pashe/_internal/buses/bus_sync.py"
+"src/pashe/_internal/cache/background_refresh_async.py" = "src/pashe/_internal/cache/background_refresh_sync.py"
+"src/pashe/_internal/cache/batch_calls_async.py" = "src/pashe/_internal/cache/batch_calls_sync.py"
+"src/pashe/_internal/cache/cache_async.py" = "src/pashe/_internal/cache/cache_sync.py"
+"src/pashe/_internal/cache/cached_async.py" = "src/pashe/_internal/cache/cached_sync.py"
+"src/pashe/_internal/cache/cached_batch_async.py" = "src/pashe/_internal/cache/cached_batch_sync.py"
+"src/pashe/_internal/cache/call_results_async.py" = "src/pashe/_internal/cache/call_results_sync.py"
+"src/pashe/_internal/cache/fallback_storage_async.py" = "src/pashe/_internal/cache/fallback_storage_sync.py"
+"src/pashe/_internal/cache/function_calls_async.py" = "src/pashe/_internal/cache/function_calls_sync.py"
+"src/pashe/_internal/cache/local_writes_async.py" = "src/pashe/_internal/cache/local_writes_sync.py"
+"src/pashe/_internal/cache/manual_results_async.py" = "src/pashe/_internal/cache/manual_results_sync.py"
+"src/pashe/_internal/cache/storage_async.py" = "src/pashe/_internal/cache/storage_sync.py"
+"src/pashe/_internal/cache/tag_versions_async.py" = "src/pashe/_internal/cache/tag_versions_sync.py"
+"src/pashe/_internal/cache/values_async.py" = "src/pashe/_internal/cache/values_sync.py"
+"src/pashe/_internal/cdn/purger_async.py" = "src/pashe/_internal/cdn/purger_sync.py"
+"src/pashe/_internal/limits/limiter_async.py" = "src/pashe/_internal/limits/limiter_sync.py"
+"src/pashe/_internal/locks/leases_async.py" = "src/pashe/_internal/locks/leases_sync.py"
+"src/pashe/_internal/locks/locks_async.py" = "src/pashe/_internal/locks/locks_sync.py"
+
+"tests/contract/test_backends_async.py" = "tests/contract/test_backends_sync.py"
+"tests/integration/backends/test_memcached_async.py" = "tests/integration/backends/test_memcached_sync.py"
+"tests/integration/backends/test_postgres_async.py" = "tests/integration/backends/test_postgres_sync.py"
+"tests/integration/scenarios/test_faults_async.py" = "tests/integration/scenarios/test_faults_sync.py"
+"tests/integration/scenarios/test_processes_async.py" = "tests/integration/scenarios/test_processes_sync.py"
+"tests/unit/cache/test_background_refresh_async.py" = "tests/unit/cache/test_background_refresh_sync.py"
+"tests/unit/cache/test_batch_methods_async.py" = "tests/unit/cache/test_batch_methods_sync.py"
+"tests/unit/cache/test_batches_async.py" = "tests/unit/cache/test_batches_sync.py"
+"tests/unit/cache/test_failing_backend_async.py" = "tests/unit/cache/test_failing_backend_sync.py"
+"tests/unit/cache/test_functions_async.py" = "tests/unit/cache/test_functions_sync.py"
+"tests/unit/cache/test_keys_async.py" = "tests/unit/cache/test_keys_sync.py"
+"tests/unit/cache/test_memo_async.py" = "tests/unit/cache/test_memo_sync.py"
+"tests/unit/cache/test_own_format_async.py" = "tests/unit/cache/test_own_format_sync.py"
+"tests/unit/cache/test_stale_async.py" = "tests/unit/cache/test_stale_sync.py"
+"tests/unit/cache/test_stampedes_async.py" = "tests/unit/cache/test_stampedes_sync.py"
+"tests/unit/cache/test_tags_async.py" = "tests/unit/cache/test_tags_sync.py"
+"tests/unit/cache/test_values_async.py" = "tests/unit/cache/test_values_sync.py"
+"tests/unit/hooks/test_stats_async.py" = "tests/unit/hooks/test_stats_sync.py"
+"tests/unit/limits/test_limited_async.py" = "tests/unit/limits/test_limited_sync.py"
+"tests/unit/limits/test_limits_async.py" = "tests/unit/limits/test_limits_sync.py"
+"tests/unit/locks/test_locks_async.py" = "tests/unit/locks/test_locks_sync.py"
+"tests/unit/test_cache_async.py" = "tests/unit/test_cache_sync.py"
+"tests/unit/test_lifecycle_async.py" = "tests/unit/test_lifecycle_sync.py"
+"tests/unit/web/test_cdn_async.py" = "tests/unit/web/test_cdn_sync.py"
+
+# The client of redis-py only in the modules that take one; elsewhere a Redis is not a name to rename.
+[tool.unasyncd.per_file_add_replacements."src/pashe/_internal/backends/glide/backend_async.py"]
+glide = "glide_sync"  # the module of each side, in the code and in the examples
+"glide.Batch" = "glide_sync.Batch"
+"glide.ClusterBatch" = "glide_sync.ClusterBatch"
+"glide.ClusterScanCursor" = "glide_sync.ClusterScanCursor"
+"glide.ConfigurationError" = "glide_sync.ConfigurationError"
+"glide.ExecAbortError" = "glide_sync.ExecAbortError"
+"glide.ExpirySet" = "glide_sync.ExpirySet"
+"glide.ExpiryType" = "glide_sync.ExpiryType"
+"glide.GlideClient" = "glide_sync.GlideClient"
+"glide.GlideClientConfiguration" = "glide_sync.GlideClientConfiguration"
+"glide.GlideClusterClient" = "glide_sync.GlideClusterClient"
+"glide.GlideClusterClientConfiguration" = "glide_sync.GlideClusterClientConfiguration"
+"glide.GlideError" = "glide_sync.GlideError"
+"glide.NodeAddress" = "glide_sync.NodeAddress"
+"glide.Script" = "glide_sync.Script"
+"glide.TEncodable" = "glide_sync.TEncodable"
+
+[tool.unasyncd.per_file_add_replacements."src/pashe/_internal/backends/redis/backend_async.py"]
+"redis.asyncio.Redis" = "redis.Redis"
+"redis.asyncio.cluster.RedisCluster" = "redis.cluster.RedisCluster"
+aclose = "close"
+
+[tool.unasyncd.per_file_add_replacements."src/pashe/_internal/backends/redis/bus_async.py"]
+"redis.asyncio.Redis" = "redis.Redis"
+"redis.asyncio.cluster.RedisCluster" = "redis.cluster.RedisCluster"
+
+[tool.unasyncd.per_file_add_replacements."tests/contract/test_backends_async.py"]
+"redis.asyncio.RedisCluster" = "redis.RedisCluster"
+
+[tool.unasyncd.per_file_add_replacements."tests/integration/backends/test_postgres_async.py"]
+"psycopg.AsyncConnection" = "psycopg.Connection"
+"contextlib.aclosing" = "contextlib.closing"
+
+[tool.unasyncd.per_file_add_replacements."tests/integration/scenarios/test_faults_async.py"]
+"redis.asyncio.Redis" = "redis.Redis"
+"redis.asyncio.retry.Retry" = "redis.retry.Retry"
+
+[tool.uv]
+# a release a week old: one taken over and pulled is gone by then, as for the actions in dependabot.yml; a fix needed
+# sooner goes into exclude-newer-package
+exclude-newer = "7 days"
+add-bounds = "major"
+# No group by default: just install takes every one, a job of CI the ones it needs; uv add and uv run leave the
+# others installed
+default-groups = []

@@ -1,0 +1,3 @@
+@cache(ttl=60, key="user:{id}")  # raises InvalidOptionsError
+def get_user(user_id: int) -> str:  # no parameter is named id
+    return "Ada"

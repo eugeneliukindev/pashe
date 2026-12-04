@@ -1,0 +1,3 @@
+assert get_prices(["Kettle", "Lamp"]) == {"Kettle": 40, "Lamp": 60}  # MISS 2: asks the database for 'Kettle', 'Lamp'
+set_price("Kettle", 45)                                         # changes the database, drops everything tagged price:Kettle
+assert get_prices(["Kettle", "Lamp"]) == {"Kettle": 45, "Lamp": 60}  # HIT 1, MISS 1: asks the database for 'Kettle' alone

@@ -1,0 +1,3 @@
+for attempt in range(3):
+    limiter.count(logins, client({"x-forwarded-for": f"10.0.0.{attempt}, 203.0.113.7"}, "203.0.113.7"))
+limiter.count(logins, client({"x-forwarded-for": "10.0.0.9, 203.0.113.7"}, "203.0.113.7"))  # raises RateLimitedError

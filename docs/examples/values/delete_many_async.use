@@ -1,0 +1,3 @@
+await sessions.set_many({"s1": "Ada", "s2": "Bob"})         # kept for 600 s
+assert await sessions.delete_many(["s1", "s2", "s3"]) == 2  # two of them were there
+assert await sessions.get("s1") is None                     # MISS: nothing is stored

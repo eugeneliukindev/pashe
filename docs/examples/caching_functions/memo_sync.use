@@ -1,0 +1,2 @@
+assert show_profile(1) == "Ada, editable: True"  # MISS 1, HIT 1: asks the database
+assert show_profile(1) == "Ada, editable: True"  # HIT 2: nobody is asked

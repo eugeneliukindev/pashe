@@ -1,0 +1,6 @@
+assert get_price("Kettle") == 40  # MISS: asks the database, keeps it for 60 s
+break_database()                  # breaks the database
+
+# 1800 seconds later
+assert get_price("Kettle") == 40  # STALE_IF_ERROR: the source failed, the old one
+get_price("Lamp")                 # raises OperationalError: there is no old price

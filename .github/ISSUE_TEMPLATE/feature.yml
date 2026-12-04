@@ -1,0 +1,17 @@
+name: Feature
+description: something pashe could do as a cache
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you try to do, and why what pashe has falls short. See what pashe leaves out on purpose first.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could look
+      description: The call you would like to write.
+      render: python

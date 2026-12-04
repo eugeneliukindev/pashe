@@ -1,0 +1,9 @@
+# process 1
+assert await list_category("kitchen") == {"Kettle": 40, "Teapot": 25}  # MISS: asks the database, keeps it for 600 s
+
+# process 2
+await change_price("Kettle", 45)                                # changes the database, keeps it for 300 s, drops everything tagged category:kitchen
+
+# process 1
+assert await get_price("Kettle") == 45                          # HIT: from the cache
+assert await list_category("kitchen") == {"Kettle": 45, "Teapot": 25}  # MISS: invalidated, asks the database, keeps it for 600 s

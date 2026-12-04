@@ -1,0 +1,6 @@
+# process 1
+await warm_up()                         # MISS 2: asks the database
+
+# process 2
+await warm_up()                         # HIT 2: nobody is asked
+assert await get_price("Kettle") == 40  # HIT: from the cache

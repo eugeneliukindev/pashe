@@ -1,0 +1,4 @@
+assert await list_names(1) == ["Ada"]         # MISS: 7 bytes, keeps it for 60 s
+assert await list_names(1) == ["Ada"]         # HIT: from the cache
+assert await list_names(2) == ["Ada", "Bob"]  # MISS: 13 bytes, stores nothing
+assert await list_names(2) == ["Ada", "Bob"]  # MISS: asks the database again
