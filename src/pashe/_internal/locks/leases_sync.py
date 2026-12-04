@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, Final, final
 from pashe._internal.backoff import Backoff, Delays
 from pashe._internal.chance import RANDOM
 from pashe._internal.keys.layout import KeyPrefix
+from pashe._internal.locks.lock_base import FENCE_STARTS
 from pashe._internal.side_sync import shield
-from pashe._internal.units import NANOSECONDS_PER_MICROSECOND
 from pashe.errors import BackendError
 from pashe.hooks import ErrorEvent, Operation
 
@@ -129,7 +129,7 @@ class Lease:
         fence = self._backend.incr(counter, 1)
         if fence == 1:
             # a new counter, or one the backend evicted: it goes on from the clock, past the fences it gave before
-            fence = self._backend.incr(counter, time.time_ns() // NANOSECONDS_PER_MICROSECOND)
+            fence = self._backend.incr(counter, FENCE_STARTS.next())
         # still held after the incr: whoever acquires the lock next takes a greater one
         if not self.extend(ttl):
             return None

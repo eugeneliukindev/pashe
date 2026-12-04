@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import threading
 import time
-from typing import TYPE_CHECKING, Final, override
+from typing import TYPE_CHECKING, Final, final, override
 
 from pashe._internal.checks import parse_int, parse_positive_seconds, parse_timeout
 from pashe._internal.keys.layout import KeyPrefix
+from pashe._internal.units import NANOSECONDS_PER_MICROSECOND
 
 if TYPE_CHECKING:
     from pashe.errors import LockLostError
@@ -72,3 +74,26 @@ def parse_lock_ttl(ttl: object) -> float:
 
 def parse_lock_timeout(timeout: object) -> float | None:
     return parse_timeout("timeout", timeout, "the most entering a lock waits")
+
+
+@final
+class FenceStarts:
+    """Where a new counter of fences starts: the clock in microseconds, each start past the last of the process.
+
+    A coarse clock, as time.time_ns of Windows before Python 3.13, gives one value for many calls.
+    """
+
+    __slots__ = ("_last", "_lock")
+
+    def __init__(self) -> None:
+        self._last = 0
+        self._lock = threading.Lock()
+
+    def next(self) -> int:
+        with self._lock:
+            self._last = max(time.time_ns() // NANOSECONDS_PER_MICROSECOND, self._last + 1)
+            return self._last
+
+
+# one for the process, as the clock it reads
+FENCE_STARTS: Final = FenceStarts()

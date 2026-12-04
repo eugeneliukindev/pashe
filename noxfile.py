@@ -46,8 +46,11 @@ _GLIDE_MODULES: Final = (  # the checks of the other Pythons leave them out
     "src/pashe/_internal/backends/glide/backend_sync.py",
 )
 _PROCESSES: Final = "4"  # as processes in the justfile
-# none has a build for a Python without the GIL; psycopg then takes the libpq of the system
+# none has a build for a Python without the GIL: psycopg then takes the libpq of the system, and pywin32, of the
+# client of Docker on Windows, is needed by no test that runs there
 _NO_FREE_THREADED_BUILD: Final = (
+    "--no-install-package",
+    "pywin32",
     "--no-install-package",
     "orjson",
     "--no-install-package",
