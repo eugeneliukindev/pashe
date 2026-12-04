@@ -137,7 +137,7 @@ jobs:
       - run: just test-flaky 20
 
   check:
-    # the one check a branch protection asks for: every job above passed; a skipped one passes
+    # the one check a branch protection asks for: every job above passed, but flaky, which runs weekly alone
     name: All checks passed
     if: always()
     needs: [checks, sessions, nox, platforms, flaky]
@@ -145,4 +145,5 @@ jobs:
     steps:
       - uses: re-actors/alls-green@v1.3.0
         with:
+          allowed-skips: flaky
           jobs: ${{ toJSON(needs) }}
