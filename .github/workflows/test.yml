@@ -72,8 +72,11 @@ jobs:
           EVENT: ${{ github.event_name }}
 
   nox:
-    name: ${{ matrix.session }}
+    # the newest versions of the dependencies only inform: a new release of one may break another, which no change
+    # here can fix, and the run shows it without blocking a merge
+    name: ${{ matrix.session }}${{ matrix.session == 'dependencies(highest)' && ', informs' || '' }}
     needs: sessions
+    continue-on-error: ${{ matrix.session == 'dependencies(highest)' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false

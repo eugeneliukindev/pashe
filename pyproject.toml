@@ -185,7 +185,7 @@ test = [
 ]
 typing = [
     "mypy>=2.4.1,<3",
-    "pyrefly>=1.5.2,<2.0.0",
+    "pyrefly>=1.5.0,<2.0.0",
     "pyright>=1.1.414,<2",
 ]
 
@@ -1185,6 +1185,9 @@ aclose = "close"
 "redis.asyncio.retry.Retry" = "redis.retry.Retry"
 
 [tool.uv]
+# a release a week old: one taken over and pulled is gone by then, as for the actions in dependabot.yml; a fix needed
+# sooner goes into exclude-newer-package
+exclude-newer = "7 days"
 add-bounds = "major"
 # No group by default: just install takes every one, a job of CI the ones it needs; uv add and uv run leave the
 # others installed

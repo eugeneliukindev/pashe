@@ -551,7 +551,8 @@ once:
 
 - the linters, the type checkers, the dependency check and the examples of the docstrings, once each;
 - the tests and the examples of the docs, once per Python, with Redis, memcached, Postgres and NATS in Docker;
-- the lowest dependency versions on the oldest Python, and the newest on the newest;
+- the lowest dependency versions on the oldest Python, and the newest on the newest, which only informs: a new
+  release of one dependency may break another, which no change here can fix;
 - the tests that need no server, on macOS and Windows.
 
 A pull request stops there. `main` and the weekly run add every other server, the Pythons without the GIL, and, weekly
