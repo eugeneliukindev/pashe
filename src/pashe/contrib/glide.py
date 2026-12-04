@@ -14,7 +14,7 @@ Examples:
 
     The same for async code, over a cluster:
 
-    >>> from glide import GlideClusterClientConfiguration
+    >>> from glide import GlideClusterClientConfiguration, NodeAddress
     >>> from pashe import AsyncCache
     >>> from pashe.contrib.glide import AsyncGlideBackend
     >>> async_cache = AsyncCache(AsyncGlideBackend(GlideClusterClientConfiguration([NodeAddress("localhost", 7000)])))

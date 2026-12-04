@@ -21,7 +21,6 @@ nav = [
         { "Migration" = "migration.md" },
     ] },
     { "User guide" = [
-        { "Find by name" = "concepts/find-by-name.md" },
         { "Caching functions" = [
             { "The cache" = "concepts/cache/index.md" },
             { "Functions" = "concepts/cache/cached.md" },
@@ -160,6 +159,7 @@ nav = [
         { "Backend errors" = "errors/backends.md" },
     ] },
     { "API reference" = [
+        { "Find by name" = "concepts/find-by-name.md" },
         { "Glossary" = "glossary.md" },
         { "Cheat sheet" = "reference/cheat-sheet.md" },
         { "pashe" = [
@@ -355,7 +355,7 @@ full_output = "llms-full.txt"
 markdown_description = "pashe caches the results of Python functions in Redis, Valkey and other servers of its protocol, Memcached, SQLite or memory, for services that run as many processes: stale results, stampede protection, tags, near caches, locks and rate limits, for sync and async code."
 
 [project.plugins.llmstxt.sections]
-"Start here" = [
+"Tutorial" = [
     "index.md",
     "why.md",
     "installation.md",
@@ -365,7 +365,7 @@ markdown_description = "pashe caches the results of Python functions in Redis, V
     "choosing.md",
     "migration.md"
 ]
-"Concepts" = ["concepts/*.md", "concepts/*/*.md", "concepts/*/*/*.md"]
+"User guide" = ["concepts/*.md", "concepts/*/*.md", "concepts/*/*/*.md"]
 "Integrations" = ["integrations/*.md", "integrations/*/*.md", "integrations/*/*/*.md", "integrations/*/*/*/*.md"]
 "Errors" = ["errors/*.md"]
 "Recipes" = ["recipes/*.md"]

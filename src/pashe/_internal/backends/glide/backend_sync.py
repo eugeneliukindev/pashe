@@ -48,9 +48,8 @@ class GlideBackend(Backend):
     Examples:
         The client connects on the first command, so the backend is made without a server:
 
-        >>> from glide import GlideClientConfiguration, NodeAddress
-        >>> from pashe.contrib.glide import GlideBackend
-        >>> backend = GlideBackend(GlideClientConfiguration([NodeAddress("localhost", 6379)]))
+        >>> import glide_sync
+        >>> backend = GlideBackend(glide_sync.GlideClientConfiguration([glide_sync.NodeAddress("localhost", 6379)]))
     """
 
     __slots__ = (

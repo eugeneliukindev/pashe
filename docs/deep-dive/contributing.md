@@ -163,9 +163,9 @@ Each step names the file it touches; skip the ones a part of that kind doesn't h
    library as an extra in `pyproject.toml`, with a floor no older than two years.
 4. The layers. A new extra goes in the contract "Each extra stands alone" of import-linter, and its library in
    "The core needs no extra".
-5. The tests. A backend joins `tests/harness/stores.py`, so every scenario and `tests/backends/test_contract.py` run
-   over it; a server it needs goes in `tests/harness/catalog.py`. A bus gets the test that a write drops the copy of
-   another near cache, after both are subscribed.
+5. The tests. A backend joins `tests/harness/stores.py`, `stores_async.py` and `stores_sync.py`, so every scenario
+   and `tests/contract` run over it; a server it needs goes in `tests/harness/catalog.py`. A bus gets the test that a
+   write drops the copy of another near cache, after both are subscribed.
 6. The docs. A page by its class name under its parent in `zensical.toml`, its reference in `docs/reference/`, and a
    row in the table "what to take" of the parent.
 
@@ -270,7 +270,7 @@ A key takes three forms: the template of a decorator, `key="user:{user_id}"`; th
 `invalidate_tags` and `format` take it; and the key in the backend, with the prefix. What reaches the user, an error
 or a hook, names the key as the backend stores it.
 
-`tests/test_words.py` reads every function of `src/pashe` but the glue and fails on a verb of the column "Not" above.
+`tests/docs/test_words.py` reads every function of `src/pashe` but the glue and fails on a verb of the column "Not" above.
 
 A class that only holds what its subclasses share starts with `Base`, as `BaseLock` and `_BaseMsgspecCodec`; a
 contract, such as `Codec`, does not. The word is Postgres, not PostgreSQL or PG.
@@ -371,27 +371,48 @@ type parameter takes a letter from this table, or adds a row to it first.
 The tests drive the public API and check what a user sees, not how pashe does it. Each test is
 Arrange, Act and Assert, with a blank line between the three.
 
-| Where | What |
-| --- | --- |
-| `tests/test_cached.py`, `tests/test_cache_api.py` | most tests: the caches of both sides over every store of `stores.py`, through the fixture `new_process_cache`; a test of a failing or a closed backend, or of decoration alone, over memory |
-| `tests/backends` | the contract every backend keeps, over every store of `stores.py` and both sides |
-| `tests/test_processes.py` | the core scenarios of caches that stand for processes, over every store of `stores.py` |
-| `tests/examples` | every example of the docs runs |
-| `tests/contrib`, `test_asgi.py`, `test_wsgi.py` | the web integrations, end to end |
-| `tests/harness/helpers.py` | `Side`, the classes of each side, which the fixture `side` gives a test; fakes of a clock, a backend and a function, and calls of either side |
-| `tests/harness/stores.py` | the stores the tests run over, memory, SQLite, Redis, the cluster, memcached and Postgres: a new store is one entry there |
-| `tests/harness/catalog.py` | the servers the tests run against, one row per container: a new server or version is one row |
-| `tests/harness/containers.py` | how a server starts in Docker, and how three make a cluster |
-| `tests/harness/servers.py` | the pytest plugin of the servers: the options that pick the servers of a run, and the fixtures that start them, when the first test of a process asks for one |
-| `tests/test_servers.py` | holds each server to its row, so a test is skipped only over a server that lacks what it needs |
+A test is written once, async, in `name_async.py`, as a user writes code: `await cache.get(...)`. unasyncd writes its
+sync twin `name_sync.py`, as it does for `src`; never edit a `_sync.py` of the tests either. A test that holds on one side
+alone, such as one of tasks or of threads, stands in `name_asyncio.py` or `name_threads.py`. A test that drives no side,
+such as one of a key or a codec, stands in `name.py`.
+
+| Where | What | Runs over |
+| --- | --- | --- |
+| `tests/unit` | what the cache, its functions, values, locks, limits, codecs and web parts do, by component: `unit/cache`, `unit/locks`, `unit/limits`, `unit/codecs`, `unit/web`, `unit/hooks` | memory alone, in seconds: what a backend does is the contract's |
+| `tests/contract` | the contract every backend and bus keeps, method by method, and a model that random runs of calls agree with | every store of `stores.py`, and a near cache |
+| `tests/integration/backends` | what each backend does past the contract: Redis, Postgres, memcached, SQLite, a near cache, GLIDE, NATS | its servers |
+| `tests/integration/scenarios` | the core scenarios of caches that stand for processes, and a network that fails through Toxiproxy | every store of `stores.py` |
+| `tests/integration/frameworks` | Django, FastAPI, Litestar, SQLAlchemy, Sentry and the metrics, end to end | the libraries |
+| `tests/stress` | many threads at once, as a Python without the GIL runs them | memory |
+| `tests/docs` | every example of the docs runs, and the words of the core | as each example says |
+| `tests/harness/helpers.py` | fakes of a clock, a backend and a function, the types of the fixtures of each side, a hook that records what a cache tells it | |
+| `tests/harness/stores.py` | the names of the stores the tests run over, with the marks of their servers: a new store is one entry there, and one in `stores_async.py` and `stores_sync.py`, which make its backends | |
+| `tests/harness/catalog.py` | the servers the tests run against, one row per container: a new server or version is one row | |
+| `tests/harness/containers.py` | how a server starts in Docker, and how three make a cluster | |
+| `tests/harness/servers.py` | the pytest plugin of the servers: the options that pick the servers of a run, and the fixtures that start them, when the first test of a process asks for one | |
+| `tests/integration/test_servers.py` | holds each server to its row, so a test is skipped only over a server that lacks what it needs | |
+
+The fixture `new_async_backend` makes backends of the store of the test, each as a process of its own, the keys of a
+server under a prefix of the test, and closes them after it; `new_async_cache`, `new_async_locks` and
+`new_async_limiter` make objects over it, and the contract takes one of its backends as `async_backend`. unasyncd makes
+them `new_backend`, `new_cache`, `new_locks`, `new_limiter` and `backend` in the sync twin. The fixture `store` picks
+the stores: every one, memory alone under `tests/unit`, and a near cache besides under `tests/contract`.
+
+| Command | Runs | Docker |
+| --- | --- | --- |
+| `just test-unit` | `tests/unit`, marked `unit` by its folder | no |
+| `just test-integration` | `tests/contract` and `tests/integration` | yes |
+| `just test-changed` | the tests the changes since the last run touch, by pytest-testmon | as they need |
+| `just test` | every test, with the coverage and the tests that ran each line in `coverage/html` | yes |
+| `just nox <session>` | a run of CI | as the session needs |
 
 The tests are the package `tests`, and they import their harness as `tests.harness`, which any
 IDE finds from the project root.
 
 A test that takes a fixture of a server, such as `redis_url`, or runs over a store with one, is marked `redis`,
 `cluster`, `memcached`, `postgres` or `nats`. `pytest --redis valkey-9 -m redis` runs the tests of Redis over another
-server of `catalog.py`; `--cluster`, `--memcached` and `--postgres` pick the others. Without Docker, run `pytest -m "not
-redis and not cluster and not memcached and not postgres and not nats"`.
+server of `catalog.py`; `--cluster`, `--memcached` and `--postgres` pick the others. Each of them is marked `server`
+too: without Docker, run `pytest -m "not server"`.
 
 The sessions of `noxfile.py`, in their order:
 
@@ -513,7 +534,7 @@ database in `shop.db`. What isn't its point, the imports and the database, stand
 
 At its end stand the calls, in `topic/name_sync.use`, which the page shows in the same block: each with what it
 returns in an `assert`, its status, and what happened, such as `# HIT: from the cache`; a call that fails says
-`# raises NotFoundError`. `# process 2` and `# 70 seconds later` tell where and when. `tests/examples` runs the calls
+`# raises NotFoundError`. `# process 2` and `# 70 seconds later` tell where and when. `tests/docs/examples` runs the calls
 in the module of the example, and checks each `raises`, up to the first `# process 2`, `# ... later` or
 `# ... at once`: the rest it cannot reach in one process, so read it again when you change the example. An example
 speaks of another process only over a backend that processes share.

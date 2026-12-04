@@ -18,3 +18,4 @@ site/
 
 # what just bench measured, made again on each run
 benchmarks/results.json
+.testmondata*

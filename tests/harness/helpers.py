@@ -6,142 +6,47 @@ Tests import it as tests.harness.helpers, with the stores of tests.harness.store
 from __future__ import annotations
 
 import asyncio
-import functools
 import importlib.util
 import inspect
 import pathlib
 import queue
 import threading
 import time
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, overload, override
 
-import redis.asyncio
-from redis import Redis
-from redis.cluster import RedisCluster
-
 from pashe import AsyncCache, AsyncLocks, AsyncRateLimiter, Cache, Locks, RateLimiter
-from pashe._internal.backends.keyspace_async import AsyncKeyspaceBackend
-from pashe._internal.backends.keyspace_sync import KeyspaceBackend
 from pashe.backends import (
     AsyncBackend,
-    AsyncMemcachedBackend,
     AsyncMemoryBackend,
     AsyncNearCacheBackend,
-    AsyncSQLiteBackend,
     Backend,
-    MemcachedBackend,
     MemoryBackend,
     NearCacheBackend,
-    SQLiteBackend,
 )
 from pashe.buses import InvalidationBus
 from pashe.codecs import JSONCodec
-from pashe.contrib.redis import AsyncRedisBackend, RedisBackend
 from pashe.errors import BackendError
 from pashe.hooks import Hook
-from pashe.locks import AsyncLock, Lock
-from pashe.options import Stale, Stampede
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 
-    from pashe import AsyncCachedBatchFunction, AsyncCachedFunction, CachedBatchFunction, CachedFunction
     from pashe.codecs import Codec
-    from pashe.hooks import CallEvent, ErrorEvent
-    from tests.harness.containers import Endpoint
+    from pashe.hooks import CacheStatus, CallEvent, ErrorEvent
 
 # A sync call that waits in the loop, as for a busy file, blocks it for seconds; a busy machine of CI
 # stalls it for a fifth of a second, the default of pyleak, as it opens a file.
 LOOP_BLOCK_SECONDS: Final = 1.0
 
-type EitherCache = Cache | AsyncCache
-type EitherBackend = Backend | AsyncBackend
-type NewCache = Callable[..., EitherCache]
-type EitherLocks = Locks | AsyncLocks
-type NewLocks = Callable[..., EitherLocks]
-type EitherLimiter = RateLimiter | AsyncRateLimiter
-type NewLimiter = Callable[..., EitherLimiter]
-
-
-@dataclass(frozen=True, slots=True)
-class Side:
-    """What the tests build of one side of pashe: the classes of Cache, or those of AsyncCache.
-
-    A test of both sides holds what it builds as a union of the two sides, which no type ties to one
-    side: a method that joins two of them checks that the one it is given is of its side.
-    """
-
-    memory: type[MemoryBackend | AsyncMemoryBackend]
-    failing_memory: type[FailingMemoryBackend | AsyncFailingMemoryBackend]
-    sqlite: type[SQLiteBackend | AsyncSQLiteBackend]
-    is_async: bool
-
-    def new_cache(self, backend: EitherBackend | None = None, **options: Any) -> EitherCache:
-        """Return a cache of the side over backend, a new memory backend by default.
-
-        The options go to the cache as they are. A backend of the other side is a TypeError.
-        """
-        if self.is_async:
-            return AsyncCache(AsyncMemoryBackend() if backend is None else _async(backend), **options)
-        return Cache(MemoryBackend() if backend is None else _sync(backend), **options)
-
-    def new_locks(self, backend: EitherBackend | None = None, **options: Any) -> EitherLocks:
-        """Return the locks of the side over backend, a new memory backend by default; options as new_cache."""
-        if self.is_async:
-            return AsyncLocks(AsyncMemoryBackend() if backend is None else _async(backend), **options)
-        return Locks(MemoryBackend() if backend is None else _sync(backend), **options)
-
-    def new_limiter(self, backend: EitherBackend | None = None, **options: Any) -> EitherLimiter:
-        """Return the rate limiter of the side over backend, a new memory backend by default; options as new_cache."""
-        if self.is_async:
-            return AsyncRateLimiter(AsyncMemoryBackend() if backend is None else _async(backend), **options)
-        return RateLimiter(MemoryBackend() if backend is None else _sync(backend), **options)
-
-    def redis(self, url: str) -> RedisBackend | AsyncRedisBackend:
-        """Return a Redis backend of the side, with a client of its own to the server at url."""
-        if self.is_async:
-            return AsyncRedisBackend(redis.asyncio.Redis.from_url(url, socket_timeout=1))
-        return RedisBackend(Redis.from_url(url, socket_timeout=1))
-
-    def redis_cluster(self, endpoint: Endpoint) -> RedisBackend | AsyncRedisBackend:
-        """Return a Redis backend of the side, with a client of its own to the cluster at endpoint."""
-        if self.is_async:
-            return AsyncRedisBackend(
-                redis.asyncio.RedisCluster.from_url(endpoint.url, address_remap=endpoint.remap, socket_timeout=1)
-            )
-        return RedisBackend(RedisCluster.from_url(endpoint.url, address_remap=endpoint.remap, socket_timeout=1))
-
-    def memcached(self, host: str, port: int) -> MemcachedBackend | AsyncMemcachedBackend:
-        """Return a memcached backend of the side, with connections of its own to the server at host and port."""
-        if self.is_async:
-            return AsyncMemcachedBackend(host, port=port)
-        return MemcachedBackend(host, port=port)
-
-    def near(self) -> NearCacheBackend | AsyncNearCacheBackend:
-        """Return a near cache of the side, with a memory backend as the near store and another as the shared one."""
-        if self.is_async:
-            return AsyncNearCacheBackend(AsyncMemoryBackend(), AsyncMemoryBackend())
-        return NearCacheBackend(MemoryBackend(), MemoryBackend())
-
-    def prefixed(self, backend: EitherBackend, prefix: str) -> KeyspaceBackend | AsyncKeyspaceBackend:
-        """Return backend with every key under prefix; closing it closes backend. A backend of the other side is a TypeError."""
-        if self.is_async:
-            return _AsyncClosingKeyspace(_async(backend), prefix)
-        return _ClosingKeyspace(_sync(backend), prefix)
-
-    # Any: the result is that of function on the sync side and an awaitable of it on the async one, and
-    # the cache that decorates it is a union of both sides, which no type ties to the side of the function
-    def function[**P](self, function: Callable[P, object]) -> Callable[P, Any]:
-        """Return function as one of the side: itself, or an async def function of its signature that calls it."""
-        if not self.is_async:
-            return function
-
-        @functools.wraps(function)
-        async def awaited(*args: P.args, **kwargs: P.kwargs) -> object:
-            return function(*args, **kwargs)
-
-        return awaited
+# of one side, for a test of name_async.py and the name_sync.py unasyncd makes of it
+type NewAsyncBackend = Callable[[], AsyncBackend]
+type NewBackend = Callable[[], Backend]
+type NewAsyncCache = Callable[..., AsyncCache]
+type NewCache = Callable[..., Cache]
+type NewAsyncLocks = Callable[..., AsyncLocks]
+type NewLocks = Callable[..., Locks]
+type NewAsyncLimiter = Callable[..., AsyncRateLimiter]
+type NewLimiter = Callable[..., RateLimiter]
 
 
 class Clock:
@@ -157,13 +62,13 @@ class Clock:
 
 
 class RecordingHook(Hook):
-    """A hook that keeps what a cache tells it in the lists it was given."""
+    """A hook that keeps what a cache tells it."""
 
     __slots__ = ("errors", "events")
 
-    def __init__(self, *, events: list[CallEvent] | None = None, errors: list[ErrorEvent] | None = None) -> None:
-        self.events = [] if events is None else events
-        self.errors = [] if errors is None else errors
+    def __init__(self) -> None:
+        self.events: list[CallEvent] = []
+        self.errors: list[ErrorEvent] = []
 
     @override
     def on_call(self, event: CallEvent, /) -> None:
@@ -172,6 +77,11 @@ class RecordingHook(Hook):
     @override
     def on_error(self, event: ErrorEvent, /) -> None:
         self.errors.append(event)
+
+    @property
+    def statuses(self) -> list[CacheStatus]:
+        """How each call was answered, in order."""
+        return [event.status for event in self.events]
 
 
 def wait_subscribed(near: NearCacheBackend) -> None:
@@ -352,11 +262,38 @@ class AsyncFailingMemoryBackend(AsyncMemoryBackend):
             raise BackendError(msg)
 
 
-SYNC: Final = Side(memory=MemoryBackend, failing_memory=FailingMemoryBackend, sqlite=SQLiteBackend, is_async=False)
-ASYNC: Final = Side(
-    memory=AsyncMemoryBackend, failing_memory=AsyncFailingMemoryBackend, sqlite=AsyncSQLiteBackend, is_async=True
-)
-SIDES: Final = {"sync": SYNC, "async": ASYNC}
+class UserNotFoundError(LookupError):
+    """What a load of a user raises for an id it lacks: the error a NotFound caches."""
+
+
+class WritesFail(FailingMemoryBackend):
+    """Reads work until down is set; writes fail while writes_broken is."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.writes_broken = False
+
+    @override
+    def set(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> None:
+        if self.writes_broken:
+            msg = "the backend refuses writes"
+            raise BackendError(msg)
+        super().set(key, value, ttl=ttl)
+
+    @override
+    def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
+        if self.writes_broken:
+            msg = "the backend refuses writes"
+            raise BackendError(msg)
+        super().set_many(values, ttl=ttl)
 
 
 class Source:
@@ -423,159 +360,18 @@ def open_sockets() -> int:
     return sockets
 
 
-async def run_block(lock: Lock | AsyncLock) -> None:
-    """Enter and leave the block of a lock of either side."""
-    if isinstance(lock, AsyncLock):
-        async with lock:
-            return
-    with lock:
-        pass
-
-
-async def settled(cache: EitherCache) -> None:
+def settled(cache: Cache) -> None:
     """Wait for the refreshes the cache runs in the background, as its close does, and leave it open."""
     background: Any = cache._background  # noqa: SLF001 - what close waits for, without closing
-    if isinstance(cache, AsyncCache):
-        await asyncio.gather(*background._tasks, return_exceptions=True)  # noqa: SLF001
-    elif background._executor is not None:  # noqa: SLF001
+    if background._executor is not None:  # noqa: SLF001
         background._executor.shutdown(wait=True)  # noqa: SLF001
         background._executor = None  # noqa: SLF001 - the next refresh starts a pool of its own
 
 
-async def close(closing: EitherCache | EitherBackend) -> None:
-    """Close a cache of either side, after its background refreshes, or a backend."""
-    if isinstance(closing, Cache | Backend):
-        closing.close()
-    else:
-        await closing.close()
-
-
-@overload
-def cached_function(
-    cache: Cache,
-    source: Callable[[int], dict[str, int]],
-    **options: Any,
-) -> CachedFunction[[int], dict[str, int]]: ...
-
-
-@overload
-def cached_function(
-    cache: AsyncCache,
-    source: Callable[[int], dict[str, int]],
-    **options: Any,
-) -> AsyncCachedFunction[[int], dict[str, int]]: ...
-
-
-def cached_function(
-    cache: EitherCache,
-    source: Callable[[int], dict[str, int]],
-    **options: Any,
-) -> CachedFunction[[int], dict[str, int]] | AsyncCachedFunction[[int], dict[str, int]]:
-    """Return source cached as a def function of user_id by a Cache, or an async def one by an AsyncCache.
-
-    The options go to the decorator as they are.
-    """
-    if isinstance(cache, Cache):
-
-        def get_user(user_id: int) -> dict[str, int]:
-            return source(user_id)
-
-        return cache(**options)(get_user)
-
-    async def aget_user(user_id: int) -> dict[str, int]:
-        return source(user_id)
-
-    return cache(**options)(aget_user)
-
-
-@overload
-def batch_function(
-    cache: Cache,
-    asked: list[list[int]],
-    *,
-    left_out: frozenset[int] = frozenset(),
-    tags: tuple[str, ...] = (),
-    stale: Stale = Stale(),
-    stampede: Stampede = Stampede(),
-    errors: list[Exception] | None = None,
-) -> CachedBatchFunction[int, int]: ...
-
-
-@overload
-def batch_function(
-    cache: AsyncCache,
-    asked: list[list[int]],
-    *,
-    left_out: frozenset[int] = frozenset(),
-    tags: tuple[str, ...] = (),
-    stale: Stale = Stale(),
-    stampede: Stampede = Stampede(),
-    errors: list[Exception] | None = None,
-) -> AsyncCachedBatchFunction[int, int]: ...
-
-
-def batch_function(
-    cache: EitherCache,
-    asked: list[list[int]],
-    *,
-    left_out: frozenset[int] = frozenset(),
-    tags: tuple[str, ...] = (),
-    stale: Stale = Stale(),
-    stampede: Stampede = Stampede(),
-    errors: list[Exception] | None = None,
-) -> CachedBatchFunction[int, int] | AsyncCachedBatchFunction[int, int]:
-    """Return a cached batch function of the side of cache.
-
-    It counts what it is asked, leaves left_out out, and raises the first of errors while there is one.
-    """
-    raised = [] if errors is None else errors
-
-    def answer(ids: list[int]) -> dict[int, int]:
-        asked.append(ids)
-        if raised:
-            raise raised[0]
-        return {item_id: item_id * 10 for item_id in ids if item_id not in left_out}
-
-    if isinstance(cache, Cache):
-
-        @cache.batch(ttl=60, key="item:{}", tags=tags, stale=stale, stampede=stampede)
-        def load_items(ids: list[int]) -> dict[int, int]:
-            return answer(ids)
-
-        return load_items
-
-    @cache.batch(ttl=60, key="item:{}", tags=tags, stale=stale, stampede=stampede)
-    async def aload_items(ids: list[int]) -> dict[int, int]:
-        return answer(ids)
-
-    return aload_items
-
-
-@overload
-def recording_calls[**P, R](
-    function: Callable[P, Awaitable[R]], calls: list[tuple[object, ...]]
-) -> Callable[P, Awaitable[R]]: ...
-
-
-@overload
-def recording_calls[**P, R](function: Callable[P, R], calls: list[tuple[object, ...]]) -> Callable[P, R]: ...
-
-
-def recording_calls(function: Callable[..., object], calls: list[tuple[object, ...]]) -> Callable[..., object]:
-    """Return function of either side that also notes the positional arguments of every call in calls."""
-    if inspect.iscoroutinefunction(function):
-
-        async def acounted(*args: object) -> object:
-            calls.append(args)
-            return await function(*args)
-
-        return acounted
-
-    def counted(*args: object) -> object:
-        calls.append(args)
-        return function(*args)
-
-    return counted
+async def asettled(cache: AsyncCache) -> None:
+    """As settled, of the async side: the tasks of its refreshes."""
+    background: Any = cache._background  # noqa: SLF001 - what close waits for, without closing
+    await asyncio.gather(*background._tasks, return_exceptions=True)  # noqa: SLF001
 
 
 def json_codecs() -> list[Codec]:
@@ -589,38 +385,3 @@ def json_codecs() -> list[Codec]:
 
         codecs.append(OrjsonCodec())
     return codecs
-
-
-def _sync(backend: EitherBackend) -> Backend:
-    # a test joins two things it built of one side: one of the other side is a mistake of the test
-    if isinstance(backend, AsyncBackend):
-        msg = f"{backend!r} is of the async side, not of the sync one"
-        raise TypeError(msg)
-    return backend
-
-
-def _async(backend: EitherBackend) -> AsyncBackend:
-    if isinstance(backend, Backend):
-        msg = f"{backend!r} is of the sync side, not of the async one"
-        raise TypeError(msg)
-    return backend
-
-
-class _ClosingKeyspace(KeyspaceBackend):  # type: ignore[misc]  # a test owns the backend under the prefix
-    def __init__(self, backend: Backend, prefix: str) -> None:
-        super().__init__(backend, prefix, owner="the test")
-
-    @override
-    def close(self) -> None:
-        super().close()
-        self.backend.close()
-
-
-class _AsyncClosingKeyspace(AsyncKeyspaceBackend):  # type: ignore[misc]  # as above
-    def __init__(self, backend: AsyncBackend, prefix: str) -> None:
-        super().__init__(backend, prefix, owner="the test")
-
-    @override
-    async def close(self) -> None:
-        await super().close()
-        await self.backend.close()

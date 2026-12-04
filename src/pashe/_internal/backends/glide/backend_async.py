@@ -46,9 +46,8 @@ class AsyncGlideBackend(AsyncBackend):
     Examples:
         The client connects on the first command, so the backend is made without a server:
 
-        >>> from glide import GlideClientConfiguration, NodeAddress
-        >>> from pashe.contrib.glide import AsyncGlideBackend
-        >>> backend = AsyncGlideBackend(GlideClientConfiguration([NodeAddress("localhost", 6379)]))
+        >>> import glide
+        >>> backend = AsyncGlideBackend(glide.GlideClientConfiguration([glide.NodeAddress("localhost", 6379)]))
     """
 
     __slots__ = (

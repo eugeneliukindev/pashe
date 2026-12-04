@@ -97,7 +97,7 @@ deptry:
 [doc('Find fixtures of the tests that no test uses')]
 [group('lint: code')]
 dead-fixtures:
-    uv run pytest --dead-fixtures -n 0 --no-cov -p no:randomly --quiet
+    uv run pytest --dead-fixtures -p no:randomly --quiet
 
 [doc('Find typos with typos')]
 [group('lint: text')]
@@ -123,7 +123,7 @@ actionlint:
 [doc('Audit the GitHub workflows for security with zizmor')]
 [group('lint: config')]
 zizmor:
-    uv run zizmor --no-progress .github/workflows
+    uv run zizmor --no-progress .github
 
 [doc('Run every type checker, one recipe each')]
 [group('types')]
@@ -156,10 +156,30 @@ deps:
 [group('test')]
 [no-exit-message]
 test *args: && doctest examples
-    uv run pytest -n {{ processes }} --cov --cov-report=term --cov-report=xml --cov-report=html \
+    # each line of the report names the tests that ran it: coverage/html shows them by a line
+    uv run pytest -n {{ processes }} --cov --cov-context=test --cov-report=term --cov-report=xml --cov-report=html \
         --junitxml=coverage/junit.xml "$@"
     # strict-no-cover reads the data with a config of its own, which does not know data_file
     COVERAGE_FILE=coverage/.coverage uv run strict-no-cover
+
+[doc('Run the unit tests: memory alone, no Docker, in seconds')]
+[group('test')]
+[no-exit-message]
+test-unit *args:
+    uv run pytest -n {{ processes }} -m unit "$@"
+
+[doc('Run the tests over real servers, files and libraries, the contract of the backends among them; Docker starts them')]
+[group('test')]
+[no-exit-message]
+test-integration *args:
+    uv run pytest -n {{ processes }} -m "contract or integration" "$@"
+
+[doc('Run only the tests the changes since the last run touch; the first run takes them all')]
+[group('test')]
+[no-exit-message]
+test-changed *args:
+    # testmon follows the lines each test runs, in one process: xdist would split what it records
+    uv run pytest -p no:randomly --testmon "$@"
 
 [doc('Run the examples of the docstrings; the async side is generated into the sync one and checked there')]
 [group('test')]
@@ -167,22 +187,22 @@ test *args: && doctest examples
 doctest:
     # an example over memory stands for a shared server, as in the tests; with no coverage, -W may import pashe
     # GLIDE installs only before Python 3.15: nox -s glide runs its examples
-    uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe \
+    uv run pytest -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules src/pashe \
         $(find src/pashe/_internal -name '*_sync.py' | sed 's/^/--ignore=/; s/_sync\.py$/_async.py/') \
         --ignore=src/pashe/contrib/glide.py --ignore=src/pashe/_internal/backends/glide
     # the modules of the async side written by hand have no generated twin to check them in
-    uv run pytest -n 0 --no-cov -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules {{ replace_regex(prepend('src/pashe/_internal/', handwritten), '(\S+)', '${1}_async.py') }}
+    uv run pytest -p no:randomly -W ignore::pashe.errors.OneProcessWarning --doctest-modules {{ replace_regex(prepend('src/pashe/_internal/', handwritten), '(\S+)', '${1}_async.py') }}
 
 [doc('Run every example of the docs')]
 [group('test')]
 [no-exit-message]
 examples:
-    uv run pytest -n 0 --no-cov tests/examples
+    uv run pytest tests/docs/examples
 
 [doc('Run the tests of races and timing many times each over xdist, to catch one that passes by luck; after a change to them')]
 [group('test')]
 test-flaky runs='100' *args:
-    uv run pytest -n {{ processes }} --no-cov -p no:randomly --flake-finder --flake-runs={{ runs }} -k '{{ races }}' "${@:2}"
+    uv run pytest -n {{ processes }} -p no:randomly --flake-finder --flake-runs={{ runs }} -k '{{ races }}' "${@:2}"
 
 [doc('Run the sessions of noxfile.py, as the jobs of CI do')]
 [group('test')]

@@ -6,12 +6,15 @@
 3. ``servers``: each other server of tests/harness/catalog.py, a cluster being one, with uv.lock.
 4. ``free_threaded``: each Python without the GIL, with uv.lock.
 5. ``glide``: the types and the examples of the modules over GLIDE, on the newest Python it has a build for.
+6. ``no_servers``: the tests that take no server, for macOS and Windows, which have no Docker: the newest Python
+   with and without the GIL, and the oldest with the floors of the dependencies.
 
 Each axis varies alone, the others at their base. None touches .venv or uv.lock: nox makes each
 environment under .nox and installs into it. Run a session for all of its runs, such as
 ``nox -s dependencies``, or one run, such as ``nox -s tests-3.12``, ``nox -s "dependencies(lowest)"``,
 ``nox -s "servers(valkey-9)"`` or ``nox -s free_threaded-3.14t``; arguments after ``--`` go to pytest
-in place of the paths of the tests. CI runs each run as a job, and each blocks.
+in place of the paths of the tests. CI runs each run as a job, and each blocks: ``no_servers`` on macOS and
+Windows, the rest on Linux.
 """
 
 import dataclasses
@@ -32,6 +35,10 @@ nox.options.error_on_external_run = True
 
 _PYPROJECT: Final = nox.project.load_toml("pyproject.toml")
 _PYTHONS: Final = nox.project.python_versions(_PYPROJECT)
+# the classifiers name the builds without the GIL too, such as 3.14t: those run in free_threaded, as they lack some
+# builds the others install
+_GIL_PYTHONS: Final = [python for python in _PYTHONS if not python.endswith("t")]
+_FREE_THREADED_PYTHONS: Final = [python for python in _PYTHONS if python.endswith("t")]
 _TESTS: Final = ("tests",)
 _GLIDE_MODULES: Final = (  # the checks of the other Pythons leave them out
     "src/pashe/contrib/glide.py",
@@ -39,6 +46,17 @@ _GLIDE_MODULES: Final = (  # the checks of the other Pythons leave them out
     "src/pashe/_internal/backends/glide/backend_sync.py",
 )
 _PROCESSES: Final = "4"  # as processes in the justfile
+# none has a build for a Python without the GIL; psycopg then takes the libpq of the system
+_NO_FREE_THREADED_BUILD: Final = (
+    "--no-install-package",
+    "orjson",
+    "--no-install-package",
+    "psycopg-binary",
+    "--no-install-package",
+    "valkey-glide",
+    "--no-install-package",
+    "valkey-glide-sync",
+)
 _OTHERS: Final = [
     nox.param(option, server, id=server)
     for option, names in (
@@ -54,7 +72,7 @@ _OTHERS: Final = [
 type Resolution = Literal["lowest-direct", "highest"]
 
 
-@nox.session(python=_PYTHONS)
+@nox.session(python=_GIL_PYTHONS)
 def tests(session: nox.Session) -> None:
     """Run the tests on a Python pashe supports, with the locked versions and the default servers, and their coverage."""
     _sync(session)
@@ -68,8 +86,8 @@ def tests(session: nox.Session) -> None:
 @nox.parametrize(
     ("python", "resolution", "taken"),
     [
-        (_PYTHONS[0], "lowest-direct", LOWEST),
-        (_PYTHONS[-1], "highest", DEFAULT),
+        (_GIL_PYTHONS[0], "lowest-direct", LOWEST),
+        (_GIL_PYTHONS[-1], "highest", DEFAULT),
     ],
     ids=["lowest", "highest"],
 )
@@ -86,7 +104,7 @@ def dependencies(
     _pytest(session, taken)
 
 
-@nox.session(python=_PYTHONS[-1])
+@nox.session(python=_GIL_PYTHONS[-1])
 @nox.parametrize(("option", "server"), _OTHERS)
 def servers(session: nox.Session, option: str, server: str) -> None:
     """Run the tests that take a server over one the other sessions leave out, with the locked versions."""
@@ -94,30 +112,45 @@ def servers(session: nox.Session, option: str, server: str) -> None:
     _pytest(session, dataclasses.replace(DEFAULT, **{option: server}), "-m", option)
 
 
-@nox.session(python=["3.14t", "3.15t"])
+@nox.session(python=_FREE_THREADED_PYTHONS)
 def free_threaded(session: nox.Session) -> None:
     """Run the tests on a Python without the GIL, with the locked versions."""
-    # none has a build for a Python without the GIL; psycopg then takes the libpq of the system
-    _sync(
-        session,
-        "--no-install-package",
-        "orjson",
-        "--no-install-package",
-        "psycopg-binary",
-        "--no-install-package",
-        "valkey-glide",
-        "--no-install-package",
-        "valkey-glide-sync",
-    )
+    _sync(session, *_NO_FREE_THREADED_BUILD)
     _pytest(session, DEFAULT, env={"PYTHON_GIL": "0"})
+
+
+# macOS and Windows runners have no Docker: they run what needs none, on the newest Python with and without the GIL,
+# and on the oldest with the floors of the dependencies
+@nox.session
+@nox.parametrize(
+    ("python", "free_threaded", "resolution"),
+    [
+        (_GIL_PYTHONS[-1], False, None),
+        (_FREE_THREADED_PYTHONS[-1], True, None),
+        (_GIL_PYTHONS[0], False, "lowest-direct"),
+    ],
+    ids=["newest", "free-threaded", "lowest"],
+)
+def no_servers(
+    session: nox.Session,
+    *,
+    free_threaded: bool,
+    resolution: Resolution | None,
+) -> None:
+    """Run the tests that take no server, with the locked versions or the floors of the dependencies."""
+    if resolution is None:
+        _sync(session, *(_NO_FREE_THREADED_BUILD if free_threaded else ()))
+    else:
+        session.install(f"--resolution={resolution}", "-e", ".[all]", "--group", "test")
+    _pytest(session, DEFAULT, "-m", "not server", env={"PYTHON_GIL": "0"} if free_threaded else None)
 
 
 @nox.session(python="3.14")
 def glide(session: nox.Session) -> None:
     """Check the types and run the examples of the modules over GLIDE, which has no build for Python 3.15."""
-    _sync(session)
+    _sync(session, "--group", "typing")
     session.run("mypy", *_GLIDE_MODULES)
-    session.run("pytest", "-n", "0", "--no-cov", "-p", "no:randomly", "--doctest-modules", *_GLIDE_MODULES)
+    session.run("pytest", "-p", "no:randomly", "--doctest-modules", *_GLIDE_MODULES)
 
 
 def _sync(session: nox.Session, *args: str) -> None:

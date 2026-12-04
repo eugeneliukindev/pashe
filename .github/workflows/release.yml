@@ -17,9 +17,9 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false  # nothing pushes back to the repository
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: ./.github/actions/setup
         with:
-          version: '0.13.7'
+          sync: ''  # uv reads the version, nothing to install
       - name: Compare the tag with pyproject.toml
         env:
           TAG: ${{ github.event.release.tag_name }}  # through the environment: a tag is text anyone may push
@@ -32,7 +32,7 @@ jobs:
 
   tests:
     name: Every check
-    uses: ./.github/workflows/test.yml  # zizmor: ignore[self-repository] - actionlint knows only this form of a call to a workflow here
+    uses: ./.github/workflows/test.yml
 
   build:
     name: Build the distributions
@@ -41,11 +41,9 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false  # nothing pushes back to the repository
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: ./.github/actions/setup
         with:
-          version: '0.13.7'
-      - name: Install just
-        run: uv tool install rust-just==1.59.0
+          sync: ''  # just build makes its own environments
       - name: Build the sdist and the wheel, check them and import the wheel
         run: just build
       - uses: actions/upload-artifact@v7.0.2
