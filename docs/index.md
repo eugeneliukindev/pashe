@@ -14,6 +14,8 @@ social:
 
 [![Tests](https://github.com/eugeneliukindev/pashe/actions/workflows/test.yml/badge.svg)](https://github.com/eugeneliukindev/pashe/actions/workflows/test.yml)
 [![Docs](https://github.com/eugeneliukindev/pashe/actions/workflows/docs.yml/badge.svg)](https://github.com/eugeneliukindev/pashe/actions/workflows/docs.yml)
+[![PyPI version](https://img.shields.io/pypi/v/pashe?logo=pypi&logoColor=white&color=2b5b84)](https://pypi.org/project/pashe/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/pashe?color=2b5b84)](https://pypistats.org/packages/pashe)
 [![Python
 3.12+](https://img.shields.io/badge/python-3.12%2B-2b5b84?logo=python&logoColor=white)](https://www.python.org)
 [![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org) [![Checked with
