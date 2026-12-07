@@ -29,6 +29,15 @@ def fetch_one(sql, *args):
 cache = Cache(MemoryBackend(), prefix="shop:")  # every key starts with the prefix
 
 
+class Team:
+    team_id = 7
+
+    @cache(ttl=60, key="team:{self.team_id}:size")
+    def size(self) -> int:
+        row = fetch_one("SELECT count(*) AS found FROM users WHERE team = ?", self.team_id)
+        return row["found"]
+
+
 @cache(ttl=60, key="user:{user_id}")
 def get_user(user_id: int) -> dict:
     user = fetch_one("SELECT name FROM users WHERE id = ?", user_id)
@@ -39,15 +48,6 @@ def get_user(user_id: int) -> dict:
 def list_users(team_id: int, order: str = "name") -> list[str]:
     users = fetch("SELECT * FROM users WHERE team = ?", team_id)
     return sorted(user[order] for user in users)
-
-
-class Team:
-    team_id = 7
-
-    @cache(ttl=60, key="team:{self.team_id}:size")
-    def size(self) -> int:
-        row = fetch_one("SELECT count(*) AS found FROM users WHERE team = ?", self.team_id)
-        return row["found"]
 
 
 @cache(ttl=60, key="dearer:{price:.2f}:{user[id]}")

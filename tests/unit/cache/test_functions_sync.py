@@ -737,6 +737,22 @@ def test_tags_and_rate_limits_work_beside_a_compressor(
     assert state.remaining == 4
 
 
+def test_an_entry_of_the_format_before_is_a_miss() -> None:
+    backend, source = MemoryBackend(), Source()
+    cache = Cache(backend)
+
+    @cache(ttl=60, key="user")
+    def get_user(user_id: int) -> dict[str, int]:
+        return source(user_id)
+
+    # as pashe wrote it before the payload had a flag
+    backend.set("user", b"\x02" + b"\x00" * 19 + b'{"id": 1}')
+
+    get_user(1)
+
+    assert source.calls == 1
+
+
 class _Growing(Compressor):
     """A compressor whose output is longer than what it was given, as gzip makes of a short value."""
 
@@ -781,22 +797,6 @@ def test_a_value_is_compressed_from_min_bytes_and_only_if_it_shrinks(
     assert raw is not None
     assert raw.endswith(f'"{value}"'.encode()) is not compressed
     assert load() == value
-
-
-def test_an_entry_of_the_format_before_is_a_miss() -> None:
-    backend, source = MemoryBackend(), Source()
-    cache = Cache(backend)
-
-    @cache(ttl=60, key="user")
-    def get_user(user_id: int) -> dict[str, int]:
-        return source(user_id)
-
-    # as pashe wrote it before the payload had a flag
-    backend.set("user", b"\x02" + b"\x00" * 19 + b'{"id": 1}')
-
-    get_user(1)
-
-    assert source.calls == 1
 
 
 # Templates

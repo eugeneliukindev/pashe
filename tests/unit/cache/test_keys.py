@@ -23,6 +23,10 @@ _SECRET = "a secret of sixteen bytes or more"
 _DIGEST_HEX = 32  # 128 bits
 
 
+class _Color(enum.Enum):
+    RED = "red"
+
+
 def test_the_digests_differ_and_have_one_length(new_cache: NewCache) -> None:
     cache = new_cache(hmac_key=_SECRET)
     digests = {spec: cache.format(f"{{0:{spec}}}", "ada@example.com") for spec in ("blake2b", "sha256", "hmac")}
@@ -108,12 +112,6 @@ def test_the_default_key_suggests_a_digest(new_cache: NewCache) -> None:
         search({"size": 3})
 
 
-@dataclass
-class _Team:
-    name: str
-    members: list[_Team] = field(default_factory=list)
-
-
 def test_a_digest_refuses_a_cycle(new_cache: NewCache) -> None:
     cache = new_cache()
     team = _Team("core", [_Team("infra")])
@@ -150,6 +148,34 @@ def test_the_default_key_takes_dates_and_ids(new_cache: NewCache) -> None:
     )
 
 
+def test_a_field_inside_a_spec_is_refused(new_cache: NewCache) -> None:
+    cache = new_cache()
+
+    with pytest.raises(InvalidOptionsError, match="puts a field into the spec"):
+        cache.format("nested:{0:{1}}", 7, ">3")
+
+
+def test_a_template_that_mixes_numbered_and_bare_fields_is_refused_as_str_format_does(new_cache: NewCache) -> None:
+    cache = new_cache()
+
+    with pytest.raises(ValueError, match="numbering"):
+        cache.format("{}:{0}", 1)
+
+
+def test_a_value_with_no_canonical_form_names_its_type() -> None:
+    class Point:
+        pass
+
+    with pytest.raises(TypeError, match="Point has no canonical form"):
+        canonical_bytes(Point())
+
+
+@dataclass
+class _Team:
+    name: str
+    members: list[_Team] = field(default_factory=list)
+
+
 @pytest.mark.parametrize(
     ("template", "args", "kwargs"),
     [
@@ -170,24 +196,6 @@ def test_a_template_fills_as_str_format_does(
     assert filled == template.format(*args, **kwargs)
 
 
-def test_a_field_inside_a_spec_is_refused(new_cache: NewCache) -> None:
-    cache = new_cache()
-
-    with pytest.raises(InvalidOptionsError, match="puts a field into the spec"):
-        cache.format("nested:{0:{1}}", 7, ">3")
-
-
-def test_a_template_that_mixes_numbered_and_bare_fields_is_refused_as_str_format_does(new_cache: NewCache) -> None:
-    cache = new_cache()
-
-    with pytest.raises(ValueError, match="numbering"):
-        cache.format("{}:{0}", 1)
-
-
-class _Color(enum.Enum):
-    RED = "red"
-
-
 @dataclass
 class _Filters:
     colors: set[str]
@@ -196,11 +204,3 @@ class _Filters:
 
 def _keys(cache_outcomes: list[CallEvent]) -> list[str]:
     return [event.key for event in cache_outcomes]
-
-
-def test_a_value_with_no_canonical_form_names_its_type() -> None:
-    class Point:
-        pass
-
-    with pytest.raises(TypeError, match="Point has no canonical form"):
-        canonical_bytes(Point())

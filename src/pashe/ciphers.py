@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+__all__ = ["Cipher", "NoOpCipher"]
+
 from abc import ABC, abstractmethod
 from typing import final, override
-
-__all__ = ["Cipher", "NoOpCipher"]
 
 
 class Cipher(ABC):

@@ -8,6 +8,9 @@ from pashe.buses import AsyncInvalidationBus
 from pashe.contrib.redis import AsyncRedisBackend
 
 
+client = redis.asyncio.Redis.from_url("redis://localhost:6379")
+
+
 class MyBus(AsyncInvalidationBus):
     def __init__(self):
         self.messages = asyncio.Queue()  # your transport: NATS, Kafka
@@ -21,7 +24,6 @@ class MyBus(AsyncInvalidationBus):
             yield await self.messages.get()
 
 
-client = redis.asyncio.Redis.from_url("redis://localhost:6379")
 backend = AsyncNearCacheBackend(
     AsyncMemoryBackend(max_entries=1000),
     AsyncRedisBackend(client),

@@ -6,6 +6,8 @@ pashe.contrib.opentelemetry, so a dashboard reads either.
 
 from __future__ import annotations
 
+__all__ = ["PrometheusMetricsHook"]
+
 from typing import TYPE_CHECKING, final, override
 
 from pashe.errors import MissingExtraError
@@ -18,8 +20,6 @@ except ModuleNotFoundError as error:
 
 if TYPE_CHECKING:
     from pashe.hooks import CallEvent, CircuitEvent, ErrorEvent, NearClearEvent, NearReadEvent, RateLimitEvent
-
-__all__ = ["PrometheusMetricsHook"]
 
 
 @final

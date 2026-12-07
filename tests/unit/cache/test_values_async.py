@@ -311,15 +311,6 @@ async def test_add_raises_while_the_backend_fails_even_with_a_fallback() -> None
         await jobs.add("export", "worker 1")
 
 
-def _load(source: Source, user_id: int) -> Callable[[], Awaitable[User]]:
-    """A function of no arguments that asks source for user_id."""
-
-    async def load() -> User:
-        return source(user_id)
-
-    return load
-
-
 async def test_get_tells_a_stored_none_from_a_miss_by_its_default(new_async_cache: NewAsyncCache) -> None:
     missing = object()
     values: Any = new_async_cache().values("maybe", int | None, ttl=60)  # type: ignore[arg-type]  # a union the codec reads, which type[R] cannot name
@@ -329,3 +320,12 @@ async def test_get_tells_a_stored_none_from_a_miss_by_its_default(new_async_cach
     miss = await values.get("other", missing)
 
     assert (stored, miss) == (None, missing)
+
+
+def _load(source: Source, user_id: int) -> Callable[[], Awaitable[User]]:
+    """A function of no arguments that asks source for user_id."""
+
+    async def load() -> User:
+        return source(user_id)
+
+    return load

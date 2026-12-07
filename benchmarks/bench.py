@@ -98,6 +98,17 @@ def main() -> None:
     runner.bench_func(f"call MemoryBackend batch of {ITEMS} miss", _batch(miss=True))
 
 
+class _Counting(Hook):
+    __slots__ = ("calls",)
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    @override
+    def on_call(self, event: CallEvent, /) -> None:
+        self.calls += 1
+
+
 def _prefix() -> str:
     return f"bench:{uuid.uuid4().hex}:"
 
@@ -135,17 +146,6 @@ def _batch(*, miss: bool) -> Callable[[], dict[int, User]]:
 
 def _user(user_id: int) -> User:
     return User(id=user_id, name="Ann")
-
-
-class _Counting(Hook):
-    __slots__ = ("calls",)
-
-    def __init__(self) -> None:
-        self.calls = 0
-
-    @override
-    def on_call(self, event: CallEvent, /) -> None:
-        self.calls += 1
 
 
 if __name__ == "__main__":

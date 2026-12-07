@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__all__ = ["PydanticCodec"]
+
 from typing import Any, final, override
 
 from pashe.codecs import Codec
@@ -13,8 +15,6 @@ except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "pydantic", name=error.name) from error
 
 import pydantic_core
-
-__all__ = ["PydanticCodec"]
 
 
 @final

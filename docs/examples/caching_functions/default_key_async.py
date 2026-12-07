@@ -32,6 +32,13 @@ async def fetch_one(sql, *args):
 cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:")  # every key starts with the prefix
 
 
+class Products:
+    @cache(ttl=60)
+    async def get(self, name: str) -> int:
+        product = await fetch_one("SELECT price FROM products WHERE name = ?", name)
+        return product["price"]
+
+
 @cache(ttl=60)
 async def get_user(user_id: int) -> dict:
     user = await fetch_one("SELECT name FROM users WHERE id = ?", user_id)
@@ -42,10 +49,3 @@ async def get_user(user_id: int) -> dict:
 async def list_users(team_id: int, order: str = "name") -> list[str]:
     users = await fetch("SELECT * FROM users WHERE team = ?", team_id)
     return sorted(user[order] for user in users)
-
-
-class Products:
-    @cache(ttl=60)
-    async def get(self, name: str) -> int:
-        product = await fetch_one("SELECT price FROM products WHERE name = ?", name)
-        return product["price"]

@@ -9,6 +9,8 @@ that installs it::
 
 from __future__ import annotations
 
+__all__ = ["BytesCodec", "Codec", "JSONCodec", "PickleCodec"]
+
 import hashlib
 import hmac
 import json
@@ -22,8 +24,6 @@ from pashe.errors import CodecError, InvalidOptionsError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-
-__all__ = ["BytesCodec", "Codec", "JSONCodec", "PickleCodec"]
 
 
 _BYTES_MARK: Final = b"bytes:"  # in front of a value: what another codec or a cipher wrote does not pass for one

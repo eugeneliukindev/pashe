@@ -14,6 +14,29 @@ if TYPE_CHECKING:
 _EXTENDS_PER_TTL: Final = 3  # a held lock is extended this many times within one ttl
 
 
+@final
+class FenceStarts:
+    """Where a new counter of fences starts: the clock in microseconds, each start past the last of the process.
+
+    A coarse clock, as time.time_ns of Windows before Python 3.13, gives one value for many calls.
+    """
+
+    __slots__ = ("_last", "_lock")
+
+    def __init__(self) -> None:
+        self._last = 0
+        self._lock = threading.Lock()
+
+    def next(self) -> int:
+        with self._lock:
+            self._last = max(time.time_ns() // NANOSECONDS_PER_MICROSECOND, self._last + 1)
+            return self._last
+
+
+# one for the process, as the clock it reads
+FENCE_STARTS: Final = FenceStarts()
+
+
 class BaseLock:
     """What both locks share: the key, the ttl, the slots in the backend and what a lost lock raises."""
 
@@ -74,26 +97,3 @@ def parse_lock_ttl(ttl: object) -> float:
 
 def parse_lock_timeout(timeout: object) -> float | None:
     return parse_timeout("timeout", timeout, "the most entering a lock waits")
-
-
-@final
-class FenceStarts:
-    """Where a new counter of fences starts: the clock in microseconds, each start past the last of the process.
-
-    A coarse clock, as time.time_ns of Windows before Python 3.13, gives one value for many calls.
-    """
-
-    __slots__ = ("_last", "_lock")
-
-    def __init__(self) -> None:
-        self._last = 0
-        self._lock = threading.Lock()
-
-    def next(self) -> int:
-        with self._lock:
-            self._last = max(time.time_ns() // NANOSECONDS_PER_MICROSECOND, self._last + 1)
-            return self._last
-
-
-# one for the process, as the clock it reads
-FENCE_STARTS: Final = FenceStarts()

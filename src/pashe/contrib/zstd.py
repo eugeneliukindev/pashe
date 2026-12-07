@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__all__ = ["ZstdCompressor"]
+
 import sys
 from typing import Final, final, override
 
@@ -16,9 +18,6 @@ else:
         from backports import zstd
     except ModuleNotFoundError as error:
         raise MissingExtraError(__name__, "zstd", name=error.name) from error
-
-
-__all__ = ["ZstdCompressor"]
 
 _FASTEST: Final = 1
 _SMALLEST: Final = 22

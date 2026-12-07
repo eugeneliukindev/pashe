@@ -130,6 +130,19 @@ def test_a_rate_limit_that_costs_more_than_its_limit_is_refused_when_it_is_made(
         rate_limit(limiter, FixedWindow(calls=5, per=60), key=lambda _request: "ip", cost=10)
 
 
+async def test_no_cache_in_one_of_two_lines_of_cache_control_counts(clock: Clock) -> None:
+    source = Source()
+    app = _refreshing_app(source, clock, allow=_staff)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as http:
+        await http.get("/users/1")
+
+        await http.get(
+            "/users/1", headers=[("Cache-Control", "max-age=0"), ("Cache-Control", "no-cache"), ("X-Role", "staff")]
+        )
+
+    assert source.calls == 2
+
+
 def _staff(scope: Scope) -> bool:
     return (b"x-role", b"staff") in scope["headers"]
 
@@ -191,19 +204,6 @@ async def test_a_request_with_no_cache_refreshes_its_results_only_if_it_is_allow
 
     assert source.calls == loads
     assert response.headers["cache-status"] == status
-
-
-async def test_no_cache_in_one_of_two_lines_of_cache_control_counts(clock: Clock) -> None:
-    source = Source()
-    app = _refreshing_app(source, clock, allow=_staff)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as http:
-        await http.get("/users/1")
-
-        await http.get(
-            "/users/1", headers=[("Cache-Control", "max-age=0"), ("Cache-Control", "no-cache"), ("X-Role", "staff")]
-        )
-
-    assert source.calls == 2
 
 
 def _app(clock: Clock) -> FastAPI:  # noqa: C901 - one endpoint per case under test

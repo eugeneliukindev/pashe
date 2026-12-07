@@ -5,10 +5,10 @@ failed several times in a row, so a server that is down costs no wait per call. 
 everything over one server, so all skip it together. Subclass Breaker for a policy of your own.
 """
 
-from pashe._internal.breakers import Breaker, CircuitBreaker, NoOpBreaker
-
 __all__ = [
     "Breaker",
     "CircuitBreaker",
     "NoOpBreaker",
 ]
+
+from pashe._internal.breakers import Breaker, CircuitBreaker, NoOpBreaker

@@ -10,6 +10,8 @@ The middleware records the cached calls of each request, of every cache, with pa
 
 from __future__ import annotations
 
+__all__ = ["CacheHeadersMiddleware", "RateLimitMiddleware"]
+
 import contextlib
 import contextvars
 import itertools
@@ -43,9 +45,6 @@ if TYPE_CHECKING:
     from _typeshed import OptExcInfo
 
     from pashe.limits import Limit
-
-
-__all__ = ["CacheHeadersMiddleware", "RateLimitMiddleware"]
 
 # WSGI hands a request header as HTTP_ and its name in upper case, dashes turned into underscores.
 _IF_NONE_MATCH: Final = "HTTP_IF_NONE_MATCH"

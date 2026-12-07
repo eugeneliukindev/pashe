@@ -27,6 +27,8 @@ from pashe.errors import BackendError, EntryTypeError
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterator, Mapping, Sequence
 
+type _Client = glide_sync.GlideClient | glide_sync.GlideClusterClient
+
 _GLOB_SPECIAL: Final = re.compile(r"[*?[\]\\]")
 _SCAN_PAGE: Final = 1000  # keys per SCAN and per UNLINK: a few dozen KB a round trip
 _SCAN_DONE: Final = b"0"
@@ -34,8 +36,6 @@ _SCAN_DONE: Final = b"0"
 _SERVER_KIND: Final = re.compile(r"(?:An error was signalled by the server: - )?(?P<kind>\w+): ")
 # Errors of the server that show a bug of pashe or a refused login: no wait fixes them
 _NOT_OUTAGES: Final = frozenset(("ResponseError", "CrossSlot", "NOPERM", "NOAUTH", "WRONGPASS", "AuthenticationFailed"))
-
-type _Client = glide_sync.GlideClient | glide_sync.GlideClusterClient
 
 
 @final

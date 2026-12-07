@@ -8,7 +8,7 @@ Decorate the endpoint under its route decorator, and add
 [`CacheHeadersMiddleware`][pashe.asgi.CacheHeadersMiddleware] with
 [`sharing`][pashe.asgi.CacheHeadersMiddleware(sharing)] set to `Sharing.PUBLIC`:
 
-```python hl_lines="8-13 47 49 53 61"
+```python hl_lines="8-13 41 51 55 63"
 --8<-- "web/endpoint_async.py"
 ```
 

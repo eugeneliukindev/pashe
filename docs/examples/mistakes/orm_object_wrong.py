@@ -7,6 +7,9 @@ from pashe.backends import MemoryBackend
 from pashe.codecs import PickleCodec
 
 
+engine = sqlalchemy.create_engine("sqlite://")
+
+
 class Base(DeclarativeBase):
     pass
 
@@ -24,7 +27,6 @@ class Order(Base):
     user_id: Mapped[int] = mapped_column(sqlalchemy.ForeignKey("users.id"))
 
 
-engine = sqlalchemy.create_engine("sqlite://")
 Base.metadata.create_all(engine)
 with Session(engine) as session:
     session.add(User(id=1, name="Ada", orders=[Order(id=1)]))

@@ -28,6 +28,10 @@ if TYPE_CHECKING:
     from pashe.compressors import Compressor
     from pashe.hooks import ErrorEvent
 
+type _Html = str
+type _Pair = tuple[int, int]
+type _Json = dict[str, _Json] | list[_Json] | str | int | float | bool | None
+
 _SECRET = "a secret of 16+ bytes"
 _JSON = [pytest.param(codec, id=type(codec).__name__.removesuffix("Codec").lower()) for codec in json_codecs()]
 _TYPED = [
@@ -48,9 +52,13 @@ class _Color(enum.StrEnum):
     RED = "red"
 
 
-type _Html = str
-type _Pair = tuple[int, int]
-type _Json = dict[str, _Json] | list[_Json] | str | int | float | bool | None
+class UserDict(TypedDict):
+    id: int
+    name: str
+
+
+class _Point(TypedDict):
+    at: tuple[int, int]
 
 
 @dataclass
@@ -58,11 +66,6 @@ class User:
     id: int
     name: str
     seen: datetime
-
-
-class UserDict(TypedDict):
-    id: int
-    name: str
 
 
 @pytest.mark.parametrize("codec", _ALL)
@@ -131,10 +134,6 @@ def test_json_refuses_a_generic_it_reads_back_as_a_list(form: object) -> None:
 def test_json_refuses_what_a_type_alias_stands_for() -> None:
     with pytest.raises(InvalidOptionsError, match="reads tuple back"):
         JSONCodec().validate(_Pair)
-
-
-class _Point(TypedDict):
-    at: tuple[int, int]
 
 
 @pytest.mark.parametrize("codec", _JSON)
@@ -372,10 +371,6 @@ def test_missing_extra_says_how_to_install_it(
     assert str(pickle.loads(pickle.dumps(raised.value))) == str(raised.value)  # noqa: S301 - our own bytes
 
 
-class _Plain:
-    """A class neither msgspec nor pydantic knows how to rebuild."""
-
-
 @pytest.mark.parametrize("codec", _MSGSPEC)
 def test_msgspec_stores_no_class_it_cannot_write(codec: Codec, new_cache: NewCache) -> None:
     loads, errors = _calls_twice(new_cache, codec, list[_Plain], [_Plain()])
@@ -432,6 +427,38 @@ def test_a_codec_reads_back_no_result_once_one_came_back_as_it_went(new_cache: N
     assert len(reads) == 1
 
 
+@pytest.mark.parametrize(
+    "codec_class",
+    [pytest.param(MsgspecJSONCodec, id="msgspec-json"), pytest.param(MsgspecMsgpackCodec, id="msgspec-msgpack")],
+)
+def test_msgspec_rebuilds_a_class_of_yours_through_its_hooks(codec_class: type[MsgspecJSONCodec]) -> None:
+    codec = codec_class(enc_hook=lambda value: value.name, dec_hook=lambda kind, value: kind(value))
+    codec.validate(_Named)
+
+    assert codec.decode(codec.encode(_Named("Ada")), _Named) == _Named("Ada")
+
+
+class _Plain:
+    """A class neither msgspec nor pydantic knows how to rebuild."""
+
+
+class _Named:
+    """A class msgspec does not know: only the hooks write it and rebuild it."""
+
+    __slots__ = ("name",)
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Named) and other.name == self.name
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self.name)
+
+
 def _number_list(number: int) -> list[int]:
     return [number]
 
@@ -457,31 +484,3 @@ def _calls_twice(
     cached()
     cached()
     return loads, hook.errors
-
-
-@pytest.mark.parametrize(
-    "codec_class",
-    [pytest.param(MsgspecJSONCodec, id="msgspec-json"), pytest.param(MsgspecMsgpackCodec, id="msgspec-msgpack")],
-)
-def test_msgspec_rebuilds_a_class_of_yours_through_its_hooks(codec_class: type[MsgspecJSONCodec]) -> None:
-    codec = codec_class(enc_hook=lambda value: value.name, dec_hook=lambda kind, value: kind(value))
-    codec.validate(_Named)
-
-    assert codec.decode(codec.encode(_Named("Ada")), _Named) == _Named("Ada")
-
-
-class _Named:
-    """A class msgspec does not know: only the hooks write it and rebuild it."""
-
-    __slots__ = ("name",)
-
-    def __init__(self, name: str) -> None:
-        self.name = name
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        return isinstance(other, _Named) and other.name == self.name
-
-    @override
-    def __hash__(self) -> int:
-        return hash(self.name)

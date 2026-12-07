@@ -18,10 +18,10 @@ from pashe.errors import BackendError
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Sequence
 
+type _Connection = tuple[asyncio.StreamReader, asyncio.StreamWriter]
+
 _BUSY_PAUSE_SECONDS: Final = 0.1
 _BUSY_TRIES: Final = 50  # 5 seconds for another dump of the keys to end
-
-type _Connection = tuple[asyncio.StreamReader, asyncio.StreamWriter]
 
 
 @final

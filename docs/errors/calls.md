@@ -108,6 +108,6 @@ object.
 
     Or pass `stampede=Stampede(share_loads=False)` for that function.
 
-```python hl_lines="4-5 7 23"
+```python hl_lines="4-5 7 25"
 --8<-- "errors/shared_object.py"
 ```

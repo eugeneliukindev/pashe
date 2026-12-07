@@ -6,10 +6,10 @@ has one over Redis pub/sub. Publish on a bus yourself to drop the copies of keys
 near cache, such as by a worker that caches without one.
 """
 
-from pashe._internal.buses.bus_async import AsyncInvalidationBus
-from pashe._internal.buses.bus_sync import InvalidationBus
-
 __all__ = [
     "AsyncInvalidationBus",
     "InvalidationBus",
 ]
+
+from pashe._internal.buses.bus_async import AsyncInvalidationBus
+from pashe._internal.buses.bus_sync import InvalidationBus

@@ -8,6 +8,8 @@ Both take a pool of asyncpg, which belongs to the application: they never close 
 
 from __future__ import annotations
 
+__all__ = ["AsyncpgBackend", "AsyncpgBus"]
+
 import asyncio
 import contextlib
 from typing import TYPE_CHECKING, Any, final, override
@@ -30,8 +32,6 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator, Sequence
 
     from pashe.options import Duration
-
-__all__ = ["AsyncpgBackend", "AsyncpgBus"]
 
 
 @final

@@ -2,13 +2,6 @@
 
 from __future__ import annotations
 
-import collections
-import enum
-import logging
-import threading
-from dataclasses import dataclass
-from typing import Literal, final, override
-
 __all__ = [
     "CacheStatus",
     "CallEvent",
@@ -23,6 +16,77 @@ __all__ = [
     "RateLimitEvent",
     "StatsHook",
 ]
+
+import collections
+import enum
+import logging
+import threading
+from dataclasses import dataclass
+from typing import Literal, final, override
+
+
+@enum.unique
+class CacheStatus(enum.StrEnum):
+    """How a call of a cached function was answered."""
+
+    HIT = "hit"
+    """A fresh stored result."""
+    MISS = "miss"
+    """The function ran."""
+    STALE_WHILE_REVALIDATE = "stale-while-revalidate"
+    """A stale result, answered while it is refreshed in the background."""
+    STALE_IF_ERROR = "stale-if-error"
+    """A stale result, answered instead of an error of the function."""
+    STALE_IF_SLOW = "stale-if-slow"
+    """A stale result, answered because the function was slow; the load goes on in the background."""
+    NOT_FOUND = "not-found"
+    """A cached "not found"."""
+    FALLBACK = "fallback"
+    """A result stored in the fallback backend of the cache, answered while the backend fails."""
+
+
+@enum.unique
+class Operation(enum.StrEnum):
+    """What a cache was doing when an error it worked around came: a label for metrics."""
+
+    GET = "get"
+    """A read of the backend: the fallback is asked, then the function runs."""
+    GET_MANY = "get_many"
+    """A read of the backend for a batch: the fallback is asked, then the function runs."""
+    SET = "set"
+    """A write to the backend: the fallback stores it, or nothing does."""
+    SET_MANY = "set_many"
+    """A write to the backend for a batch: the fallback stores it, or nothing does."""
+    FALLBACK_GET = "fallback_get"
+    """A read of the fallback, while the backend fails: the function runs."""
+    FALLBACK_SET = "fallback_set"
+    """A write to the fallback, while the backend fails: nothing is stored."""
+    LOAD_LOCK = "load_lock"
+    """Taking the lock of a load, as Stampede.lock_ttl does: it loads without the lock."""
+    REFRESH_LOCK = "refresh_lock"
+    """Taking the lock of a refresh in the background: no refresh runs, and a call of Stale.if_slow loads without it."""
+    RELEASE_LOCK = "release_lock"
+    """Releasing a lock: it ends with its TTL."""
+    ENCODE = "encode"
+    """Encoding a result: it is not stored."""
+    DECODE = "decode"
+    """Decoding a stored result: it is a miss."""
+    TTL = "ttl"
+    """Computing the TTL of a result from it: a negative one is not stored."""
+    LOAD = "load"
+    """A load that failed: a stale result answered instead of its error."""
+    REFRESH = "refresh"
+    """A refresh in the background: the old result stays."""
+    RATE_LIMIT = "rate_limit"
+    """Counting a call of a rate limit, with fail_open: it is let through uncounted."""
+    RATE_LIMIT_REFUSAL = "rate_limit_refusal"
+    """Writing what a refused call leaves, such as taking its count back or starting a ban: it is refused all the same."""
+    PUBLISH = "publish"
+    """Telling the other near caches through the bus which keys changed: their copies stay up to local_ttl."""
+    SUBSCRIBE = "subscribe"
+    """Being subscribed to the bus: until it is again, the near cache has no copies."""
+    INVALIDATE = "invalidate"
+    """Invalidating the tags of cache.invalidates after a write: their results stay up to their TTL."""
 
 
 class Hook:
@@ -518,67 +582,3 @@ class CircuitEvent:
     def state(self) -> Literal["open", "closed"]:
         """``"open"`` or ``"closed"``: a label for metrics."""
         return "open" if self.open else "closed"
-
-
-@enum.unique
-class CacheStatus(enum.StrEnum):
-    """How a call of a cached function was answered."""
-
-    HIT = "hit"
-    """A fresh stored result."""
-    MISS = "miss"
-    """The function ran."""
-    STALE_WHILE_REVALIDATE = "stale-while-revalidate"
-    """A stale result, answered while it is refreshed in the background."""
-    STALE_IF_ERROR = "stale-if-error"
-    """A stale result, answered instead of an error of the function."""
-    STALE_IF_SLOW = "stale-if-slow"
-    """A stale result, answered because the function was slow; the load goes on in the background."""
-    NOT_FOUND = "not-found"
-    """A cached "not found"."""
-    FALLBACK = "fallback"
-    """A result stored in the fallback backend of the cache, answered while the backend fails."""
-
-
-@enum.unique
-class Operation(enum.StrEnum):
-    """What a cache was doing when an error it worked around came: a label for metrics."""
-
-    GET = "get"
-    """A read of the backend: the fallback is asked, then the function runs."""
-    GET_MANY = "get_many"
-    """A read of the backend for a batch: the fallback is asked, then the function runs."""
-    SET = "set"
-    """A write to the backend: the fallback stores it, or nothing does."""
-    SET_MANY = "set_many"
-    """A write to the backend for a batch: the fallback stores it, or nothing does."""
-    FALLBACK_GET = "fallback_get"
-    """A read of the fallback, while the backend fails: the function runs."""
-    FALLBACK_SET = "fallback_set"
-    """A write to the fallback, while the backend fails: nothing is stored."""
-    LOAD_LOCK = "load_lock"
-    """Taking the lock of a load, as Stampede.lock_ttl does: it loads without the lock."""
-    REFRESH_LOCK = "refresh_lock"
-    """Taking the lock of a refresh in the background: no refresh runs, and a call of Stale.if_slow loads without it."""
-    RELEASE_LOCK = "release_lock"
-    """Releasing a lock: it ends with its TTL."""
-    ENCODE = "encode"
-    """Encoding a result: it is not stored."""
-    DECODE = "decode"
-    """Decoding a stored result: it is a miss."""
-    TTL = "ttl"
-    """Computing the TTL of a result from it: a negative one is not stored."""
-    LOAD = "load"
-    """A load that failed: a stale result answered instead of its error."""
-    REFRESH = "refresh"
-    """A refresh in the background: the old result stays."""
-    RATE_LIMIT = "rate_limit"
-    """Counting a call of a rate limit, with fail_open: it is let through uncounted."""
-    RATE_LIMIT_REFUSAL = "rate_limit_refusal"
-    """Writing what a refused call leaves, such as taking its count back or starting a ban: it is refused all the same."""
-    PUBLISH = "publish"
-    """Telling the other near caches through the bus which keys changed: their copies stay up to local_ttl."""
-    SUBSCRIBE = "subscribe"
-    """Being subscribed to the bus: until it is again, the near cache has no copies."""
-    INVALIDATE = "invalidate"
-    """Invalidating the tags of cache.invalidates after a write: their results stay up to their TTL."""

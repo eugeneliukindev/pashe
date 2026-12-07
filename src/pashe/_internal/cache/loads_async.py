@@ -18,6 +18,10 @@ if TYPE_CHECKING:
 _HELD: Final = contextvars.ContextVar[frozenset[object]]("pashe_held_places", default=frozenset())
 
 
+class _LeaderLeft(Exception):  # noqa: N818 - not an error: tells a waiter to load itself
+    """The caller that loaded was cancelled: a caller that waited for it loads instead."""
+
+
 @final
 class AsyncSharedLoads:
     __slots__ = ("_loads",)
@@ -104,10 +108,6 @@ class AsyncLoadLimit:
             if not deadline.expired():
                 raise
             raise LoadTimeoutError(key, self._timeout_seconds) from error
-
-
-class _LeaderLeft(Exception):  # noqa: N818 - not an error: tells a waiter to load itself
-    """The caller that loaded was cancelled: a caller that waited for it loads instead."""
 
 
 def _fail(load: asyncio.Future[Any] | None, error: BaseException) -> None:

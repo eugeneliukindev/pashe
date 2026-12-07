@@ -12,7 +12,7 @@ Make one cache for the whole application, in a module of its own, as the module 
 functions that read your data, and call them from the endpoints. Open and close the cache in the lifespan of the
 application:
 
-```python hl_lines="6-9 12-14 18 25-26 30"
+```python hl_lines="6-9 12-14 19-20 24 28"
 --8<-- "web/fastapi_app.py"
 ```
 
@@ -34,7 +34,7 @@ The module-level cache connects to nothing as it's made. `async with cache, limi
 [`RateLimitMiddleware`](../rate-limit.md) limits every request.
 [`CacheHeadersMiddleware`](../http-caching/cache-headers.md#basic-usage) goes on the same way, as its page shows.
 
-```python hl_lines="8-11 13-14 23"
+```python hl_lines="8-11 13-14 25"
 --8<-- "web/rate_limit_fastapi.py"
 ```
 

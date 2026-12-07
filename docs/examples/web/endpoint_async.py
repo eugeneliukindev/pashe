@@ -38,14 +38,16 @@ async def execute(sql, *args):
 # endregion
 
 
+cache = AsyncCache(AsyncMemoryBackend(), codec=PydanticCodec())
+app = FastAPI()
+
+
 class Product(BaseModel):
     id: int
     name: str
     lang: str
 
 
-cache = AsyncCache(AsyncMemoryBackend(), codec=PydanticCodec())
-app = FastAPI()
 app.add_middleware(CacheHeadersMiddleware, sharing=Sharing.PUBLIC)  # the same for every user
 
 

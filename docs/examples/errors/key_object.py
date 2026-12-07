@@ -2,11 +2,11 @@ from pashe import Cache
 from pashe.backends import MemoryBackend
 
 
+cache = Cache(MemoryBackend())
+
+
 class User:
     id = 1
-
-
-cache = Cache(MemoryBackend())
 
 
 @cache(ttl=60, key="user:{user}")  # works: key="user:{user.id}"

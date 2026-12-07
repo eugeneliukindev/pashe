@@ -5,12 +5,13 @@ from pashe.backends import MemoryBackend
 from pashe.errors import InvalidOptionsError
 
 
+cache = Cache(MemoryBackend())
+
+
 @dataclass
 class User:
     id: int
 
-
-cache = Cache(MemoryBackend())
 
 try:
 

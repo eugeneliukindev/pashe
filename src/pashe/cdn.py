@@ -5,12 +5,6 @@ their answers. How a request is sent is a function you give it, over httpx, aioh
 any other client.
 """
 
-from pashe._internal.cdn.cloudflare import Cloudflare
-from pashe._internal.cdn.fastly import Fastly
-from pashe._internal.cdn.http import AsyncSend, HTTPRequest, HTTPResponse, PurgeAPI, Send
-from pashe._internal.cdn.purger_async import AsyncPurger
-from pashe._internal.cdn.purger_sync import Purger
-
 __all__ = [
     "AsyncPurger",
     "AsyncSend",
@@ -22,3 +16,9 @@ __all__ = [
     "Purger",
     "Send",
 ]
+
+from pashe._internal.cdn.cloudflare import Cloudflare
+from pashe._internal.cdn.fastly import Fastly
+from pashe._internal.cdn.http import AsyncSend, HTTPRequest, HTTPResponse, PurgeAPI, Send
+from pashe._internal.cdn.purger_async import AsyncPurger
+from pashe._internal.cdn.purger_sync import Purger

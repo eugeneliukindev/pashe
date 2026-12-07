@@ -38,9 +38,16 @@ def get_name(user_id: int) -> str:
     return str(user_id)
 
 
+# the objects of the decorators, with the signature of the function, a method bound as a function would be
+cached: CachedFunction[[int], str] = get_name
+
+
 @cache.batch(ttl=60)
 def get_names(user_ids: list[int]) -> dict[int, str]:
     return {user_id: str(user_id) for user_id in user_ids}
+
+
+batch: CachedBatchFunction[int, str] = get_names
 
 
 @locks.locked(ttl=10)
@@ -55,11 +62,6 @@ def login(user_id: int) -> bool:
 
 def load_name() -> str:
     return "Ann"
-
-
-# the objects of the decorators, with the signature of the function, a method bound as a function would be
-cached: CachedFunction[[int], str] = get_name
-batch: CachedBatchFunction[int, str] = get_names
 
 
 def check() -> None:

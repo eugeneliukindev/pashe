@@ -27,9 +27,9 @@ from tests.integration.backends.test_postgres_async import is_not_subscribed, is
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, AsyncIterator
 
-pytestmark = pytest.mark.postgres
-
 _LIBRARIES = ["psycopg", "psycopg-async", "asyncpg"]
+
+pytestmark = pytest.mark.postgres
 
 
 @pytest.fixture
@@ -47,39 +47,6 @@ async def library(request: pytest.FixtureRequest, postgres_table: str) -> AsyncI
     made = _Library(request.param, postgres_table)
     yield made
     await made.close()
-
-
-class _Library:
-    def __init__(self, name: str, url: str) -> None:
-        self.name = name
-        self.module: Any = with_asyncpg if name == "asyncpg" else with_psycopg
-        self.pool: Any
-        match name:
-            case "asyncpg":
-                self.pool = lazy_pool(url)
-            case "psycopg-async":
-                self.pool = LazyAsyncConnectionPool(url, min_size=1, max_size=8, open=False, timeout=5)
-            case _:
-                self.pool = psycopg_pool.ConnectionPool(url, min_size=1, max_size=8, open=True, timeout=5)
-
-    def backend(self, **options: Any) -> Any:
-        name = {"psycopg": "PsycopgBackend", "psycopg-async": "AsyncPsycopgBackend"}.get(self.name, "AsyncpgBackend")
-        return getattr(self.module, name)(self.pool, **options)
-
-    def bus(self, **options: Any) -> Any:
-        name = {"psycopg": "PsycopgBus", "psycopg-async": "AsyncPsycopgBus"}.get(self.name, "AsyncpgBus")
-        return getattr(self.module, name)(self.pool, **options)
-
-    async def open(self) -> None:
-        if self.name != "psycopg":
-            await (self.pool if self.name == "asyncpg" else self.pool.open())
-
-    async def close(self) -> None:
-        if self.name == "asyncpg":
-            # what a bus is subscribed with has no one to wait for
-            self.pool.terminate()
-        else:
-            await call(self.pool.close)
 
 
 async def test_every_library_shares_the_table(postgres_table: str, key_prefix: str) -> None:
@@ -348,6 +315,39 @@ async def test_a_bus_over_a_postgres_that_is_down_lets_the_cache_answer() -> Non
     assert await load() == 1
     await cache.close()
     await pool.close()
+
+
+class _Library:
+    def __init__(self, name: str, url: str) -> None:
+        self.name = name
+        self.module: Any = with_asyncpg if name == "asyncpg" else with_psycopg
+        self.pool: Any
+        match name:
+            case "asyncpg":
+                self.pool = lazy_pool(url)
+            case "psycopg-async":
+                self.pool = LazyAsyncConnectionPool(url, min_size=1, max_size=8, open=False, timeout=5)
+            case _:
+                self.pool = psycopg_pool.ConnectionPool(url, min_size=1, max_size=8, open=True, timeout=5)
+
+    def backend(self, **options: Any) -> Any:
+        name = {"psycopg": "PsycopgBackend", "psycopg-async": "AsyncPsycopgBackend"}.get(self.name, "AsyncpgBackend")
+        return getattr(self.module, name)(self.pool, **options)
+
+    def bus(self, **options: Any) -> Any:
+        name = {"psycopg": "PsycopgBus", "psycopg-async": "AsyncPsycopgBus"}.get(self.name, "AsyncpgBus")
+        return getattr(self.module, name)(self.pool, **options)
+
+    async def open(self) -> None:
+        if self.name != "psycopg":
+            await (self.pool if self.name == "asyncpg" else self.pool.open())
+
+    async def close(self) -> None:
+        if self.name == "asyncpg":
+            # what a bus is subscribed with has no one to wait for
+            self.pool.terminate()
+        else:
+            await call(self.pool.close)
 
 
 async def _reads_either(near: Any, key: str, value: bytes) -> bool:

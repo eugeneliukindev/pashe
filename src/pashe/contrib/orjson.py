@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__all__ = ["OrjsonCodec"]
+
 from typing import final, override
 
 from pashe._internal.types.json import validate_json_type
@@ -12,9 +14,6 @@ try:
     import orjson
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "orjson", name=error.name) from error
-
-
-__all__ = ["OrjsonCodec"]
 
 
 @final

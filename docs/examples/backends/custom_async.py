@@ -40,13 +40,6 @@ class DictBackend(AsyncBackend):
     def __init__(self):
         self.entries = {}  # your store: a value and when it expires, under each key
 
-    def _live(self, key):
-        value, expires_at = self.entries.get(key, (None, math.inf))
-        return value if time.monotonic() < expires_at else None
-
-    def _store(self, key, value, ttl):
-        self.entries[key] = (value, math.inf if ttl is None else time.monotonic() + ttl)
-
     async def get_many(self, keys, /):
         return [self._live(key) for key in keys]
 
@@ -122,6 +115,13 @@ class DictBackend(AsyncBackend):
 
     async def close(self):
         pass  # a dict holds nothing to release
+
+    def _live(self, key):
+        value, expires_at = self.entries.get(key, (None, math.inf))
+        return value if time.monotonic() < expires_at else None
+
+    def _store(self, key, value, ttl):
+        self.entries[key] = (value, math.inf if ttl is None else time.monotonic() + ttl)
 
 
 cache = AsyncCache(DictBackend())

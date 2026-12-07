@@ -64,6 +64,42 @@ class AsyncLock(BaseLock):
         self._cancelled = False
         self._exiting = False
 
+    async def fence(self) -> int:
+        """Return the fence of this hold: a number greater than the fence of every holder of the lock before.
+
+        Give it to the storage the block writes to, and have it refuse a write with a fence lower than the last it saw:
+        then a holder that lost the lock, as after a long pause, writes nothing over the next one. The first call of a
+        hold asks the backend, the next ones return the same number. The counter lives in the backend with no ttl; one
+        the backend evicts goes on from the clock in microseconds, past the fences it gave.
+
+        Returns:
+            The fence, a positive int.
+
+        Raises:
+            RuntimeError: the lock is not held.
+            LockLostError: the lock expired, and someone else may hold it now.
+
+        Examples:
+            >>> import asyncio
+            >>> from pashe import AsyncLocks
+            >>> from pashe.backends import AsyncMemoryBackend
+            >>> async def fences() -> bool:
+            ...     locks = AsyncLocks(AsyncMemoryBackend())
+            ...     async with locks.lock("report", ttl=30) as lock:
+            ...         first = await lock.fence()
+            ...     async with locks.lock("report", ttl=30) as lock:
+            ...         return await lock.fence() > first
+            >>> asyncio.run(fences())
+            True
+        """
+        if self._lease is None:
+            msg = f"the lock {self._key!r} is not held: take its fence inside its block"
+            raise RuntimeError(msg)
+        fence = await self._lease.fence(self._ttl)
+        if fence is None:
+            raise LockLostError(self._key, LockLoss.EXPIRED)
+        return fence
+
     async def __aenter__(self) -> Self:
         """Take the lock, waiting while someone else holds it, and start extending it.
 
@@ -131,42 +167,6 @@ class AsyncLock(BaseLock):
             return
         if exc is None or isinstance(exc, asyncio.CancelledError):
             raise self._lost
-
-    async def fence(self) -> int:
-        """Return the fence of this hold: a number greater than the fence of every holder of the lock before.
-
-        Give it to the storage the block writes to, and have it refuse a write with a fence lower than the last it saw:
-        then a holder that lost the lock, as after a long pause, writes nothing over the next one. The first call of a
-        hold asks the backend, the next ones return the same number. The counter lives in the backend with no ttl; one
-        the backend evicts goes on from the clock in microseconds, past the fences it gave.
-
-        Returns:
-            The fence, a positive int.
-
-        Raises:
-            RuntimeError: the lock is not held.
-            LockLostError: the lock expired, and someone else may hold it now.
-
-        Examples:
-            >>> import asyncio
-            >>> from pashe import AsyncLocks
-            >>> from pashe.backends import AsyncMemoryBackend
-            >>> async def fences() -> bool:
-            ...     locks = AsyncLocks(AsyncMemoryBackend())
-            ...     async with locks.lock("report", ttl=30) as lock:
-            ...         first = await lock.fence()
-            ...     async with locks.lock("report", ttl=30) as lock:
-            ...         return await lock.fence() > first
-            >>> asyncio.run(fences())
-            True
-        """
-        if self._lease is None:
-            msg = f"the lock {self._key!r} is not held: take its fence inside its block"
-            raise RuntimeError(msg)
-        fence = await self._lease.fence(self._ttl)
-        if fence is None:
-            raise LockLostError(self._key, LockLoss.EXPIRED)
-        return fence
 
     async def _extend_until_stopped(self, lease: AsyncLease) -> None:  # noqa: WPS231 - one loop: extend, retry or lose
         held_until = time.monotonic() + self._ttl

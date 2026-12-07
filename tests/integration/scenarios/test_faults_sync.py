@@ -26,17 +26,6 @@ if TYPE_CHECKING:
 _TIMEOUT_SECONDS = 1
 
 
-def _redis(address: tuple[str, int]) -> RedisBackend:
-    host, port = address
-    retry = redis.retry.Retry(NoBackoff(), retries=0)
-    return RedisBackend(redis.Redis(host=host, port=port, socket_timeout=_TIMEOUT_SECONDS, retry=retry))
-
-
-def _address(url: str) -> tuple[str, int]:
-    parts = urllib.parse.urlsplit(url)
-    return parts.hostname or "", parts.port or 0
-
-
 @pytest.mark.redis
 def test_a_redis_that_stops_answering_fails_the_call_within_its_timeout(
     redis_url: str,
@@ -127,3 +116,14 @@ def test_memcached_that_stops_answering_fails_the_call_within_its_timeout(
         backend.close()
 
     assert waited < _TIMEOUT_SECONDS * 3
+
+
+def _redis(address: tuple[str, int]) -> RedisBackend:
+    host, port = address
+    retry = redis.retry.Retry(NoBackoff(), retries=0)
+    return RedisBackend(redis.Redis(host=host, port=port, socket_timeout=_TIMEOUT_SECONDS, retry=retry))
+
+
+def _address(url: str) -> tuple[str, int]:
+    parts = urllib.parse.urlsplit(url)
+    return parts.hostname or "", parts.port or 0

@@ -14,6 +14,8 @@ Name the tags where the function writes, and invalidate them once its caller com
 
 from __future__ import annotations
 
+__all__ = ["after_commit"]
+
 import inspect
 import logging
 from typing import TYPE_CHECKING, Final, final
@@ -32,12 +34,11 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session, SessionTransaction
 
-__all__ = ["after_commit"]
-
 _logger: Final = logging.getLogger("pashe")
-_PENDING: Final = "pashe.after_commit"
 
 type _Callback = Callable[[], object]
+
+_PENDING: Final = "pashe.after_commit"
 
 
 def after_commit[*Ts](

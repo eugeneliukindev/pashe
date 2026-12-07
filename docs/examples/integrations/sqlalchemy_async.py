@@ -17,6 +17,14 @@ cache = AsyncCache(AsyncMemoryBackend())
 app = FastAPI()
 
 
+async def get_session() -> AsyncIterator[AsyncSession]:
+    async with SessionLocal.begin() as session:  # commits after the route, for every route
+        yield session
+
+
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+
 class Base(DeclarativeBase): ...
 
 
@@ -24,14 +32,6 @@ class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str]
-
-
-async def get_session() -> AsyncIterator[AsyncSession]:
-    async with SessionLocal.begin() as session:  # commits after the route, for every route
-        yield session
-
-
-SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
 @cache(ttl=60, key="user:{user_id}", tags=["user:{user_id}"])
