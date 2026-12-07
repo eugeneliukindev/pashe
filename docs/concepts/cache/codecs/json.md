@@ -36,7 +36,7 @@ they rebuild the type.
 
 !!! failure "Don't: return a dataclass under the default JSONCodec"
 
-    ```python hl_lines="3-4 13 16"
+    ```python hl_lines="3-4 7 16"
     --8<-- "mistakes/json_dataclass_wrong.py"
 
     --8<-- "mistakes/json_dataclass_wrong.use"
@@ -50,7 +50,7 @@ they rebuild the type.
 
 !!! success "Do: give the cache a codec that rebuilds it"
 
-    ```python hl_lines="3-5 14"
+    ```python hl_lines="3-5 8"
     --8<-- "mistakes/json_dataclass_right.py"
 
     --8<-- "mistakes/json_dataclass_right.use"

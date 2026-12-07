@@ -79,7 +79,7 @@ what the cache answered, `HIT` or `MISS`, and the query, if one reached the data
 
     Each process has its memory, and an invalidation reaches its own alone.
 
-    ```python hl_lines="1-2 15-16"
+    ```python hl_lines="1-2 7-8"
     --8<-- "mistakes/memory_across_processes_wrong.py"
 
     --8<-- "mistakes/memory_across_processes_wrong.use"
@@ -87,7 +87,7 @@ what the cache answered, `HIT` or `MISS`, and the query, if one reached the data
 
 !!! success "Do: share a backend between the processes"
 
-    ```python hl_lines="4-5 19-20"
+    ```python hl_lines="4-5 11-12"
     --8<-- "mistakes/memory_across_processes_right.py"
 
     --8<-- "mistakes/memory_across_processes_right.use"
