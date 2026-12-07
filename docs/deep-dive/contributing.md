@@ -7,7 +7,7 @@ just install
 uv run prek install
 ```
 
-The pre-commit hook runs the linters and type checkers on every commit: unasyncd, ruff,
+The pre-commit hook runs the linters and type checkers on every commit: unasyncd, ruff, ordnung,
 wemake-python-styleguide, mypy, pyright, import-linter, deptry, slotscheck, typos, rumdl,
 tombi, actionlint and zizmor.
 
@@ -15,7 +15,7 @@ tombi, actionlint and zizmor.
 
 | Command | What it does |
 | --- | --- |
-| `just fmt` | regenerates the sync side, then formats the code |
+| `just fmt` | orders the members, regenerates the sync side, then formats the code |
 | `just lint` | every linter, plus the check that every test fixture is used; each one is also a recipe of its own, such as `just ruff` |
 | `just types` | mypy and pyright; each one is also a recipe of its own, such as `just mypy` |
 | `just test` | every test, with Redis, a Redis Cluster, memcached, Postgres and NATS in Docker, then the docstring and docs examples; reports in `coverage/` |
