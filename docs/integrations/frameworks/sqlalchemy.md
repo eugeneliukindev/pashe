@@ -22,13 +22,13 @@ a write, and two routes.
 
 === "Sync"
 
-    ```python hl_lines="8-10 15 29 44"
+    ```python hl_lines="8-10 15 20 44"
     --8<-- "integrations/sqlalchemy_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="9-11 16 30 45"
+    ```python hl_lines="9-11 16 21 45"
     --8<-- "integrations/sqlalchemy_async.py"
     ```
 

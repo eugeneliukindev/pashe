@@ -21,6 +21,20 @@ type AsyncLoadAndSet[R] = Callable[[], Awaitable[Answer[R]]]
 
 
 @final
+class _WhenUnavailable(enum.Enum):
+    # what a refresh of many keys does with a key whose lock the failing backend could not give
+    SKIP = enum.auto()  # leaves it out: nobody waits for it
+    LOAD = enum.auto()  # loads it with no lock: a call waits for its answer
+
+
+@final
+class _NotAcquired(enum.Enum):
+    # why the lock of a refresh is not held; UNAVAILABLE: the backend failed
+    BUSY = enum.auto()
+    UNAVAILABLE = enum.auto()
+
+
+@final
 class AsyncBackgroundRefresh[R]:
     # The loads of an entry that run apart from the call it answers: one per key across processes,
     # under a lock in the backend, in the background tasks of the cache.
@@ -191,17 +205,3 @@ class AsyncBackgroundRefresh[R]:
         error = task.exception()
         if isinstance(error, Exception):
             self._hooks.on_error(ErrorEvent(Operation.REFRESH, key, error))
-
-
-@final
-class _WhenUnavailable(enum.Enum):
-    # what a refresh of many keys does with a key whose lock the failing backend could not give
-    SKIP = enum.auto()  # leaves it out: nobody waits for it
-    LOAD = enum.auto()  # loads it with no lock: a call waits for its answer
-
-
-@final
-class _NotAcquired(enum.Enum):
-    # why the lock of a refresh is not held; UNAVAILABLE: the backend failed
-    BUSY = enum.auto()
-    UNAVAILABLE = enum.auto()

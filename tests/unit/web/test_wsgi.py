@@ -237,6 +237,37 @@ def test_a_response_that_sets_a_cookie_is_kept_by_no_shared_cache(
     assert response.headers.get("cdn-cache-control", "no-store") == "no-store"
 
 
+def test_a_request_over_its_limit_is_answered_429_and_never_reaches_the_application(clock: Clock) -> None:
+    reached: list[str] = []
+
+    def application(environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
+        reached.append(environ["PATH_INFO"])
+        start_response("200 OK", [("Content-Type", "text/plain")])
+        return [b"ok"]
+
+    limiter = RateLimiter(MemoryBackend(clock=clock), clock=clock)
+    limited = RateLimitMiddleware(
+        application, limiter=limiter, limit=FixedWindow(calls=1, per=60), key=lambda environ: environ["REMOTE_ADDR"]
+    )
+    with httpx.Client(transport=httpx.WSGITransport(app=limited), base_url="http://test") as client:
+        allowed, refused = client.get("/a"), client.get("/b")
+
+    assert (allowed.status_code, allowed.headers["ratelimit-remaining"]) == (200, "0")
+    assert (refused.status_code, refused.headers["retry-after"], refused.text) == (429, "60", "Too Many Requests")
+    assert reached == ["/a"]
+
+
+def test_vary_names_the_headers_a_response_differs_by_after_those_of_the_application(
+    clock: Clock, new_cache: NewCache
+) -> None:
+    with _tagged_client(
+        new_cache(clock=clock), "user:1", vary=["Accept-Language"], response_headers=[("Vary", "Accept")]
+    ) as client:
+        response = client.get("/")
+
+    assert response.headers.get_list("vary") == ["Accept, Accept-Language"]
+
+
 class _FailsAtFirst:
     """A body that fails when iterated, and tells whether it was closed."""
 
@@ -330,34 +361,3 @@ def _tagged_client(
     options.setdefault("sharing", Sharing.PUBLIC)
     middleware = CacheHeadersMiddleware(application, **options)
     return httpx.Client(transport=httpx.WSGITransport(app=middleware), base_url="http://test")
-
-
-def test_a_request_over_its_limit_is_answered_429_and_never_reaches_the_application(clock: Clock) -> None:
-    reached: list[str] = []
-
-    def application(environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
-        reached.append(environ["PATH_INFO"])
-        start_response("200 OK", [("Content-Type", "text/plain")])
-        return [b"ok"]
-
-    limiter = RateLimiter(MemoryBackend(clock=clock), clock=clock)
-    limited = RateLimitMiddleware(
-        application, limiter=limiter, limit=FixedWindow(calls=1, per=60), key=lambda environ: environ["REMOTE_ADDR"]
-    )
-    with httpx.Client(transport=httpx.WSGITransport(app=limited), base_url="http://test") as client:
-        allowed, refused = client.get("/a"), client.get("/b")
-
-    assert (allowed.status_code, allowed.headers["ratelimit-remaining"]) == (200, "0")
-    assert (refused.status_code, refused.headers["retry-after"], refused.text) == (429, "60", "Too Many Requests")
-    assert reached == ["/a"]
-
-
-def test_vary_names_the_headers_a_response_differs_by_after_those_of_the_application(
-    clock: Clock, new_cache: NewCache
-) -> None:
-    with _tagged_client(
-        new_cache(clock=clock), "user:1", vary=["Accept-Language"], response_headers=[("Vary", "Accept")]
-    ) as client:
-        response = client.get("/")
-
-    assert response.headers.get_list("vary") == ["Accept, Accept-Language"]

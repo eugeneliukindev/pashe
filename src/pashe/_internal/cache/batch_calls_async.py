@@ -32,6 +32,14 @@ type _Cached[K: Hashable, R] = dict[K, CachedResult[R]]
 
 
 @final
+class _Split[K: Hashable, R](NamedTuple):
+    # the items of a call by what the cache has for them
+    answers: _Answers[K, R]  # an answer each, fresh or stale while it refreshes
+    missing: _Cached[K, R]  # none to answer with: a stale result or nothing
+    due: _Cached[K, R]  # answered, and to refresh in the background
+
+
+@final
 class AsyncBatchCalls[K: Hashable, R]:
     # The calls of one batch function: reads every item at once, loads the missing ones in one call.
     __slots__ = (
@@ -352,11 +360,3 @@ class AsyncBatchCalls[K: Hashable, R]:
                 return None
             answers[item] = answer
         return answers
-
-
-@final
-class _Split[K: Hashable, R](NamedTuple):
-    # the items of a call by what the cache has for them
-    answers: _Answers[K, R]  # an answer each, fresh or stale while it refreshes
-    missing: _Cached[K, R]  # none to answer with: a stale result or nothing
-    due: _Cached[K, R]  # answered, and to refresh in the background

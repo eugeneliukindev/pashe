@@ -18,14 +18,56 @@ from pashe.errors import InvalidOptionsError
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
+# The text of these is the same in every process: no address of an object, no order of a set.
+type _Conversion = Literal["r", "s"] | None  # noqa: WPS226 - of a field, {x!r} or {x!s}: a key takes no !a
+
 _PARSER: Final = string.Formatter()
 _DIGEST_BYTES: Final = 16  # 128 bits: no two values of a cache collide in practice
 _COMPACT: Final = (",", ":")
 
-# The text of these is the same in every process: no address of an object, no order of a set.
-type _Conversion = Literal["r", "s"] | None  # noqa: WPS226 - of a field, {x!r} or {x!s}: a key takes no !a
-
 _STABLE_TYPES: Final = (str, int, float, bool, type(None), dt.date, dt.time, uuid.UUID, decimal.Decimal)
+
+
+def canonical_bytes(value: object) -> bytes:
+    try:
+        text = _CANONICAL.encode(value)
+    except (TypeError, ValueError) as error:
+        msg = f"cannot hash a {type(value).__name__} into a key: {error}"
+        raise TypeError(msg) from error
+    return text.encode()
+
+
+def _json_default(value: object) -> object:
+    """What json writes for a value it has no form of: the canonical form of a key's digest."""
+    match value:
+        case _ if dataclasses.is_dataclass(value) and not isinstance(value, type):
+            # one level: json walks the rest, so a cycle, as of relationships, raises instead of recursing
+            return {field.name: getattr(value, field.name) for field in dataclasses.fields(value)}
+        case enum.Enum():
+            return value.value
+        case dt.date() | dt.time():
+            return value.isoformat()
+        case uuid.UUID() | decimal.Decimal():
+            return str(value)
+        case set() | frozenset():
+            return sorted(value, key=canonical_bytes)  # pyright: ignore[reportUnknownArgumentType, reportUnknownVariableType] - members of any type
+        case _:
+            msg = f"{type(value).__name__} has no canonical form: give the template a plain part of it"
+            raise TypeError(msg)
+
+
+# one encoder for every key: json.dumps with options builds a new one on each call
+_CANONICAL: Final = json.JSONEncoder(
+    sort_keys=True, separators=_COMPACT, ensure_ascii=False, allow_nan=False, default=_json_default
+)
+
+
+@final
+@enum.unique
+class _Digest(enum.StrEnum):
+    BLAKE2B = "blake2b"
+    SHA256 = "sha256"
+    HMAC = "hmac"
 
 
 @final
@@ -101,6 +143,10 @@ class Template:
         self._tail = before
         self.names: frozenset[str] = frozenset(field.name for field in fields)
 
+    @property
+    def text(self) -> str:
+        return self._text
+
     def format(self, args: Sequence[object], kwargs: Mapping[str, object]) -> str:
         """The key or the tag: args fill {} and {0}, kwargs the fields by name."""
         text: list[str] = []
@@ -119,30 +165,9 @@ class Template:
         text.append(self._tail)
         return "".join(text)
 
-    @property
-    def text(self) -> str:
-        return self._text
-
     @override
     def __str__(self) -> str:
         return repr(self._text)
-
-
-def canonical_bytes(value: object) -> bytes:
-    try:
-        text = _CANONICAL.encode(value)
-    except (TypeError, ValueError) as error:
-        msg = f"cannot hash a {type(value).__name__} into a key: {error}"
-        raise TypeError(msg) from error
-    return text.encode()
-
-
-@final
-@enum.unique
-class _Digest(enum.StrEnum):
-    BLAKE2B = "blake2b"
-    SHA256 = "sha256"
-    HMAC = "hmac"
 
 
 @final
@@ -204,28 +229,3 @@ def _field_writer(  # noqa: WPS231 - one choice of how a field writes its value,
         return format(value, spec)
 
     return to_text
-
-
-def _json_default(value: object) -> object:
-    """What json writes for a value it has no form of: the canonical form of a key's digest."""
-    match value:
-        case _ if dataclasses.is_dataclass(value) and not isinstance(value, type):
-            # one level: json walks the rest, so a cycle, as of relationships, raises instead of recursing
-            return {field.name: getattr(value, field.name) for field in dataclasses.fields(value)}
-        case enum.Enum():
-            return value.value
-        case dt.date() | dt.time():
-            return value.isoformat()
-        case uuid.UUID() | decimal.Decimal():
-            return str(value)
-        case set() | frozenset():
-            return sorted(value, key=canonical_bytes)  # pyright: ignore[reportUnknownArgumentType, reportUnknownVariableType] - members of any type
-        case _:
-            msg = f"{type(value).__name__} has no canonical form: give the template a plain part of it"
-            raise TypeError(msg)
-
-
-# one encoder for every key: json.dumps with options builds a new one on each call
-_CANONICAL: Final = json.JSONEncoder(
-    sort_keys=True, separators=_COMPACT, ensure_ascii=False, allow_nan=False, default=_json_default
-)

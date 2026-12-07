@@ -28,49 +28,6 @@ _NEW = "a new secret of sixteen bytes"
 _EMAIL = "ada@example.com"
 
 
-class _Down(AsyncMemoryBackend):
-    @override
-    async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
-        msg = f"down: {keys}"
-        raise BackendError(msg)
-
-
-class _TooLongToCompress(Compressor):
-    @override
-    def compress(self, data: bytes, /) -> bytes:
-        msg = f"{len(data)} bytes"
-        raise CompressorError(msg)
-
-    @override
-    def decompress(self, data: bytes, /) -> bytes:
-        return data
-
-
-class _TooLongToEncrypt(Cipher):
-    @override
-    def encrypt(self, data: bytes, context: bytes, /) -> bytes:
-        msg = f"{len(data)} bytes for {context!r}"
-        raise CipherError(msg)
-
-    @override
-    def decrypt(self, data: bytes, context: bytes, /) -> bytes:
-        return data
-
-
-def _cache(backend: Any, **options: Any) -> AsyncCache:
-    options.setdefault("cipher", AESCipher(secret=_SECRET))
-    return AsyncCache(backend, **options)
-
-
-def _get_email(cache: AsyncCache, loads: list[int]) -> Any:
-    @cache(ttl=60, key="user:{user_id}")
-    async def get_email(user_id: int) -> str:
-        loads.append(user_id)
-        return _EMAIL
-
-    return get_email
-
-
 @pytest.mark.parametrize(
     "prefix",
     [
@@ -233,6 +190,28 @@ async def test_a_copy_of_a_near_cache_is_encrypted() -> None:
     assert _EMAIL.encode() not in raw
 
 
+class _TooLongToCompress(Compressor):
+    @override
+    def compress(self, data: bytes, /) -> bytes:
+        msg = f"{len(data)} bytes"
+        raise CompressorError(msg)
+
+    @override
+    def decompress(self, data: bytes, /) -> bytes:
+        return data
+
+
+class _TooLongToEncrypt(Cipher):
+    @override
+    def encrypt(self, data: bytes, context: bytes, /) -> bytes:
+        msg = f"{len(data)} bytes for {context!r}"
+        raise CipherError(msg)
+
+    @override
+    def decrypt(self, data: bytes, context: bytes, /) -> bytes:
+        return data
+
+
 @pytest.mark.parametrize(
     ("options", "error"),
     [
@@ -248,3 +227,24 @@ async def test_a_value_too_long_for_a_part_is_answered_and_not_stored(options: A
 
     assert (answer, await backend.get("user:1")) == (_EMAIL, None)
     assert [(event.operation, type(event.error)) for event in hook.errors] == [(Operation.ENCODE, error)]
+
+
+class _Down(AsyncMemoryBackend):
+    @override
+    async def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
+        msg = f"down: {keys}"
+        raise BackendError(msg)
+
+
+def _cache(backend: Any, **options: Any) -> AsyncCache:
+    options.setdefault("cipher", AESCipher(secret=_SECRET))
+    return AsyncCache(backend, **options)
+
+
+def _get_email(cache: AsyncCache, loads: list[int]) -> Any:
+    @cache(ttl=60, key="user:{user_id}")
+    async def get_email(user_id: int) -> str:
+        loads.append(user_id)
+        return _EMAIL
+
+    return get_email

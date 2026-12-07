@@ -32,6 +32,15 @@ async def fetch_one(sql, *args):
 cache = AsyncCache(AsyncMemoryBackend(), prefix="shop:")  # every key starts with the prefix
 
 
+class Team:
+    team_id = 7
+
+    @cache(ttl=60, key="team:{self.team_id}:size")
+    async def size(self) -> int:
+        row = await fetch_one("SELECT count(*) AS found FROM users WHERE team = ?", self.team_id)
+        return row["found"]
+
+
 @cache(ttl=60, key="user:{user_id}")
 async def get_user(user_id: int) -> dict:
     user = await fetch_one("SELECT name FROM users WHERE id = ?", user_id)
@@ -42,15 +51,6 @@ async def get_user(user_id: int) -> dict:
 async def list_users(team_id: int, order: str = "name") -> list[str]:
     users = await fetch("SELECT * FROM users WHERE team = ?", team_id)
     return sorted(user[order] for user in users)
-
-
-class Team:
-    team_id = 7
-
-    @cache(ttl=60, key="team:{self.team_id}:size")
-    async def size(self) -> int:
-        row = await fetch_one("SELECT count(*) AS found FROM users WHERE team = ?", self.team_id)
-        return row["found"]
 
 
 @cache(ttl=60, key="dearer:{price:.2f}:{user[id]}")

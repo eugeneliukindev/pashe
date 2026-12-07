@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__all__ = ["SentryHook"]
+
 from typing import TYPE_CHECKING, Final, final, override
 
 from pashe.errors import MissingExtraError
@@ -14,8 +16,6 @@ except ModuleNotFoundError as error:
 
 if TYPE_CHECKING:
     from pashe.hooks import CircuitEvent, ErrorEvent
-
-__all__ = ["SentryHook"]
 
 _CATEGORY: Final = "pashe"
 

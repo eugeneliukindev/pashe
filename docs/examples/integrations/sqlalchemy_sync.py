@@ -16,6 +16,14 @@ cache = Cache(MemoryBackend())
 app = FastAPI()
 
 
+def get_session() -> Iterator[Session]:
+    with SessionLocal.begin() as session:  # commits after the route, for every route
+        yield session
+
+
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
 class Base(DeclarativeBase): ...
 
 
@@ -23,14 +31,6 @@ class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str]
-
-
-def get_session() -> Iterator[Session]:
-    with SessionLocal.begin() as session:  # commits after the route, for every route
-        yield session
-
-
-SessionDep = Annotated[Session, Depends(get_session)]
 
 
 @cache(ttl=60, key="user:{user_id}", tags=["user:{user_id}"])

@@ -24,53 +24,6 @@ _GZIP = GzipCompressor(min_bytes=0)
 _AES = AESCipher(secret="a secret of sixteen bytes or more")
 
 
-class _Falsy(Codec):
-    """A codec of a user with a length, such as a table of no rules yet; it stores the page of these tests alone."""
-
-    def __len__(self) -> int:
-        return 0
-
-    @override
-    def encode(self, value: object, /) -> bytes:
-        return b"falsy"
-
-    @override
-    def decode[T](self, data: bytes, type_: type[T], /) -> T:
-        page: T = _PAGE  # type: ignore[assignment]  # the one value these tests store
-        return page
-
-
-async def _payload(backend: AsyncMemoryBackend, key: str) -> bytes:
-    raw = await backend.get(key)
-    assert raw is not None
-    return raw.partition(b"\n")[2]
-
-
-async def _store(kind: str, backend: AsyncMemoryBackend, options: Any, override: Any) -> tuple[bytes, object]:
-    """What a cache with options keeps of a page stored with override, and what it reads back."""
-    cache = AsyncCache(backend, **options)
-    if kind == "values":
-        values = cache.values("page", str, ttl=60, **override)
-        await values.set("1", _PAGE)
-        return await _payload(backend, "page:1"), await values.get("1")
-    if kind == "batch":
-
-        async def get_pages(ids: list[int]) -> dict[int, str]:
-            return dict.fromkeys(ids, _PAGE)
-
-        batch = cache.batch(ttl=60, key="page:{}", **override)(get_pages)
-        await batch([1])
-        found = await batch.get([1])
-        return await _payload(backend, "page:1"), found[1]
-
-    async def get_page() -> str:
-        return _PAGE
-
-    function = cache(ttl=60, key="page:1", **override)(get_page)
-    await function()
-    return await _payload(backend, "page:1"), await function.get()
-
-
 @pytest.mark.parametrize(
     "kind",
     [
@@ -159,3 +112,50 @@ async def test_none_is_the_default_of_the_cache(option: str) -> None:
     payload, read = await _store("function", AsyncMemoryBackend(), {option: None}, {option: None})
 
     assert (payload, read) == (_JSON, _PAGE)
+
+
+class _Falsy(Codec):
+    """A codec of a user with a length, such as a table of no rules yet; it stores the page of these tests alone."""
+
+    @override
+    def encode(self, value: object, /) -> bytes:
+        return b"falsy"
+
+    @override
+    def decode[T](self, data: bytes, type_: type[T], /) -> T:
+        page: T = _PAGE  # type: ignore[assignment]  # the one value these tests store
+        return page
+
+    def __len__(self) -> int:
+        return 0
+
+
+async def _payload(backend: AsyncMemoryBackend, key: str) -> bytes:
+    raw = await backend.get(key)
+    assert raw is not None
+    return raw.partition(b"\n")[2]
+
+
+async def _store(kind: str, backend: AsyncMemoryBackend, options: Any, override: Any) -> tuple[bytes, object]:
+    """What a cache with options keeps of a page stored with override, and what it reads back."""
+    cache = AsyncCache(backend, **options)
+    if kind == "values":
+        values = cache.values("page", str, ttl=60, **override)
+        await values.set("1", _PAGE)
+        return await _payload(backend, "page:1"), await values.get("1")
+    if kind == "batch":
+
+        async def get_pages(ids: list[int]) -> dict[int, str]:
+            return dict.fromkeys(ids, _PAGE)
+
+        batch = cache.batch(ttl=60, key="page:{}", **override)(get_pages)
+        await batch([1])
+        found = await batch.get([1])
+        return await _payload(backend, "page:1"), found[1]
+
+    async def get_page() -> str:
+        return _PAGE
+
+    function = cache(ttl=60, key="page:1", **override)(get_page)
+    await function()
+    return await _payload(backend, "page:1"), await function.get()

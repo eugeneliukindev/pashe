@@ -18,62 +18,6 @@ if TYPE_CHECKING:
     from pashe import CachedBatchFunction
 
 
-def _plain(cache: Cache) -> Callable[[], object]:
-    @cache(ttl=60, key="user:1")
-    def get_user() -> int:
-        return 1
-
-    return get_user
-
-
-def _tagged(cache: Cache) -> Callable[[], object]:
-    @cache(ttl=60, key="user:1", tags=["user:1", "team:7"])
-    def get_user() -> int:
-        return 1
-
-    return get_user
-
-
-def _locked(cache: Cache) -> Callable[[], object]:
-    @cache(ttl=60, key="user:1", stampede=Stampede(lock_ttl=5))
-    def get_user() -> int:
-        return 1
-
-    return get_user
-
-
-@pytest.mark.parametrize(
-    ("make", "warm", "calls"),
-    [
-        pytest.param(_plain, False, {"get_many": 1, "add": 2, "set": 1}, id="first-miss"),
-        pytest.param(_plain, True, {"get_many": 1}, id="hit"),
-        pytest.param(_tagged, False, {"get_many": 1, "add": 4, "set": 1}, id="first-miss-with-two-new-tags"),
-        pytest.param(_tagged, True, {"get_many": 1}, id="hit-with-two-tags"),
-        pytest.param(
-            _locked,
-            False,
-            {"get_many": 2, "add": 3, "set": 1, "delete_if_equals": 1},
-            id="first-miss-under-a-lock",
-        ),
-    ],
-)
-def test_a_cached_call_makes_the_calls_the_page_tells(
-    make: Callable[[Cache], Callable[[], object]],
-    *,
-    warm: bool,
-    calls: dict[str, int],
-) -> None:
-    backend = _Counting()
-    get_user = make(Cache(backend))
-    if warm:
-        get_user()
-        backend.calls.clear()
-
-    get_user()
-
-    assert backend.calls == calls
-
-
 @pytest.mark.parametrize(
     ("operation", "calls"),
     [
@@ -138,6 +82,62 @@ def test_a_method_of_a_batch_makes_the_calls_the_page_tells(
     backend.calls.clear()
 
     operation(items)
+
+    assert backend.calls == calls
+
+
+def _plain(cache: Cache) -> Callable[[], object]:
+    @cache(ttl=60, key="user:1")
+    def get_user() -> int:
+        return 1
+
+    return get_user
+
+
+def _tagged(cache: Cache) -> Callable[[], object]:
+    @cache(ttl=60, key="user:1", tags=["user:1", "team:7"])
+    def get_user() -> int:
+        return 1
+
+    return get_user
+
+
+def _locked(cache: Cache) -> Callable[[], object]:
+    @cache(ttl=60, key="user:1", stampede=Stampede(lock_ttl=5))
+    def get_user() -> int:
+        return 1
+
+    return get_user
+
+
+@pytest.mark.parametrize(
+    ("make", "warm", "calls"),
+    [
+        pytest.param(_plain, False, {"get_many": 1, "add": 2, "set": 1}, id="first-miss"),
+        pytest.param(_plain, True, {"get_many": 1}, id="hit"),
+        pytest.param(_tagged, False, {"get_many": 1, "add": 4, "set": 1}, id="first-miss-with-two-new-tags"),
+        pytest.param(_tagged, True, {"get_many": 1}, id="hit-with-two-tags"),
+        pytest.param(
+            _locked,
+            False,
+            {"get_many": 2, "add": 3, "set": 1, "delete_if_equals": 1},
+            id="first-miss-under-a-lock",
+        ),
+    ],
+)
+def test_a_cached_call_makes_the_calls_the_page_tells(
+    make: Callable[[Cache], Callable[[], object]],
+    *,
+    warm: bool,
+    calls: dict[str, int],
+) -> None:
+    backend = _Counting()
+    get_user = make(Cache(backend))
+    if warm:
+        get_user()
+        backend.calls.clear()
+
+    get_user()
 
     assert backend.calls == calls
 

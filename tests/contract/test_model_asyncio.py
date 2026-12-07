@@ -15,6 +15,13 @@ if TYPE_CHECKING:
     from pashe.backends import AsyncBackend, Backend
 
 
+async def test_a_backend_keeps_its_contract_in_any_order_of_calls(async_backend: AsyncBackend) -> None:
+    driven: Any = _Blocking(async_backend, asyncio.get_running_loop())
+    backend: Backend = driven  # every method of Backend, made of the async one
+
+    await asyncio.to_thread(run_state_machine_as_test, model_of(backend), settings=CHECKS)
+
+
 class _Blocking:
     """The async backend as a sync one: each call runs on the loop of the test, which the thread waits for."""
 
@@ -31,10 +38,3 @@ class _Blocking:
             return asyncio.run_coroutine_threadsafe(method(*args, **kwargs), self._loop).result()
 
         return blocking
-
-
-async def test_a_backend_keeps_its_contract_in_any_order_of_calls(async_backend: AsyncBackend) -> None:
-    driven: Any = _Blocking(async_backend, asyncio.get_running_loop())
-    backend: Backend = driven  # every method of Backend, made of the async one
-
-    await asyncio.to_thread(run_state_machine_as_test, model_of(backend), settings=CHECKS)

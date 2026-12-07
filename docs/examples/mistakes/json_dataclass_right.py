@@ -5,13 +5,13 @@ from pashe.backends import MemoryBackend
 from pashe.contrib.msgspec import MsgspecJSONCodec
 
 
+cache = Cache(MemoryBackend(), codec=MsgspecJSONCodec())
+
+
 @dataclass
 class User:
     id: int
     name: str
-
-
-cache = Cache(MemoryBackend(), codec=MsgspecJSONCodec())
 
 
 @cache(ttl=60, key="user:{user_id}")

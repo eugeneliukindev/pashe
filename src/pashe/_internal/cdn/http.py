@@ -17,48 +17,6 @@ type AsyncSend = Callable[[HTTPRequest], Awaitable[HTTPResponse]]
 """As Send, awaited."""
 
 
-@final
-@dataclass(frozen=True, slots=True, kw_only=True)
-class HTTPRequest:
-    """A request the API of a CDN wants sent.
-
-    Attributes:
-        method: such as ``"POST"``.
-        url: the whole URL.
-        headers: the headers; the token of the CDN is among them, so the repr leaves them out.
-        body: the body, empty when there is none.
-
-    Examples:
-        >>> from pashe.cdn import HTTPRequest
-        >>> HTTPRequest(method="POST", url="https://api.example.com/purge", headers={"Token": "secret"}, body=b"")
-        HTTPRequest(method='POST', url='https://api.example.com/purge', body=b'')
-    """
-
-    method: str
-    url: str
-    headers: Mapping[str, str] = field(repr=False)
-    body: bytes
-
-
-@final
-@dataclass(frozen=True, slots=True, kw_only=True)
-class HTTPResponse:
-    """The response to a request of the API of a CDN.
-
-    Attributes:
-        status: the status code.
-        body: the body.
-
-    Examples:
-        >>> from pashe.cdn import HTTPResponse
-        >>> HTTPResponse(status=200, body=b"{}").status
-        200
-    """
-
-    status: int
-    body: bytes
-
-
 class PurgeAPI(ABC):
     """What one CDN asks of a purge, with no input or output of its own: subclass it for a CDN pashe has none for.
 
@@ -106,3 +64,45 @@ class PurgeAPI(ABC):
         Raises:
             PurgeError: the CDN refused.
         """
+
+
+@final
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HTTPRequest:
+    """A request the API of a CDN wants sent.
+
+    Attributes:
+        method: such as ``"POST"``.
+        url: the whole URL.
+        headers: the headers; the token of the CDN is among them, so the repr leaves them out.
+        body: the body, empty when there is none.
+
+    Examples:
+        >>> from pashe.cdn import HTTPRequest
+        >>> HTTPRequest(method="POST", url="https://api.example.com/purge", headers={"Token": "secret"}, body=b"")
+        HTTPRequest(method='POST', url='https://api.example.com/purge', body=b'')
+    """
+
+    method: str
+    url: str
+    headers: Mapping[str, str] = field(repr=False)
+    body: bytes
+
+
+@final
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HTTPResponse:
+    """The response to a request of the API of a CDN.
+
+    Attributes:
+        status: the status code.
+        body: the body.
+
+    Examples:
+        >>> from pashe.cdn import HTTPResponse
+        >>> HTTPResponse(status=200, body=b"{}").status
+        200
+    """
+
+    status: int
+    body: bytes

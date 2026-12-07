@@ -17,6 +17,9 @@ from pashe.errors import BackendError, EntryTypeError, InvalidOptionsError
 if TYPE_CHECKING:
     from collections.abc import Generator
 
+type Client = redis.Redis | redis.RedisCluster
+type AsyncClient = redis.asyncio.Redis | redis.asyncio.RedisCluster
+
 # ConnectionError covers a lost connection, a full pool and a Redis that loads its data, TryAgainError and
 # ClusterDownError a cluster that moves slots, ReadOnlyError a replica a failover left behind
 _OUTAGES: Final = (
@@ -30,9 +33,6 @@ _OUTAGES: Final = (
 # ConnectionErrors that no wait fixes
 _REFUSED_LOGINS: Final = (redis.exceptions.AuthenticationError, redis.exceptions.AuthorizationError)
 
-type Client = redis.Redis | redis.RedisCluster
-type AsyncClient = redis.asyncio.Redis | redis.asyncio.RedisCluster
-
 
 def validate_client(client: Client | AsyncClient) -> None:
     settings = client.get_connection_kwargs()
@@ -45,15 +45,6 @@ def validate_client(client: Client | AsyncClient) -> None:
     if settings.get("socket_timeout", _default_timeout()) is None:
         msg = "redis: a backend needs a client with socket_timeout, such as Redis.from_url(url, socket_timeout=1)"
         raise InvalidOptionsError(msg)
-
-
-def _default_timeout() -> float | None:
-    """What a connection of a client not given socket_timeout takes, as from_url: 5 seconds from redis-py 8, none before.
-
-    None when redis-py names no such parameter any more: the client must then give one.
-    """
-    parameter = inspect.signature(AbstractConnection.__init__).parameters.get("socket_timeout")
-    return None if parameter is None else parameter.default
 
 
 @contextlib.contextmanager
@@ -95,6 +86,15 @@ async def adisconnect_cluster_pools(client: AsyncClient) -> None:
     """
     if isinstance(client, redis.asyncio.RedisCluster):
         await asyncio.gather(*(node.disconnect() for node in client.get_nodes()))
+
+
+def _default_timeout() -> float | None:
+    """What a connection of a client not given socket_timeout takes, as from_url: 5 seconds from redis-py 8, none before.
+
+    None when redis-py names no such parameter any more: the client must then give one.
+    """
+    parameter = inspect.signature(AbstractConnection.__init__).parameters.get("socket_timeout")
+    return None if parameter is None else parameter.default
 
 
 def _translated(error: redis.exceptions.RedisError) -> OverflowError | EntryTypeError | BackendError | None:

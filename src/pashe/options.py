@@ -10,6 +10,23 @@ options when it is made and raises InvalidOptionsError for options that cannot w
 
 from __future__ import annotations
 
+__all__ = [
+    "TTL",
+    "Backoff",
+    "Duration",
+    "Fallback",
+    "IfError",
+    "IfSlow",
+    "Invalidation",
+    "Load",
+    "NotFound",
+    "Stale",
+    "Stampede",
+    "Store",
+    "Tags",
+    "XFetch",
+]
+
 import enum
 import math
 from dataclasses import dataclass
@@ -30,25 +47,6 @@ if TYPE_CHECKING:
 
     from pashe.backends import AsyncBackend, Backend
 
-__all__ = [
-    "TTL",
-    "Backoff",
-    "Duration",
-    "Fallback",
-    "IfError",
-    "IfSlow",
-    "Invalidation",
-    "Load",
-    "NotFound",
-    "Stale",
-    "Stampede",
-    "Store",
-    "Tags",
-    "XFetch",
-]
-
-
-_WINDOW: Final = "a window"
 
 type Duration = float | timedelta
 """A span of time: seconds, or a timedelta.
@@ -102,6 +100,20 @@ Examples:
         ...
     TypeError: tags must be list or tuple, not str
 """
+
+_WINDOW: Final = "a window"
+
+
+@final
+@enum.unique
+class Invalidation(enum.StrEnum):
+    """What an invalidation leaves of the results of its tags."""
+
+    HARD = "hard"
+    """Every result is a miss: the next call loads."""
+    SOFT = "soft"
+    """Every result is stale from now: within Stale.while_revalidate a call answers with it and refreshes it in the
+    background; past that, or without the window, it is a miss."""
 
 
 @final
@@ -496,18 +508,6 @@ class Fallback[B: Backend | AsyncBackend]:
         object.__setattr__(
             self, "ttl", parse_positive_seconds("Fallback.ttl", ttl, "the longest a result stays in the fallback")
         )
-
-
-@final
-@enum.unique
-class Invalidation(enum.StrEnum):
-    """What an invalidation leaves of the results of its tags."""
-
-    HARD = "hard"
-    """Every result is a miss: the next call loads."""
-    SOFT = "soft"
-    """Every result is stale from now: within Stale.while_revalidate a call answers with it and refreshes it in the
-    background; past that, or without the window, it is a miss."""
 
 
 @final

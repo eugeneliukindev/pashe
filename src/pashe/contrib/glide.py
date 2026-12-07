@@ -20,6 +20,8 @@ Examples:
     >>> async_cache = AsyncCache(AsyncGlideBackend(GlideClusterClientConfiguration([NodeAddress("localhost", 7000)])))
 """
 
+__all__ = ["AsyncGlideBackend", "GlideBackend"]
+
 from pashe.errors import MissingExtraError
 
 try:
@@ -27,8 +29,5 @@ try:
     import glide_sync  # noqa: F401  # pyright: ignore[reportUnusedImport]
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "glide", name=error.name) from error
-
 from pashe._internal.backends.glide.backend_async import AsyncGlideBackend
 from pashe._internal.backends.glide.backend_sync import GlideBackend
-
-__all__ = ["AsyncGlideBackend", "GlideBackend"]

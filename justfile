@@ -28,6 +28,8 @@ install *args:
 [doc('Regenerate the sync side, then format the code')]
 [group('dev')]
 fmt:
+    # before unasyncd: the order of the async side is what unasyncd copies to the sync one
+    uv run ordnung format --quiet
     # unasyncd exits 1 when it rewrote a file: that is what we asked for here.
     -just unasyncd
     uv run ruff format
@@ -50,7 +52,7 @@ lint: unasyncd _linters
 # apart from unasyncd, which writes the files these read
 [parallel]
 [private]
-_linters: ruff flake8 pydoclint slotscheck import-linter deptry dead-fixtures typos rumdl tombi actionlint zizmor
+_linters: ruff ordnung flake8 pydoclint slotscheck import-linter deptry dead-fixtures typos rumdl tombi actionlint zizmor
 
 [doc('Generate the sync side from the async one; exits 1 when it rewrote a file, so a stale side fails')]
 [group('lint: code')]
@@ -66,6 +68,11 @@ ruff:
     # preview rules, so apart, and over src: no name of another module that starts with _, as tests take, and no
     # Returns of a function that returns nothing, which pydoclint sees in part
     uv run ruff check --preview --select PLC2701,DOC202 src
+
+[doc('Check the order of the members of the modules and classes with ordnung')]
+[group('lint: code')]
+ordnung:
+    uv run ordnung check --output-format concise
 
 [doc('Run wemake-python-styleguide and the plugins of flake8 that ruff has no rules for')]
 [group('lint: code')]

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__all__ = ["AESCipher"]
+
 import hashlib
 import hmac
 import os
@@ -19,8 +21,6 @@ except ModuleNotFoundError as error:
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-
-__all__ = ["AESCipher"]
 
 _AES_KEY: Final = b"pashe AES-256-GCM-SIV"  # so one secret makes another key here than in a codec or in keys
 _NONCE_BYTES: Final = 12

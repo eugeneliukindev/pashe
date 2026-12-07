@@ -33,6 +33,18 @@ _PAST_THE_EDGE: Final = 4  # steps of the float of the clock: what now % per may
 _BUCKET_TRIES: Final = 10
 
 
+class _AsyncCounter(Protocol):
+    # The counters of one limit in the backend: how a call is counted, what is left, and how to forget every call.
+
+    async def count(self, key: str, cost: int) -> RateLimitState:
+        """Count a call of cost for key: RateLimitedError over the limit, which counts no refused call."""
+        ...
+
+    async def peek(self, key: str) -> RateLimitState: ...
+
+    async def reset(self, key: str) -> None: ...
+
+
 @final
 class AsyncRateLimiter:
     """Counts calls per key in a backend, for every process over it, and refuses those over a limit.
@@ -306,18 +318,6 @@ class AsyncRateLimiter:
                 return _AsyncBucketCounter(self._backend, limit, clock=self._clock)
             case _:
                 assert_never(limit)
-
-
-class _AsyncCounter(Protocol):
-    # The counters of one limit in the backend: how a call is counted, what is left, and how to forget every call.
-
-    async def count(self, key: str, cost: int) -> RateLimitState:
-        """Count a call of cost for key: RateLimitedError over the limit, which counts no refused call."""
-        ...
-
-    async def peek(self, key: str) -> RateLimitState: ...
-
-    async def reset(self, key: str) -> None: ...
 
 
 @final

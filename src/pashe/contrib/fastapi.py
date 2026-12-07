@@ -14,6 +14,8 @@ The headers of caching come from pashe.asgi::
 
 from __future__ import annotations
 
+__all__ = ["rate_limit", "rate_limited"]
+
 from typing import TYPE_CHECKING, final
 
 from pashe import AsyncRateLimiter
@@ -33,8 +35,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from pashe.limits import Limit
-
-__all__ = ["rate_limit", "rate_limited"]
 
 
 @final

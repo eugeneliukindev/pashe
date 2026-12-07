@@ -1,25 +1,5 @@
 from __future__ import annotations
 
-import inspect
-import math
-import types
-from collections.abc import Callable
-from datetime import timedelta
-from typing import (
-    TYPE_CHECKING,
-    Any,
-    Final,
-    TypeGuard,
-    get_args,
-)
-
-from pashe.errors import InvalidOptionsError
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-    from pashe.options import Duration
-
 # validate_* checks and returns None; parse_* checks and returns the value in the form the code inside trusts, such as
 # seconds.
 __all__ = [
@@ -40,9 +20,30 @@ __all__ = [
     "validate_type",
 ]
 
-DURATION: Final = int | float | timedelta
+import inspect
+import math
+import types
+from collections.abc import Callable
+from datetime import timedelta
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Final,
+    TypeGuard,
+    get_args,
+)
+
+from pashe.errors import InvalidOptionsError
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from pashe.options import Duration
+
 # isinstance takes Callable for any function, while the type checkers see a special form, not a type.
 FUNCTION: Final[type] = Callable  # type: ignore[assignment]
+
+DURATION: Final = int | float | timedelta
 
 _NUMBER: Final = int | float
 _MIN_SECRET: Final = 16  # bytes of a secret, as every HMAC-SHA256 of pashe takes it

@@ -9,11 +9,6 @@ from pashe.backends import AsyncMemoryBackend
 cache = AsyncCache(AsyncMemoryBackend())
 
 
-async def main() -> None:
-    async with AsyncCache(AsyncMemoryBackend()) as script_cache:  # closed when the block ends, also when it raises
-        await script_cache.ping()
-
-
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     async with cache:  # opened in each worker as it starts, closed with its backend and fallback as it stops
@@ -21,3 +16,8 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+async def main() -> None:
+    async with AsyncCache(AsyncMemoryBackend()) as script_cache:  # closed when the block ends, also when it raises
+        await script_cache.ping()

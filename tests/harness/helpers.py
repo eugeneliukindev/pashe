@@ -34,10 +34,6 @@ if TYPE_CHECKING:
     from pashe.codecs import Codec
     from pashe.hooks import CacheStatus, CallEvent, ErrorEvent
 
-# A sync call that waits in the loop, as for a busy file, blocks it for seconds; a busy machine of CI
-# stalls it for a fifth of a second, the default of pyleak, as it opens a file.
-LOOP_BLOCK_SECONDS: Final = 1.0
-
 # of one side, for a test of name_async.py and the name_sync.py unasyncd makes of it
 type NewAsyncBackend = Callable[[], AsyncBackend]
 type NewBackend = Callable[[], Backend]
@@ -47,6 +43,14 @@ type NewAsyncLocks = Callable[..., AsyncLocks]
 type NewLocks = Callable[..., Locks]
 type NewAsyncLimiter = Callable[..., AsyncRateLimiter]
 type NewLimiter = Callable[..., RateLimiter]
+
+# A sync call that waits in the loop, as for a busy file, blocks it for seconds; a busy machine of CI
+# stalls it for a fifth of a second, the default of pyleak, as it opens a file.
+LOOP_BLOCK_SECONDS: Final = 1.0
+
+
+class UserNotFoundError(LookupError):
+    """What a load of a user raises for an id it lacks: the error a NotFound caches."""
 
 
 class Clock:
@@ -70,6 +74,11 @@ class RecordingHook(Hook):
         self.events: list[CallEvent] = []
         self.errors: list[ErrorEvent] = []
 
+    @property
+    def statuses(self) -> list[CacheStatus]:
+        """How each call was answered, in order."""
+        return [event.status for event in self.events]
+
     @override
     def on_call(self, event: CallEvent, /) -> None:
         self.events.append(event)
@@ -77,28 +86,6 @@ class RecordingHook(Hook):
     @override
     def on_error(self, event: ErrorEvent, /) -> None:
         self.errors.append(event)
-
-    @property
-    def statuses(self) -> list[CacheStatus]:
-        """How each call was answered, in order."""
-        return [event.status for event in self.events]
-
-
-def wait_subscribed(near: NearCacheBackend) -> None:
-    """Wait until near is subscribed to its bus: only then it has copies."""
-    peers = near._peers  # noqa: SLF001 - a read that is not copied tells nothing of when it will be
-    deadline = time.monotonic() + 5
-    while not peers.receives_every_change():
-        assert time.monotonic() < deadline
-        time.sleep(0.001)
-
-
-async def await_subscribed(near: AsyncNearCacheBackend) -> None:
-    """As wait_subscribed, of an async near cache."""
-    peers = near._peers  # noqa: SLF001 - as above
-    async with asyncio.timeout(5):
-        while not peers.receives_every_change():  # noqa: ASYNC110 - polls what a message of the bus changes
-            await asyncio.sleep(0.001)
 
 
 class MemoryBus(InvalidationBus):
@@ -262,10 +249,6 @@ class AsyncFailingMemoryBackend(AsyncMemoryBackend):
             raise BackendError(msg)
 
 
-class UserNotFoundError(LookupError):
-    """What a load of a user raises for an id it lacks: the error a NotFound caches."""
-
-
 class WritesFail(FailingMemoryBackend):
     """Reads work until down is set; writes fail while writes_broken is."""
 
@@ -309,6 +292,23 @@ class Source:
         if self.error is not None:
             raise self.error
         return {"id": user_id, "version": self.version}
+
+
+def wait_subscribed(near: NearCacheBackend) -> None:
+    """Wait until near is subscribed to its bus: only then it has copies."""
+    peers = near._peers  # noqa: SLF001 - a read that is not copied tells nothing of when it will be
+    deadline = time.monotonic() + 5
+    while not peers.receives_every_change():
+        assert time.monotonic() < deadline
+        time.sleep(0.001)
+
+
+async def await_subscribed(near: AsyncNearCacheBackend) -> None:
+    """As wait_subscribed, of an async near cache."""
+    peers = near._peers  # noqa: SLF001 - as above
+    async with asyncio.timeout(5):
+        while not peers.receives_every_change():  # noqa: ASYNC110 - polls what a message of the bus changes
+            await asyncio.sleep(0.001)
 
 
 def keys_apart(template: str) -> tuple[int, int]:

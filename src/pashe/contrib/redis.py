@@ -36,19 +36,6 @@ Examples:
     ... )
 """
 
-from pashe.errors import MissingExtraError
-
-try:
-    import redis  # noqa: F401  # pyright: ignore[reportUnusedImport] - first, so a missing extra fails here
-except ModuleNotFoundError as error:
-    raise MissingExtraError(__name__, "redis", name=error.name) from error
-
-from pashe._internal.backends.redis.backend_async import AsyncRedisBackend
-from pashe._internal.backends.redis.backend_sync import RedisBackend
-from pashe._internal.backends.redis.bus_async import AsyncRedisPubSubBus
-from pashe._internal.backends.redis.bus_sync import RedisPubSubBus
-from pashe._internal.backends.redis.pubsub_base import PubSubDelivery
-
 __all__ = [
     "AsyncRedisBackend",
     "AsyncRedisPubSubBus",
@@ -56,3 +43,15 @@ __all__ = [
     "RedisBackend",
     "RedisPubSubBus",
 ]
+
+from pashe.errors import MissingExtraError
+
+try:
+    import redis  # noqa: F401  # pyright: ignore[reportUnusedImport] - first, so a missing extra fails here
+except ModuleNotFoundError as error:
+    raise MissingExtraError(__name__, "redis", name=error.name) from error
+from pashe._internal.backends.redis.backend_async import AsyncRedisBackend
+from pashe._internal.backends.redis.backend_sync import RedisBackend
+from pashe._internal.backends.redis.bus_async import AsyncRedisPubSubBus
+from pashe._internal.backends.redis.bus_sync import RedisPubSubBus
+from pashe._internal.backends.redis.pubsub_base import PubSubDelivery

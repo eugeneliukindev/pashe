@@ -8,6 +8,9 @@ from pashe.buses import InvalidationBus
 from pashe.contrib.redis import RedisBackend
 
 
+client = Redis.from_url("redis://localhost:6379")
+
+
 class MyBus(InvalidationBus):
     def __init__(self):
         self.messages = queue.Queue()  # your transport: NATS, Kafka
@@ -24,7 +27,6 @@ class MyBus(InvalidationBus):
                 yield []  # at least once a second, so the near cache can stop
 
 
-client = Redis.from_url("redis://localhost:6379")
 backend = NearCacheBackend(
     MemoryBackend(max_entries=1000),
     RedisBackend(client),

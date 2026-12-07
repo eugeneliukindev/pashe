@@ -29,7 +29,7 @@ async one awaits nothing.
 
 === "Sync"
 
-    ```python hl_lines="8-10 35 133 136"
+    ```python hl_lines="8-10 35 126 136"
     --8<-- "backends/custom_sync.py"
 
     --8<-- "backends/custom_sync.use"
@@ -37,7 +37,7 @@ async one awaits nothing.
 
 === "Async"
 
-    ```python hl_lines="9-11 37 124 127"
+    ```python hl_lines="9-11 37 117 127"
     --8<-- "backends/custom_async.py"
 
     --8<-- "backends/custom_async.use"

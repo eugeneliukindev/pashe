@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__all__ = ["AsyncNATSBus"]
+
 import contextlib
 from typing import TYPE_CHECKING, Final, final, override
 
@@ -19,8 +21,6 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator, Sequence
 
     from nats.aio.client import Client
-
-__all__ = ["AsyncNATSBus"]
 
 # what a wait may fix; the rest, such as a refused login or a bad subject, goes up as it is
 _OUTAGES: Final = (

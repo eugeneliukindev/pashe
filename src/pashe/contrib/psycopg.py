@@ -12,16 +12,15 @@ Examples:
     >>> cache = Cache(PsycopgBackend(pool))
 """
 
+__all__ = ["AsyncPsycopgBackend", "AsyncPsycopgBus", "PsycopgBackend", "PsycopgBus"]
+
 from pashe.errors import MissingExtraError
 
 try:
     import psycopg_pool  # noqa: F401  # pyright: ignore[reportUnusedImport] - first, so a missing extra fails here
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "psycopg", name=error.name) from error
-
 from pashe._internal.backends.postgres.bus_async import AsyncPsycopgBus
 from pashe._internal.backends.postgres.bus_sync import PsycopgBus
 from pashe._internal.backends.postgres.psycopg_async import AsyncPsycopgBackend
 from pashe._internal.backends.postgres.psycopg_sync import PsycopgBackend
-
-__all__ = ["AsyncPsycopgBackend", "AsyncPsycopgBus", "PsycopgBackend", "PsycopgBus"]

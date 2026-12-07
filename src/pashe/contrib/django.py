@@ -14,6 +14,8 @@ The pashe cache is built in code, and the settings of Django name it::
 
 from __future__ import annotations
 
+__all__ = ["PasheCache"]
+
 from typing import TYPE_CHECKING, Any, Final, final, override
 
 from pashe import Cache
@@ -29,8 +31,6 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
     from pashe import Values
-
-__all__ = ["PasheCache"]
 
 _FOREVER_SECONDS: Final = 31_536_000  # 365 days for a timeout of None, "never expires": an entry of pashe has a TTL
 _DEFAULT_VALUES_NAME: Final = "django"

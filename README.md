@@ -9,6 +9,8 @@
 <p align="center">
   <a href="https://github.com/eugeneliukindev/pashe/actions/workflows/test.yml"><img src="https://github.com/eugeneliukindev/pashe/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
   <a href="https://eugeneliukindev.github.io/pashe/"><img src="https://github.com/eugeneliukindev/pashe/actions/workflows/docs.yml/badge.svg" alt="Docs"></a>
+  <a href="https://pypi.org/project/pashe/"><img src="https://img.shields.io/pypi/v/pashe?logo=pypi&logoColor=white&color=2b5b84" alt="PyPI version"></a>
+  <a href="https://pypistats.org/packages/pashe"><img src="https://img.shields.io/pypi/dm/pashe?color=2b5b84" alt="PyPI downloads"></a>
   <a href="https://www.python.org"><img src="https://img.shields.io/badge/python-3.12%2B-2b5b84?logo=python&logoColor=white" alt="Python 3.12+"></a>
   <a href="https://mypy-lang.org"><img src="https://www.mypy-lang.org/static/mypy_badge.svg" alt="Checked with mypy"></a>
   <a href="https://microsoft.github.io/pyright"><img src="https://microsoft.github.io/pyright/img/pyright_badge.svg" alt="Checked with pyright"></a>

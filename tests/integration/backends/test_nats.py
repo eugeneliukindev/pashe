@@ -149,23 +149,6 @@ def test_a_subject_that_is_not_one_is_refused(subject: str) -> None:
         AsyncNATSBus(Client(), subject=subject)
 
 
-async def _reads(near: AsyncNearCacheBackend, value: bytes) -> None:
-    async with asyncio.timeout(_WAIT):
-        while await near.get("k") != value:  # noqa: ASYNC110 - polls what the message changes
-            await asyncio.sleep(0.01)
-
-
-async def _copies(near: AsyncNearCacheBackend, shared: AsyncMemoryBackend) -> None:
-    """Wait until near answers with a copy, past what shared has."""
-    async with asyncio.timeout(_WAIT):
-        while True:
-            read = await near.get("k")
-            await shared.set("k", b"" if read is None else read + b"+")
-            if await near.get("k") == read:
-                return
-            await asyncio.sleep(0.01)
-
-
 class _Wire:
     """A TCP proxy to NATS whose connections are cut as by a network that fails."""
 
@@ -182,6 +165,23 @@ class _Wire:
         for writer in self._writers:
             writer.transport.abort()
         self._writers.clear()
+
+
+async def _reads(near: AsyncNearCacheBackend, value: bytes) -> None:
+    async with asyncio.timeout(_WAIT):
+        while await near.get("k") != value:  # noqa: ASYNC110 - polls what the message changes
+            await asyncio.sleep(0.01)
+
+
+async def _copies(near: AsyncNearCacheBackend, shared: AsyncMemoryBackend) -> None:
+    """Wait until near answers with a copy, past what shared has."""
+    async with asyncio.timeout(_WAIT):
+        while True:
+            read = await near.get("k")
+            await shared.set("k", b"" if read is None else read + b"+")
+            if await near.get("k") == read:
+                return
+            await asyncio.sleep(0.01)
 
 
 async def _pump(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:

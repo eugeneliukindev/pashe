@@ -54,6 +54,14 @@ class Code(bytes, enum.Enum):
     NO_OP_DONE = b"MN"
 
 
+@final
+class DumpEnd(enum.Enum):
+    """What ends the lines of a dump of the keys."""
+
+    END = enum.auto()  # every key is listed
+    BUSY = enum.auto()  # another dump runs: one runs at a time on a server
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Response:
     """One response of memcached: its code, its flags, and the value of a VA."""
@@ -126,14 +134,6 @@ def parse_dump_line(line: bytes) -> bytes | DumpEnd:
     answer = line.decode(errors="replace").strip() or "the connection closed"
     msg = f"memcached: can't list its keys: {answer}"
     raise BackendError(msg)
-
-
-@final
-class DumpEnd(enum.Enum):
-    """What ends the lines of a dump of the keys."""
-
-    END = enum.auto()  # every key is listed
-    BUSY = enum.auto()  # another dump runs: one runs at a time on a server
 
 
 def ttl_flag(ttl: float | None, now: float) -> bytes:

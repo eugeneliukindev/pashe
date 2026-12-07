@@ -189,17 +189,6 @@ class CallTemplates:
         return tuple(template.format(*fields) for template in self._templates)
 
 
-def _own_tag(function: Callable[..., object], key_template: Template | None) -> str:
-    """The tag every result of function carries: of its key template when it has one, else of its name.
-
-    Functions of one name, such as the lambdas of one line or the functions a factory makes, share a name but not a
-    template; functions of one template share their entries, and so the tag of them too.
-    """
-    if key_template is None:
-        return OwnTag.FUNCTION + qualified_name(function)
-    return OwnTag.FUNCTION + key_template.text
-
-
 def default_key_name(function: Callable[..., object]) -> str:
     """The qualified name a key starts with when no template names it: a lambda has none of its own."""
     name = qualified_name(function)
@@ -249,6 +238,17 @@ class _Arguments:
         bound = self._signature.bind(*args, **kwargs)
         bound.apply_defaults()
         return (), bound.arguments
+
+
+def _own_tag(function: Callable[..., object], key_template: Template | None) -> str:
+    """The tag every result of function carries: of its key template when it has one, else of its name.
+
+    Functions of one name, such as the lambdas of one line or the functions a factory makes, share a name but not a
+    template; functions of one template share their entries, and so the tag of them too.
+    """
+    if key_template is None:
+        return OwnTag.FUNCTION + qualified_name(function)
+    return OwnTag.FUNCTION + key_template.text
 
 
 def _self_parameter(function: Callable[..., object], signature: inspect.Signature) -> str | None:

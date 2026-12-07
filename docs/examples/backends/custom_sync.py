@@ -39,13 +39,6 @@ class DictBackend(Backend):
         self.entries = {}  # your store: a value and when it expires, under each key
         self.lock = threading.Lock()  # several threads call it at once
 
-    def _live(self, key):
-        value, expires_at = self.entries.get(key, (None, math.inf))
-        return value if time.monotonic() < expires_at else None
-
-    def _store(self, key, value, ttl):
-        self.entries[key] = (value, math.inf if ttl is None else time.monotonic() + ttl)
-
     def get_many(self, keys, /):
         with self.lock:
             return [self._live(key) for key in keys]
@@ -131,6 +124,13 @@ class DictBackend(Backend):
 
     def close(self):
         pass  # a dict holds nothing to release
+
+    def _live(self, key):
+        value, expires_at = self.entries.get(key, (None, math.inf))
+        return value if time.monotonic() < expires_at else None
+
+    def _store(self, key, value, ttl):
+        self.entries[key] = (value, math.inf if ttl is None else time.monotonic() + ttl)
 
 
 cache = Cache(DictBackend())

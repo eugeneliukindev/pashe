@@ -18,20 +18,6 @@ _THREADS = 8
 _ROUNDS = 400
 
 
-def _together(work: Callable[[int], object]) -> None:
-    """Run work in every thread, each started at the same moment, and raise what one of them raised."""
-    start = threading.Barrier(_THREADS)
-
-    def run(number: int) -> None:
-        start.wait()
-        for _ in range(_ROUNDS):
-            work(number)
-
-    with ThreadPoolExecutor(_THREADS) as pool:
-        for done in [pool.submit(run, number) for number in range(_THREADS)]:
-            done.result()
-
-
 def test_counts_of_a_memory_backend_add_up() -> None:
     backend = MemoryBackend()
 
@@ -81,3 +67,17 @@ def test_stats_count_every_call_of_every_thread() -> None:
     _together(lambda number: get_rate(f"c{number % 3}"))
 
     assert sum(calls.calls for calls in stats.stats().values()) == _THREADS * _ROUNDS
+
+
+def _together(work: Callable[[int], object]) -> None:
+    """Run work in every thread, each started at the same moment, and raise what one of them raised."""
+    start = threading.Barrier(_THREADS)
+
+    def run(number: int) -> None:
+        start.wait()
+        for _ in range(_ROUNDS):
+            work(number)
+
+    with ThreadPoolExecutor(_THREADS) as pool:
+        for done in [pool.submit(run, number) for number in range(_THREADS)]:
+            done.result()

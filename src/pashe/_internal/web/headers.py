@@ -18,6 +18,8 @@ if TYPE_CHECKING:
     from pashe.hooks import CallEvent
     from pashe.limits import RateLimitState
 
+type Headers = list[tuple[str, str]]
+
 _ETAG_BYTES: Final = 16
 _WEAK: Final = "W/"
 _ANY: Final = "*"
@@ -28,8 +30,6 @@ _CACHE_NAME: Final = "pashe"
 _HIT: Final = "hit"
 _MISS: Final = "fwd=miss"
 _BY_REQUEST: Final = "fwd=request"
-
-type Headers = list[tuple[str, str]]
 
 
 @final
@@ -51,6 +51,9 @@ class Header(enum.StrEnum):
     RATELIMIT_REMAINING = "ratelimit-remaining"
     RATELIMIT_RESET = "ratelimit-reset"
     RETRY_AFTER = "retry-after"
+
+
+_BODY_HEADERS: Final = frozenset((Header.CONTENT_LENGTH, Header.CONTENT_TYPE))  # a 304 has no body they describe
 
 
 @final
@@ -104,9 +107,6 @@ class TagHeader(enum.Enum):
     def separator(self) -> str:
         """What stands between two tags in the header: a comma or a space."""
         return "," if self in {TagHeader.CACHE_TAG, TagHeader.EDGE_CACHE_TAG} else " "
-
-
-_BODY_HEADERS: Final = frozenset((Header.CONTENT_LENGTH, Header.CONTENT_TYPE))  # a 304 has no body they describe
 
 
 @final

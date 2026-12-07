@@ -3,6 +3,6 @@
 Who may keep a response, and the header that names its tags for a CDN.
 """
 
-from pashe._internal.web.headers import Sharing, TagHeader
-
 __all__ = ["Sharing", "TagHeader"]
+
+from pashe._internal.web.headers import Sharing, TagHeader

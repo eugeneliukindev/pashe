@@ -29,52 +29,6 @@ class Backend(ABC):
 
     __slots__ = ()
 
-    @property
-    def shared_by_processes(self) -> bool:
-        """Whether other processes see what this backend stores; True unless it lives in this one.
-
-        False means what one process writes, another never reads: a value add took is
-        taken in this process alone.
-
-        Examples:
-            >>> from pashe.backends import MemoryBackend
-            >>> MemoryBackend().shared_by_processes
-            False
-        """
-        return True
-
-    @property
-    def without_copies(self) -> Backend:
-        """Where a lock or a count lives: this backend, or the one under the copies of a near cache.
-
-        A copy of a lock or a count would be wrong in every other process. A backend that keeps copies
-        of another gives that one.
-
-        Examples:
-            >>> from pashe.backends import MemoryBackend, NearCacheBackend
-            >>> shared = MemoryBackend()
-            >>> NearCacheBackend(MemoryBackend(), shared).without_copies is shared
-            True
-        """
-        return self
-
-    def get(self, key: str, /) -> bytes | None:
-        """Return the value stored under key.
-
-        Args:
-            key: the key of the entry.
-
-        Returns:
-            The value, or None on a miss.
-
-        Examples:
-            >>> from pashe.backends import MemoryBackend
-            >>> backend = MemoryBackend()
-            >>> backend.get("missing") is None
-            True
-        """
-        return (self.get_many([key]))[0]
-
     @abstractmethod
     def get_many(self, keys: Sequence[str], /) -> list[bytes | None]:
         """Return the values of keys in their order.
@@ -93,31 +47,6 @@ class Backend(ABC):
             [b'1', None]
         """
         raise NotImplementedError
-
-    def set(
-        self,
-        key: str,
-        value: bytes,
-        /,
-        *,
-        ttl: float | None = None,
-    ) -> None:
-        """Store value under key, replacing the entry and its TTL.
-
-        Args:
-            key: the key of the entry.
-            value: the bytes to store.
-            ttl: seconds the entry lives, positive; None means no expiry.
-
-        Raises:
-            EntryTooLargeError: value does not fit into the backend even alone; it is not stored.
-
-        Examples:
-            >>> from pashe.backends import MemoryBackend
-            >>> backend = MemoryBackend()
-            >>> backend.set("k", b"v", ttl=60)
-        """
-        self.set_many({key: value}, ttl=ttl)
 
     @abstractmethod
     def set_many(self, values: Mapping[str, bytes], /, *, ttl: float | None = None) -> None:
@@ -187,25 +116,6 @@ class Backend(ABC):
             (True, False)
         """
         raise NotImplementedError
-
-    def delete_many(self, keys: Sequence[str], /) -> int:
-        """Remove all keys.
-
-        Args:
-            keys: the keys of the entries.
-
-        Returns:
-            How many existed, a key named twice counting once.
-
-        Examples:
-            >>> from pashe.backends import MemoryBackend
-            >>> backend = MemoryBackend()
-            >>> backend.set_many({"a": b"1", "b": b"2"})
-            >>> backend.delete_many(["a", "b", "b", "c"])
-            2
-        """
-        # each key once: one named twice counts once, even if another process stores it again between two deletes
-        return sum([self.delete(key) for key in dict.fromkeys(keys)])  # noqa: WPS476 - one call a key
 
     @abstractmethod
     def delete_all(self, start: str = "", /, *, but: str = "") -> int:
@@ -419,3 +329,93 @@ class Backend(ABC):
             >>> backend.close()
         """
         raise NotImplementedError
+
+    @property
+    def shared_by_processes(self) -> bool:
+        """Whether other processes see what this backend stores; True unless it lives in this one.
+
+        False means what one process writes, another never reads: a value add took is
+        taken in this process alone.
+
+        Examples:
+            >>> from pashe.backends import MemoryBackend
+            >>> MemoryBackend().shared_by_processes
+            False
+        """
+        return True
+
+    @property
+    def without_copies(self) -> Backend:
+        """Where a lock or a count lives: this backend, or the one under the copies of a near cache.
+
+        A copy of a lock or a count would be wrong in every other process. A backend that keeps copies
+        of another gives that one.
+
+        Examples:
+            >>> from pashe.backends import MemoryBackend, NearCacheBackend
+            >>> shared = MemoryBackend()
+            >>> NearCacheBackend(MemoryBackend(), shared).without_copies is shared
+            True
+        """
+        return self
+
+    def get(self, key: str, /) -> bytes | None:
+        """Return the value stored under key.
+
+        Args:
+            key: the key of the entry.
+
+        Returns:
+            The value, or None on a miss.
+
+        Examples:
+            >>> from pashe.backends import MemoryBackend
+            >>> backend = MemoryBackend()
+            >>> backend.get("missing") is None
+            True
+        """
+        return (self.get_many([key]))[0]
+
+    def set(
+        self,
+        key: str,
+        value: bytes,
+        /,
+        *,
+        ttl: float | None = None,
+    ) -> None:
+        """Store value under key, replacing the entry and its TTL.
+
+        Args:
+            key: the key of the entry.
+            value: the bytes to store.
+            ttl: seconds the entry lives, positive; None means no expiry.
+
+        Raises:
+            EntryTooLargeError: value does not fit into the backend even alone; it is not stored.
+
+        Examples:
+            >>> from pashe.backends import MemoryBackend
+            >>> backend = MemoryBackend()
+            >>> backend.set("k", b"v", ttl=60)
+        """
+        self.set_many({key: value}, ttl=ttl)
+
+    def delete_many(self, keys: Sequence[str], /) -> int:
+        """Remove all keys.
+
+        Args:
+            keys: the keys of the entries.
+
+        Returns:
+            How many existed, a key named twice counting once.
+
+        Examples:
+            >>> from pashe.backends import MemoryBackend
+            >>> backend = MemoryBackend()
+            >>> backend.set_many({"a": b"1", "b": b"2"})
+            >>> backend.delete_many(["a", "b", "b", "c"])
+            2
+        """
+        # each key once: one named twice counts once, even if another process stores it again between two deletes
+        return sum([self.delete(key) for key in dict.fromkeys(keys)])  # noqa: WPS476 - one call a key

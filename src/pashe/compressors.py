@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
+__all__ = ["Compressor", "GzipCompressor", "NoOpCompressor"]
+
 import zlib
 from abc import ABC, abstractmethod
 from typing import Final, final, override
 
 from pashe._internal.checks import parse_int
 from pashe.errors import CompressorError
-
-__all__ = ["Compressor", "GzipCompressor", "NoOpCompressor"]
-
 
 _GZIP: Final = 31  # the wbits of zlib for the gzip format, as gzip.compress with mtime=0 makes it
 _FASTEST: Final = 1
@@ -28,19 +27,6 @@ class Compressor(ABC):
     """
 
     __slots__ = ()
-
-    @property
-    def min_bytes(self) -> int:
-        """Bytes of the codec from which a value is compressed; a shorter one is stored as it is.
-
-        A value is stored compressed only if that made it smaller. 0 by default: every value.
-
-        Examples:
-            >>> from pashe.compressors import GzipCompressor
-            >>> GzipCompressor().min_bytes
-            1024
-        """
-        return 0
 
     @abstractmethod
     def compress(self, data: bytes, /) -> bytes:
@@ -82,6 +68,19 @@ class Compressor(ABC):
             b'pashe'
         """
         raise NotImplementedError
+
+    @property
+    def min_bytes(self) -> int:
+        """Bytes of the codec from which a value is compressed; a shorter one is stored as it is.
+
+        A value is stored compressed only if that made it smaller. 0 by default: every value.
+
+        Examples:
+            >>> from pashe.compressors import GzipCompressor
+            >>> GzipCompressor().min_bytes
+            1024
+        """
+        return 0
 
 
 @final

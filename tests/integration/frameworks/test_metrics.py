@@ -27,6 +27,13 @@ if TYPE_CHECKING:
 _ERROR_TYPE = "pashe.errors.BackendError"
 
 
+def _rate() -> float:
+    return 0.92
+
+
+_FUNCTION = f"{_rate.__module__}.{_rate.__qualname__}"
+
+
 def test_opentelemetry_metrics_count_calls_loads_and_errors() -> None:
     reader = InMemoryMetricReader()
     meter = MeterProvider(metric_readers=[reader]).get_meter("test")
@@ -97,13 +104,6 @@ def test_opentelemetry_span_events_tell_the_span_of_calls_and_errors(clock: Cloc
     assert events[1][1]["exception.type"] == _ERROR_TYPE
     assert (events[1][1]["pashe.operation"], events[1][1]["pashe.key"]) == ("get", "rate")
     assert events[2] == ("pashe.call", call)
-
-
-def _rate() -> float:
-    return 0.92
-
-
-_FUNCTION = f"{_rate.__module__}.{_rate.__qualname__}"
 
 
 def _scenario(hook: Hook) -> None:

@@ -87,7 +87,7 @@ pydantic model or a `msgspec.Struct`, and take the codec that rebuilds it.
 
 !!! failure "Don't: cache the object of a session"
 
-    ```python hl_lines="5-7 34 38 43"
+    ```python hl_lines="5-7 36 40 45"
     --8<-- "mistakes/orm_object_wrong.py"
 
     --8<-- "mistakes/orm_object_wrong.use"
@@ -95,7 +95,7 @@ pydantic model or a `msgspec.Struct`, and take the codec that rebuilds it.
 
 !!! success "Do: return plain data built in the session"
 
-    ```python hl_lines="7-9 38 43 50"
+    ```python hl_lines="7-9 39 43 52"
     --8<-- "mistakes/orm_object_right.py"
 
     --8<-- "mistakes/orm_object_right.use"

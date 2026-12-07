@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__all__ = ["LZ4Compressor"]
+
 from typing import final, override
 
 from pashe._internal.checks import parse_int
@@ -12,9 +14,6 @@ try:
     import cramjam
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "lz4", name=error.name) from error
-
-
-__all__ = ["LZ4Compressor"]
 
 
 @final

@@ -64,14 +64,6 @@ def servers(redis_url: str, memcached_address: tuple[str, int], monkeypatch: pyt
         server.flushdb()
 
 
-def _to_test_redis[C](from_url: Callable[..., C], redis_url: str) -> Callable[..., C]:
-    def to_test_redis(url: str, **options: Any) -> C:
-        options.setdefault("socket_timeout", 1)
-        return from_url(url.replace("redis://localhost:6379", redis_url.removesuffix("/0"), 1), **options)
-
-    return to_test_redis
-
-
 @pytest.mark.redis
 @pytest.mark.memcached
 @pytest.mark.usefixtures("servers")
@@ -134,6 +126,14 @@ def test_a_highlighted_line_is_one_a_reader_sees(page: Path) -> None:
                 seen = number > folded + 1 or "pashe" in line
                 assert line.strip(), f"{page.name}: line {number} of hl_lines is empty"
                 assert seen, f"{page.name}: line {number} of hl_lines is folded: {line!r}"
+
+
+def _to_test_redis[C](from_url: Callable[..., C], redis_url: str) -> Callable[..., C]:
+    def to_test_redis(url: str, **options: Any) -> C:
+        options.setdefault("socket_timeout", 1)
+        return from_url(url.replace("redis://localhost:6379", redis_url.removesuffix("/0"), 1), **options)
+
+    return to_test_redis
 
 
 def _included_lines(body: str, indent: str) -> list[str]:

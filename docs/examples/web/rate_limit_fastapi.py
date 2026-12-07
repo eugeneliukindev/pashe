@@ -14,12 +14,14 @@ backend = AsyncSQLiteBackend(Path(tempfile.gettempdir()) / "my-app-cache.db")  #
 limiter = AsyncRateLimiter(backend)
 
 
+app = FastAPI()
+
+
 def client(scope: MutableMapping[str, Any]) -> str:
     # behind a proxy, as uvicorn --forwarded-allow-ips sets it; never the first X-Forwarded-For, which the client writes
     return f"ip:{scope['client'][0]}"
 
 
-app = FastAPI()
 app.add_middleware(RateLimitMiddleware, limiter=limiter, limit=SlidingWindow.per_minute(100), key=client)
 
 

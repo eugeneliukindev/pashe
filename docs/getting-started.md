@@ -47,13 +47,13 @@ included. In a script, use a `with` block. In an application, use it in its life
 
 === "Sync"
 
-    ```python hl_lines="6-7 9 13 19"
+    ```python hl_lines="6-7 9 14 22"
     --8<-- "getting_started/close_sync.py"
     ```
 
 === "Async"
 
-    ```python hl_lines="6-7 9 13 19"
+    ```python hl_lines="6-7 9 14 22"
     --8<-- "getting_started/close_async.py"
     ```
 

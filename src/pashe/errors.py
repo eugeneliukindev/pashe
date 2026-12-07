@@ -1,8 +1,5 @@
 """Errors pashe raises, and the warnings it gives."""
 
-import enum
-from typing import override
-
 __all__ = [
     "BackendError",
     "CipherError",
@@ -26,6 +23,9 @@ __all__ = [
     "PurgeError",
     "RateLimitedError",
 ]
+
+import enum
+from typing import override
 
 
 class PasheError(Exception):
@@ -498,50 +498,6 @@ class LockTimeoutError(PasheError, TimeoutError):
         return f"the lock {self.key!r} stayed busy for {self.timeout_seconds}s"
 
 
-class LockLoss(enum.StrEnum):
-    """Why a held lock was lost."""
-
-    EXPIRED = "expired"
-    NOT_EXTENDED = "not_extended"
-
-
-class LockLostError(PasheError):
-    """A lock expired before its holder extended it; someone else may hold it now.
-
-    Attributes:
-        key: the name of the lock.
-        reason: why it was lost.
-
-    Examples:
-        >>> from pashe.errors import LockLoss, LockLostError
-        >>> error = LockLostError("report", LockLoss.EXPIRED)
-        >>> error.key, error.reason
-        ('report', <LockLoss.EXPIRED: 'expired'>)
-    """
-
-    key: str
-    reason: LockLoss
-
-    def __init__(self, key: str, reason: LockLoss) -> None:
-        """Create the error.
-
-        Args:
-            key: the name of the lock.
-            reason: why it was lost.
-        """
-        # the arguments, not the message: pickle calls it again with them
-        super().__init__(key, reason)
-
-        self.key = key
-        self.reason = reason
-
-    @override
-    def __str__(self) -> str:
-        if self.reason is LockLoss.EXPIRED:
-            return f"the lock {self.key!r} expired"
-        return f"the lock {self.key!r} could not be extended"
-
-
 class RateLimitedError(PasheError):
     """A call over its rate limit.
 
@@ -642,3 +598,47 @@ class OneProcessWarning(UserWarning):
         >>> [warning.category.__name__ for warning in caught]
         ['OneProcessWarning']
     """
+
+
+class LockLoss(enum.StrEnum):
+    """Why a held lock was lost."""
+
+    EXPIRED = "expired"
+    NOT_EXTENDED = "not_extended"
+
+
+class LockLostError(PasheError):
+    """A lock expired before its holder extended it; someone else may hold it now.
+
+    Attributes:
+        key: the name of the lock.
+        reason: why it was lost.
+
+    Examples:
+        >>> from pashe.errors import LockLoss, LockLostError
+        >>> error = LockLostError("report", LockLoss.EXPIRED)
+        >>> error.key, error.reason
+        ('report', <LockLoss.EXPIRED: 'expired'>)
+    """
+
+    key: str
+    reason: LockLoss
+
+    def __init__(self, key: str, reason: LockLoss) -> None:
+        """Create the error.
+
+        Args:
+            key: the name of the lock.
+            reason: why it was lost.
+        """
+        # the arguments, not the message: pickle calls it again with them
+        super().__init__(key, reason)
+
+        self.key = key
+        self.reason = reason
+
+    @override
+    def __str__(self) -> str:
+        if self.reason is LockLoss.EXPIRED:
+            return f"the lock {self.key!r} expired"
+        return f"the lock {self.key!r} could not be extended"

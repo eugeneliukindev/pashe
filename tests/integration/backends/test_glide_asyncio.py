@@ -17,12 +17,6 @@ glide = pytest.importorskip("glide", reason="GLIDE has no build for Python 3.15 
 from pashe.contrib.glide import AsyncGlideBackend  # noqa: E402 - after the skip above
 
 
-def _backend(host: str, port: int) -> AsyncBackend:
-    configuration = glide.GlideClientConfiguration([glide.NodeAddress(host, port)], request_timeout=1000)
-    backend: AsyncBackend = AsyncGlideBackend(configuration)  # an Any where GLIDE is not installed
-    return backend
-
-
 @pytest.mark.redis
 async def test_open_connects_before_the_first_command(redis_url: str, key_prefix: str) -> None:
     url = urllib.parse.urlsplit(redis_url)
@@ -44,3 +38,9 @@ async def test_open_raises_while_the_server_is_unreachable() -> None:
         await backend.open()
 
     await backend.close()
+
+
+def _backend(host: str, port: int) -> AsyncBackend:
+    configuration = glide.GlideClientConfiguration([glide.NodeAddress(host, port)], request_timeout=1000)
+    backend: AsyncBackend = AsyncGlideBackend(configuration)  # an Any where GLIDE is not installed
+    return backend

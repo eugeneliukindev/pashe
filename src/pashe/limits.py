@@ -6,6 +6,8 @@ stands here.
 
 from __future__ import annotations
 
+__all__ = ["FixedWindow", "Limit", "RateLimitState", "SlidingWindow", "TokenBucket"]
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Self, final
 
@@ -14,8 +16,6 @@ from pashe._internal.units import HOUR_SECONDS, MINUTE_SECONDS
 
 if TYPE_CHECKING:
     from pashe.options import Duration
-
-__all__ = ["FixedWindow", "Limit", "RateLimitState", "SlidingWindow", "TokenBucket"]
 
 
 type Limit = SlidingWindow | FixedWindow | TokenBucket

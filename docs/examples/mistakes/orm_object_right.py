@@ -9,6 +9,9 @@ from pashe.backends import MemoryBackend
 from pashe.contrib.msgspec import MsgspecMsgpackCodec
 
 
+engine = sqlalchemy.create_engine("sqlite://")
+
+
 class Base(DeclarativeBase):
     pass
 
@@ -26,7 +29,6 @@ class Order(Base):
     user_id: Mapped[int] = mapped_column(sqlalchemy.ForeignKey("users.id"))
 
 
-engine = sqlalchemy.create_engine("sqlite://")
 Base.metadata.create_all(engine)
 with Session(engine) as session:
     session.add(User(id=1, name="Ada", orders=[Order(id=1)]))
@@ -34,13 +36,13 @@ with Session(engine) as session:
 # endregion
 
 
+cache = Cache(MemoryBackend(), codec=MsgspecMsgpackCodec())
+
+
 @dataclasses.dataclass
 class UserView:  # what the callers read, and no session behind it
     name: str
     order_ids: list[int]
-
-
-cache = Cache(MemoryBackend(), codec=MsgspecMsgpackCodec())
 
 
 @cache(ttl=60, key="user:{user_id}")

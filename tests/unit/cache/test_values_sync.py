@@ -314,15 +314,6 @@ def test_add_raises_while_the_backend_fails_even_with_a_fallback() -> None:
         jobs.add("export", "worker 1")
 
 
-def _load(source: Source, user_id: int) -> Callable[[], User]:
-    """A function of no arguments that asks source for user_id."""
-
-    def load() -> User:
-        return source(user_id)
-
-    return load
-
-
 def test_get_tells_a_stored_none_from_a_miss_by_its_default(new_cache: NewCache) -> None:
     missing = object()
     values: Any = new_cache().values("maybe", int | None, ttl=60)  # type: ignore[arg-type]  # a union the codec reads, which type[R] cannot name
@@ -332,3 +323,12 @@ def test_get_tells_a_stored_none_from_a_miss_by_its_default(new_cache: NewCache)
     miss = values.get("other", missing)
 
     assert (stored, miss) == (None, missing)
+
+
+def _load(source: Source, user_id: int) -> Callable[[], User]:
+    """A function of no arguments that asks source for user_id."""
+
+    def load() -> User:
+        return source(user_id)
+
+    return load

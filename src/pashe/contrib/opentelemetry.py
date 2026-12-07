@@ -7,6 +7,8 @@ OpenTelemetry covers caches yet, so the names follow its general rules, under th
 
 from __future__ import annotations
 
+__all__ = ["OpenTelemetryMetricsHook", "OpenTelemetrySpanEventsHook"]
+
 from typing import TYPE_CHECKING, Final, final, override
 
 from pashe import __version__
@@ -20,8 +22,6 @@ except ModuleNotFoundError as error:
 
 if TYPE_CHECKING:
     from pashe.hooks import CallEvent, CircuitEvent, ErrorEvent, NearClearEvent, NearReadEvent, RateLimitEvent
-
-__all__ = ["OpenTelemetryMetricsHook", "OpenTelemetrySpanEventsHook"]
 
 # What the HTTP conventions of OpenTelemetry advise for durations, and prometheus_client has by default.
 _LOAD_BUCKETS: Final = (0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0)

@@ -11,6 +11,8 @@ The middleware records the cached calls of each request, of every cache, with pa
 
 from __future__ import annotations
 
+__all__ = ["CacheHeadersMiddleware", "RateLimitMiddleware"]
+
 import contextlib
 from collections.abc import Callable
 from http import HTTPMethod
@@ -43,12 +45,6 @@ if TYPE_CHECKING:
     from pashe.hooks import CallEvent
     from pashe.limits import Limit
 
-__all__ = ["CacheHeadersMiddleware", "RateLimitMiddleware"]
-
-_START: Final = "http.response.start"
-_BODY: Final = "http.response.body"
-_LATIN1: Final = "latin-1"  # the charset of HTTP header bytes in ASGI
-
 type ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 
@@ -63,6 +59,11 @@ type Receive = Callable[[], Awaitable[Message]]
 
 
 type Send = Callable[[Message], Awaitable[None]]
+
+
+_START: Final = "http.response.start"
+_BODY: Final = "http.response.body"
+_LATIN1: Final = "latin-1"  # the charset of HTTP header bytes in ASGI
 
 
 @final

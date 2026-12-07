@@ -140,6 +140,7 @@ docs = [
     "zensical>=0.1.3,<0.2",
 ]
 fmt = [
+    "ordnung[ruff]>=0.3.0,<0.4",
     "ruff>=0.17.6,<0.18",
     "tombi>=1.11.3,<2",
 ]
@@ -712,6 +713,13 @@ follow_imports = "skip"
 module = ["pyperf"]  # it ships no types
 ignore_missing_imports = true
 
+[tool.ordnung]
+preset = "ordnung"
+formatter = "ruff"
+
+[tool.ordnung.class]
+builtin = ["enum", "pydantic", "sqlalchemy", "django"]
+
 # Docstrings in Google style must agree with the signatures they document.
 [tool.pydoclint]
 style = "google"
@@ -1188,6 +1196,7 @@ aclose = "close"
 # a release a week old: one taken over and pulled is gone by then, as for the actions in dependabot.yml; a fix needed
 # sooner goes into exclude-newer-package
 exclude-newer = "7 days"
+exclude-newer-package = { ordnung = false }
 add-bounds = "major"
 # No group by default: just install takes every one, a job of CI the ones it needs; uv add and uv run leave the
 # others installed

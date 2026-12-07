@@ -33,6 +33,8 @@ nox.options.default_venv_backend = "uv"
 nox.options.error_on_missing_interpreters = True
 nox.options.error_on_external_run = True
 
+type Resolution = Literal["lowest-direct", "highest"]
+
 _PYPROJECT: Final = nox.project.load_toml("pyproject.toml")
 _PYTHONS: Final = nox.project.python_versions(_PYPROJECT)
 # the classifiers name the builds without the GIL too, such as 3.14t: those run in free_threaded, as they lack some
@@ -68,8 +70,6 @@ _OTHERS: Final = [
     for server in names
     if server not in (DEFAULT.redis, DEFAULT.cluster, DEFAULT.memcached, DEFAULT.postgres)
 ]
-
-type Resolution = Literal["lowest-direct", "highest"]
 
 
 @nox.session(python=_GIL_PYTHONS)

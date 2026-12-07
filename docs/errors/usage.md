@@ -32,7 +32,7 @@ A template field without a digest, such as `{user}`, accepts the same types as t
 key. An object's text may be its memory address, so every call would store its own entry. Name
 a plain part of it, like `{user.id}`. Better yet, pass the id to the cached function.
 
-```python hl_lines="1-2 9 12"
+```python hl_lines="1-2 5 12"
 --8<-- "errors/key_object.py"
 ```
 
@@ -79,7 +79,7 @@ stored, and `on_error` gets a `CodecError` with this text. Return a `TypedDict`,
 that rebuilds types from the return annotation: `MsgspecJSONCodec`, `MsgspecMsgpackCodec` or
 `PydanticCodec`, as the [recommended setup](../concepts/recommended.md) does.
 
-```python hl_lines="3-5 13 17"
+```python hl_lines="3-5 8 18"
 --8<-- "errors/type_json.py"
 ```
 

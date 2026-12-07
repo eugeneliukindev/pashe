@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__all__ = ["MsgspecJSONCodec", "MsgspecMsgpackCodec"]
+
 from typing import TYPE_CHECKING, Any, final, override
 
 from pashe.codecs import Codec
@@ -12,13 +14,11 @@ try:
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "msgspec", name=error.name) from error
 
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     type _Decoder = msgspec.json.Decoder[Any] | msgspec.msgpack.Decoder[Any]
-
-
-__all__ = ["MsgspecJSONCodec", "MsgspecMsgpackCodec"]
 
 
 class _BaseMsgspecCodec(Codec):

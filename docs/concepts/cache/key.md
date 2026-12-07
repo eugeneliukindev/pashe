@@ -39,7 +39,7 @@ spec. Use one when a key has to survive a rename, or another service reads it.
 
 === "Sync"
 
-    ```python title="app/users.py" hl_lines="4-5 29 32 38 47 53"
+    ```python title="app/users.py" hl_lines="4-5 29 35 41 47 53"
     --8<-- "caching_functions/template_key_sync.py"
 
     --8<-- "caching_functions/template_key_sync.use"
@@ -47,7 +47,7 @@ spec. Use one when a key has to survive a rename, or another service reads it.
 
 === "Async"
 
-    ```python title="app/users.py" hl_lines="6-7 32 35 41 50 56"
+    ```python title="app/users.py" hl_lines="6-7 32 38 44 50 56"
     --8<-- "caching_functions/template_key_async.py"
 
     --8<-- "caching_functions/template_key_async.use"
@@ -117,7 +117,7 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
 
 === "Sync"
 
-    ```python title="app/users.py" hl_lines="4-5 29 32 38 45"
+    ```python title="app/users.py" hl_lines="4-5 29 33 39 45"
     --8<-- "caching_functions/default_key_sync.py"
 
     --8<-- "caching_functions/default_key_sync.use"
@@ -125,7 +125,7 @@ They come from a cache with `prefix="shop:"` and functions in the file `app/user
 
 === "Async"
 
-    ```python title="app/users.py" hl_lines="6-7 32 35 41 48"
+    ```python title="app/users.py" hl_lines="6-7 32 36 42 48"
     --8<-- "caching_functions/default_key_async.py"
 
     --8<-- "caching_functions/default_key_async.use"

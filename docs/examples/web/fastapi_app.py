@@ -14,12 +14,6 @@ cache = AsyncCache(backend)
 limiter = AsyncRateLimiter(backend)
 
 
-# app/users.py: the functions that read the database carry the cache, the endpoints call them
-@cache(ttl=60, key="user:{user_id}", tags=["user:{user_id}"])
-async def get_user(user_id: int) -> dict[str, int]:
-    return {"id": user_id}
-
-
 # app/main.py
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -28,6 +22,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+# app/users.py: the functions that read the database carry the cache, the endpoints call them
+@cache(ttl=60, key="user:{user_id}", tags=["user:{user_id}"])
+async def get_user(user_id: int) -> dict[str, int]:
+    return {"id": user_id}
 
 
 def client_key(request: Request) -> str:
