@@ -266,7 +266,7 @@ def test_pickle_reads_what_an_old_secret_signed_and_signs_with_the_new_one() -> 
     old, new = "the old secret of sixteen bytes", "the new secret of sixteen bytes"
     both = PickleCodec(secret=new, old_secrets=["another secret, 16+", old])
 
-    read = both.decode(PickleCodec(secret=old).encode({"id": 1}), dict)
+    read = both.decode(PickleCodec(secret=old).encode({"id": 1}), dict[str, int])
     signed = both.encode({"id": 2})
 
     assert read == {"id": 1}
@@ -344,7 +344,7 @@ def test_msgspec_refuses_a_type_it_supports_in_no_way(codec: Codec) -> None:
 @pytest.mark.parametrize(
     ("module", "dependency", "extra"),
     [
-        pytest.param("pashe.contrib.orjson", "orjson", "orjson", id="no-orjson"),
+        pytest.param("pashe.contrib.orjson", "meteorjson", "orjson", id="no-meteorjson"),
         pytest.param("pashe.contrib.msgspec", "msgspec", "msgspec", id="no-msgspec"),
         pytest.param("pashe.contrib.pydantic", "pydantic", "pydantic", id="no-pydantic"),
         pytest.param("pashe.contrib.fastapi", "fastapi", "fastapi", id="no-fastapi"),

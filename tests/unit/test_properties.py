@@ -214,7 +214,7 @@ def test_a_refused_call_waits_a_finite_time_that_is_not_negative(
             limiter.count(limit, "api")
     clock.now += per
 
-    waits = []
+    waits: list[float] = []
     # calls of different costs: one may not fit in the window the others left
     for cost in costs:
         try:
@@ -241,7 +241,7 @@ def test_a_call_made_after_its_retry_after_passes(
     limiter = RateLimiter(MemoryBackend(clock=clock), clock=clock)
     limit = SlidingWindow(calls=calls, per=per)
 
-    waits = []
+    waits: list[float] = []
     for cost in costs:
         try:
             limiter.count(limit, "api", cost=cost)
@@ -299,7 +299,7 @@ def test_a_retry_waits_longer_while_tries_keep_failing_and_starts_over_after_a_c
     clock = Clock()
     delays = Delays(Backoff(), clock)
 
-    waits = []
+    waits: list[float] = []
     for _ in range(8):
         waits.append(delays.next_delay())
         clock.now += 1

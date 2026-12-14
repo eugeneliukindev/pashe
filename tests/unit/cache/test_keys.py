@@ -173,7 +173,7 @@ def test_a_value_with_no_canonical_form_names_its_type() -> None:
 @dataclass
 class _Team:
     name: str
-    members: list[_Team] = field(default_factory=list)
+    members: list[_Team] = field(default_factory=list["_Team"])
 
 
 @pytest.mark.parametrize(

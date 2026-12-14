@@ -217,7 +217,7 @@ async def test_each_invalidation_gives_a_tag_another_version() -> None:
     backend = AsyncMemoryBackend()
     cache = AsyncCache(backend)
 
-    versions = []
+    versions: list[bytes | None] = []
     for _ in range(3):
         await cache.invalidate_tags("users")
         versions.append(await backend.get("__tag:users"))

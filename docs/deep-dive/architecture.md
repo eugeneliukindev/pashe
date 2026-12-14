@@ -25,7 +25,7 @@ flowchart TB
     end
 
     subgraph bytes [a result as bytes]
-        codec["codec<br>JSON, msgspec, Pydantic, orjson, pickle"]
+        codec["codec<br>JSON, msgspec, Pydantic, meteorjson, pickle"]
         comp["compressor<br>Zstandard, LZ4, gzip<br>from min_bytes, if it gets smaller"]
         cipher["cipher<br>AES, bound to the key"]
         meta["entry<br>fresh until, stale until, tag versions, type shape"]

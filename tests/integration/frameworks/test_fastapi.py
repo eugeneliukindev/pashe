@@ -118,7 +118,7 @@ async def test_the_response_goes_before_the_work_after_it() -> None:
     async def send(message: Message) -> None:
         sent.append(message["type"])
 
-    scope = {"type": "http", "method": "GET", "headers": []}
+    scope: Scope = {"type": "http", "method": "GET", "headers": []}
     await CacheHeadersMiddleware(app)(scope, _nothing, send)
     assert sent == ["http.response.start", "http.response.body", "background task"]
 

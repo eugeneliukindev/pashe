@@ -19,8 +19,9 @@ social:
 [![Python
 3.12+](https://img.shields.io/badge/python-3.12%2B-2b5b84?logo=python&logoColor=white)](https://www.python.org)
 [![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org) [![Checked with
-pyright](https://microsoft.github.io/pyright/img/pyright_badge.svg)](https://microsoft.github.io/pyright) [![Checked with
-pyrefly](https://img.shields.io/endpoint?url=https://pyrefly.org/badge.json)](https://pyrefly.org) [![Lint:
+pyrefly](https://img.shields.io/endpoint?url=https://pyrefly.org/badge.json)](https://pyrefly.org)
+[![Checked with basedpyright](https://img.shields.io/endpoint?url=https://docs.basedpyright.com/latest/badge.json)](https://docs.basedpyright.com)
+[![Lint:
 ruff](https://img.shields.io/badge/lint-ruff-2b5b84?logo=ruff&logoColor=white)](https://docs.astral.sh/ruff) [![Format:
 ruff
 format](https://img.shields.io/badge/format-ruff%20format-2b5b84?logo=ruff&logoColor=white)](https://docs.astral.sh/ruff/formatter)
@@ -105,8 +106,8 @@ takes you there in two minutes.
     ---
 
     A cached function keeps the type of the function it caches. A stored result comes back as its
-    [return annotation](concepts/cache/codecs/types.md) says. Three type checkers pass with no error:
-    mypy and pyrefly in strict mode over the library and its tests, pyright in strict mode over the library.
+    [return annotation](concepts/cache/codecs/types.md) says. The library and its tests pass
+    mypy, basedpyright and pyrefly in strict mode.
 
 -   :material-tag-multiple:{ .lg .middle } **Tags without scans**
 

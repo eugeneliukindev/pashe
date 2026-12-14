@@ -1,4 +1,4 @@
-"""JSON through orjson: faster than the json module, for the same types: the orjson extra."""
+"""Fast JSON encoding with meteorjson for the orjson extra."""
 
 from __future__ import annotations
 
@@ -11,16 +11,16 @@ from pashe.codecs import Codec
 from pashe.errors import CodecError, MissingExtraError
 
 try:
-    import orjson
+    import meteorjson
 except ModuleNotFoundError as error:
     raise MissingExtraError(__name__, "orjson", name=error.name) from error
 
 
 @final
 class OrjsonCodec(Codec):
-    """JSON through orjson: faster than JSONCodec, and reads back the same types.
+    """Encode JSON with meteorjson and read back the same types as JSONCodec.
 
-        orjson also writes dataclasses and datetimes, but reads them back as dict and str. It writes
+        meteorjson also writes dataclasses and datetimes, but reads them back as dict and str. It writes
         NaN and infinity as null, which reads back as None, where JSONCodec refuses to store them.
 
     Examples:
@@ -35,9 +35,9 @@ class OrjsonCodec(Codec):
     @override
     def encode(self, value: object, /) -> bytes:
         try:
-            return orjson.dumps(value)
+            return meteorjson.dumps(value)
         except TypeError as error:
-            # orjson.JSONEncodeError is a TypeError
+            # meteorjson.JSONEncodeError is a TypeError
             msg = f"cannot encode {type(value).__name__} as JSON"
             raise CodecError(msg) from error
 
@@ -49,8 +49,8 @@ class OrjsonCodec(Codec):
     @override
     def decode[T](self, data: bytes, type_: type[T], /) -> T:
         try:
-            decoded: T = orjson.loads(data)
-        except orjson.JSONDecodeError as error:
+            decoded: T = meteorjson.loads(data)
+        except meteorjson.JSONDecodeError as error:
             msg = "not JSON"
             raise CodecError(msg) from error
         return decoded

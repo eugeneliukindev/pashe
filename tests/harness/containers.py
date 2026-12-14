@@ -8,7 +8,7 @@ import enum
 import socket
 import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final, NamedTuple
+from typing import TYPE_CHECKING, Final, NamedTuple
 
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import ExecWaitStrategy
@@ -129,5 +129,5 @@ def _join(nodes: list[redis.Redis], inside: list[Address]) -> None:
 
 
 def _serves(node: redis.Redis, size: int) -> bool:
-    info: Any = node.execute_command("CLUSTER INFO")  # type: ignore[no-untyped-call]
-    return bool(info["cluster_state"] == "ok" and info["cluster_size"] == str(size))
+    info: dict[str, str] = node.execute_command("CLUSTER INFO")  # type: ignore[no-untyped-call]
+    return info["cluster_state"] == "ok" and info["cluster_size"] == str(size)

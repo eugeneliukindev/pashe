@@ -20,7 +20,7 @@ _MARKS = ("pashe-best", "pashe-second", "pashe-worst")
 
 
 def main(path: str) -> None:
-    medians = {bench.get_name(): bench.median() * 1e6 for bench in pyperf.BenchmarkSuite.load(path).get_benchmarks()}
+    medians = {bench.get_name(): bench.median() * 1e6 for bench in pyperf.BenchmarkSuite.load(path).get_benchmarks()}  # pyright: ignore[reportUnknownVariableType] - pyperf has no types
     columns = [f"{count:,} product{'s' * (count > 1)}".replace(",", " ") for count in COUNTS]
 
     _table(

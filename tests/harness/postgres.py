@@ -25,7 +25,7 @@ class LazyPool(asyncpg.Pool):  # type: ignore[misc, no-any-unimported]  # asyncp
     @override
     async def fetch(self, *args: Any, **kwargs: Any) -> Any:
         await self
-        return await super().fetch(*args, **kwargs)
+        return await super().fetch(*args, **kwargs)  # pyright: ignore[reportUnknownVariableType] - asyncpg has no types
 
 
 class LazyAsyncConnectionPool(psycopg_pool.AsyncConnectionPool[Any]):

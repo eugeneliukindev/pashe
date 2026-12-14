@@ -13,8 +13,8 @@
   <a href="https://pypistats.org/packages/pashe"><img src="https://img.shields.io/pypi/dm/pashe?color=2b5b84" alt="PyPI downloads"></a>
   <a href="https://www.python.org"><img src="https://img.shields.io/badge/python-3.12%2B-2b5b84?logo=python&logoColor=white" alt="Python 3.12+"></a>
   <a href="https://mypy-lang.org"><img src="https://www.mypy-lang.org/static/mypy_badge.svg" alt="Checked with mypy"></a>
-  <a href="https://microsoft.github.io/pyright"><img src="https://microsoft.github.io/pyright/img/pyright_badge.svg" alt="Checked with pyright"></a>
   <a href="https://pyrefly.org"><img src="https://img.shields.io/endpoint?url=https://pyrefly.org/badge.json" alt="Checked with pyrefly"></a>
+  <a href="https://docs.basedpyright.com"><img src="https://img.shields.io/endpoint?url=https://docs.basedpyright.com/latest/badge.json" alt="Checked with basedpyright"></a>
   <a href="https://docs.astral.sh/ruff"><img src="https://img.shields.io/badge/lint-ruff-2b5b84?logo=ruff&logoColor=white" alt="Lint: ruff"></a>
   <a href="https://docs.astral.sh/ruff/formatter"><img src="https://img.shields.io/badge/format-ruff%20format-2b5b84?logo=ruff&logoColor=white" alt="Format: ruff format"></a>
   <a href="https://opensource.org/license/mit"><img src="https://img.shields.io/badge/license-MIT-f7b500" alt="License: MIT"></a>
@@ -86,8 +86,8 @@ For `def` code, use `Cache`: it has the same methods, without `await`.
 - **A source that stays up.** `Load` bounds how many loads run at once and how long a call waits,
   and a fallback in memory answers while the backend is down.
 - **Typed to the max.** A cached function keeps your function's signature, and its result decodes
-  as its return annotation. pashe ships `py.typed`; mypy and pyrefly check it and its tests in strict
-  mode, and pyright checks it in strict mode too, with no error.
+  as its return annotation. pashe ships `py.typed`. mypy, basedpyright and pyrefly check the library
+  and its tests in strict mode.
 - **Tags without scans.** Invalidating tags costs one backend call, however many entries they
   cover. Drop every result of a function or of the cache at once, the same way.
 - **Near caches.** A small cache in process memory sits in front of Redis. Pub/sub, classic or

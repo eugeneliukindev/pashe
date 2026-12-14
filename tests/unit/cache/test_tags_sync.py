@@ -224,7 +224,7 @@ def test_each_invalidation_gives_a_tag_another_version() -> None:
     backend = MemoryBackend()
     cache = Cache(backend)
 
-    versions = []
+    versions: list[bytes | None] = []
     for _ in range(3):
         cache.invalidate_tags("users")
         versions.append(backend.get("__tag:users"))

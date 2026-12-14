@@ -135,17 +135,17 @@ zizmor:
 [doc('Run every type checker, one recipe each')]
 [group('types')]
 [parallel]
-types: mypy pyright pyrefly
+types: mypy basedpyright pyrefly
 
 [doc('Check the types with mypy, strict')]
 [group('types')]
 mypy:
     uv run mypy src tests benchmarks noxfile.py
 
-[doc('Check the types with pyright')]
+[doc('Check the types with basedpyright, strict')]
 [group('types')]
-pyright:
-    uv run pyright
+basedpyright:
+    uv run basedpyright
 
 [doc('Check the types with pyrefly, strict')]
 [group('types')]

@@ -5,7 +5,8 @@ plain JSON data.
 
 !!! note ""
 
-    Needs the [`orjson` extra](../../../installation.md#codecs-compression-and-encryption).
+    The [`orjson` extra](../../../installation.md#codecs-compression-and-encryption) installs
+    [`meteorjson`](https://github.com/trailofbits/meteorjson), a security-patched fork of `orjson`.
 
 ## Basic usage
 

@@ -639,7 +639,7 @@ async def test_a_function_without_a_return_annotation_is_cached(new_async_cache:
     cache = new_async_cache()
     calls = 0
 
-    async def get_user(user_id):  # type: ignore[no-untyped-def]  # noqa: ANN001, ANN202 - what the test is about
+    async def get_user(user_id: int):  # type: ignore[no-untyped-def]  # noqa: ANN202 - what the test is about
         nonlocal calls
         calls += 1
         return {"id": user_id}

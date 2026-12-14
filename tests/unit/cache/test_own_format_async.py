@@ -77,7 +77,8 @@ async def test_a_function_is_encrypted_alone(kind: str) -> None:
 
 async def test_functions_of_one_cache_each_keep_their_own(new_async_cache: NewAsyncCache) -> None:
     cache = new_async_cache()
-    pages, users = cache.values("page", bytes, ttl=60, codec=BytesCodec()), cache.values("user", dict, ttl=60)
+    pages = cache.values("page", bytes, ttl=60, codec=BytesCodec())
+    users = cache.values("user", dict[str, int], ttl=60)
 
     await pages.set("1", b"\xff")
     await users.set("1", {"id": 1})
