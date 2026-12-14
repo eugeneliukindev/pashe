@@ -2,6 +2,13 @@
 
 pashe follows [semantic versioning](https://semver.org). Until 1.0 a minor release may change the API.
 
+## 0.1.1 - 2026-12-14
+
+`OrjsonCodec` now uses [meteorjson](https://github.com/trailofbits/meteorjson) to address
+[security vulnerabilities in orjson](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/).
+Keep using `pashe[orjson]` or `pashe[all]` and the same `OrjsonCodec` import. Existing cached values remain readable.
+The default `JSONCodec` is unchanged.
+
 ## 0.1.0 - 2026-12-04
 
 The first release: caching for Python services, sync and async, over Redis, Postgres, memcached, SQLite or memory.

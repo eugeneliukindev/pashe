@@ -1,6 +1,6 @@
 [project]
 name = "pashe"
-version = "0.1.0"
+version = "0.1.1"
 description = "Caching for Python services, sync and async: stale results, no stampedes, tags, near caches, locks and rate limits over Redis, Postgres, memcached, SQLite or memory"
 readme = "README.md"
 requires-python = ">=3.12,<3.16"  # each new Python is added once the tests pass on it
