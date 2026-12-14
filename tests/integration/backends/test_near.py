@@ -919,13 +919,6 @@ async def _until_copied(near: AsyncNearCacheBackend, shared: AsyncMemoryBackend)
             await asyncio.sleep(0)
 
 
-def _is_copied(near: NearCacheBackend, shared: MemoryBackend) -> bool:
-    """Whether near answers with a copy, past what shared has."""
-    read = near.get("k")
-    shared.set("k", b"" if read is None else read + b"+")
-    return near.get("k") == read
-
-
 def _write_while_disconnected(
     redis_url: str,
     name: str,

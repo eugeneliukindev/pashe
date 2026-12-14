@@ -1,4 +1,4 @@
-"""What the type checkers see of the async API: read by mypy and pyright, never run."""
+"""What the type checkers see of the async API: checked by just types, never run."""
 
 from __future__ import annotations
 

@@ -57,7 +57,7 @@ class User(TypedDict):
     name: str
 
 
-def value_of(codec: str, count: int) -> tuple[object, object]:
+def value_of(codec: str, count: int) -> tuple[object, type[object]]:
     """What the codec stores, and the type it decodes it as."""
     if CODECS[codec][1]:
         return products(count), list[Product]

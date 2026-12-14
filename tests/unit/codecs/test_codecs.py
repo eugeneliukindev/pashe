@@ -266,7 +266,7 @@ def test_pickle_reads_what_an_old_secret_signed_and_signs_with_the_new_one() -> 
     old, new = "the old secret of sixteen bytes", "the new secret of sixteen bytes"
     both = PickleCodec(secret=new, old_secrets=["another secret, 16+", old])
 
-    read = both.decode(PickleCodec(secret=old).encode({"id": 1}), dict)
+    read = both.decode(PickleCodec(secret=old).encode({"id": 1}), dict[str, int])
     signed = both.encode({"id": 2})
 
     assert read == {"id": 1}

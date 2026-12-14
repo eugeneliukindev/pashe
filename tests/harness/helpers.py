@@ -105,7 +105,7 @@ class MemoryBus(InvalidationBus):
 
     @override
     def publish(self, keys: Sequence[str] | None, /) -> None:
-        handled = []
+        handled: list[threading.Event] = []
         for reader in list(self._readers):
             done = threading.Event()
             reader.put((None if keys is None else list(keys), done))

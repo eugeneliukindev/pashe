@@ -1,6 +1,6 @@
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 # pyright: reportUnknownParameterType=false
-# redis-py is typed in part: what its untyped methods return is unknown to pyright, as to mypy.
+# redis-py leaves some methods untyped.
 """The changes the Redis buses receive, as streams: written by hand for each side, as asyncio and threads differ."""
 
 from __future__ import annotations

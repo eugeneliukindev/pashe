@@ -58,7 +58,8 @@ def _glide(request: pytest.FixtureRequest) -> Connect:
 
     from pashe.contrib.glide import GlideBackend  # noqa: PLC0415
 
-    url = urllib.parse.urlsplit(request.getfixturevalue("redis_url"))
+    redis_url: str = request.getfixturevalue("redis_url")
+    url = urllib.parse.urlsplit(redis_url)
     assert url.hostname is not None
     assert url.port is not None
     configuration = glide.GlideClientConfiguration([glide.NodeAddress(url.hostname, url.port)], request_timeout=1000)

@@ -23,7 +23,7 @@ from pashe._internal.checks import validate_type
 from pashe.errors import BackendError, EntryTypeError
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Generator, Mapping, Sequence
+    from collections.abc import AsyncGenerator, AsyncIterator, Generator, Mapping, Sequence
 
 type _Client = glide.GlideClient | glide.GlideClusterClient
 
@@ -279,7 +279,7 @@ class AsyncGlideBackend(AsyncBackend):
             await self._client.close()
 
     @contextlib.asynccontextmanager
-    async def _guarded(self) -> AsyncIterator[_Client]:
+    async def _guarded(self) -> AsyncGenerator[_Client]:
         """Around every call of Redis: the client, created by the first one; the breaker counts it; errors as pashe's."""
         await self.open()  # one field to read once the client is made
         with self._breaker.guarding(), _translated_errors():

@@ -185,14 +185,49 @@ test = [
     "testcontainers>=4.15.0,<5",  # its extra redis wants redis-py 7: pashe[all] brings the one of the floor
 ]
 typing = [
+    "basedpyright>=1.40.2,<2",
     "mypy>=2.4.1,<3",
     "pyrefly>=1.5.0,<2.0.0",
-    "pyright>=1.1.414,<2",
 ]
 
 [build-system]
 requires = ["uv-build>=0.13.9,<0.14"]
 build-backend = "uv_build"
+
+# basedpyright checks the Python of CI, while mypy checks the minimum, 3.12.
+[tool.basedpyright]
+extraPaths = ["src", "."]
+pythonVersion = "3.15"
+venvPath = "."
+venv = ".venv"
+include = ["src", "tests", "benchmarks", "noxfile.py"]
+# over GLIDE, which the Python of the checks lacks: nox -s glide checks them with mypy and basedpyright
+ignore = ["src/pashe/contrib/glide.py", "src/pashe/_internal/backends/glide"]
+typeCheckingMode = "strict"
+
+# unasyncd keeps the imports of redis.asyncio in these two generated modules.
+[[tool.basedpyright.executionEnvironments]]
+root = "tests/contract/test_backends_sync.py"
+reportUnusedImport = false
+
+[[tool.basedpyright.executionEnvironments]]
+root = "tests/integration/scenarios/test_faults_sync.py"
+reportUnusedImport = false
+
+# pytest.param gives lambdas no parameter types. Tests also inspect private state
+# and call drivers whose methods have untyped keyword arguments.
+[[tool.basedpyright.executionEnvironments]]
+root = "tests"
+reportUnknownLambdaType = false
+reportUnknownArgumentType = false
+reportUnknownMemberType = false
+reportPrivateUsage = false
+
+# pyperf ships no types.
+[[tool.basedpyright.executionEnvironments]]
+root = "benchmarks"
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
 
 [tool.coverage.run]
 source = ["pashe"]
@@ -730,7 +765,7 @@ check-yield-types = false
 skip-checking-raises = true  # Raises lists what a caller sees, raised deeper as often as here
 allow-init-docstring = true  # the Args of a constructor are in __init__
 
-# One more checker of types, strict, over what pyright reads: it catches what the others miss. GLIDE has no build for
+# One more checker of types, strict, over what basedpyright reads: it catches what the others miss. GLIDE has no build for
 # Python 3.15, so its modules are left out, as of mypy; nox -s glide checks them.
 [tool.pyrefly]
 # Docs: https://pyrefly.org; the settings of django-modern-rest
@@ -745,18 +780,6 @@ implicit-any-attribute = false
 implicit-any-empty-container = false
 implicit-any-lambda = false
 unused-ignore = true
-
-# The Python of the environment, while mypy checks the lowest one, 3.12: both ends of the range are seen.
-[tool.pyright]
-venvPath = "."
-venv = ".venv"
-include = ["src", "tests", "benchmarks", "noxfile.py"]
-# over GLIDE, which the Python of the checks lacks: nox -s glide checks their types with mypy where it installs
-ignore = ["src/pashe/contrib/glide.py", "src/pashe/_internal/backends/glide"]
-# The tests in standard mode: mypy checks them strictly, and strict here flags every value of the
-# untyped redis-py and every lambda.
-typeCheckingMode = "standard"
-strict = ["src"]
 
 [tool.pytest]
 # importlib keeps the tests off the path, so they cannot import each other; their helpers are on it

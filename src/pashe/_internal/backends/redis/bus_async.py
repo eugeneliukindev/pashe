@@ -1,6 +1,6 @@
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 # pyright: reportUnknownParameterType=false
-# redis-py is typed in part: what its untyped methods return is unknown to pyright, as to mypy.
+# redis-py leaves some methods untyped.
 # pyright: reportUnusedImport=false
 # The sync side keeps the import of redis.asyncio, which it does not use; ruff checks unused imports.
 from __future__ import annotations

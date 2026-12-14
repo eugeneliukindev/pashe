@@ -119,13 +119,13 @@ async def new_async_cache(new_async_backend: NewAsyncBackend) -> AsyncIterator[N
 @pytest.fixture
 def new_async_locks(new_async_backend: NewAsyncBackend) -> NewAsyncLocks:
     """Make async locks over the store of the test, each as a process of its own."""
-    return lambda **options: AsyncLocks(new_async_backend(), **options)
+    return lambda **options: AsyncLocks(new_async_backend(), **options)  # pyright: ignore[reportUnknownVariableType]
 
 
 @pytest.fixture
 def new_async_limiter(new_async_backend: NewAsyncBackend) -> NewAsyncLimiter:
     """Make async rate limiters over the store of the test, each as a process of its own."""
-    return lambda **options: AsyncRateLimiter(new_async_backend(), **options)
+    return lambda **options: AsyncRateLimiter(new_async_backend(), **options)  # pyright: ignore[reportUnknownVariableType]
 
 
 @pytest.fixture
@@ -170,10 +170,10 @@ def new_cache(new_backend: NewBackend) -> Iterator[NewCache]:
 @pytest.fixture
 def new_locks(new_backend: NewBackend) -> NewLocks:
     """Make locks over the store of the test, each as a process of its own."""
-    return lambda **options: Locks(new_backend(), **options)
+    return lambda **options: Locks(new_backend(), **options)  # pyright: ignore[reportUnknownVariableType]
 
 
 @pytest.fixture
 def new_limiter(new_backend: NewBackend) -> NewLimiter:
     """Make rate limiters over the store of the test, each as a process of its own."""
-    return lambda **options: RateLimiter(new_backend(), **options)
+    return lambda **options: RateLimiter(new_backend(), **options)  # pyright: ignore[reportUnknownVariableType]
