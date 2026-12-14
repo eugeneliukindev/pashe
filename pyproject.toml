@@ -102,10 +102,7 @@ msgspec = [  # a floor for each Python: the first release with wheels for it
 ]
 nats = ["nats-py>=2.10.0,<3"]  # March 2025: the oldest of the last two years
 opentelemetry = ["opentelemetry-api>=1.30.0,<2"]  # the API only: the application sets up the SDK
-orjson = [
-    "orjson>=3.11.0,<4; python_version < '3.14'",
-    "orjson>=3.12.0,<4; python_version >= '3.14'",
-]
+orjson = ["meteorjson>=3.13.0,<4"]
 prometheus = ["prometheus-client>=0.22.0,<1"]
 # January 2025: the oldest of the last two years; psycopg-binary is for the application to choose
 psycopg = ["psycopg[pool]>=3.2.4,<4"]
@@ -690,10 +687,10 @@ forbidden_modules = [
     "glide",
     "glide_sync",
     "litestar",
+    "meteorjson",
     "msgspec",
     "nats",
     "opentelemetry",
-    "orjson",
     "prometheus_client",
     "psycopg",
     "psycopg_pool",
@@ -1219,7 +1216,8 @@ aclose = "close"
 # a release a week old: one taken over and pulled is gone by then, as for the actions in dependabot.yml; a fix needed
 # sooner goes into exclude-newer-package
 exclude-newer = "7 days"
-exclude-newer-package = { ordnung = false }
+# Remove the meteorjson exception on 2026-12-17, a week after the security fix.
+exclude-newer-package = { meteorjson = "4 days", ordnung = false }
 add-bounds = "major"
 # No group by default: just install takes every one, a job of CI the ones it needs; uv add and uv run leave the
 # others installed

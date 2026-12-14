@@ -51,7 +51,7 @@ Which codec fits your types: [Choosing a codec](concepts/cache/codecs/index.md#c
 
 - `"pashe[msgspec]"`: the fastest codecs, which rebuild dataclasses and `msgspec.Struct`s.
 - `"pashe[pydantic]"`: a codec that rebuilds pydantic models.
-- `"pashe[orjson]"`: a fast JSON codec.
+- `"pashe[orjson]"` installs `meteorjson` for `OrjsonCodec`.
 - `"pashe[zstd]"`: the zstd compressor, from the standard library on Python 3.14.
 - `"pashe[lz4]"`: the LZ4 compressor, through `cramjam`.
 - `"pashe[cryptography]"`: the AES cipher, which encrypts what is stored.

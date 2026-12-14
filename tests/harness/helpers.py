@@ -375,13 +375,13 @@ async def asettled(cache: AsyncCache) -> None:
 
 
 def json_codecs() -> list[Codec]:
-    """Return the codecs of plain JSON: JSONCodec, and OrjsonCodec where orjson is installed.
+    """Return the codecs of plain JSON: JSONCodec, and OrjsonCodec where meteorjson is installed.
 
-    orjson has no build for a Python without the GIL, so the tests run there without it.
+    meteorjson has no build for a Python without the GIL, so the tests run there without it.
     """
     codecs: list[Codec] = [JSONCodec()]
-    if importlib.util.find_spec("orjson") is not None:
-        from pashe.contrib.orjson import OrjsonCodec  # noqa: PLC0415 - imported only where orjson is installed
+    if importlib.util.find_spec("meteorjson") is not None:
+        from pashe.contrib.orjson import OrjsonCodec  # noqa: PLC0415 - imported only where meteorjson is installed
 
         codecs.append(OrjsonCodec())
     return codecs

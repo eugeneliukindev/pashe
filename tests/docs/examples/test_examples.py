@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 _ROOT: Final = Path(__file__).parents[3] / "docs"
 _EXAMPLES: Final = sorted(path for path in _ROOT.glob("examples/*/*.py") if not path.name.startswith("_"))
 _WITHOUT_TIMEOUT: Final = [path for path in _EXAMPLES if 'from_url("' in path.read_text()]
-_HAS_ORJSON: Final = importlib.util.find_spec("orjson") is not None  # it has no build for a Python without the GIL
+_HAS_METEORJSON: Final = importlib.util.find_spec("meteorjson") is not None  # no build without the GIL
 _HAS_GLIDE: Final = importlib.util.find_spec("glide") is not None  # no build for Python 3.15 nor one without the GIL
 _HAS_TIMEOUT: Final = int(redis.__version__.partition(".")[0]) >= 8  # a client of redis-py before has none
 
@@ -69,8 +69,8 @@ def servers(redis_url: str, memcached_address: tuple[str, int], monkeypatch: pyt
 @pytest.mark.usefixtures("servers")
 @pytest.mark.parametrize("path", [pytest.param(path, id=f"{path.parent.name}/{path.stem}") for path in _EXAMPLES])
 async def test_an_example_runs(path: Path) -> None:
-    if path.stem.startswith("orjson") and not _HAS_ORJSON:
-        pytest.skip("orjson is not installed")
+    if path.stem.startswith("orjson") and not _HAS_METEORJSON:
+        pytest.skip("meteorjson is not installed")
     if path.stem.startswith("glide") and not _HAS_GLIDE:
         pytest.skip("GLIDE is not installed")
     if path in _WITHOUT_TIMEOUT and not _HAS_TIMEOUT:

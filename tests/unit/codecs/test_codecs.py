@@ -344,7 +344,7 @@ def test_msgspec_refuses_a_type_it_supports_in_no_way(codec: Codec) -> None:
 @pytest.mark.parametrize(
     ("module", "dependency", "extra"),
     [
-        pytest.param("pashe.contrib.orjson", "orjson", "orjson", id="no-orjson"),
+        pytest.param("pashe.contrib.orjson", "meteorjson", "orjson", id="no-meteorjson"),
         pytest.param("pashe.contrib.msgspec", "msgspec", "msgspec", id="no-msgspec"),
         pytest.param("pashe.contrib.pydantic", "pydantic", "pydantic", id="no-pydantic"),
         pytest.param("pashe.contrib.fastapi", "fastapi", "fastapi", id="no-fastapi"),

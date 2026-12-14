@@ -51,7 +51,7 @@ _PROCESSES: Final = "4"  # as processes in the justfile
 # none has a build for a Python without the GIL; psycopg then takes the libpq of the system
 _NO_FREE_THREADED_BUILD: Final = (
     "--no-install-package",
-    "orjson",
+    "meteorjson",
     "--no-install-package",
     "psycopg-binary",
     "--no-install-package",

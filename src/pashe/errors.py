@@ -110,7 +110,7 @@ class MissingExtraError(PasheError, ModuleNotFoundError):
 
     Examples:
         >>> from pashe.errors import MissingExtraError
-        >>> print(MissingExtraError("pashe.contrib.orjson", "orjson", name="orjson"))
+        >>> print(MissingExtraError("pashe.contrib.orjson", "orjson", name="meteorjson"))
         pashe.contrib.orjson needs the orjson extra: pip install "pashe[orjson]" or uv add "pashe[orjson]"
     """
 
