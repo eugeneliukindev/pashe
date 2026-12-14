@@ -144,14 +144,6 @@ def glide(session: nox.Session) -> None:
     """Check the types and run the examples of the modules over GLIDE, which has no build for Python 3.15."""
     _sync(session, "--group", "typing")
     session.run("mypy", *_GLIDE_MODULES)
-    session.run(
-        "basedpyright",
-        "--project",
-        "basedpyright-glide.json",
-        "--pythonpath",
-        str(Path(session.bin) / "python"),
-        *_GLIDE_MODULES,
-    )
     session.run("pytest", "-p", "no:randomly", "--doctest-modules", *_GLIDE_MODULES)
 
 

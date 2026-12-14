@@ -283,7 +283,7 @@ class GlideBackend(Backend):
             self._client.close()
 
     @contextlib.contextmanager
-    def _guarded(self) -> Generator[_Client, None]:
+    def _guarded(self) -> Iterator[_Client]:
         """Around every call of Redis: the client, created by the first one; the breaker counts it; errors as pashe's."""
         self.open()  # one field to read once the client is made
         with self._breaker.guarding(), _translated_errors():

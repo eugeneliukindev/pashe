@@ -201,7 +201,7 @@ pythonVersion = "3.15"
 venvPath = "."
 venv = ".venv"
 include = ["src", "tests", "benchmarks", "noxfile.py"]
-# over GLIDE, which the Python of the checks lacks: nox -s glide checks them with mypy and basedpyright
+# GLIDE has no build for Python 3.15. The glide session runs mypy on Python 3.14.
 ignore = ["src/pashe/contrib/glide.py", "src/pashe/_internal/backends/glide"]
 typeCheckingMode = "strict"
 
